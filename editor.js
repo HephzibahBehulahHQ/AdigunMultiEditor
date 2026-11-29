@@ -127,6 +127,15 @@ function applyView(){
 }
 const gridLayer=()=>canvas.querySelector(':scope > rect');
 const colorValue=(value,fallback='')=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
+const wirePatterns={Solid:'',Dashed:'8 5',Dotted:'2 5'};
+function wireAppearance(style={}){
+ const width=style.width;
+ return {
+   stroke:colorValue(style.color),
+   strokeWidth:Number.isFinite(width)&&width>=1&&width<=12?String(width):'',
+   strokeDasharray:Object.hasOwn(wirePatterns,style.pattern)?wirePatterns[style.pattern]:''
+ };
+}
 const labelFonts={System:'system-ui',Arial:'Arial, sans-serif',Georgia:'Georgia, serif',Monospace:'monospace'};
 function componentLabelStyle(style={}){
  const size=Number(style.size);
@@ -174,7 +183,9 @@ function draw(){
  const junctions=new Map();
  for(const w of doc.wires){
    const d=pathData(geometry(doc,w));
-   element('path',{d,class:'wire'+(selection.has(w.id)?' selected':''),'vector-effect':'non-scaling-stroke'});
+   const line=element('path',{d,class:'wire'+(selection.has(w.id)?' selected':''),'vector-effect':'non-scaling-stroke'});
+   Object.assign(line.style,wireAppearance(w.style??{}));
+   if(selection.has(w.id))line.style.stroke='';
    element('path',{d,class:'wire-hit','data-wire':w.id,'vector-effect':'non-scaling-stroke'});
    for(const a of [w.a,w.b,...(w.via||[])])if(a.j){const junction=junctions.get(a.j)||{point:a,wires:new Set()};junction.wires.add(w.id);junctions.set(a.j,junction);}
  }
@@ -254,7 +265,7 @@ function notice(value){const n=$('notice');n.textContent=value;n.hidden=false;cl
 function choose(type){placement=type;pending=null;selectMode('Select');document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('active',b.dataset.partType===type));draw()}
 const componentPanel=$('componentPanel'), propertyPanel=$('propertyPanel');
 const componentSearch=$('componentSearch'), componentDetails=$('componentDetails'), propertyFields=$('propertyFields');
-let displayedPart,displayedFormat;
+let displayedPart,displayedFormat,displayedWire;
 const libraryGroups=createLibraryGroups(sourceParts);
 function renderLibrary(){
  const target=$('componentGroups'),query=componentSearch.value.trim().toLowerCase();
@@ -341,8 +352,27 @@ function renderSpecifications(source,title='Source specifications'){
 function updatePropertyPanel(){
  if(propertyPanel.hidden)return;
  const part=doc.parts.find(item=>selection.has(item.id));
- if(part===displayedPart&&propertyFields.childElementCount&&(part||displayedFormat===doc.format))return;
- displayedPart=part;displayedFormat=doc.format;propertyFields.replaceChildren();
+ const wire=part?undefined:doc.wires.find(item=>selection.has(item.id));
+ if(part===displayedPart&&wire===displayedWire&&propertyFields.childElementCount&&(part||wire||displayedFormat===doc.format))return;
+ displayedPart=part;displayedWire=wire;displayedFormat=doc.format;propertyFields.replaceChildren();
+ if(wire){
+   const heading=document.createElement('strong');heading.textContent='Wire style';propertyFields.append(heading);
+   const width=document.createElement('input'),pattern=document.createElement('select');
+   const custom=document.createElement('input'),color=document.createElement('input');
+   width.type='number';width.min=1;width.max=12;width.step='any';width.placeholder='Default';width.name='wireWidth';
+   width.value=wireAppearance(wire.style??{}).strokeWidth;
+   pattern.name='wirePattern';
+   for(const option of Object.keys(wirePatterns))pattern.add(new Option(option,option));
+   pattern.value=Object.hasOwn(wirePatterns,wire.style?.pattern)?wire.style.pattern:'Solid';
+   color.type='color';color.name='wireColor';color.value=colorValue(wire.style?.color,'#09ed43');
+   custom.type='checkbox';custom.name='wireCustomColor';custom.checked=Boolean(colorValue(wire.style?.color));
+   color.oninput=()=>{custom.checked=true};
+   for(const [caption,input] of [['Line width (px)',width],['Line pattern',pattern],['Custom color',custom],['Line color',color]]){
+     const label=document.createElement('label');label.append(caption,input);propertyFields.append(label);
+   }
+   const apply=document.createElement('button');apply.textContent='Apply';propertyFields.append(apply);
+   return;
+ }
  if(!part){
    const heading=document.createElement('strong');heading.textContent='Diagram';propertyFields.append(heading);
    for(const [key,caption,defaultValue] of [['grid','Grid',true],['connectionPoints','Connection points',true],['pageView','Page view',false]]){
@@ -465,8 +495,21 @@ $('collapseLibrary').onclick=()=>{componentPanel.hidden=true};
 $('collapseProperties').onclick=()=>{propertyPanel.hidden=true};
 propertyPanel.addEventListener('submit',e=>{
  e.preventDefault();
- if(!displayedPart)return;
  const values=new FormData(propertyPanel);
+ if(displayedWire){
+   const wire=displayedWire;
+   edit(()=>{
+     const style={};
+     if(values.get('wireWidth'))style.width=Number(values.get('wireWidth'));
+     if(values.get('wirePattern')!=='Solid')style.pattern=values.get('wirePattern');
+     if(values.has('wireCustomColor'))style.color=colorValue(values.get('wireColor'));
+     if(Object.keys(style).length)wire.style=style;
+     else delete wire.style;
+     displayedWire=null;
+   });
+   return;
+ }
+ if(!displayedPart)return;
  edit(()=>{
    displayedPart.designator=String(values.get('designator')).trim()||displayedPart.designator;
    displayedPart.value=String(values.get('value')).trim();
