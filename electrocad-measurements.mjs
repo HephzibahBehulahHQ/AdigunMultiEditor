@@ -115,6 +115,118 @@ export const physicalMeasurements = [
       "IEC 60584",
       "https://srdata.nist.gov/its90/main/"
     ]
+  },
+  {
+    "id": "omron.e2e-x5mb1d12-m1",
+    "name": "Omron E2E-X5MB1D12-M1 proximity sensor",
+    "category": "Sensors",
+    "referencePrefix": "B",
+    "symbolId": "sensor-omron-e2e-m12",
+    "description": "M12 inductive proximity sensor with normally open PNP output.",
+    "terminals": [
+      {
+        "id": "supply",
+        "label": "1 +V",
+        "kind": "control",
+        "direction": "input"
+      },
+      {
+        "id": "common",
+        "label": "3 0V",
+        "kind": "control",
+        "direction": "bidirectional"
+      },
+      {
+        "id": "signal",
+        "label": "4 OUT",
+        "kind": "control",
+        "direction": "output"
+      }
+    ],
+    "propertiesSchema": {
+      "detected": false,
+      "outputType": "PNP",
+      "sensingDistanceMm": 5,
+      "minSupplyVoltageV": 10,
+      "maxSupplyVoltageV": 30
+    },
+    "simulationModelId": "catalog-proximity-sensor",
+    "simulationSupport": "control-logic",
+    "documentation": "Pin 2 is unused in the documented normally open pinout. The ideal detection model reports the configured object state. Supply interruption and IO-Link protocol are outside this model.",
+    "standardsReferences": [
+      "https://www.fa.omron.co.jp/product/item/E2E-X5MB1D12-M1/en/pdf/",
+      "https://www.ia.omron.com/data_pdf/cat/e2e_d121-e1_3_5_csm1067251.pdf?id=3791"
+    ],
+    "manufacturerRecord": {
+      "manufacturer": "Omron",
+      "series": "E2E NEXT",
+      "orderCode": "E2E-X5MB1D12-M1",
+      "sourceUrl": "https://www.ia.omron.com/data_pdf/cat/e2e_d121-e1_3_5_csm1067251.pdf?id=3791",
+      "terminalMap": "verified",
+      "documentRevision": "D121-E1-3-5"
+    }
+  },
+  {
+    "id": "sensor.load-cell-four-wire",
+    "name": "Load cell · four-wire bridge",
+    "category": "Advanced Sensors & Instrumentation",
+    "referencePrefix": "B",
+    "symbolId": "sensor-load-cell-four-wire",
+    "description": "Strain-gauge bridge with separate excitation and differential signal terminals.",
+    "terminals": [
+      {
+        "id": "exc-plus",
+        "label": "EXC+",
+        "kind": "control",
+        "direction": "input",
+        "position": {
+          "x": -47,
+          "y": -24
+        }
+      },
+      {
+        "id": "exc-minus",
+        "label": "EXC−",
+        "kind": "control",
+        "direction": "input",
+        "position": {
+          "x": -47,
+          "y": 24
+        }
+      },
+      {
+        "id": "signal",
+        "label": "SIG+",
+        "kind": "control",
+        "direction": "output",
+        "position": {
+          "x": 47,
+          "y": 0
+        }
+      },
+      {
+        "id": "signal-minus",
+        "label": "SIG−",
+        "kind": "control",
+        "direction": "output",
+        "position": {
+          "x": -47,
+          "y": 0
+        }
+      }
+    ],
+    "propertiesSchema": {
+      "forceN": 500,
+      "capacityN": 1000,
+      "excitationV": 5,
+      "sensitivityMvPerV": 2
+    },
+    "simulationModelId": "sensor-load-cell",
+    "simulationSupport": "numerical",
+    "documentation": "The ideal bridge model uses configured excitation and reports the differential result on SIG+. The remaining three terminals are available for drafting.",
+    "standardsReferences": [
+      "https://cloud.hbkworld.com/en/knowledge/resource-center/articles/force-glossary"
+    ]
   }
 ];
 
