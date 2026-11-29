@@ -30,10 +30,40 @@ import {physicalMeasurements} from './electrocad-measurements.mjs?v=2';
 import {controlTransformer} from './electrocad-transformer.mjs?v=1';
 import {finderRelay} from './electrocad-relay.mjs?v=1';
 import {panelHardware,panelDrawing} from './electrocad-panel.mjs?v=1';
+import {hydraulicDevices} from './electrocad-hydraulics.mjs?v=1';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+const hydraulicSymbols={
+ 'hydraulic-pump-ported':{
+   short:'Pump',path:'M -60 0 H -16 M 60 0 H 16',
+   circles:[[0,0,16]],filledPath:'M 14 0 L 4 -6 V 6 Z'
+ },
+ 'hydraulic-cylinder-ported':{
+   short:'Cylinder',path:'M -31 -15 H 26 V 13 H -31 Z M -60 -40 V -27 H -22 V -15 M 60 -40 V -27 H 14 V -15 M -5 -15 V 13 M -5 -1 H 43'
+ },
+ 'hydraulic-relief-ported':{
+   short:'Relief valve',path:'M -15 -12 H 15 V 12 H -15 Z M -60 0 H -15 M 60 0 H 15 M -10 0 H 10 L 5 -4 M 10 0 L 5 4 M 0 12 V 14 L -4 16 L 4 18 L -4 20 L 0 22 V 24',
+   dashedPath:'M -24 0 V -22 H 0 V -12'
+ }
+};
+for(const record of hydraulicDevices){
+ const {id,name,terminals,symbolId,simulationModelId,propertiesSchema}=record;
+ const {short,path,circles,filledPath,dashedPath}=hydraulicSymbols[symbolId];
+ const cylinder=symbolId==='hydraulic-cylinder-ported';
+ const pinPoints=terminals.map(({position})=>[Math.sign(position.x)*60,cylinder?-40:0]);
+ const key='electrocad:'+id;
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Hydraulics',category:record.category,family:'Hydraulic devices',
+   model:short,short,prefix:record.referencePrefix,terminals,pins:terminals.map(t=>t.label),modelId:simulationModelId,
+   fields:Object.fromEntries(Object.entries(propertiesSchema).map(([key,value])=>[key,{type:'number',default:value}])),
+   specifications:propertiesSchema,evidence:record.standardsReferences,documentation:record.documentation,
+   circles,filledPath,dashedPath,previewBounds:'-75 -56 150 92',
+   labels:pinPoints.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*9,y-7])
+ };
+ parts[key]=[name,short,path,pinPoints];
+}
 for(const record of panelHardware){
  const {id,name,symbolId,manufacturerRecord,propertiesSchema}=record;
  const rail=symbolId==='panel-din-rail';
