@@ -22,6 +22,7 @@ import {aws17Operations} from './drawsheet-aws17-operations.mjs?v=35';
 import {aws17Platform} from './drawsheet-aws17-platform.mjs?v=36';
 import {sm1223} from './electrocad-plc.mjs?v=23';
 import {switchgear} from './electrocad-switchgear.mjs?v=2';
+import {omronEncoderCatalog,hbkLoadCellCatalog,encoderGridTerminalPosition,loadCellBridgeGridLeads} from './electrocad-sensors.mjs?v=1';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
@@ -62,6 +63,42 @@ for(const record of switchgear){
 
 export function contactsClosed(source,properties){
  return (properties?.knifePosition??source.fields?.knifePosition?.default)==='closed';
+}
+
+for(const record of [...omronEncoderCatalog,...hbkLoadCellCatalog]){
+ const {id,name,terminals,manufacturerRecord,propertiesSchema,symbolId,simulationModelId}=record;
+ const {manufacturer,series,orderCode}=manufacturerRecord;
+ const differential=symbolId==='sensor-encoder-differential';
+ const bridge=symbolId==='sensor-load-cell-bridge';
+ const pinPoints=terminals.map(({id})=>{
+   const {x,y}=bridge?loadCellBridgeGridLeads.find(lead=>lead.id===id).to:encoderGridTerminalPosition(differential,id);
+   return [x,y];
+ });
+ const leads=bridge?loadCellBridgeGridLeads.map(({from,to})=>
+   `M ${from.x} ${from.y} H ${(from.x+to.x)/2} V ${to.y} H ${to.x}`
+ ):pinPoints.map(([x,y])=>`M ${x} ${y} H ${Math.sign(x)*(differential?25:24)}`);
+ const path=bridge
+   ?'M 0 -20 L 22 0 L 0 20 L -22 0 Z M -47 -26 H 0 V -20 M -47 10 H -34 V -26 M -47 -8 H -29 V 28 H 0 V 20 M -47 28 H -29 M 47 -26 H 30 V 0 H 22 M 47 -8 H 36 V 33 H -22 V 0 M 47 10 H 38'
+   :differential
+     ?'M -22 -67 H 22 Q 25 -67 25 -64 V 44 Q 25 47 22 47 H -22 Q -25 47 -25 44 V -64 Q -25 -67 -22 -67 Z M -4 -46 h 5 v -8 h 7 v 8 h 5 M -4 -6 h 5 v -8 h 7 v 8 h 5 M -4 34 h 5 v -8 h 7 v 8 h 5'
+     :'M -21 -31 H 21 Q 24 -31 24 -28 V 28 Q 24 31 21 31 H -21 Q -24 31 -24 28 V -28 Q -24 -31 -21 -31 Z M -10 5 v -10 h 7 v 10 h 7 v -10 h 6';
+ const fullPath=[path,...leads].join(' ');
+ const key='electrocad:'+id;
+ const numericFields=Object.fromEntries(Object.entries(propertiesSchema).map(([key,value])=>[
+   key,{type:typeof value==='number'?'number':'string',default:value}
+ ]));
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Engineering',category:record.category,
+   family:bridge?'Load cells':'Rotary encoders',manufacturer,model:orderCode,
+   short:bridge?`${series} ${propertiesSchema.capacityKg}kg`:orderCode.replace('E6B2-',''),
+   prefix:record.referencePrefix,pins:terminals.map(pin=>pin.label),terminals,modelId:simulationModelId,
+   fields:numericFields,specifications:propertiesSchema,evidence:manufacturerRecord,
+   documentation:record.documentation,previewBounds:'-72 -77 144 145',
+   dashedPath:differential?'M -25 -30 H 25 M -25 10 H 25':undefined,
+   circles:bridge?[[-34,-26,2,'currentColor'],[-29,28,2,'currentColor'],[35,10,3]]:differential?[]:[[0,0,17]],
+   labels:pinPoints.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*12,y-4])
+ };
+ parts[key]=[name,orderCode,fullPath,pinPoints];
 }
 for(const terminal of spsTerminals){
  sourceParts[terminal.id]=terminal;parts[terminal.id]=[terminal.caption,terminal.model,terminal.path,terminal.pinPoints];

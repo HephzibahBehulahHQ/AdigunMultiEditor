@@ -1,7 +1,7 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluatePlcInputs} from './simulation.mjs?v=41';
+import {solveDC,evaluatePlcInputs,evaluateSensors} from './simulation.mjs?v=42';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed} from './circuit.mjs?v=41';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed} from './circuit.mjs?v=42';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -285,6 +285,7 @@ function updatePropertyPanel(){
    const specs=document.createElement('p');specs.textContent=[source.manufacturer,source.model,source.package,source.pins.join(' / ')].join(' · ');propertyFields.append(specs);
    if(source.secondarySource){const provenance=document.createElement('p');provenance.textContent='Catalog: '+source.secondarySource.name+' · Drawing and continuity: '+source.source;propertyFields.append(provenance)}
    if(source.numberingNote){const note=document.createElement('p');note.textContent=source.numberingNote;propertyFields.append(note)}
+   if(source.documentation){const note=document.createElement('p');note.textContent=source.documentation;propertyFields.append(note)}
    if(source.tolerance!=null){
    const tolerance=document.createElement('label'),input=document.createElement('input');
    tolerance.textContent='Tolerance (%)';input.name='tolerance';input.type='number';input.min=0;input.max=100;input.step='any';input.value=part.tolerance??source.tolerance;tolerance.append(input);propertyFields.append(tolerance);}
@@ -551,13 +552,13 @@ let dcResults=[];
 function toggleRun(value){
  if(value){
    try{
-     const plc=evaluatePlcInputs(doc);
-     dcResults=plc.length&&!doc.parts.some(p=>p.type==='G')?plc:[...solveDC(doc),...plc];
+     const signals=[...evaluatePlcInputs(doc),...evaluateSensors(doc)];
+     dcResults=signals.length&&!doc.parts.some(p=>p.type==='G')?signals:[...solveDC(doc),...signals];
    }
    catch(error){notice(error.message);return}
  }
  run=value;document.getElementById('simStatus').textContent=run?'Running':'Ready';$('run').textContent=run?'■ Stop':'▶ Run';
- if(run)notice('DC · '+dcResults.map(result=>result.designator+' '+(result.state??Number(result.voltage.toPrecision(4))+' V')).join(' · '));
+ if(run)notice(dcResults.map(result=>result.designator+' '+(result.state??Number(result.voltage.toPrecision(4))+' V')).join(' · '));
 }
 const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>{const grid=canvas.querySelector(':scope > rect');grid.toggleAttribute('hidden')},'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
  Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
