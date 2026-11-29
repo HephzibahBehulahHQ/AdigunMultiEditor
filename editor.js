@@ -1,6 +1,6 @@
-import {solveDC,evaluatePlcInputs} from './simulation.mjs?v=32';
+import {solveDC,evaluatePlcInputs} from './simulation.mjs?v=33';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit} from './circuit.mjs?v=32';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit} from './circuit.mjs?v=33';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -53,15 +53,28 @@ function symbol(parent,type,properties){
  const source=sourceParts[type];
  const group=source?.transform?element('g',{transform:source.transform},parent):parent;
  if(source?.logical){
+   const paint=token=>{
+     if(!Object.hasOwn(source.colors,token))return token;
+     const value=properties?.[token];
+     return typeof value==='string'&&/^(?:#[0-9a-f]{3,8}|none|currentColor)$/i.test(value)?value:source.colors[token];
+   };
+   let gradientFill;
+   if(source.gradient){
+     const [from,to,direction]=source.gradient;
+     const [x1,y1,x2,y2]={north:[0,1,0,0],south:[0,0,0,1],east:[0,0,1,0],west:[1,0,0,0]}[direction];
+     const gradientId='stencil-gradient-'+id();
+     const defs=element('defs',{},group);
+     const gradient=element('linearGradient',{id:gradientId,x1,y1,x2,y2},defs);
+     for(const [offset,token] of [[0,from],[1,to]]){
+       const color=paint(token);
+       element('stop',{offset,'stop-color':color==='none'?'#000000':color,'stop-opacity':color==='none'?0:1},gradient);
+     }
+     gradientFill='url(#'+gradientId+')';
+   }
    for(const [tag,shape,content] of source.artwork){
      const attrs={...shape};
-     for(const key of ['fill','stroke']){
-       const token=attrs[key];
-       if(Object.hasOwn(source.colors,token)){
-         const value=properties?.[token];
-         attrs[key]=typeof value==='string'&&/^(?:#[0-9a-f]{3,8}|none|currentColor)$/i.test(value)?value:source.colors[token];
-       }
-     }
+     if(attrs.fill!==undefined)attrs.fill=source.gradient&&attrs.fill===source.gradient[0]?gradientFill:paint(attrs.fill);
+     if(attrs.stroke!==undefined)attrs.stroke=paint(attrs.stroke);
      const artworkShape=element(tag,attrs,group);
      if(tag==='text'){
        artworkShape.textContent=content;
