@@ -1,3 +1,4 @@
+import {solveDC} from './simulation.mjs?v=12';
 import {menus} from './menus.mjs?v=6';
 import {parts,pin,snapped,route,endpoint,geometry,nets,demo,normalizeCircuit} from './circuit.mjs?v=9';
 const $=id=>document.getElementById(id);
@@ -13,8 +14,8 @@ let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,
 let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
 $('title').value=saved?.title||'Untitled Circuit';
 function store(){localStorage.setItem('adigun-circuit',JSON.stringify({pages,title:$('title').value}))}
-function replace(next){doc=next;pages[page]=doc;store();draw()}
-function record(before){undo.push(before);redo=[];store();draw()}
+function replace(next){if(run)toggleRun(false);doc=next;pages[page]=doc;store();draw()}
+function record(before){if(run)toggleRun(false);undo.push(before);redo=[];store();draw()}
 function edit(fn){const before=clone(doc);fn();record(before)}
 function history(from,to){if(!from.length)return;to.push(clone(doc));selection.clear();pending=null;hover=null;replace(from.pop())}
 function element(type,attributes,parent=world){
@@ -271,7 +272,7 @@ function partButton(parent,type){
 for(const type of Object.keys(parts).slice(0,7))partButton($('dock'),type);
 canvas.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('application/x-adigun-part'))e.preventDefault()});
 canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('application/x-adigun-part');if(!Object.hasOwn(parts,type))return;e.preventDefault();place(type,point(e));choose(null)});
-function setPage(index,persist=true){
+function setPage(index,persist=true){if(run)toggleRun(false);
  page=index;doc=pages[page];selection.clear();pending=null;hover=null;undo=[];redo=[];
  $('page').replaceChildren(...pages.map((_,i)=>new Option('Page-'+(i+1),i)));$('page').value=page;
  if(persist)store();draw();
@@ -293,9 +294,14 @@ async function importFile(){
  };
  input.click();
 }
+let dcResults=[];
 function toggleRun(value){
+ if(value){
+   try{dcResults=solveDC(doc)}
+   catch(error){notice(error.message);return}
+ }
  run=value;document.getElementById('simStatus').textContent=run?'Running':'Ready';$('run').textContent=run?'■ Stop':'▶ Run';
- if(run)notice('Connectivity checked · '+new Set(nets(doc).values()).size+' nets');
+ if(run)notice('DC · '+dcResults.map(result=>result.designator+' '+Number(result.voltage.toPrecision(4))+' V').join(' · '));
 }
 const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>{const grid=canvas.querySelector(':scope > rect');grid.toggleAttribute('hidden')},'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
  Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
@@ -306,7 +312,7 @@ const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k
  Rotate:()=>transform('r'),'Mirror horizontal':()=>transform('x'),'Mirror vertical':()=>transform('y'),
  'New page':()=>{pages.push({parts:[],wires:[]});setPage(pages.length-1)},
  'Export circuit':exportFile,'Import circuit':importFile,
- Run:()=>toggleRun(!run),Reset:()=>{toggleRun(false);notice('Simulation reset')},
+ Run:()=>toggleRun(!run),Reset:()=>{dcResults=[];toggleRun(false);notice('Simulation reset')},
  Share:async()=>{try{await navigator.clipboard.writeText(location.href);notice('Workspace link copied')}catch{notice(location.href)}},
  Account:()=>notice('Work is saved in this browser')
 };
