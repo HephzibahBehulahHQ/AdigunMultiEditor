@@ -1,4 +1,4 @@
-import {nets} from './circuit.mjs';
+import {nets,sourceParts} from './circuit.mjs?v=23';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
 function valueOf(part){
@@ -30,8 +30,10 @@ function solve(matrix){
  return values;
 }
 
+const isPlc=p=>sourceParts[p.type]?.modelId==='siemens-sm1223-terminal-map';
 export function solveDC(doc){
- const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type));
+ const isFeedthrough=p=>sourceParts[p.type]?.family==='Feed-through terminals';
+ const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!isFeedthrough(p)&&!isPlc(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
@@ -41,7 +43,7 @@ export function solveDC(doc){
  const terminal=(p,i)=>terminals.get(terminalKey(p.id,i))||'terminal:'+terminalKey(p.id,i);
  const grounds=new Set(doc.parts.filter(p=>p.type==='G').map(p=>terminal(p,0)));
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
- const elements=doc.parts.filter(p=>p.type!=='G').map(p=>({p,a:terminal(p,0),b:terminal(p,1)}));
+ const elements=doc.parts.filter(p=>p.type!=='G'&&!isFeedthrough(p)&&!isPlc(p)).map(p=>({p,a:terminal(p,0),b:terminal(p,1)}));
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
  const nodeIds=[...new Set(elements.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
@@ -62,4 +64,34 @@ export function solveDC(doc){
  const result=solve(matrix);
  const voltage=id=>grounds.has(id)?0:result[indices.get(id)];
  return elements.map(({p,a,b})=>({designator:p.designator,voltage:voltage(a)-voltage(b)}));
+}
+
+// Ideal nominal-24 V input evaluation from ElectroCAD's wiredControl.ts.
+export function evaluatePlcInputs(doc){
+ const roots=nets(doc), terminals=new Map();
+ for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
+   if(end.part)terminals.set(end.part+':'+end.pin,roots.get(wire.id));
+ }
+ const supplies=doc.parts.filter(p=>p.type==='V').map(p=>({
+   value:valueOf(p),positive:terminals.get(p.id+':0'),negative:terminals.get(p.id+':1')
+ }));
+ return doc.parts.filter(isPlc).map(part=>{
+   const definition=sourceParts[part.type];
+   const terminal=id=>terminals.get(part.id+':'+definition.terminals.findIndex(p=>p.id===id));
+   function energized(positive,common){
+     const a=terminal(positive),b=terminal(common);
+     if(a===undefined||b===undefined||a===b)return false;
+     const attached=supplies.filter(s=>[a,b].some(net=>net===s.positive||net===s.negative));
+     return attached.length===1&&attached[0].value===24&&a===attached[0].positive&&b===attached[0].negative;
+   }
+   let state='UNPOWERED';
+   if(energized('x10-1','x10-2')){
+     const high=Array.from({length:8},(_,channel)=>channel).filter(channel=>{
+       const connector=channel<4?'x10':'x11';
+       return energized(connector+'-'+(channel%4+4),connector+'-3');
+     });
+     state=high.length?high.map(channel=>'I'+channel).join(', '):'None';
+   }
+   return {designator:part.designator,state};
+ });
 }

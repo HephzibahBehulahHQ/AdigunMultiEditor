@@ -45,3 +45,20 @@
 .hud > #dock{transform-origin:bottom center}
 .hud > #simulation{transform-origin:bottom right}
 #toolbar button svg{display:block;width:16px;height:16px;margin:auto;pointer-events:none}
+.library-panel{pointer-events:auto;position:absolute;top:clamp(130px,19vh,184px);width:min(290px,calc(100vw - 32px));max-height:calc(100vh - clamp(130px,19vh,184px) - 76px);padding:12px;display:grid;align-content:start;gap:10px;overflow:auto;overscroll-behavior:contain;background:var(--surface)}
+.library-panel header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.library-panel header button{padding:2px 8px}
+#componentPanel{left:18px}
+#propertyPanel{right:18px}
+#componentSearch{width:100%}
+#componentGroups details summary{cursor:pointer;padding:6px 1px}
+.component-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.component-tiles button{min-width:0;padding:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.component-tiles svg{display:block;width:100%;height:28px}
+#componentDetails{padding:7px;font-size:12px;overflow-wrap:anywhere}
+#propertyFields{display:grid;gap:8px}
+#propertyFields label{display:grid;gap:4px}
+#propertyFields input{min-width:0;width:100%}
+.part .source-pin-label,.component-tiles .source-pin-label{font-size:10px;fill:currentColor;stroke:none}
+#componentGroups details details{margin-left:10px}
+#propertyFields dl{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px}#propertyFields dd{margin:0;overflow-wrap:anywhere}

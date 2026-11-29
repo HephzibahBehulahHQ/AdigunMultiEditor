@@ -9,6 +9,93 @@ export const parts = {
  IC:['Integrated circuit','IC','M-40-40H40V40H-40ZM-60-20H-40M-60 0H-40M-60 20H-40M40-20H60M40 0H60M40 20H60',[[-60,-20],[-60,0],[-60,20],[60,-20],[60,0],[60,20]]],
  G:['Ground','','M0-20V14M-20 14H20M-14 21H14M-7 28H7',[[0,-20]]]
 };
+import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
+import {autoCadRevision,feedthroughTerminals} from './autocad-terminals.mjs?v=19';
+import {securityIcons} from './drawsheet-security.mjs?v=21';
+import {ciscoSafeFamilies} from './drawsheet-cisco-safe.mjs?v=22';
+import {sm1223} from './electrocad-plc.mjs?v=23';
+const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+parts[sm1223.id]=['Siemens SM 1223 · 8 DI / 8 DQ',sm1223.package,sm1223.path,sm1223.pinPoints];
+export {sourceParts};
+for(const [id,source] of Object.entries(coilcraftParts)){
+ parts[id]=[
+   source.manufacturer+' '+source.model+' shielded power inductor',
+   source.inductance+'µH',
+   source.path,
+   [[-60,0],[60,0]]
+ ];
+}
+function feedthroughPart(entry){
+ const {terminals,nodeGroups}=entry;
+ const width=Math.max(...terminals.map(pin=>Math.abs(pin.x)))*2;
+ const levels=[...new Set(terminals.map(pin=>pin.y))].sort((a,b)=>a-b);
+ const stagger=Math.min(Infinity,...levels.slice(1).map((y,i)=>y-levels[i]));
+ const scale=Math.max(120/width,20/stagger);
+ const grid=value=>Math.round(value*scale/20)*20;
+ const pinPoints=terminals.map(pin=>[grid(pin.x),grid(pin.y)]);
+ if(new Set(pinPoints.map(pin=>pin.join(','))).size!==pinPoints.length)throw Error('Overlapping terminals for '+entry.componentId);
+ const common=nodeGroups.some(group=>group.length>2);
+ const edge=15*scale;
+ const paths=[],circles=[],labels=[];
+ const line=(x,y,X,Y)=>paths.push('M'+x+' '+y+'L'+X+' '+Y);
+ const rect=(x,y,w,h)=>paths.push('M'+x+' '+y+'h'+w+'v'+h+'h'+(-w)+'z');
+ if(common){
+   const top=grid(levels[0]),bottom=grid(levels.at(-1));
+   rect(-22*scale,top-7*scale,44*scale,bottom-top+14*scale);
+   line(0,top,0,bottom);
+   for(const y of levels)circles.push([0,grid(y),2*scale]);
+   labels.push([entry.model,0,top-12*scale]);
+ }else{
+   levels.forEach((y,index)=>{
+     rect(-edge,grid(y)-10*scale,2*edge,20*scale);
+     labels.push([levels.length===1?entry.model:String(index+1),0,grid(y)+3*scale]);
+   });
+ }
+ pinPoints.forEach(([x,y],index)=>{
+   line(x,y,common?0:Math.sign(x)*edge,y);
+   circles.push([x,y,3*scale]);
+   labels.push([terminals[index].localNumber,x,y-(common?6:8)*scale]);
+ });
+ return {
+   source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
+   category:entry.category,family:'Feed-through terminals',short:entry.orderCode,prefix:'X',
+   manufacturer:entry.manufacturer,model:entry.model,package:entry.geometry.view,
+   pins:terminals.map(pin=>pin.name),terminals,
+   wiring:nodeGroups.map(group=>group.map(id=>terminals.findIndex(pin=>pin.id===id))),
+   schematic:entry.geometry.id,fields:entry.editableProperties,specifications:entry.specifications,
+   evidence:entry.sourceEvidence,circles,labels,path:paths.join(' '),pinPoints
+ };
+}
+for(const entry of feedthroughTerminals){
+ const id='autocad:'+entry.componentId;
+ const source=feedthroughPart(entry);
+ sourceParts[id]=source;
+ parts[id]=[entry.manufacturer+' '+entry.model+' '+entry.function,entry.orderCode,source.path,source.pinPoints];
+}
+const ciscoFamilies=[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies];
+for(const family of ciscoFamilies)for(const [key,name,keywords,,,width,height,anchors,palette,artwork] of family.rows){
+ const id='drawsheet:cisco-safe-'+family.slug+':'+key;
+ if(new Set(anchors.map(anchor=>anchor.join(','))).size!==anchors.length)throw Error('Repeated logical anchors: '+id);
+ let scale=120/Math.min(width,height);
+ let pinPoints;
+ while(true){
+   pinPoints=anchors.map(([x,y])=>[Math.round((x-.5)*width*scale/20)*20,Math.round((y-.5)*height*scale/20)*20]);
+   if(new Set(pinPoints.map(point=>point.join(','))).size===anchors.length)break;
+   scale*=1.15;
+ }
+ const colors=Object.fromEntries(palette);
+ const fields=Object.fromEntries(palette.map(([key,value])=>[key,{type:'string',default:value,maximumLength:32}]));
+ sourceParts[id]={
+   source:'AdigunDrawSheet',revision:'986aa7e70908670d5ef85be11cba886088572b41',
+   discipline:'Cybersecurity',category:'Cisco SAFE',family:family.name,
+   model:name,short:name.length<=14?name:name.split(/\s+/).map(word=>word[0]).join(''),
+   manufacturer:'Cisco',prefix:'SEC',package:'Network diagram',
+   pins:anchors.map((_,index)=>'Connection '+(index+1)),logical:true,keywords,
+   colors,fields,artwork,transform:'scale('+scale+') translate('+(-width/2)+' '+(-height/2)+')',
+   previewBounds:[-width*scale/2-2,-height*scale/2-2,width*scale+4,height*scale+4].join(' ')
+ };
+ parts[id]=[name,'','',pinPoints];
+}
 export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
 export const pin = (p,i) => {
@@ -32,6 +119,12 @@ export function nets(doc){
    for(const a of [w.a,w.b,...(w.via||[])]){
      const k=key(a);
      if(k)parents.set(root(k),root(id));
+   }
+ }
+ for(const part of doc.parts){
+   for(const group of sourceParts[part.type]?.wiring||[]){
+     const first=part.id+':'+group[0];
+     for(const pin of group.slice(1))parents.set(root(part.id+':'+pin),root(first));
    }
  }
  return new Map(doc.wires.map(w=>[w.id,root(w.id)]));
