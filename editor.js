@@ -329,7 +329,21 @@ function appearance(value){
  studio.classList.toggle('light',light);document.getElementById('theme').value=light?'Light':'Dark';
 }
 function openMenuPanel(name){
- document.querySelector('[data-action="'+name+'"]').click();
+ const control=document.querySelector('[data-action="'+name+'"]');
+ if(control){control.click();return}
+ flyout.replaceChildren();
+ flyout.dataset.name=name;
+ if(name==='Recent pages'){
+   pages.forEach((_,i)=>{
+     const item=button(flyout,'Page-'+(i+1),'Select page');
+     item.onclick=()=>{setPage(i);flyout.hidden=true};
+   });
+ }else if(name==='Export formats'){
+   const formats=menus.File.find(entry=>Array.isArray(entry)&&entry[0]==='Export as');
+   renderMenu(flyout,formats.slice(1),'Export as / ');
+ }
+ const anchor=document.getElementById('menus').firstElementChild.getBoundingClientRect();
+ popover(flyout,anchor.left,anchor.bottom+5);
 }
 function downloadSvg(){
  const copy=canvas.cloneNode(true);
@@ -382,11 +396,11 @@ function setToolbarExpanded(expanded){ for(const b of toolbar.querySelectorAll('
  const open=!flyout.hidden&&flyout.dataset.name===action;
  closePanels();
  if(open)return;
- if(Object.hasOwn(menus,action)&&b.closest('#menus')||['Library','Shortcuts','Settings','Grid settings','More tools','Recent pages','Export formats'].includes(action)){
+ if(Object.hasOwn(menus,action)&&b.closest('#menus')||['Library','Shortcuts','Settings','Grid settings','More tools'].includes(action)){
    flyout.replaceChildren();flyout.dataset.name=action;
    if(action==='Library')for(const type of Object.keys(parts))partButton(flyout,type);
    else if(action==='Shortcuts')flyout.textContent=shortcuts;
-   else if(action==='Recent pages'){pages.forEach((_,i)=>{const item=button(flyout,'Page-'+(i+1),'Select page');item.onclick=()=>setPage(i)})} else if(action==='Export formats'){renderMenu(flyout,menus.File.find(entry=>Array.isArray(entry)&&entry[0]==='Export as').slice(1),'Export as / ')} else if(action==='More tools'){for(const name of ['Duplicate','Rotate','Mirror horizontal','Mirror vertical','Export circuit'])button(flyout,name,name)} else if(action==='Grid settings'){button(flyout,'Toggle grid','Toggle grid');button(flyout,'100%','100%')} else if(action==='Settings'){button(flyout,'100%','100%');button(flyout,'Fit to Screen','Fit')}
+   else if(action==='More tools'){for(const name of ['Duplicate','Rotate','Mirror horizontal','Mirror vertical','Export circuit'])button(flyout,name,name)} else if(action==='Grid settings'){button(flyout,'Toggle grid','Toggle grid');button(flyout,'100%','100%')} else if(action==='Settings'){button(flyout,'100%','100%');button(flyout,'Fit to Screen','Fit')}
    else renderMenu(flyout,menus[action]);
    const r=b.getBoundingClientRect();popover(flyout,r.left,r.bottom+5);
  }else (actions[action]||menuActions[action])?.();
