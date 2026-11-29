@@ -13,3 +13,10 @@
 #toolbar{flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 175px);scrollbar-width:thin;gap:5px}
 #toolbar button,#toolbar select{flex:none;min-width:33px;height:35px;padding:4px 7px}
 #toolbar select{width:108px}
+#flyout{min-width:190px;max-width:min(330px,95vw);max-height:calc(100vh - 100px);overflow:auto}
+#flyout button{text-align:left;white-space:pre}
+#flyout button:disabled{opacity:.5;cursor:default}
+#flyout details{display:grid;border:1px solid var(--edge);border-radius:8px}
+#flyout summary{cursor:pointer;padding:7px 10px}
+#flyout details button{display:block;margin:3px 7px;width:calc(100% - 14px)}
+.compact-header header input,.compact-header .account{display:none!important}

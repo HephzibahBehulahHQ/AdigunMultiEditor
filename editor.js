@@ -1,4 +1,5 @@
-import {parts,pin,snapped,route,endpoint,geometry,nets,demo} from './circuit.mjs?v=4';
+import {menus} from './menus.mjs?v=5';
+import {parts,pin,snapped,route,endpoint,geometry,nets,demo} from './circuit.mjs?v=5';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -231,10 +232,6 @@ const shortcuts='F fit · R rotate · X/Y mirror · Space + drag pan · Space sw
 function button(parent,label,action){
  const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.action=action;b.title=action;b.setAttribute('aria-label',action);parent.append(b);return b;
 }
-const menus={
- File:['New page','Export circuit','Import circuit'],Edit:['Undo','Redo','Copy','Paste','Duplicate','Delete'],
- View:['Fit','100%','Library'],Arrange:['Rotate','Mirror horizontal','Mirror vertical'],Extras:['Run','Reset','Settings'],Help:['Shortcuts']
-};
 for(const name of Object.keys(menus))button($('menus'),name,name);
 const toolbar=$('toolbar');
 button(toolbar,'◧','Library');
@@ -304,6 +301,80 @@ const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k
  Share:async()=>{try{await navigator.clipboard.writeText(location.href);notice('Workspace link copied')}catch{notice(location.href)}},
  Account:()=>notice('Work is saved in this browser')
 };
+function selectOnly(items){
+ selection=new Set(items.map(item=>item.id));draw();
+}
+function editSelected(){
+ const part=doc.parts.find(p=>selection.has(p.id));
+ if(part)openInspector(part,view.x+part.x*view.k,view.y+part.y*view.k);
+}
+function reorder(front){
+ if(!doc.parts.some(p=>selection.has(p.id)))return;
+ edit(()=>{const selected=doc.parts.filter(p=>selection.has(p.id)),rest=doc.parts.filter(p=>!selection.has(p.id));doc.parts=front?[...rest,...selected]:[...selected,...rest]});
+}
+function align(axis,mode){
+ const selected=doc.parts.filter(p=>selection.has(p.id));if(selected.length<2)return;
+ const values=selected.map(p=>p[axis]);
+ const target=mode==='min'?Math.min(...values):mode==='max'?Math.max(...values):values.reduce((a,b)=>a+b,0)/values.length;
+ edit(()=>{for(const p of selected)p[axis]=snapped({x:target,y:target}).x});
+}
+function distribute(axis){
+ const selected=doc.parts.filter(p=>selection.has(p.id)).sort((a,b)=>a[axis]-b[axis]);
+ if(selected.length<3)return;
+ const start=selected[0][axis],step=(selected.at(-1)[axis]-start)/(selected.length-1);
+ edit(()=>{selected.forEach((p,i)=>{p[axis]=snapped({x:start+i*step,y:0}).x})});
+}
+function appearance(value){
+ const light=value==='Light'||(value==='Automatic'&&matchMedia('(prefers-color-scheme: light)').matches);
+ studio.classList.toggle('light',light);document.getElementById('theme').value=light?'Light':'Dark';
+}
+function openMenuPanel(name){
+ document.querySelector('[data-action="'+name+'"]').click();
+}
+function downloadSvg(){
+ const copy=canvas.cloneNode(true);
+ copy.setAttribute('xmlns',svgNS);copy.setAttribute('width',innerWidth);copy.setAttribute('height',innerHeight);
+ const style=document.createElementNS(svgNS,'style');
+ style.textContent='text{fill:white;font:24px sans-serif}.wire{stroke:#09ed43;fill:none;stroke-width:3}.junction{fill:#09ed43}.wire-hit{display:none}';
+ copy.prepend(style);copy.style.background='#070e1f';copy.style.color='white';
+ const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml'}));
+ const a=document.createElement('a');a.href=url;a.download=(document.getElementById('title').value||'Circuit')+'.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+const menuActions={
+ 'New...':actions['New page'],'Open from / Device':importFile,'Import from / Device':importFile,
+ 'Open from / Browser':()=>openMenuPanel('Recent pages'),'Open Recent':()=>openMenuPanel('Recent pages'),
+ Save:()=>{store();notice('Circuit saved in this browser')},'Save as...':exportFile,'Export...':()=>openMenuPanel('Export formats'),
+ 'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{pages.push(clone(doc));setPage(pages.length-1)},
+ 'Export as / AdigunMultiEditor JSON':exportFile,'Export as / SVG':downloadSvg,'Export as / PDF':()=>window.print(),'Export as / URL':actions.Share,
+ 'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':editSelected,
+ Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
+ 'Edit Data':editSelected,'Edit Geometry':editSelected,'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
+ 'Format Panel':editSelected,Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
+ Grid:actions['Toggle grid'],Fullscreen:()=>{if(document.fullscreenElement)document.exitFullscreen();else studio.requestFullscreen?.()},
+ 'Zoom In':actions['Zoom in'],'Zoom Out':actions['Zoom out'],
+ 'To Front':()=>reorder(true),'To Back':()=>reorder(false),'Bring Forward':()=>reorder(true),'Send Backward':()=>reorder(false),
+ 'Direction / Flip Horizontal':()=>transform('x'),'Direction / Flip Vertical':()=>transform('y'),'Direction / Rotate 90°':()=>transform('r'),
+ 'Align / Left':()=>align('x','min'),'Align / Center':()=>align('x','mean'),'Align / Right':()=>align('x','max'),
+ 'Align / Top':()=>align('y','min'),'Align / Middle':()=>align('y','mean'),'Align / Bottom':()=>align('y','max'),
+ 'Distribute / Horizontal':()=>distribute('x'),'Distribute / Vertical':()=>distribute('y'),'Navigation / Home':fit,
+ 'Appearance / Dark':()=>appearance('Dark'),'Appearance / Light':()=>appearance('Light'),'Appearance / Automatic':()=>appearance('Automatic'),
+ 'Collapse/Expand':()=>studio.classList.toggle('compact-header'),
+ 'Edit Diagram':importFile,Configuration:()=>openMenuPanel('Settings'),'Keyboard Shortcuts':()=>openMenuPanel('Shortcuts'),
+ Quickstart:()=>openMenuPanel('Shortcuts'),'About AdigunMultiEditor':()=>notice('AdigunMultiEditor · Circuit workspace')
+};
+function renderMenu(parent,items,prefix=''){
+ for(const entry of items){
+   if(Array.isArray(entry)&&entry.length>1){
+     const details=document.createElement('details'),summary=document.createElement('summary');
+     summary.textContent=entry[0];details.append(summary);parent.append(details);renderMenu(details,entry.slice(1),prefix+entry[0]+' / ');
+     continue;
+   }
+   const label=Array.isArray(entry)?entry[0]:entry;
+   const command=prefix+label;
+   const item=button(parent,label+(label==='Save'?'    Ctrl+S':label==='Print...'?'    Ctrl+P':''),command);
+   item.disabled=!Object.hasOwn(actions,command)&&!Object.hasOwn(menuActions,command);
+ }
+}
 function setToolbarExpanded(expanded){ for(const b of toolbar.querySelectorAll('button'))if(b.dataset.action!=='Library')b.hidden=b.dataset.action==='Show toolbar tools'?expanded:!expanded; } studio.addEventListener('click',e=>{
  const b=e.target.closest('button[data-action]');if(!b)return;
  const action=b.dataset.action;
@@ -311,20 +382,20 @@ function setToolbarExpanded(expanded){ for(const b of toolbar.querySelectorAll('
  const open=!flyout.hidden&&flyout.dataset.name===action;
  closePanels();
  if(open)return;
- if(Object.hasOwn(menus,action)&&b.closest('#menus')||['Library','Shortcuts','Settings','Grid settings','More tools'].includes(action)){
+ if(Object.hasOwn(menus,action)&&b.closest('#menus')||['Library','Shortcuts','Settings','Grid settings','More tools','Recent pages','Export formats'].includes(action)){
    flyout.replaceChildren();flyout.dataset.name=action;
    if(action==='Library')for(const type of Object.keys(parts))partButton(flyout,type);
    else if(action==='Shortcuts')flyout.textContent=shortcuts;
-   else if(action==='More tools'){for(const name of ['Duplicate','Rotate','Mirror horizontal','Mirror vertical','Export circuit'])button(flyout,name,name)} else if(action==='Grid settings'){button(flyout,'Toggle grid','Toggle grid');button(flyout,'100%','100%')} else if(action==='Settings'){button(flyout,'100%','100%');button(flyout,'Fit to Screen','Fit')}
-   else for(const name of menus[action])button(flyout,name,name);
+   else if(action==='Recent pages'){pages.forEach((_,i)=>{const item=button(flyout,'Page-'+(i+1),'Select page');item.onclick=()=>setPage(i)})} else if(action==='Export formats'){renderMenu(flyout,menus.File.find(entry=>Array.isArray(entry)&&entry[0]==='Export as').slice(1),'Export as / ')} else if(action==='More tools'){for(const name of ['Duplicate','Rotate','Mirror horizontal','Mirror vertical','Export circuit'])button(flyout,name,name)} else if(action==='Grid settings'){button(flyout,'Toggle grid','Toggle grid');button(flyout,'100%','100%')} else if(action==='Settings'){button(flyout,'100%','100%');button(flyout,'Fit to Screen','Fit')}
+   else renderMenu(flyout,menus[action]);
    const r=b.getBoundingClientRect();popover(flyout,r.left,r.bottom+5);
- }else actions[action]?.();
+ }else (actions[action]||menuActions[action])?.();
 });
 addEventListener('keydown',e=>{
  if(e.key==='Escape'){closePanels();choose(null);selection.clear();draw();return}
  if(e.target.matches('input,select,textarea'))return;
  if(e.code==='Space'){e.preventDefault();if(pending){if(!e.repeat){bend=!bend;draw()}}else space=true;return}
- const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
+ const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey; if(ctrl&&key==='s'){e.preventDefault();if(e.shiftKey)exportFile();else menuActions.Save();return}
  const action=ctrl?{c:'Copy',v:'Paste',d:'Duplicate',z:e.shiftKey?'Redo':'Undo',y:'Redo'}[key]:{r:'Rotate',x:'Mirror horizontal',y:'Mirror vertical',f:'Fit',delete:'Delete',backspace:'Delete'}[key];
  if(action){e.preventDefault();actions[action]()}
 });
