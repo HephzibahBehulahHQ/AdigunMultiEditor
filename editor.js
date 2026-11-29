@@ -1,5 +1,5 @@
 import {menus} from './menus.mjs?v=6';
-import {parts,pin,snapped,route,endpoint,geometry,nets,demo} from './circuit.mjs?v=6';
+import {parts,pin,snapped,route,endpoint,geometry,nets,demo} from './circuit.mjs?v=8';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -30,9 +30,14 @@ function applyView(){
  world.setAttribute('transform','translate('+x+' '+y+') scale('+k+')');
  const grid=$('grid');
  grid.setAttribute('x',x);grid.setAttribute('y',y);grid.setAttribute('width',size);grid.setAttribute('height',size);
- for(const [dot,offset] of [[$('minor'),.75],[$('major'),.25]]){
-   dot.setAttribute('cx',size*offset);dot.setAttribute('cy',size*offset);
- }
+ const setDot=(dot,column,row)=>{
+   dot.setAttribute('cx',size*column);dot.setAttribute('cy',size*row);
+ };
+ setDot($('major'),.25,.25);
+ const minor=$('minor').children;
+ setDot(minor[0],.75,.25);
+ setDot(minor[1],.25,.75);
+ setDot(minor[2],.75,.75);
  grid.setAttribute('x',x-size/4);grid.setAttribute('y',y-size/4);
  $('minor').setAttribute('opacity',Math.max(0,Math.min(1,(k-.35)/.65)));
  const zoom=toolbarZoom,value=Math.round(k*100)+'%';
