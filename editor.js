@@ -1,4 +1,4 @@
-import {createLibraryGroups} from './catalog-template.mjs?v=37';
+import {createLibraryGroups} from './catalog-template.mjs?v=38';
 import {solveDC,evaluatePlcInputs} from './simulation.mjs?v=36';
 import {menus} from './menus.mjs?v=6';
 import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit} from './circuit.mjs?v=36';

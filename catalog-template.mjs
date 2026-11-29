@@ -4,8 +4,8 @@ export const repositoryOrder=Object.freeze([
  'AdigunSPs',
  'adigunEplanAI',
  'AdigunPowerLab',
- 'AdigunDrawSheet',
- 'AdigunSimulator'
+ 'AdigunSimulator',
+ 'AdigunDrawSheet'
 ]);
 
 export const disciplineOrder=Object.freeze([
