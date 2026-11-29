@@ -1,5 +1,5 @@
 import {menus} from './menus.mjs?v=6';
-import {parts,pin,snapped,route,endpoint,geometry,nets,demo} from './circuit.mjs?v=8';
+import {parts,pin,snapped,route,endpoint,geometry,nets,demo,normalizeCircuit} from './circuit.mjs?v=9';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -7,7 +7,8 @@ const id=()=>crypto.randomUUID();
 const clone=structuredClone;
 let saved;
 try{saved=JSON.parse(localStorage.getItem('adigun-circuit'))}catch{}
-const pages=saved?.pages?.length?saved.pages:[demo()];
+let pages=[demo()];
+try{if(saved?.pages?.length)pages=saved.pages.map(normalizeCircuit)}catch{saved=null}
 let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectId;
 let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
 $('title').value=saved?.title||'Untitled Circuit';
@@ -267,10 +268,10 @@ function partButton(parent,type){
 for(const type of Object.keys(parts))partButton($('dock'),type);
 canvas.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('application/x-adigun-part'))e.preventDefault()});
 canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('application/x-adigun-part');if(!Object.hasOwn(parts,type))return;e.preventDefault();place(type,point(e));choose(null)});
-function setPage(index){
+function setPage(index,persist=true){
  page=index;doc=pages[page];selection.clear();pending=null;hover=null;undo=[];redo=[];
  $('page').replaceChildren(...pages.map((_,i)=>new Option('Page-'+(i+1),i)));$('page').value=page;
- store();draw();
+ if(persist)store();draw();
 }
 $('page').onchange=e=>setPage(Number(e.target.value));
 $('title').onchange=store;
@@ -283,10 +284,7 @@ async function importFile(){
  const input=document.createElement('input');input.type='file';input.accept='.json';
  input.onchange=async()=>{
   try{
-   const value=JSON.parse(await input.files[0].text());
-   if(!Array.isArray(value.parts)||!Array.isArray(value.wires))throw Error('Invalid circuit');
-   for(const p of value.parts)if(!Object.hasOwn(parts,p.type)||!Number.isFinite(p.x)||!Number.isFinite(p.y))throw Error('Invalid component');
-   for(const w of value.wires)geometry(value,w);
+   const value=normalizeCircuit(JSON.parse(await input.files[0].text()));
    const before=clone(doc);selection.clear();hover=null;pending=null;replace(value);record(before);fit();
   }catch{notice('Could not read this circuit file')}
  };
@@ -423,4 +421,4 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{if(e.code==='Space')space=false});
 addEventListener('blur',()=>space=false);
-setPage(0);selectMode('Select');if(!saved&&innerWidth>=1250){const p=doc.parts.find(part=>part.id==='r');inspectId=p.id;form.elements.designator.value=p.designator;form.elements.value.value=p.value;popover(form,view.x+p.x+35,view.y+p.y-161);}
+setPage(0,false);selectMode('Select');if(!saved&&innerWidth>=1250){const p=doc.parts.find(part=>part.id==='r');inspectId=p.id;form.elements.designator.value=p.designator;form.elements.value.value=p.value;popover(form,view.x+p.x+35,view.y+p.y-161);}
