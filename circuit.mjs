@@ -35,6 +35,24 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD dolCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
+for(const [model,contactType,pins] of [['START','NO',['13','14']],['STOP','NC',['21','22']]]){
+ const key=`electrocad:pushbutton.${model.toLowerCase()}-${contactType.toLowerCase()}`;
+ const name=`${model} pushbutton (${contactType})`;
+ const path='M 0 -23 V -15 M -8 -23 H 8';
+ const pinPoints=[[-60,0],[60,0]];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Switches & Pushbuttons',family:'Pushbuttons',
+   short:model,prefix:'S',model:name,pins,terminals:pins.map(id=>({id,label:id,kind:'control',direction:'bidirectional'})),
+   modelId:'ideal-terminal-block',normallyClosed:contactType==='NC',wiring:[[0,1]],
+   knife:{open:'M -60 0 H -11 L 11 -13 M 11 0 H 60',closed:'M -60 0 H 60'},
+   fields:{pressed:{type:'choice',label:'Button position',default:'false',choices:{false:'Released',true:'Pressed'}}},
+   specifications:{contactType,momentary:true,pressed:false},evidence:['IEC 60947-5-1'],
+   labels:[[pins[0],-52,-6],[pins[1],52,-6]],
+   documentation:'Set Button position to model the contact in its released or pressed position.'
+ };
+ parts[key]=[name,contactType,path,pinPoints];
+}
 // ElectroCAD dolCatalog.ts and FunctionalSymbol, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
 {
  const key='electrocad:breaker.three-pole';
@@ -385,6 +403,7 @@ for(const record of switchgear){
 }
 
 export function contactsClosed(source,properties){
+ if(source.normallyClosed!==undefined)return source.normallyClosed!==(String(properties?.pressed)==='true');
  return (properties?.knifePosition??source.fields?.knifePosition?.default)==='closed';
 }
 
