@@ -1,7 +1,7 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors} from './simulation.mjs?v=47';
+import {solveDC,evaluateControl,evaluateSensors} from './simulation.mjs?v=48';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed} from './circuit.mjs?v=47';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed} from './circuit.mjs?v=48';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -94,6 +94,10 @@ function symbol(parent,type,properties,valveActive=false){
  }
  for(const [x,y,r,fill='none'] of source?.circles||[])element('circle',{cx:x,cy:y,r,fill,stroke:'currentColor','stroke-width':1.4},group);
  for(const [label,x,y] of source?.labels||[])element('text',{x,y,'text-anchor':'middle',class:'source-pin-label'},group).textContent=label;
+ for(const [key,x,y] of source?.voltageLabels||[]){
+   const voltage=Number(properties?.[key]??source.fields[key].default);
+   if(Number.isFinite(voltage)&&voltage>0)element('text',{x,y,'text-anchor':'middle',class:'source-pin-label'},group).textContent=voltage+' V';
+ }
 }
 function applyView(){
  const {x,y,k}=view,size=20*k;
