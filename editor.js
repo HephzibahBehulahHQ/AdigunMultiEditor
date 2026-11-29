@@ -717,6 +717,4 @@ function layoutHud(){
  }
 }
 addEventListener('resize',layoutHud);
-const hudObserver=new ResizeObserver(layoutHud);
-for(const control of permanentControls)hudObserver.observe(control);
 setPage(0,false);selectMode('Select');layoutHud();
