@@ -1,4 +1,30 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AdigunMultiEditor</title><link rel="stylesheet" href="editor.css?v=20">
+<!doctype html><html lang="en" data-route="landing"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AdigunMultiEditor</title><link rel="stylesheet" href="editor.css?v=20">
+<link rel="stylesheet" href="landing.css?v=1">
+<div id="landing">
+ <header class="landing-header">
+  <div class="landing-brand"><span class="landing-mark" aria-hidden="true">⌘</span><span>AdigunMultiEditor<small>Hephzibah Behulah · HB Trading</small></span></div>
+  <a class="studio-entry" href="#studio"><span aria-hidden="true">▦</span> Open Studio</a>
+ </header>
+ <main>
+  <section class="landing-hero" aria-labelledby="landing-title">
+   <div class="hero-art" aria-hidden="true"></div>
+   <div class="hero-copy">
+    <h1 id="landing-title">Build a circuit.<span>Follow the signal.</span></h1>
+    <p>Draw electrical schematics, wire PLC inputs, and map networks in one engineering workspace.</p>
+    <a class="studio-entry" href="#studio">Start drawing</a>
+   </div>
+   <button class="motion-toggle" id="hero-motion" type="button" aria-pressed="false">Pause animation</button>
+  </section>
+  <section class="landing-guide" aria-labelledby="landing-guide-title">
+   <h2 id="landing-guide-title">Your first schematic</h2>
+   <ol class="landing-steps">
+    <li><h3>Place a component</h3><p>Open the Library, choose a part, and click the grid to place it at full size.</p></li>
+    <li><h3>Wire the terminals</h3><p>Click two terminals to connect them. Click the grid in between to set your own bends.</p></li>
+    <li><h3>Set values and run</h3><p>Double-click a part to edit its designator or value. Use Run to check a supported DC circuit.</p></li>
+   </ol>
+  </section>
+ </main>
+</div>
 <div id="studio">
 <svg id="canvas" aria-label="Circuit workspace"><defs><pattern id="grid" patternUnits="userSpaceOnUse"><g id="minor" fill="#335670"><circle r=".65"/><circle r=".65"/><circle r=".65"/></g><circle id="major" fill="#49718b" r="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#grid)"/><g id="world"></g><rect id="marquee" hidden/></svg>
 <div class="hud">
@@ -22,4 +48,4 @@
 <div id="flyout" class="glass" hidden></div>
 <form id="inspector" class="glass" hidden><label>Designator <input name="designator" required></label><label>Value <input name="value"></label><button>Apply</button></form>
 <output id="notice" hidden></output>
-</div></div><script type="module" src="editor.js?v=32"></script></html>
+</div></div><script type="module" src="landing.js?v=1"></script></html>
