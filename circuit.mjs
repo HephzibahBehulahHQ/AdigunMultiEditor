@@ -37,6 +37,32 @@ import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=2
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD windingCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
 const powerJunction='electrocad:junction.power';
+const sixLeadMotor='electrocad:motor.six-terminal';
+{
+ const offsets=[-40,0,40];
+ const terminals=['u1','v1','w1','u2','v2','w2','pe'].map(id=>({
+   id,label:id.toUpperCase(),kind:id==='pe'?'protective-earth':'power',direction:'bidirectional'
+ }));
+ const pins=[...offsets.map(x=>[x,-40]),...offsets.map(x=>[x,40]),[-60,0]];
+ const path=offsets.map(x=>`M ${x} -40 V -21 q 14 7 0 14 q 14 7 0 14 q 14 7 0 14 V 40`).join(' ')+' M -60 0 H -54';
+ const specifications={resistanceOhm:10,reactanceOhm:10,equivalentCircuitEnabled:false,
+   statorResistanceOhm:0,statorReactanceOhm:0,rotorResistanceOhm:0,rotorReactanceOhm:0,
+   magnetizingReactanceOhm:0,frequencyHz:50,polePairs:1,slip:0,
+   mechanicalTransientEnabled:false,rotorInertiaKgM2:0,loadTorqueNm:0,initialRotorSpeedRpm:0};
+ parts[sixLeadMotor]=['Six-terminal balanced winding motor','',path,pins];
+ sourceParts[sixLeadMotor]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Motors',family:'Three-phase winding motors',
+   prefix:'M',short:'6-lead motor',model:'Six-terminal balanced winding motor',modelId:'six-terminal-windings',
+   terminals,pins:terminals.map(t=>t.label),specifications,
+   fields:Object.fromEntries(Object.entries(specifications).map(([key,value])=>[
+     key,typeof value==='boolean'?{type:'choice',default:String(value),choices:{false:'No',true:'Yes'}}:{type:'number',default:value}
+   ])),
+   dashedPath:'M -38 -31 H 38 Q 54 -31 54 -15 V 15 Q 54 31 38 31 H -38 Q -54 31 -54 15 V -15 Q -54 -31 -38 -31 Z',
+   labels:[['M 3~',0,27],...pins.map(([x,y],i)=>[terminals[i].label,x,y+(y>0?12:-6)])],
+   previewBounds:'-67 -50 134 108',evidence:['IEC 60034-1'],
+   documentation:'Winding connections are classified from the drawing. AC motor current, equivalent circuit analysis, and rotor transients are pending.'
+ };
+}
 parts[powerJunction]=['Power conductor junction','','',[[0,0]]];
 sourceParts[powerJunction]={
  source:'AdigunElectroCAD',discipline:'Electrical',category:'Terminal Blocks',family:'Power junctions',
@@ -548,6 +574,18 @@ export function nets(doc,relayStates){
    }
  }
  return new Map(doc.wires.map(w=>[w.id,root(w.id)]));
+}
+export function windingConnection(doc,motorId,relayStates){
+ const roots=nets(doc,relayStates),pinNets=new Map();
+ for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
+   if(end.part===motorId)pinNets.set(end.pin,roots.get(wire.id));
+ }
+ const [u1,v1,w1,u2,v2,w2]=Array.from({length:6},(_,index)=>pinNets.get(index)??Symbol());
+ const inputs=[u1,v1,w1];
+ if(new Set(inputs).size!==3)return 'invalid';
+ if(u2===v2&&v2===w2)return inputs.includes(u2)?'invalid':'star';
+ if(u2===w1&&v2===u1&&w2===v1)return 'delta';
+ return new Set([...inputs,u2,v2,w2]).size===6?'open':'invalid';
 }
 export function demo(){
  return {parts:[
