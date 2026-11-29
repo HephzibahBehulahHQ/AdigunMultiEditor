@@ -26,12 +26,31 @@ import {omronEncoderCatalog,hbkLoadCellCatalog,encoderGridTerminalPosition,loadC
 import {festoValveCatalog,festoValveGridLeads} from './electrocad-festo.mjs?v=1';
 import {physicalMotors} from './electrocad-motors.mjs?v=1';
 import {physicalConnectors} from './electrocad-connectors.mjs?v=1';
-import {physicalMeasurements} from './electrocad-measurements.mjs?v=1';
+import {physicalMeasurements} from './electrocad-measurements.mjs?v=2';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// Original bridge arm rotated -45° and reflected into the four quadrants.
+const bridgeArms=[[-1,-1],[-1,1],[1,-1],[1,1]].map(([sx,sy])=>{
+ const at=(x,y)=>{
+   const localX=sx*(12+(x+y)*Math.SQRT1_2);
+   const localY=sy*(12+(y-x)*Math.SQRT1_2);
+   return `${localX.toFixed(4)} ${localY.toFixed(4)}`;
+ };
+ return `M ${at(-17,0)} L ${at(-9,0)} M ${at(9,0)} L ${at(17,0)} M ${at(-9,-3)} L ${at(9,-3)} L ${at(9,3)} L ${at(-9,3)} Z`;
+}).join(' ');
 const measurementSymbols={
+ 'sensor-omron-e2e-m12':{
+   short:'E2E-X5MB1D12-M1',family:'Proximity sensors',pinPoints:[[-60,-20],[-60,20],[60,0]],
+   path:'M -21 -26 H 21 Q 24 -26 24 -23 V 23 Q 24 26 21 26 H -21 Q -24 26 -24 23 V -23 Q -24 -26 -21 -26 Z M -60 -20 H -24 M -60 20 H -24 M 60 0 H 24 M -4 -6 Q 5 0 -4 6 M 3 -10 Q 17 0 3 10',
+   circles:[[-13,0,3]]
+ },
+ 'sensor-load-cell-four-wire':{
+   short:'4-wire load cell',family:'Load cells',pinPoints:[[-60,-40],[-60,40],[60,0],[-60,0]],
+   path:'M -60 -40 H -38 V -24 H 0 M -60 40 H -38 V 24 H 0 M 60 0 H 24 M -60 0 H -24 '+bridgeArms,
+   previewBounds:'-72 -53 144 106'
+ },
  'sensor-ct-window':{
    short:'Window CT',pinPoints:[[60,-60],[60,60]],
    path:'M -18 -25 V 25 M 60 -60 H 47 V -16 M 60 60 H 47 V 16 M 1 -11 V 11 M 47 -16 H 8 q 12 4 0 8 q 12 4 0 8 q 12 4 0 8 q 12 4 0 8 H 47',
@@ -49,16 +68,19 @@ const measurementSymbols={
 };
 for(const record of physicalMeasurements){
  const {id,name,symbolId,terminals,propertiesSchema,simulationModelId}=record;
- const {short,pinPoints,path,circles,previewBounds,labels=[]}=measurementSymbols[symbolId];
+ const {short,pinPoints,path,circles,previewBounds,labels=[],family}=measurementSymbols[symbolId];
  const key='electrocad:'+id;
  const ct=symbolId==='sensor-ct-window';
  sourceParts[key]={
    source:'AdigunElectroCAD',discipline:'Engineering',category:record.category,
-   family:ct?'Current transformers':'Temperature probes',model:short,short,
+   family:family??(ct?'Current transformers':'Temperature probes'),manufacturer:record.manufacturerRecord?.manufacturer,model:short,short,
    prefix:record.referencePrefix,pins:terminals.map(pin=>pin.label),terminals,modelId:simulationModelId,
-   fields:Object.fromEntries(Object.entries(propertiesSchema).map(([key,value])=>[key,{type:'number',default:value}])),
+   fields:Object.fromEntries(Object.entries(propertiesSchema).map(([key,value])=>[
+     key,typeof value==='boolean'?{type:'choice',default:String(value),choices:{false:'No',true:'Yes'}}:
+     {type:typeof value==='number'?'number':'string',default:value}
+   ])),
    specifications:propertiesSchema,documentation:record.documentation,
-   evidence:record.standardsReferences,circles,previewBounds,
+   evidence:record.manufacturerRecord??record.standardsReferences,circles,previewBounds,
    labels:[...labels,...pinPoints.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*8,y+(ct&&y>0?13:-6)])]
  };
  parts[key]=[name,short,path,pinPoints];

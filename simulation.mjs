@@ -1,5 +1,5 @@
-import {nets,sourceParts} from './circuit.mjs?v=46';
-import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=1';
+import {nets,sourceParts} from './circuit.mjs?v=47';
+import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
 function valueOf(part){
@@ -33,7 +33,7 @@ function solve(matrix){
 
 const isPlc=p=>sourceParts[p.type]?.modelId==='siemens-sm1223-terminal-map';
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
-const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer']);
+const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer','catalog-proximity-sensor']);
 const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId);
 export function evaluateSensors(doc){
  return doc.parts.filter(isSensor).map(part=>{
@@ -43,6 +43,11 @@ export function evaluateSensors(doc){
      return value===''?NaN:Number(value);
    };
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='catalog-proximity-sensor'){
+     const detected=String(part.properties?.detected??source.fields.detected.default)==='true';
+     const output=part.properties?.outputType??source.fields.outputType.default;
+     return {designator:part.designator,state:output+(detected?' ON':' OFF')};
+   }
    if(source.modelId==='sensor-pt100'||source.modelId==='sensor-thermocouple'){
      const temperature=read('temperatureC');
      const rtd=source.modelId==='sensor-pt100';
