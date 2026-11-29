@@ -37,7 +37,7 @@ function applyView(){
  const zoom=$('zoom'),value=Math.round(k*100)+'%';
  zoom.querySelector('[data-current]')?.remove();
  if(!Array.from(zoom.options).some(o=>o.value===value)){const option=new Option(value,value);option.dataset.current='';zoom.add(option)}
- zoom.value=value;const toolbarZoom=toolbarZoom;if(toolbarZoom){toolbarZoom.replaceChildren(...Array.from(zoom.options,o=>new Option(o.text,o.value)));toolbarZoom.value=value;}
+ zoom.value=value;if(toolbarZoom){toolbarZoom.replaceChildren(...Array.from(zoom.options,o=>new Option(o.text,o.value)));toolbarZoom.value=value;}
 }
 function draw(){
  world.replaceChildren();applyView();
@@ -291,7 +291,7 @@ function toggleRun(value){
  run=value;$('run').textContent=run?'■ Stop':'▶ Run';
  if(run)notice('Connectivity checked · '+new Set(nets(doc).values()).size+' nets');
 }
-const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>{const grid=canvas.querySelector(':scope > rect');grid.toggleAttribute('hidden')},'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>telemetry.toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
+const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>{const grid=canvas.querySelector(':scope > rect');grid.toggleAttribute('hidden')},'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
  Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
  Wire:()=>{choose(null);selectMode('Wire');notice('Click a terminal to start a wire')},
  Resistor:()=>choose('R'),Ground:()=>choose('G'),Fit:fit,'100%':()=>setZoom(1),
