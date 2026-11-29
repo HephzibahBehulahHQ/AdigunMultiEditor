@@ -152,7 +152,7 @@ function place(type,a){
 }
 function notice(value){const n=$('notice');n.textContent=value;n.hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>n.hidden=true,4200)}
 function choose(type){placement=type;pending=null;selectMode('Select');document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('active',b.dataset.partType===type));draw()}
-function closePanels(){flyout.hidden=true;form.hidden=true}
+function closePanels(){document.querySelector('#toolbar [data-action="More tools"]')?.setAttribute('aria-expanded','false');flyout.hidden=true;form.hidden=true}
 function popover(el,x,y){
  el.hidden=false;el.style.left=Math.max(4,Math.min(innerWidth-el.offsetWidth-6,x))+'px';
  el.style.top=Math.max(4,Math.min(innerHeight-el.offsetHeight-6,y))+'px';
@@ -330,17 +330,17 @@ const toolbarTools=[
  ['Mirror vertical','M5 15 15 5m-5 0h5v5'],
  ['Grid settings','M3 4h14v12H3zM3 8h14M3 12h14M8 4v12m4-12v12'],
  ['Inductor','M2 11h2c2-8 4 8 6 0s4 8 6 0h2'],
- ['More tools','M10 4v1m0 4v1m0 4v1'],
+ ['Layout tools','M10 4v1m0 4v1m0 4v1'],
  ['Fit','M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5'],
  ['Toggle telemetry','M3 4h14v12H3zM12 4v12m2.5-10v8'],
- ['Hide toolbar tools','m6 12 4-4 4 4'],
  ['Ground','M10 2v8m-7 0h14m-11 3h8m-6 3h4'],
  ['Duplicate','M7 7h10v10H7zM13 7V3H3v10h4'],
  ['Shortcuts','M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM7 7a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3v.2'],
  ['Settings','M8 2h4l1 3 3 1 2 3-2 3-3 1-1 3H8l-1-3-3-1-2-3 2-3 3-1zM12 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0z']
 ];
 for(const [action,path] of toolbarTools)toolbarIcon(action,path);
-toolbarIcon('Show toolbar tools','m6 8 4 4 4-4').hidden=true;
+const overflowTrigger=toolbarIcon('More tools','m6 12 4-4 4 4');
+overflowTrigger.setAttribute('aria-expanded','false');overflowTrigger.setAttribute('aria-controls','flyout');
 function partButton(parent,type){
  const b=button(parent,parent===$('dock')?'':parts[type][0],parts[type][0]);b.dataset.partType=type;b.draggable=true;
  b.addEventListener('dragstart',e=>e.dataTransfer.setData('application/x-adigun-part',type));
@@ -477,6 +477,14 @@ const menuActions={
  'Edit Diagram':importFile,Configuration:()=>openMenuPanel('Settings'),'Keyboard Shortcuts':()=>openMenuPanel('Shortcuts'),
  Quickstart:()=>openMenuPanel('Shortcuts'),'About AdigunMultiEditor':()=>notice('AdigunMultiEditor · Circuit workspace')
 };
+for(const [type,[label]] of Object.entries(parts))menuActions['Insert / '+label]=()=>choose(type);
+for(const action of ['To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate']){
+ menuActions['Arrange / '+action]=actions[action]||menuActions[action];
+}
+menuActions['Waypoint Routing / Switch elbow']=actions['Switch elbow'];
+menuActions['Waypoint Routing / Orthogonal / Right-Angle']=actions.Wire;
+menuActions['Layout / Horizontal Flow']=()=>{align('y','mean');distribute('x')};
+menuActions['Layout / Vertical Flow']=()=>{align('x','mean');distribute('y')};
 function renderMenu(parent,items,prefix=''){
  for(const entry of items){
    if(Array.isArray(entry)&&entry.length>1){
@@ -490,18 +498,34 @@ function renderMenu(parent,items,prefix=''){
    item.disabled=!Object.hasOwn(actions,command)&&!Object.hasOwn(menuActions,command);
  }
 }
-function setToolbarExpanded(expanded){ for(const b of toolbar.querySelectorAll('button'))if(b.dataset.action!=='Library')b.hidden=b.dataset.action==='Show toolbar tools'?expanded:!expanded; } studio.addEventListener('click',e=>{
+let toolbarExpanded=true;
+function setToolbarExpanded(expanded){
+ toolbarExpanded=expanded;
+ for(const control of toolbar.querySelectorAll('button')){
+   if(control!==overflowTrigger&&control.dataset.action!=='Library')control.hidden=!expanded;
+ }
+}
+function renderOverflow(){
+ renderMenu(flyout,[
+   ['Insert','Resistor','Capacitor','Inductor','Diode','Voltage source','Transistor','AND gate','Integrated circuit','Ground'],
+   ['Waypoint Routing','Orthogonal / Right-Angle','Switch elbow'],
+   ['Arrange','To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate'],
+   ['Layout','Horizontal Flow','Vertical Flow','Tree','Radial Tree','Circle','Organic','Mindmap','Org Chart'],
+   'Select all','Fit','Toggle grid','Fullscreen','Export circuit','Shortcuts',
+   toolbarExpanded?'Hide toolbar tools':'Show toolbar tools'
+ ]);
+} studio.addEventListener('click',e=>{
  const b=e.target.closest('button[data-action]');if(!b)return;
  const action=b.dataset.action;
  if(b.dataset.partType){closePanels();choose(b.dataset.partType);return}
  const open=!flyout.hidden&&flyout.dataset.name===action;
  closePanels();
  if(open)return;
- if(Object.hasOwn(menus,action)&&b.closest('#menus')||['Library','Projects','Shortcuts','Settings','Grid settings','More tools'].includes(action)){
+ if(Object.hasOwn(menus,action)&&b.closest('#menus')||['Library','Projects','Shortcuts','Settings','Grid settings','More tools','Layout tools'].includes(action)){
    flyout.replaceChildren();flyout.dataset.name=action;
    if(action==='Library')for(const type of Object.keys(parts))partButton(flyout,type);
    else if(action==='Projects')renderSavedProjects(); else if(action==='Shortcuts')flyout.textContent=shortcuts;
-   else if(action==='More tools'){for(const name of ['Duplicate','Rotate','Mirror horizontal','Mirror vertical','Export circuit'])button(flyout,name,name)} else if(action==='Grid settings'){button(flyout,'Toggle grid','Toggle grid');button(flyout,'100%','100%')} else if(action==='Settings'){button(flyout,'100%','100%');button(flyout,'Fit to Screen','Fit')}
+   else if(action==='More tools'){renderOverflow();overflowTrigger.setAttribute('aria-expanded','true')} else if(action==='Layout tools'){renderMenu(flyout,menus.Arrange.find(entry=>Array.isArray(entry)&&entry[0]==='Layout').slice(1),'Layout / ')} else if(action==='Grid settings'){button(flyout,'Toggle grid','Toggle grid');button(flyout,'100%','100%')} else if(action==='Settings'){button(flyout,'100%','100%');button(flyout,'Fit to Screen','Fit')}
    else renderMenu(flyout,menus[action]);
    const r=b.getBoundingClientRect();popover(flyout,r.left,r.bottom+5);
  }else (actions[action]||menuActions[action])?.();
