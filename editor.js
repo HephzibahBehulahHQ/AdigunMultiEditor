@@ -148,6 +148,13 @@ function componentLabelStyle(style={}){
    fill:colorValue(style.color)
  };
 }
+function componentSymbolStyle(style={}){
+ const opacity=style.opacity;
+ return {
+   color:colorValue(style.color),
+   opacity:Number.isFinite(opacity)&&opacity>=0.2&&opacity<=1?String(opacity):''
+ };
+}
 const paperSizes={A4:[210,297],A3:[297,420],Letter:[215.9,279.4],Legal:[215.9,355.6]};
 function paperDimensions(format){
  const dimension=(value,fallback)=>Number.isFinite(value)&&value>=25&&value<=2000?value:fallback;
@@ -204,6 +211,7 @@ function draw(){
  for(const p of doc.parts){
    const group=element('g',{transform:'translate('+p.x+' '+p.y+')',class:'part'+(selection.has(p.id)?' selected':''),'data-part':p.id});
    const shape=element('g',{transform:'rotate('+(p.r||0)+') scale('+(p.fx||1)+' '+(p.fy||1)+')'},group);
+   Object.assign(shape.style,componentSymbolStyle(p.symbolStyle??{}));
    symbol(shape,p.type,p.properties,run?dcResults.find(result=>result.id===p.id)?.active:undefined);shape.firstChild.setAttribute('class','part-symbol');
    if(p.type!=='G'){
      const vertical=(p.r||0)%180!==0;
@@ -482,6 +490,19 @@ function updatePropertyPanel(){
    field.append(input);propertyFields.append(field);
  }
  const submit=document.createElement('button');submit.textContent='Apply';propertyFields.append(submit);
+ const symbolFields=document.createElement('details'),symbolHeading=document.createElement('summary');
+ symbolHeading.textContent='Style';symbolFields.append(symbolHeading);propertyFields.insertBefore(symbolFields,submit);
+ const symbolColor=document.createElement('input'),customSymbolColor=document.createElement('input'),opacity=document.createElement('input');
+ symbolColor.type='color';symbolColor.name='symbolColor';symbolColor.value=colorValue(part.symbolStyle?.color,'#f3f7ff');
+ customSymbolColor.type='checkbox';customSymbolColor.name='customSymbolColor';customSymbolColor.checked=Boolean(colorValue(part.symbolStyle?.color));
+ symbolColor.oninput=()=>{customSymbolColor.checked=true};
+ opacity.type='number';opacity.name='symbolOpacity';opacity.min=20;opacity.max=100;opacity.step='any';
+ const currentOpacity=componentSymbolStyle(part.symbolStyle??{}).opacity;
+ opacity.value=currentOpacity?Number(currentOpacity)*100:'';
+ opacity.placeholder='100';
+ for(const [caption,field] of [['Custom symbol color',customSymbolColor],['Symbol color',symbolColor],['Symbol opacity (%)',opacity]]){
+   const label=document.createElement('label');label.append(caption,field);symbolFields.append(label);
+ }
  const style=document.createElement('details'),styleHeading=document.createElement('summary');
  styleHeading.textContent='Text';style.append(styleHeading);propertyFields.insertBefore(style,submit);
  const fontLabel=document.createElement('label'),font=document.createElement('select');
@@ -554,6 +575,11 @@ propertyPanel.addEventListener('submit',e=>{
  edit(()=>{
    displayedPart.designator=String(values.get('designator')).trim()||displayedPart.designator;
    displayedPart.value=String(values.get('value')).trim();
+   const symbolStyle={};
+   if(values.has('customSymbolColor'))symbolStyle.color=colorValue(values.get('symbolColor'));
+   if(values.get('symbolOpacity')&&Number(values.get('symbolOpacity'))!==100)symbolStyle.opacity=Number(values.get('symbolOpacity'))/100;
+   if(Object.keys(symbolStyle).length)displayedPart.symbolStyle=symbolStyle;
+   else delete displayedPart.symbolStyle;
    const labelStyle={font:values.get('labelFont')};
    if(values.get('labelSize'))labelStyle.size=Number(values.get('labelSize'));
    if(values.has('label:customColor'))labelStyle.color=colorValue(values.get('labelColor'));
