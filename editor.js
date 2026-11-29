@@ -1,6 +1,6 @@
-import {solveDC,evaluatePlcInputs} from './simulation.mjs?v=28';
+import {solveDC,evaluatePlcInputs} from './simulation.mjs?v=29';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit} from './circuit.mjs?v=28';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit} from './circuit.mjs?v=29';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -66,7 +66,7 @@ function symbol(parent,type,properties){
    }
    return;
  }
- element('path',{d:parts[type][2],stroke:'currentColor','stroke-width':2.5,'stroke-linejoin':'round',fill:'none'},group);
+ element('path',{d:parts[type][2]+(source?.knife?' '+source.knife[properties?.knifePosition==='closed'?'closed':'open']:''),stroke:'currentColor','stroke-width':2.5,'stroke-linejoin':'round',fill:'none'},group);
  if(source?.windingStart){
    element('circle',{cx:source.windingStart[0],cy:source.windingStart[1],r:1.5,fill:'currentColor'},group);
    source.pinLabels.forEach(([x,y],i)=>element('text',{x,y,fill:'currentColor',class:'source-pin-label'},group).textContent=String(i+1));
@@ -278,9 +278,12 @@ function updatePropertyPanel(){
    const tolerance=document.createElement('label'),input=document.createElement('input');
    tolerance.textContent='Tolerance (%)';input.name='tolerance';input.type='number';input.min=0;input.max=100;input.step='any';input.value=part.tolerance??source.tolerance;tolerance.append(input);propertyFields.append(tolerance);}
    for(const [key,schema] of Object.entries(source.fields||{})){
-     if(schema.type!=='string')continue;
-     const label=document.createElement('label'),field=document.createElement('input');
-     label.textContent=key.replace(/[A-Z]/g,char=>' '+char.toLowerCase());field.name='source:'+key;field.value=part.properties?.[key]??schema.default??'';
+     if(schema.type!=='string'&&schema.type!=='choice')continue;
+     const label=document.createElement('label'),field=document.createElement(schema.type==='choice'?'select':'input');
+     const caption=key.replace(/[A-Z]/g,char=>' '+char.toLowerCase());
+     label.textContent=caption[0].toUpperCase()+caption.slice(1);field.name='source:'+key;
+     if(schema.type==='choice')for(const [value,text] of Object.entries(schema.choices))field.add(new Option(text,value));
+     field.value=part.properties?.[key]??schema.default??'';
      if(Number.isInteger(schema.maximumLength))field.maxLength=schema.maximumLength;
      if(source.logical)field.pattern='(?:#[0-9a-fA-F]{3,8}|none|currentColor)';
      label.append(field);propertyFields.append(label);
