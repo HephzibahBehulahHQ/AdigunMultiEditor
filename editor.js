@@ -127,6 +127,18 @@ function applyView(){
 }
 const gridLayer=()=>canvas.querySelector(':scope > rect');
 const colorValue=(value,fallback='')=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
+const labelFonts={System:'system-ui',Arial:'Arial, sans-serif',Georgia:'Georgia, serif',Monospace:'monospace'};
+function componentLabelStyle(style={}){
+ const size=Number(style.size);
+ return {
+   fontFamily:Object.hasOwn(labelFonts,style.font)?labelFonts[style.font]:'',
+   fontSize:Number.isFinite(size)&&size>=10&&size<=72?size+'px':'',
+   fontWeight:style.bold===true?'700':'',
+   fontStyle:style.italic===true?'italic':'',
+   textDecoration:[style.underline===true?'underline':'',style.strikethrough===true?'line-through':''].filter(Boolean).join(' '),
+   fill:colorValue(style.color)
+ };
+}
 const paperSizes={A4:[210,297],A3:[297,420],Letter:[215.9,279.4],Legal:[215.9,355.6]};
 function paperDimensions(format){
  const dimension=(value,fallback)=>Number.isFinite(value)&&value>=25&&value<=2000?value:fallback;
@@ -174,7 +186,10 @@ function draw(){
    if(p.type!=='G'){
      const vertical=(p.r||0)%180!==0;
      const label=element('text',{x:vertical?43:0,y:vertical?-8:-54,'text-anchor':vertical?'start':'middle'},group);
-     label.textContent=p.designator;if(p.value)element('tspan',{x:vertical?43:0,dy:27},label).textContent=p.value;
+     const style=componentLabelStyle(p.labelStyle??{});
+     Object.assign(label.style,style);
+     label.textContent=p.designator;
+     if(p.value)element('tspan',{x:vertical?43:0,dy:style.fontSize?`${parseFloat(style.fontSize)*1.125}px`:27},label).textContent=p.value;
    }
    for(let i=0;i<(parts[p.type][3]?.length??2);i++){
      const a=pin(p,i);
@@ -396,6 +411,27 @@ function updatePropertyPanel(){
    field.append(input);propertyFields.append(field);
  }
  const submit=document.createElement('button');submit.textContent='Apply';propertyFields.append(submit);
+ const style=document.createElement('details'),styleHeading=document.createElement('summary');
+ styleHeading.textContent='Text';style.append(styleHeading);propertyFields.insertBefore(style,submit);
+ const fontLabel=document.createElement('label'),font=document.createElement('select');
+ font.name='labelFont';
+ for(const option of Object.keys(labelFonts))font.add(new Option(option,option));
+ font.value=Object.hasOwn(labelFonts,part.labelStyle?.font)?part.labelStyle.font:'System';
+ fontLabel.append('Font',font);style.append(fontLabel);
+ const sizeLabel=document.createElement('label'),size=document.createElement('input');
+ size.type='number';size.name='labelSize';size.min=10;size.max=72;size.step='any';
+ size.value=part.labelStyle?.size??'';size.placeholder='Default';
+ sizeLabel.append('Size (px)',size);style.append(sizeLabel);
+ for(const [key,caption] of [['bold','Bold'],['italic','Italic'],['underline','Underline'],['strikethrough','Strikethrough'],['customColor','Custom color']]){
+   const label=document.createElement('label'),field=document.createElement('input');
+   field.type='checkbox';field.name='label:'+key;
+   field.checked=key==='customColor'?Boolean(colorValue(part.labelStyle?.color)):part.labelStyle?.[key]===true;
+   label.append(caption,field);style.append(label);
+ }
+ const colorLabel=document.createElement('label'),color=document.createElement('input');
+ color.type='color';color.name='labelColor';color.value=colorValue(part.labelStyle?.color,'#f3f7ff');
+ color.oninput=()=>{style.querySelector('[name="label:customColor"]').checked=true};
+ colorLabel.append('Font color',color);style.append(colorLabel);
  const arrange=document.createElement('details'),arrangeHeading=document.createElement('summary');
  arrangeHeading.textContent='Arrange';arrange.append(arrangeHeading);propertyFields.insertBefore(arrange,submit);
  for(const [key,caption,value,step] of [['x','X',part.x,20],['y','Y',part.y,20],['r','Angle',part.r??0,90]]){
@@ -434,6 +470,12 @@ propertyPanel.addEventListener('submit',e=>{
  edit(()=>{
    displayedPart.designator=String(values.get('designator')).trim()||displayedPart.designator;
    displayedPart.value=String(values.get('value')).trim();
+   const labelStyle={font:values.get('labelFont')};
+   if(values.get('labelSize'))labelStyle.size=Number(values.get('labelSize'));
+   if(values.has('label:customColor'))labelStyle.color=colorValue(values.get('labelColor'));
+   for(const key of ['bold','italic','underline','strikethrough'])if(values.has('label:'+key))labelStyle[key]=true;
+   if(labelStyle.font==='System'&&Object.keys(labelStyle).length===1)delete displayedPart.labelStyle;
+   else displayedPart.labelStyle=labelStyle;
    Object.assign(displayedPart,snapped({x:Number(values.get('x')),y:Number(values.get('y'))}),{
      r:((Number(values.get('r'))%360)+360)%360,fx:values.has('fx')?-1:1,fy:values.has('fy')?-1:1
    });
