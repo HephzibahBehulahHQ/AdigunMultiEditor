@@ -1,4 +1,5 @@
-import {nets,sourceParts,relayEnergized} from './circuit.mjs?v=63';
+import {nets,sourceParts,relayEnergized,windingConnection} from './circuit.mjs?v=64';
+import {inductionMotorOperatingPoint} from './electrocad-induction-motor.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
@@ -34,6 +35,49 @@ function solve(matrix){
 const isPlc=p=>sourceParts[p.type]?.modelId==='siemens-sm1223-terminal-map';
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
 const isRelay=p=>Boolean(sourceParts[p.type]?.changeover);
+const isMotor=p=>sourceParts[p.type]?.modelId==='six-terminal-windings';
+const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1';
+export function evaluateMotors(doc,relayStates){
+ const motors=doc.parts.filter(isMotor);
+ if(!motors.length)return [];
+ const roots=nets(doc,relayStates),terminals=new Map();
+ for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
+   if(end.part)terminals.set(end.part+':'+end.pin,roots.get(wire.id));
+ }
+ const phasePins=part=>[0,1,2].map(pin=>terminals.get(part.id+':'+pin));
+ const supplies=doc.parts.filter(isThreePhase).map(part=>({part,phases:phasePins(part)}));
+ const read=(part,key)=>{
+   const value=part.properties?.[key]??sourceParts[part.type].fields[key].default;
+   return value===''?NaN:Number(value);
+ };
+ return motors.map(part=>{
+   const designator=part.designator;
+   const connection=windingConnection(doc,part.id,relayStates);
+   if(connection!=='star'&&connection!=='delta')return {designator,state:'Windings: '+connection};
+   const phases=phasePins(part),phaseSet=new Set(phases);
+   const attached=supplies.filter(s=>s.phases.some(net=>net!==undefined&&phaseSet.has(net)));
+   const supply=attached.length===1?attached[0]:null;
+   if(!supply||phaseSet.has(undefined)||!supply.phases.every(net=>phaseSet.has(net))||new Set(supply.phases).size!==3){
+     return {designator,state:connection+' · balanced three-phase supply incomplete'};
+   }
+   const voltage=read(supply.part,'voltageV'),frequencyHz=read(supply.part,'frequencyHz');
+   if(!Number.isFinite(voltage)||voltage<=0||!Number.isFinite(frequencyHz)||frequencyHz<=0){
+     throw Error(supply.part.designator+': enter positive line voltage and frequency');
+   }
+   let current;
+   if(String(part.properties?.equivalentCircuitEnabled)==='true'){
+     const keys=['statorResistanceOhm','statorReactanceOhm','rotorResistanceOhm','rotorReactanceOhm','magnetizingReactanceOhm','polePairs'];
+     const parameters=Object.fromEntries(keys.map(key=>[key,read(part,key)]));
+     current=inductionMotorOperatingPoint({...parameters,frequencyHz},voltage,read(part,'slip'),connection).lineCurrentA;
+   }else{
+     const resistance=read(part,'resistanceOhm'),reactance=read(part,'reactanceOhm');
+     const impedance=Math.hypot(resistance,reactance);
+     if(!Number.isFinite(impedance)||impedance<=0||resistance<0)throw Error(designator+': enter a valid winding impedance');
+     current=voltage/impedance*(connection==='star'?1/Math.sqrt(3):Math.sqrt(3));
+   }
+   return {designator,state:`${connection} · ${current.toPrecision(4)} A line RMS`};
+ });
+}
 const hydraulicModels={
  'hydraulic-pump':read=>`${(read('displacementCcPerRev')*read('rpm')*0.9/1000).toPrecision(4)} L/min`,
  'hydraulic-cylinder':read=>`${(read('pressureBar')*100000*Math.PI*(read('boreDiameterMm')/2000)**2).toPrecision(5)} N`,
@@ -97,7 +141,8 @@ export function evaluateSensors(doc){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p)&&!isValve(p)&&!isRelay(p)&&!isDrafting(p));
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p);
+ const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!outsideDC(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
@@ -107,7 +152,7 @@ export function solveDC(doc,relayStates){
  const terminal=(p,i)=>terminals.get(terminalKey(p.id,i))||'terminal:'+terminalKey(p.id,i);
  const grounds=new Set(doc.parts.filter(p=>p.type==='G').map(p=>terminal(p,0)));
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
- const elements=doc.parts.filter(p=>p.type!=='G'&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p)&&!isValve(p)&&!isRelay(p)&&!isDrafting(p)).map(p=>({p,a:terminal(p,0),b:terminal(p,1)}));
+ const elements=doc.parts.filter(p=>p.type!=='G'&&!outsideDC(p)).map(p=>({p,a:terminal(p,0),b:terminal(p,1)}));
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
  const nodeIds=[...new Set(elements.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
