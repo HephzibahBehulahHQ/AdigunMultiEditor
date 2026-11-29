@@ -1,4 +1,4 @@
-import {parts,pin,snapped,route,endpoint,geometry,nets,demo} from './circuit.mjs?v=2';
+import {parts,pin,snapped,route,endpoint,geometry,nets,demo} from './circuit.mjs?v=3';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -8,7 +8,7 @@ let saved;
 try{saved=JSON.parse(localStorage.getItem('adigun-circuit'))}catch{}
 const pages=saved?.pages?.length?saved.pages:[demo()];
 let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectId;
-let view={x:innerWidth/2,y:innerHeight/2,k:1};
+let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
 $('title').value=saved?.title||'Untitled Circuit';
 function store(){localStorage.setItem('adigun-circuit',JSON.stringify({pages,title:$('title').value}))}
 function replace(next){doc=next;pages[page]=doc;store();draw()}
@@ -133,7 +133,7 @@ canvas.addEventListener('pointerdown',e=>{
    return;
  }
  else if(atPin(a)&&e.detail<2){pending=atPin(a);cursor=a;hover=pending;draw();return}
- else if(partId){
+ else if(partId){ const now=performance.now(); if(lastPartClick?.id===partId&&now-lastPartClick.time<420){lastPartClick=null;openInspector(doc.parts.find(p=>p.id===partId),e.clientX,e.clientY);return} lastPartClick={id:partId,time:now};
    if(!selection.has(partId)){if(!e.shiftKey)selection.clear();selection.add(partId)}
    draw();drag={kind:'move',a,before:clone(doc),partId};
  }
@@ -159,7 +159,7 @@ canvas.addEventListener('pointermove',e=>{
  hover=atPin(cursor);draw();
 });
 function finish(e){
- if(drag?.kind==='move'&&drag.moved)record(drag.before);
+ if(drag?.kind==='move'&&drag.moved){lastPartClick=null;record(drag.before)}
  if(drag?.kind==='box'){
   const a=drag.a,b=point(e),inside=p=>p.x>=Math.min(a.x,b.x)&&p.x<=Math.max(a.x,b.x)&&p.y>=Math.min(a.y,b.y)&&p.y<=Math.max(a.y,b.y);
   for(const p of doc.parts)if(inside(p)||Array.from({length:parts[p.type][3]?.length||2},(_,i)=>pin(p,i)).some(inside))selection.add(p.id);
@@ -171,9 +171,9 @@ function finish(e){
 canvas.addEventListener('pointerup',finish);
 canvas.addEventListener('pointercancel',finish);
 canvas.addEventListener('pointerleave',()=>{hover=null;draw()});
-canvas.addEventListener('dblclick',e=>{
+function openInspector(p,x,y){ pending=null;inspectId=p.id;form.elements.designator.value=p.designator;form.elements.value.value=p.value;popover(form,x+12,y+8);form.elements.designator.focus();draw(); } canvas.addEventListener('dblclick',e=>{
  const a=point(e), hit=e.target.closest('[data-part]')?.dataset.part||atPin(a)?.part; const p=doc.parts.find(p=>p.id===hit)||doc.parts.find(p=>Math.abs(p.x-a.x)<=40&&Math.abs(p.y-a.y)<=40);if(!p)return;
- pending=null;inspectId=p.id;form.elements.designator.value=p.designator;form.elements.value.value=p.value;popover(form,e.clientX+12,e.clientY+8);form.elements.designator.focus();draw();
+ if(form.hidden)openInspector(p,e.clientX,e.clientY);
 });
 form.addEventListener('submit',e=>{
  e.preventDefault();const p=doc.parts.find(p=>p.id===inspectId);
