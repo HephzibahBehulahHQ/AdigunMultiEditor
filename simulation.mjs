@@ -1,5 +1,5 @@
-import {nets,sourceParts,relayEnergized,windingConnection} from './circuit.mjs?v=64';
-import {inductionMotorOperatingPoint} from './electrocad-induction-motor.mjs?v=1';
+import {nets,sourceParts,relayEnergized,windingConnection} from './circuit.mjs?v=65';
+import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
@@ -65,10 +65,37 @@ export function evaluateMotors(doc,relayStates){
      throw Error(supply.part.designator+': enter positive line voltage and frequency');
    }
    let current;
-   if(String(part.properties?.equivalentCircuitEnabled)==='true'){
+   const equivalent=String(part.properties?.equivalentCircuitEnabled)==='true';
+   const transient=String(part.properties?.mechanicalTransientEnabled)==='true';
+   if(transient&&!equivalent)throw Error(designator+': enable the equivalent circuit for rotor transients');
+   if(equivalent){
      const keys=['statorResistanceOhm','statorReactanceOhm','rotorResistanceOhm','rotorReactanceOhm','magnetizingReactanceOhm','polePairs'];
-     const parameters=Object.fromEntries(keys.map(key=>[key,read(part,key)]));
-     current=inductionMotorOperatingPoint({...parameters,frequencyHz},voltage,read(part,'slip'),connection).lineCurrentA;
+     const parameters={...Object.fromEntries(keys.map(key=>[key,read(part,key)])),frequencyHz};
+     if(transient){
+       const inertia=read(part,'rotorInertiaKgM2'),load=read(part,'loadTorqueNm');
+       const synchronousSpeedRpm=60*frequencyHz/parameters.polePairs;
+       let speedRpm=read(part,'initialRotorSpeedRpm');
+       if(!Number.isFinite(inertia)||inertia<=0||!Number.isFinite(load)||load<0||
+         !Number.isFinite(speedRpm)||speedRpm<0||speedRpm>synchronousSpeedRpm){
+         throw Error(designator+': enter positive inertia, nonnegative load torque, and a valid initial speed');
+       }
+       const operatingPoint=()=>inductionMotorOperatingPoint(parameters,voltage,1-speedRpm/synchronousSpeedRpm,connection);
+       const result={designator,speedRpm,state:''};
+       const update=()=>{
+         result.speedRpm=speedRpm;
+         result.state=`${connection} · ${operatingPoint().lineCurrentA.toPrecision(4)} A line RMS · ${speedRpm.toFixed(0)} rpm`;
+       };
+       result.advance=steps=>{
+         for(let step=0;step<steps;step++){
+           const {electromagneticTorqueNm}=operatingPoint();
+           speedRpm=advanceInductionMotorSpeedRpm(speedRpm,electromagneticTorqueNm,load,inertia,synchronousSpeedRpm,0.01);
+         }
+         update();
+       };
+       update();
+       return result;
+     }
+     current=inductionMotorOperatingPoint(parameters,voltage,read(part,'slip'),connection).lineCurrentA;
    }else{
      const resistance=read(part,'resistanceOhm'),reactance=read(part,'reactanceOhm');
      const impedance=Math.hypot(resistance,reactance);

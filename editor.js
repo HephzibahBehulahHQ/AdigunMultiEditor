@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors} from './simulation.mjs?v=64';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors} from './simulation.mjs?v=65';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection} from './circuit.mjs?v=64';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection} from './circuit.mjs?v=65';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -849,7 +849,7 @@ async function importFile(){
  };
  input.click();
 }
-let dcResults=[],relayStates;
+let dcResults=[],relayStates,motorTimer;
 function toggleRun(value){
  if(value){
    try{
@@ -863,8 +863,26 @@ function toggleRun(value){
    }
    catch(error){notice(error.message);return}
  }
- run=value;document.getElementById('simStatus').textContent=run?'Running':'Ready';$('run').textContent=run?'■ Stop':'▶ Run';
+ clearInterval(motorTimer);
+ motorTimer=undefined;
+ const status=$('simStatus');
+ status.removeAttribute('title');
+ run=value;status.textContent=run?'Running':'Ready';$('run').textContent=run?'■ Stop':'▶ Run';
  draw();
+ const transients=run?dcResults.filter(result=>result.advance):[];
+ if(transients.length){
+   const showSpeed=()=>{
+     status.textContent=`${transients[0].speedRpm.toFixed(0)} rpm`;
+     status.title=transients.map(result=>result.designator+' '+result.state).join(' · ');
+   };
+   showSpeed();
+   motorTimer=setInterval(()=>{
+     try{
+       for(const result of transients)result.advance(10);
+       showSpeed();
+     }catch(error){toggleRun(false);notice(error.message)}
+   },100);
+ }
  if(run)notice(dcResults.map(result=>result.designator+' '+(result.state??Number(result.voltage.toPrecision(4))+' V')).join(' · '));
 }
 const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>setDiagramFormat('grid',doc.format?.grid===false),'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
