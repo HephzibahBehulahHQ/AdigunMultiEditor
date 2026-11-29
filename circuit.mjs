@@ -29,10 +29,31 @@ import {physicalConnectors} from './electrocad-connectors.mjs?v=1';
 import {physicalMeasurements} from './electrocad-measurements.mjs?v=2';
 import {controlTransformer} from './electrocad-transformer.mjs?v=1';
 import {finderRelay} from './electrocad-relay.mjs?v=1';
+import {panelHardware,panelDrawing} from './electrocad-panel.mjs?v=1';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+for(const record of panelHardware){
+ const {id,name,symbolId,manufacturerRecord,propertiesSchema}=record;
+ const rail=symbolId==='panel-din-rail';
+ const plate=symbolId==='panel-mounting-plate';
+ const model=manufacturerRecord?.orderCode??'AX mounting plate';
+ const {width,height,path}=panelDrawing(symbolId,propertiesSchema);
+ const key='electrocad:'+id;
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Engineering',category:record.category,
+   family:rail?'DIN rails':plate?'Mounting plates':'Enclosures',manufacturer:manufacturerRecord?.manufacturer??'Rittal',
+   model,short:model,prefix:record.referencePrefix,pins:[],terminals:[],panelSymbol:symbolId,
+   fields:Object.fromEntries(Object.entries(propertiesSchema).map(([key,value])=>[
+     key,typeof value==='boolean'?{type:'choice',default:String(value),choices:{false:'Solid',true:'Perforated'}}:
+     {type:typeof value==='number'?'number':'string',default:value}
+   ])),
+   specifications:propertiesSchema,evidence:manufacturerRecord??record.standardsReferences,documentation:record.documentation,
+   previewBounds:`${-width/2-8} ${-height/2-8} ${width+16} ${height+16}`
+ };
+ parts[key]=[name,model,path,[]];
+}
 {
  const {id,name,terminals,manufacturerRecord,propertiesSchema,simulationModelId}=finderRelay;
  const {manufacturer,series,orderCode}=manufacturerRecord;
@@ -523,7 +544,7 @@ export function normalizeCircuit(input){
  function anchor(value,allowPin){
    if(value?.part!==undefined){
      const component=components.get(value.part);
-     const count=component&&(parts[component.type][3]?.length||2);
+     const count=component&&(parts[component.type][3]?.length??2);
      if(!allowPin||!count||!Number.isInteger(value.pin)||value.pin<0||value.pin>=count)throw Error('Invalid wire terminal');
      return {part:value.part,pin:value.pin};
    }

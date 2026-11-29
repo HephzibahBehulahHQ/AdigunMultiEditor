@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized} from './circuit.mjs?v=49';
+import {nets,sourceParts,relayEnergized} from './circuit.mjs?v=50';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
@@ -83,7 +83,8 @@ export function evaluateSensors(doc){
 }
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
- const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p)&&!isValve(p)&&!isRelay(p));
+ const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
+ const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p)&&!isValve(p)&&!isRelay(p)&&!isDrafting(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
@@ -93,7 +94,7 @@ export function solveDC(doc,relayStates){
  const terminal=(p,i)=>terminals.get(terminalKey(p.id,i))||'terminal:'+terminalKey(p.id,i);
  const grounds=new Set(doc.parts.filter(p=>p.type==='G').map(p=>terminal(p,0)));
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
- const elements=doc.parts.filter(p=>p.type!=='G'&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p)&&!isValve(p)&&!isRelay(p)).map(p=>({p,a:terminal(p,0),b:terminal(p,1)}));
+ const elements=doc.parts.filter(p=>p.type!=='G'&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p)&&!isValve(p)&&!isRelay(p)&&!isDrafting(p)).map(p=>({p,a:terminal(p,0),b:terminal(p,1)}));
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
  const nodeIds=[...new Set(elements.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
