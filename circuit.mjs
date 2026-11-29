@@ -35,6 +35,29 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD dolCatalog.ts and FunctionalSymbol, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
+{
+ const key='electrocad:breaker.three-pole';
+ const offsets=[-40,0,40],reach=40;
+ const pins=offsets.flatMap(x=>[[x,-reach],[x,reach]]);
+ const terminals=offsets.flatMap((_,index)=>[
+   {id:`l${index+1}-in`,label:`${index*2+1}/L${index+1}`,kind:'power',direction:'bidirectional'},
+   {id:`l${index+1}-out`,label:`${index*2+2}/T${index+1}`,kind:'power',direction:'bidirectional'}
+ ]);
+ const contact=closed=>offsets.map(x=>`M ${x} ${-reach} V -12 L ${x+(closed?0:9)} ${closed?8:2} M ${x} 8 V ${reach}`).join(' ');
+ const path=offsets.map(x=>`M ${x-3} -22 l 6 6 m -6 0 l 6 -6`).join(' ');
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Circuit Breakers',family:'Three-pole breakers',
+   short:'3P breaker',prefix:'Q',model:'Three-pole circuit breaker',modelId:'ideal-terminal-block',
+   pins:terminals.map(terminal=>terminal.label),terminals,wiring:[[0,1],[2,3],[4,5]],
+   knife:{open:contact(false),closed:contact(true)},dashedPath:'M -40 -7 H 40',
+   fields:{ratedCurrentA:{type:'number',default:18},knifePosition:{type:'choice',label:'Contacts',default:'open',choices:{open:'Open',closed:'Closed'}}},
+   specifications:{ratedCurrentA:18,poles:3,closed:false},evidence:['IEC 60947-2'],
+   labels:pins.map(([x,y],index)=>[terminals[index].label,x,y+(y<0?-8:15)]),
+   previewBounds:'-65 -57 130 120',documentation:'The three mechanically linked contacts open and close together. Time-current coordination is outside the model.'
+ };
+ parts[key]=['Three-pole circuit breaker','18 A',path,pins];
+}
 // ElectroCAD windingCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
 const powerJunction='electrocad:junction.power';
 const sixLeadMotor='electrocad:motor.six-terminal';
