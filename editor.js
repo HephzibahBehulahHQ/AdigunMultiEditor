@@ -194,8 +194,9 @@ function draw(){
  for(const w of doc.wires){
    const d=pathData(geometry(doc,w));
    const line=element('path',{d,class:'wire'+(selection.has(w.id)?' selected':''),'vector-effect':'non-scaling-stroke'});
-   Object.assign(line.style,wireAppearance(w.style??{}));
-   if(selection.has(w.id))line.style.stroke='';
+   const {stroke,strokeWidth,strokeDasharray}=wireAppearance(w.style??{});
+   line.style.setProperty('--wire-color',stroke);
+   Object.assign(line.style,{strokeWidth,strokeDasharray});
    element('path',{d,class:'wire-hit','data-wire':w.id,'vector-effect':'non-scaling-stroke'});
    for(const a of [w.a,w.b,...(w.via||[])])if(a.j){const junction=junctions.get(a.j)||{point:a,wires:new Set()};junction.wires.add(w.id);junctions.set(a.j,junction);}
  }
@@ -220,7 +221,7 @@ function draw(){
  if(pending&&cursor){
    const target=hover?.part?null:wireTarget(cursor);
    const end=hover?.part?endpoint(doc,hover):target?.hit.target||snapped(cursor);
-   element('path',{d:pathData(geometry(doc,{a:pending.start,b:end,via:pending.via,bend})),class:'wire','stroke-dasharray':'6 4'});
+   element('path',{d:pathData(geometry(doc,{a:pending.start,b:end,via:pending.via,bend})),class:'wire wire-preview','stroke-dasharray':'6 4'});
  }
  if(hover?.part){
    const a=endpoint(doc,hover);
@@ -862,9 +863,21 @@ function openMenuPanel(name){
 function downloadSvg(){
  const copy=canvas.cloneNode(true);
  copy.setAttribute('xmlns',svgNS);copy.setAttribute('width',innerWidth);copy.setAttribute('height',innerHeight);
+ copy.querySelectorAll('[hidden],.wire-hit,.wire-preview,.ring,#marquee').forEach(node=>node.remove());
+ if(copy.classList.contains('hide-pin-marks'))copy.querySelectorAll('.pin-mark').forEach(node=>node.remove());
+ copy.querySelectorAll('.selected').forEach(node=>node.classList.remove('selected'));
+ const theme=getComputedStyle(studio);
+ const palette=[
+   ['--ink','#f3f7ff'],['--edge','#2b465c'],['--green','#09ed43'],['--canvas','#070e1f']
+ ];
+ for(const [key,fallback] of palette)copy.style.setProperty(key,colorValue(theme.getPropertyValue(key).trim(),fallback));
+ const background=document.createElementNS(svgNS,'rect');
+ background.setAttribute('width','100%');background.setAttribute('height','100%');
+ background.setAttribute('fill',colorValue(doc.format?.background,'var(--canvas)'));
  const style=document.createElementNS(svgNS,'style');
- style.textContent='text{fill:white;font:24px sans-serif}.wire{stroke:#09ed43;fill:none;stroke-width:3}.junction{fill:#09ed43}.wire-hit{display:none}';
- copy.prepend(style);copy.style.background='#070e1f';copy.style.color='white';
+ style.textContent='svg{color:var(--ink)}.part text{fill:var(--ink);stroke:none;font:24px system-ui,sans-serif}.part .source-pin-label{font-size:10px;fill:currentColor}.wire{stroke:var(--wire-color,var(--green));fill:none;stroke-width:3}.junction{fill:var(--green)}';
+ copy.prepend(style,background);
+ copy.style.removeProperty('background-color');copy.style.removeProperty('cursor');
  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml'}));
  const a=document.createElement('a');a.href=url;a.download=(document.getElementById('title').value||'Circuit')+'.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
