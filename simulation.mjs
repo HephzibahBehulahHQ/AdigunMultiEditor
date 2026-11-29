@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized} from './circuit.mjs?v=52';
+import {nets,sourceParts,relayEnergized} from './circuit.mjs?v=63';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};

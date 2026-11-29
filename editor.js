@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors} from './simulation.mjs?v=52';
+import {solveDC,evaluateControl,evaluateSensors} from './simulation.mjs?v=63';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized} from './circuit.mjs?v=52';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection} from './circuit.mjs?v=63';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -384,7 +384,11 @@ function updatePropertyPanel(){
  if(propertyPanel.hidden)return;
  const part=doc.parts.find(item=>selection.has(item.id));
  const wire=part?undefined:doc.wires.find(item=>selection.has(item.id));
- if(part===displayedPart&&wire===displayedWire&&propertyFields.childElementCount&&(part||wire||displayedFormat===doc.format))return;
+ if(part===displayedPart&&wire===displayedWire&&propertyFields.childElementCount&&(part||wire||displayedFormat===doc.format)){
+   const winding=propertyFields.querySelector('[data-winding-connection]');
+   if(winding)winding.textContent='Winding connection · '+windingConnection(doc,part.id,run?relayStates:undefined);
+   return;
+ }
  displayedPart=part;displayedWire=wire;displayedFormat=doc.format;propertyFields.replaceChildren();
  if(wire){
    const heading=document.createElement('strong');heading.textContent='Wire style';propertyFields.append(heading);
@@ -468,6 +472,12 @@ function updatePropertyPanel(){
  const heading=document.createElement('strong');heading.textContent=parts[part.type][0];propertyFields.append(heading);
  const source=sourceParts[part.type];
  if(source){
+   if(source.modelId==='six-terminal-windings'){
+     const winding=document.createElement('p');
+     winding.dataset.windingConnection='';
+     winding.textContent='Winding connection · '+windingConnection(doc,part.id,run?relayStates:undefined);
+     propertyFields.append(winding);
+   }
    const specs=document.createElement('p');specs.textContent=[source.source,source.manufacturer,source.model,source.package].filter(Boolean).join(' · ');propertyFields.append(specs);
    if(source.secondarySource){const provenance=document.createElement('p');provenance.textContent='Catalog: '+source.secondarySource.name+' · Drawing and continuity: '+source.source;propertyFields.append(provenance)}
    if(source.numberingNote){const note=document.createElement('p');note.textContent=source.numberingNote;propertyFields.append(note)}
