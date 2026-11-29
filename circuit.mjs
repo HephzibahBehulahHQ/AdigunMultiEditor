@@ -23,10 +23,47 @@ import {aws17Platform} from './drawsheet-aws17-platform.mjs?v=36';
 import {sm1223} from './electrocad-plc.mjs?v=23';
 import {switchgear} from './electrocad-switchgear.mjs?v=2';
 import {omronEncoderCatalog,hbkLoadCellCatalog,encoderGridTerminalPosition,loadCellBridgeGridLeads} from './electrocad-sensors.mjs?v=1';
+import {festoValveCatalog,festoValveGridLeads} from './electrocad-festo.mjs?v=1';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+for(const record of festoValveCatalog){
+ const {id,name,symbolId,terminals,manufacturerRecord,propertiesSchema,simulationModelId}=record;
+ const fiveWay=symbolId==='pneumatic-vovg-five-way';
+ const supplyOpen=symbolId==='pneumatic-vovg-no';
+ const geometry=festoValveGridLeads(fiveWay);
+ const pinPoints=geometry.map(({to})=>[to.x,to.y]);
+ const leads=geometry.map(({from,to})=>from.vertical
+   ?`M ${from.x} ${from.y} V ${(from.y+to.y)/2} H ${to.x} V ${to.y}`
+   :`M ${from.x} ${from.y} H ${(from.x+to.x)/2} V ${to.y} H ${to.x}`);
+ const cell=(x,open)=>{
+   const port=x+(open?-11:11);
+   const arrow=open
+     ?`M ${port} 20 L ${x} -20 M ${x-5} -14 L ${x} -20 L ${x+5} -14`
+     :`M ${x} -20 L ${port} 20 M ${port-5} 14 L ${port} 20 L ${port+5} 14`;
+   return arrow+` M ${x+(open?11:-11)} 20 v -4 M ${x+(open?7:-15)} 16 h 8`;
+ };
+ const ports=fiveWay
+   ?'M 8 -36 V -20 M 32 -36 V -20 M 6 20 V 38 M 20 20 V 38 M 34 20 V 38 M 20 20 L 32 -20 M 8 -20 L 6 20 M 28 -15 L 32 -20 L 33 -14 M 2 14 L 6 20 L 10 14 M 34 20 V 16 M 30 16 H 38 M -16 20 L -28 -20 M -4 -20 L -2 20 M -29 -14 L -28 -20 L -23 -15 M -6 14 L -2 20 L 2 14 M -30 20 V 16 M -34 16 H -26'
+   :`M 20 -36 V -20 M 9 20 V 38 M 31 20 V 38 ${cell(20,supplyOpen)} ${cell(-16,!supplyOpen)}`;
+ const path=['M -34 -20 H 38 V 20 H -34 Z M 2 -20 V 20 M -52 -11 H -34 M -52 11 H -34 M 38 0 l 3 -5 3 10 3 -10 3 5',ports,...leads].join(' ');
+ const {manufacturer,series,orderCode,topology}=manufacturerRecord;
+ const key='electrocad:'+id;
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Pneumatics',category:record.category,family:series,
+   manufacturer,model:name.split(' · ')[1],short:orderCode,prefix:record.referencePrefix,
+   terminals,pins:terminals.map(t=>t.label),modelId:simulationModelId,valveTopology:topology,
+   fields:Object.fromEntries(Object.entries(propertiesSchema).map(([key,value])=>[
+     key,typeof value==='boolean'?{type:'choice',default:String(value),choices:{true:'DC',false:'AC'}}:
+     {type:typeof value==='number'?'number':'string',default:value}
+   ])),
+   specifications:propertiesSchema,evidence:manufacturerRecord,documentation:record.documentation,
+   labels:pinPoints.map(([x,y],index)=>[terminals[index].label,x+(x<0?-8:0),y+(y>20?15:-6)]),
+   previewBounds:'-80 -77 144 156'
+ };
+ parts[key]=[name,orderCode,path,pinPoints];
+}
 for(const record of switchgear){
  const {id,name,symbolId,terminals,manufacturerRecord,propertiesSchema}=record;
  const {manufacturer,series,orderCode,topology}=manufacturerRecord;
