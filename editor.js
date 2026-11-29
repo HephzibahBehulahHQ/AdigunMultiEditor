@@ -1,5 +1,5 @@
-import {menus} from './menus.mjs?v=5';
-import {parts,pin,snapped,route,endpoint,geometry,nets,demo} from './circuit.mjs?v=5';
+import {menus} from './menus.mjs?v=6';
+import {parts,pin,snapped,route,endpoint,geometry,nets,demo} from './circuit.mjs?v=6';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -35,10 +35,10 @@ function applyView(){
  }
  grid.setAttribute('x',x-size/4);grid.setAttribute('y',y-size/4);
  $('minor').setAttribute('opacity',Math.max(0,Math.min(1,(k-.35)/.65)));
- const zoom=$('zoom'),value=Math.round(k*100)+'%';
+ const zoom=toolbarZoom,value=Math.round(k*100)+'%';
  zoom.querySelector('[data-current]')?.remove();
  if(!Array.from(zoom.options).some(o=>o.value===value)){const option=new Option(value,value);option.dataset.current='';zoom.add(option)}
- zoom.value=value;if(toolbarZoom){toolbarZoom.replaceChildren(...Array.from(zoom.options,o=>new Option(o.text,o.value)));toolbarZoom.value=value;}
+ zoom.value=value;
 }
 function draw(){
  world.replaceChildren();applyView();
@@ -183,7 +183,6 @@ form.addEventListener('submit',e=>{
 });
 function setZoom(k,x=innerWidth/2,y=innerHeight/2){const prev=view.k;view.k=Math.min(4,Math.max(.12,k));view.x=x-(x-view.x)*view.k/prev;view.y=y-(y-view.y)*view.k/prev;draw()}
 canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(view.k*Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
-$('zoom').onchange=e=>setZoom(parseInt(e.target.value,10)/100);
 function fit(){
  const points=doc.parts.flatMap(p=>[{x:p.x-65,y:p.y-45},{x:p.x+65,y:p.y+45}]).concat(doc.wires.flatMap(w=>geometry(doc,w)));
  if(!points.length){view={x:innerWidth/2,y:innerHeight/2,k:1};draw();return}
@@ -236,7 +235,7 @@ for(const name of Object.keys(menus))button($('menus'),name,name);
 const toolbar=$('toolbar');
 button(toolbar,'◧','Library');
 const toolbarZoom=document.createElement('select');
-toolbarZoom.id='toolbarZoom';
+toolbarZoom.id='toolbarZoom'; toolbarZoom.replaceChildren(...[25,50,75,100,125,150,200].map(value=>new Option(value+'%',value+'%')));
 toolbarZoom.setAttribute('aria-label','Toolbar zoom');
 toolbarZoom.onchange=e=>setZoom(parseInt(e.target.value,10)/100);
 toolbar.append(toolbarZoom);
@@ -246,11 +245,10 @@ const toolbarTools=[
  ['◫','Pan'],['→','Mirror horizontal'],['⌝','Switch elbow'],['＋','Add resistor'],
  ['◇','Rotate'],['↗','Mirror vertical'],['▦','Grid settings'],['∿','Inductor'],
  ['⋮','More tools'],['⛶','Fit'],['◧','Toggle telemetry'],['⌃','Hide toolbar tools'],
- ['➤','Select'],['✥','Pan'],['⤢','Wire'],['⌁','Resistor'],['⏚','Ground'],['⧉','Duplicate'],['♜','Delete']
+ ['⏚','Ground'],['⧉','Duplicate'],['?','Shortcuts'],['⚙','Settings']
 ];
 for(const [label,action] of toolbarTools)button(toolbar,label,action);
 button(toolbar,'⌄','Show toolbar tools').hidden=true;
-for(const [label,action] of [['?','Shortcuts'],['⛶','Fit'],['⚙','Settings']])button($('utilities'),label,action);
 function partButton(parent,type){
  const b=button(parent,parent===$('dock')?'':parts[type][0],parts[type][0]);b.dataset.partType=type;b.draggable=true;
  b.addEventListener('dragstart',e=>e.dataTransfer.setData('application/x-adigun-part',type));
@@ -285,7 +283,7 @@ async function importFile(){
  input.click();
 }
 function toggleRun(value){
- run=value;$('run').textContent=run?'■ Stop':'▶ Run';
+ run=value;document.getElementById('simStatus').textContent=run?'Running':'Ready';$('run').textContent=run?'■ Stop':'▶ Run';
  if(run)notice('Connectivity checked · '+new Set(nets(doc).values()).size+' nets');
 }
 const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>{const grid=canvas.querySelector(':scope > rect');grid.toggleAttribute('hidden')},'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),

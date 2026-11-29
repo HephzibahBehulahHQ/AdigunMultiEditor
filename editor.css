@@ -10,7 +10,7 @@
 }
 .brand{display:flex;align-items:center;gap:12px}.brand svg{width:48px;height:28px;flex:none;color:var(--green)}.part text{font-size:24px}.wire{stroke-width:3}.part-symbol{stroke-width:3.5}#inspector{padding:15px 22px;width:294px;gap:12px;border-radius:15px}#inspector label{font-size:17px}#inspector input{width:134px}#inspector button{justify-self:end}#inspector:not(:focus-within) button{display:none}
 #inspector:after{content:"";position:absolute;top:100%;left:22px;width:25px;height:22px;background:var(--control);clip-path:polygon(0 0,100% 0,0 100%)}
-#toolbar{flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 175px);scrollbar-width:thin;gap:5px}
+#toolbar{flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 36px);scrollbar-width:thin;gap:5px}
 #toolbar button,#toolbar select{flex:none;min-width:33px;height:35px;padding:4px 7px}
 #toolbar select{width:108px}
 #flyout{min-width:190px;max-width:min(330px,95vw);max-height:calc(100vh - 100px);overflow:auto}
