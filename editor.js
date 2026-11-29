@@ -147,7 +147,7 @@ function draw(){
    }
    for(let i=0;i<(parts[p.type][3]?.length??2);i++){
      const a=pin(p,i);
-     element('circle',{cx:a.x-p.x,cy:a.y-p.y,r:2.5,fill:'currentColor','pointer-events':'none'},group);
+     element('circle',{cx:a.x-p.x,cy:a.y-p.y,r:2.5,fill:'currentColor',class:'pin-mark','pointer-events':'none'},group);
    }
  }
  if(pending&&cursor){
@@ -263,9 +263,9 @@ function toggleLibrary(){
  componentPanel.hidden=!componentPanel.hidden;
  if(!componentPanel.hidden){renderLibrary();componentSearch.focus()}
 }
-function renderSpecifications(source){
+function renderSpecifications(source,title='Source specifications'){
  const details=document.createElement('details'),heading=document.createElement('summary'),list=document.createElement('dl');
- heading.textContent='Source specifications';details.append(heading,list);
+ heading.textContent=title;details.append(heading,list);
  function addSpecifications(record,prefix=''){
    for(const [name,entry] of Object.entries(record)){
      if(entry==null)continue;
@@ -277,7 +277,15 @@ function renderSpecifications(source){
      const term=document.createElement('dt'),description=document.createElement('dd');
      term.textContent=label;
      const value=entry.value??(Object.hasOwn(entry,'minimum')?entry.minimum+'–'+entry.maximum:entry);
-     description.textContent=(Array.isArray(value)?value.join(', '):String(value))+(entry.unit?' '+entry.unit:'');
+     const values=Array.isArray(value)?value:[value];
+     values.forEach((item,index)=>{
+       if(index)description.append(', ');
+       const raw=typeof item==='object'?JSON.stringify(item):String(item);
+       if(/^https:\/\//i.test(raw)){
+         const link=document.createElement('a');link.href=raw;link.textContent='Source document';link.target='_blank';link.rel='noopener noreferrer';description.append(link);
+       }else description.append(raw);
+     });
+     if(entry.unit)description.append(' '+entry.unit);
      list.append(term,description);
    }
  }
@@ -289,11 +297,23 @@ function updatePropertyPanel(){
  const part=doc.parts.find(item=>selection.has(item.id));
  if(part===displayedPart&&propertyFields.childElementCount)return;
  displayedPart=part;propertyFields.replaceChildren();
- if(!part){propertyFields.textContent='Select a component';return}
+ if(!part){
+   const grid=canvas.querySelector(':scope > rect');
+   for(const [caption,checked,apply] of [
+     ['Grid',!grid.hasAttribute('hidden'),value=>grid.toggleAttribute('hidden',!value)],
+     ['Connection points',!canvas.classList.contains('hide-pin-marks'),value=>canvas.classList.toggle('hide-pin-marks',!value)]
+   ]){
+     const label=document.createElement('label'),input=document.createElement('input');
+     input.type='checkbox';input.checked=checked;input.onchange=()=>apply(input.checked);
+     label.append(caption,input);propertyFields.append(label);
+   }
+   propertyFields.append('Snap grid · 20 px');
+   return;
+ }
  const heading=document.createElement('strong');heading.textContent=parts[part.type][0];propertyFields.append(heading);
  const source=sourceParts[part.type];
  if(source){
-   const specs=document.createElement('p');specs.textContent=[source.manufacturer,source.model,source.package,source.pins.join(' / ')].join(' · ');propertyFields.append(specs);
+   const specs=document.createElement('p');specs.textContent=[source.source,source.manufacturer,source.model,source.package].filter(Boolean).join(' · ');propertyFields.append(specs);
    if(source.secondarySource){const provenance=document.createElement('p');provenance.textContent='Catalog: '+source.secondarySource.name+' · Drawing and continuity: '+source.source;propertyFields.append(provenance)}
    if(source.numberingNote){const note=document.createElement('p');note.textContent=source.numberingNote;propertyFields.append(note)}
    if(source.documentation){const note=document.createElement('p');note.textContent=source.documentation;propertyFields.append(note)}
@@ -319,7 +339,30 @@ function updatePropertyPanel(){
    field.append(input);propertyFields.append(field);
  }
  const submit=document.createElement('button');submit.textContent='Apply';propertyFields.append(submit);
+ const arrange=document.createElement('details'),arrangeHeading=document.createElement('summary');
+ arrangeHeading.textContent='Arrange';arrange.append(arrangeHeading);propertyFields.insertBefore(arrange,submit);
+ for(const [key,caption,value,step] of [['x','X',part.x,20],['y','Y',part.y,20],['r','Angle',part.r??0,90]]){
+   const input=document.createElement('input'),label=document.createElement('label');
+   input.type='number';input.name=key;input.value=value;input.step=step;input.required=true;
+   label.append(caption,input);arrange.append(label);
+ }
+ for(const [key,caption] of [['fx','Flip horizontal'],['fy','Flip vertical']]){
+   const input=document.createElement('input'),label=document.createElement('label');
+   input.type='checkbox';input.name=key;input.checked=part[key]===-1;
+   label.append(caption,input);arrange.append(label);
+ }
+ if(source?.pins.length){
+   const terminals=Object.fromEntries(source.pins.map((pin,index)=>{
+     const terminal=source.terminals?.[index];
+     return [`${index+1}. ${pin}`,[terminal?.id,terminal?.kind??terminal?.electricalType,terminal?.direction,terminal?.leadColor].filter(Boolean).join(' · ')||'Connection point'];
+   }));
+   propertyFields.append(renderSpecifications({specifications:terminals},'Terminals'));
+ }
  if(source?.specifications)propertyFields.append(renderSpecifications(source));
+ if(source?.evidence){
+   const evidence=Array.isArray(source.evidence)?{references:source.evidence}:source.evidence;
+   propertyFields.append(renderSpecifications({specifications:evidence},'Source references'));
+ }
 }
 function toggleProperties(){
  propertyPanel.hidden=!propertyPanel.hidden;displayedPart=null;updatePropertyPanel();
@@ -334,6 +377,9 @@ propertyPanel.addEventListener('submit',e=>{
  edit(()=>{
    displayedPart.designator=String(values.get('designator')).trim()||displayedPart.designator;
    displayedPart.value=String(values.get('value')).trim();
+   Object.assign(displayedPart,snapped({x:Number(values.get('x')),y:Number(values.get('y'))}),{
+     r:((Number(values.get('r'))%360)+360)%360,fx:values.has('fx')?-1:1,fy:values.has('fy')?-1:1
+   });
    if(values.has('tolerance'))displayedPart.tolerance=Number(values.get('tolerance'));
    const properties=Object.fromEntries([...values].filter(([key])=>key.startsWith('source:')).map(([key,value])=>[key.slice(7),value]));
    if(Object.keys(properties).length)displayedPart.properties={...displayedPart.properties,...properties};

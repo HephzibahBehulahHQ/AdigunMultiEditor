@@ -59,6 +59,8 @@
 #propertyFields{display:grid;gap:8px}
 #propertyFields label{display:grid;gap:4px}
 #propertyFields input{min-width:0;width:100%}
+#propertyFields input[type="checkbox"]{width:auto;justify-self:start}
+#canvas.hide-pin-marks .pin-mark{visibility:hidden}
 .part .source-pin-label,.component-tiles .source-pin-label{font-size:10px;fill:currentColor;stroke:none}
 #componentGroups details details{margin-left:10px}
 #propertyFields dl{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px}#propertyFields dd{margin:0;overflow-wrap:anywhere}
