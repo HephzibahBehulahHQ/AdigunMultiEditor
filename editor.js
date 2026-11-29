@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors} from './simulation.mjs?v=50';
+import {solveDC,evaluateControl,evaluateSensors} from './simulation.mjs?v=51';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized} from './circuit.mjs?v=50';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized} from './circuit.mjs?v=51';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -92,6 +92,7 @@ function symbol(parent,type,properties,active){
  if(source?.knife)symbolPath+=' '+source.knife[contactsClosed(source,properties)?'closed':'open'];
  if(source?.changeover)symbolPath+=` M 20 -2 L ${(active??relayEnergized(properties))?35:5} 17`;
  element('path',{d:symbolPath,stroke:'currentColor','stroke-width':2.5,'stroke-linejoin':'round',fill:'none'},group);
+ if(source?.filledPath)element('path',{d:source.filledPath,fill:'currentColor'},group);
  if(source?.dashedPath)element('path',{d:source.dashedPath,stroke:'currentColor','stroke-width':2.5,'stroke-dasharray':'3 4',fill:'none'},group);
  if(source?.windingStart){
    element('circle',{cx:source.windingStart[0],cy:source.windingStart[1],r:1.5,fill:'currentColor'},group);
