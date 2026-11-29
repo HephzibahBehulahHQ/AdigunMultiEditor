@@ -221,11 +221,19 @@ function draw(){
  if(pending&&cursor){
    const target=hover?.part?null:wireTarget(cursor);
    const end=hover?.part?endpoint(doc,hover):target?.hit.target||snapped(cursor);
+   if(doc.format?.guides===true){
+     const reach=18/view.k;
+     element('path',{d:`M ${end.x-reach} ${end.y} H ${end.x+reach} M ${end.x} ${end.y-reach} V ${end.y+reach}`,class:'ring','stroke-dasharray':'2 4','vector-effect':'non-scaling-stroke'});
+   }
    element('path',{d:pathData(geometry(doc,{a:pending.start,b:end,via:pending.via,bend})),class:'wire wire-preview','stroke-dasharray':'6 4'});
  }
  if(hover?.part){
    const a=endpoint(doc,hover);
    element('circle',{cx:a.x,cy:a.y,r:9/view.k,class:'ring'});
+   if(doc.format?.connectionArrows===true){
+     const scale=1/view.k;
+     element('path',{d:'M -17 -4 L -12 0 L -17 4 M 17 -4 L 12 0 L 17 4',transform:`translate(${a.x} ${a.y}) scale(${scale})`,class:'ring'});
+   }
  }
  canvas.style.cursor=hover||placement||pending?'crosshair':mode==='Pan'?'grab':'';
  $('partCount').textContent=doc.parts.length+' components';
@@ -386,7 +394,7 @@ function updatePropertyPanel(){
  }
  if(!part){
    const heading=document.createElement('strong');heading.textContent='Diagram';propertyFields.append(heading);
-   for(const [key,caption,defaultValue] of [['grid','Grid',true],['connectionPoints','Connection points',true],['pageView','Page view',false]]){
+   for(const [key,caption,defaultValue] of [['grid','Grid',true],['connectionPoints','Connection points',true],['connectionArrows','Connection arrows',false],['guides','Routing guides',false],['pageView','Page view',false]]){
      const label=document.createElement('label'),input=document.createElement('input');
      input.type='checkbox';input.checked=doc.format?.[key]??defaultValue;
      input.onchange=()=>setDiagramFormat(key,input.checked);
@@ -891,7 +899,12 @@ const menuActions={
  Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
  'Edit Data':editSelected,'Edit Geometry':editSelected,'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
  'Format Panel':toggleProperties,Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
- Grid:actions['Toggle grid'],Fullscreen:()=>{if(document.fullscreenElement)document.exitFullscreen();else studio.requestFullscreen?.()},
+ Grid:actions['Toggle grid'],
+ 'Page View':()=>setDiagramFormat('pageView',doc.format?.pageView!==true),
+ 'Connection Points':()=>setDiagramFormat('connectionPoints',doc.format?.connectionPoints===false),
+ 'Connection Arrows':()=>setDiagramFormat('connectionArrows',doc.format?.connectionArrows!==true),
+ Guides:()=>setDiagramFormat('guides',doc.format?.guides!==true),
+ Fullscreen:()=>{if(document.fullscreenElement)document.exitFullscreen();else studio.requestFullscreen?.()},
  'Zoom In':actions['Zoom in'],'Zoom Out':actions['Zoom out'],
  'To Front':()=>reorder(true),'To Back':()=>reorder(false),'Bring Forward':()=>reorder(true),'Send Backward':()=>reorder(false),
  'Direction / Flip Horizontal':()=>transform('x'),'Direction / Flip Vertical':()=>transform('y'),'Direction / Rotate 90°':()=>transform('r'),
