@@ -25,10 +25,34 @@ import {switchgear} from './electrocad-switchgear.mjs?v=2';
 import {omronEncoderCatalog,hbkLoadCellCatalog,encoderGridTerminalPosition,loadCellBridgeGridLeads} from './electrocad-sensors.mjs?v=1';
 import {festoValveCatalog,festoValveGridLeads} from './electrocad-festo.mjs?v=1';
 import {physicalMotors} from './electrocad-motors.mjs?v=1';
+import {physicalConnectors} from './electrocad-connectors.mjs?v=1';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+for(const record of physicalConnectors){
+ const {id,name,symbolId,terminals,manufacturerRecord,propertiesSchema}=record;
+ const {manufacturer,series,orderCode}=manufacturerRecord;
+ const matingFace=symbolId==='terminal-m12-male-5';
+ const pinPoints=terminals.map(({position:{x,y}})=>[
+   Math.sign(x)*(matingFace?40:60),Math.sign(y)*(matingFace?40:20)
+ ]);
+ const path=matingFace?'M -9 57 A 58.5 58.5 0 1 1 9 57 v -9 h -18 z':'M -60 -20 H 60 M -60 20 H 60';
+ const key='electrocad:'+id;
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:record.category,
+   family:matingFace?'Circular connectors':'Double-level terminals',manufacturer,model:series,
+   package:matingFace?'Male mating face':'Schematic',short:orderCode,prefix:record.referencePrefix,
+   terminals,pins:terminals.map(t=>t.label),modelId:'ideal-terminal-block',
+   wiring:matingFace?[]:[[0,1],[2,3]],
+   fields:Object.fromEntries(Object.entries(propertiesSchema).map(([key,value])=>[key,{type:'number',default:value}])),
+   specifications:propertiesSchema,evidence:manufacturerRecord,documentation:record.documentation,
+   circles:matingFace?pinPoints.map(([x,y])=>[x,y,4.5]):[[0,-20,3,'currentColor'],[0,20,3,'currentColor']],
+   labels:pinPoints.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*10,y-7]),
+   previewBounds:matingFace?'-65 -65 130 130':undefined
+ };
+ parts[key]=[name,orderCode,path,pinPoints];
+}
 for(const record of physicalMotors){
  const {id,name,symbolId,terminals,manufacturerRecord,propertiesSchema}=record;
  const {manufacturer,series,orderCode}=manufacturerRecord;
