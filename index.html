@@ -1,4 +1,4 @@
-<!doctype html><html lang="en" data-route="landing"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AdigunMultiEditor</title><link rel="stylesheet" href="editor.css?v=22">
+<!doctype html><html lang="en" data-route="landing"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AdigunMultiEditor</title><link rel="stylesheet" href="editor.css?v=23">
 <link rel="stylesheet" href="landing.css?v=1">
 <div id="landing">
  <header class="landing-header">
@@ -41,11 +41,12 @@
  <input id="componentSearch" type="search" placeholder="Search components" aria-label="Search components">
  <div id="componentGroups"></div><output id="componentDetails" hidden></output>
 </section>
-<form id="propertyPanel" class="glass library-panel" aria-label="Component properties" hidden>
+<button id="showProperties" type="button" aria-controls="propertyPanel" aria-expanded="false" hidden>Properties</button>
+<form id="propertyPanel" class="glass library-panel" aria-label="Component properties">
  <header><strong>Properties</strong><button type="button" id="collapseProperties" aria-label="Collapse property editor">›</button></header>
  <div id="propertyFields"></div>
 </form>
 <div id="flyout" class="glass" hidden></div>
 <form id="inspector" class="glass" hidden><label>Designator <input name="designator" required></label><label>Value <input name="value"></label><button>Apply</button></form>
 <output id="notice" hidden></output>
-</div></div><script type="module" src="landing.js?v=36"></script></html>
+</div></div><script type="module" src="landing.js?v=37"></script></html>
