@@ -50,6 +50,7 @@
 .library-panel header button{padding:2px 8px}
 #componentPanel{left:18px}
 #propertyPanel{right:18px}
+#showProperties{position:absolute;right:18px;top:clamp(130px,19vh,184px)}
 #componentSearch{width:100%}
 #componentGroups details summary{cursor:pointer;padding:6px 1px}
 .component-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}

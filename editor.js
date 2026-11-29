@@ -596,12 +596,16 @@ function updatePropertyPanel(){
    }
  }
 }
-function toggleProperties(){
- propertyPanel.hidden=!propertyPanel.hidden;displayedPart=null;updatePropertyPanel();
+function toggleProperties(open=propertyPanel.hidden){
+ propertyPanel.hidden=!open;
+ $('showProperties').hidden=open;
+ displayedPart=null;
+ updatePropertyPanel();
 }
 componentSearch.addEventListener('input',renderLibrary);
 $('collapseLibrary').onclick=()=>{componentPanel.hidden=true};
-$('collapseProperties').onclick=()=>{propertyPanel.hidden=true};
+$('collapseProperties').onclick=()=>{toggleProperties(false);$('showProperties').focus()};
+$('showProperties').onclick=()=>{toggleProperties(true);$('collapseProperties').focus()};
 propertyPanel.addEventListener('submit',e=>{
  e.preventDefault();
  const values=new FormData(propertyPanel);
@@ -994,7 +998,7 @@ const menuActions={
  'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':editSelected,
  Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
  'Edit Data':editSelected,'Edit Geometry':editSelected,'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
- 'Format Panel':toggleProperties,Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
+ 'Format Panel':()=>toggleProperties(),Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
  Grid:actions['Toggle grid'],
  'Page View':()=>setDiagramFormat('pageView',doc.format?.pageView!==true),
  'Connection Points':()=>setDiagramFormat('connectionPoints',doc.format?.connectionPoints===false),
