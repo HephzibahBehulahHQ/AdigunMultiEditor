@@ -133,7 +133,7 @@ function popover(el,x,y){
  el.style.top=Math.max(4,Math.min(innerHeight-el.offsetHeight-6,y))+'px';
 }
 canvas.addEventListener('pointerdown',e=>{
- if(e.button!==0&&e.button!==1)return;
+ if(drag||(e.button!==0&&e.button!==1))return;
  closePanels();
  const a=point(e),partId=e.target.closest('[data-part]')?.dataset.part,wireId=e.target.dataset.wire;
  if(e.button===1||space||mode==='Pan'){e.preventDefault();drag={kind:'pan',x:e.clientX-view.x,y:e.clientY-view.y}}
@@ -151,9 +151,11 @@ canvas.addEventListener('pointerdown',e=>{
  }
  else if(wireId){if(!e.shiftKey)selection.clear();selection.add(wireId);draw();return}
  else{if(!e.shiftKey)selection.clear();drag={kind:'box',a,x:e.clientX,y:e.clientY};draw()}
+ drag.pointerId=e.pointerId;
  canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove',e=>{
+ if(drag&&e.pointerId!==drag.pointerId)return;
  cursor=point(e);
  if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();return}
  if(drag?.kind==='move'){
@@ -171,6 +173,7 @@ canvas.addEventListener('pointermove',e=>{
  hover=atPin(cursor);draw();
 });
 function finish(e){
+ if(!drag||e.pointerId!==drag.pointerId)return;
  if(drag?.kind==='move'&&drag.moved){lastPartClick=null;record(drag.before)}
  if(drag?.kind==='box'){
   const a=drag.a,b=point(e),inside=p=>p.x>=Math.min(a.x,b.x)&&p.x<=Math.max(a.x,b.x)&&p.y>=Math.min(a.y,b.y)&&p.y<=Math.max(a.y,b.y);
@@ -181,7 +184,21 @@ function finish(e){
  drag=null;
 }
 canvas.addEventListener('pointerup',finish);
-canvas.addEventListener('pointercancel',finish);
+function cancelDrag(){
+ if(!drag)return;
+ const active=drag;
+ drag=null;
+ if(canvas.hasPointerCapture(active.pointerId))canvas.releasePointerCapture(active.pointerId);
+ if(active.kind==='move'){
+   doc=active.before;
+   pages[page]=doc;
+ }
+ lastPartClick=null;
+ document.getElementById('marquee').setAttribute('hidden','');
+ draw();
+}
+canvas.addEventListener('pointercancel',e=>{if(e.pointerId===drag?.pointerId)cancelDrag()});
+canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.pointerId)cancelDrag()});
 canvas.addEventListener('pointerleave',()=>{hover=null;draw()});
 function openInspector(p,x,y){ pending=null;inspectId=p.id;form.elements.designator.value=p.designator;form.elements.value.value=p.value;popover(form,x+12,y+8);form.elements.designator.focus();draw(); } canvas.addEventListener('dblclick',e=>{
  const a=point(e), hit=e.target.closest('[data-part]')?.dataset.part||atPin(a)?.part; const p=doc.parts.find(p=>p.id===hit)||doc.parts.find(p=>Math.abs(p.x-a.x)<=40&&Math.abs(p.y-a.y)<=40);if(!p)return;
@@ -446,7 +463,7 @@ function setToolbarExpanded(expanded){ for(const b of toolbar.querySelectorAll('
  }else (actions[action]||menuActions[action])?.();
 });
 addEventListener('keydown',e=>{
- if(e.key==='Escape'){closePanels();choose(null);selection.clear();draw();return}
+ if(e.key==='Escape'){cancelDrag();closePanels();choose(null);selection.clear();draw();return}
  if(e.target.matches('input,select,textarea'))return;
  if(e.code==='Space'){e.preventDefault();if(pending){if(!e.repeat){bend=!bend;draw()}}else space=true;return}
  const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey; if(ctrl&&key==='s'){e.preventDefault();if(e.shiftKey)exportFile();else menuActions.Save();return}
@@ -454,7 +471,7 @@ addEventListener('keydown',e=>{
  if(action){e.preventDefault();actions[action]()}
 });
 addEventListener('keyup',e=>{if(e.code==='Space')space=false});
-addEventListener('blur',()=>space=false);
+addEventListener('blur',()=>{space=false;cancelDrag()});
 const hud=document.querySelector('.hud');
 const permanentControls=[...hud.querySelectorAll(':scope > header,:scope > .account,#toolbar,#telemetry,#sidebar,#pages,#dock,#simulation')];
 function layoutHud(){
