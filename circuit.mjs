@@ -26,10 +26,43 @@ import {omronEncoderCatalog,hbkLoadCellCatalog,encoderGridTerminalPosition,loadC
 import {festoValveCatalog,festoValveGridLeads} from './electrocad-festo.mjs?v=1';
 import {physicalMotors} from './electrocad-motors.mjs?v=1';
 import {physicalConnectors} from './electrocad-connectors.mjs?v=1';
+import {physicalMeasurements} from './electrocad-measurements.mjs?v=1';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+const measurementSymbols={
+ 'sensor-ct-window':{
+   short:'Window CT',pinPoints:[[60,-60],[60,60]],
+   path:'M -18 -25 V 25 M 60 -60 H 47 V -16 M 60 60 H 47 V 16 M 1 -11 V 11 M 47 -16 H 8 q 12 4 0 8 q 12 4 0 8 q 12 4 0 8 q 12 4 0 8 H 47',
+   circles:[[-18,0,13]],previewBounds:'-40 -69 118 145'
+ },
+ 'sensor-pt100-two-lead':{
+   short:'Pt100',pinPoints:[[-60,0],[60,0]],
+   path:'M -18 -8 H 18 V 8 H -18 Z M -60 0 H -18 M 18 0 H 60 M -11 13 L 11 -13 H 18',
+   labels:[['Pt100',0,-17]]
+ },
+ 'sensor-thermocouple-two-lead':{
+   short:'Type K',pinPoints:[[-60,0],[60,0]],
+   path:'M -60 0 H -25 L 0 22 L 25 0 H 60',circles:[[0,22,3]]
+ }
+};
+for(const record of physicalMeasurements){
+ const {id,name,symbolId,terminals,propertiesSchema,simulationModelId}=record;
+ const {short,pinPoints,path,circles,previewBounds,labels=[]}=measurementSymbols[symbolId];
+ const key='electrocad:'+id;
+ const ct=symbolId==='sensor-ct-window';
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Engineering',category:record.category,
+   family:ct?'Current transformers':'Temperature probes',model:short,short,
+   prefix:record.referencePrefix,pins:terminals.map(pin=>pin.label),terminals,modelId:simulationModelId,
+   fields:Object.fromEntries(Object.entries(propertiesSchema).map(([key,value])=>[key,{type:'number',default:value}])),
+   specifications:propertiesSchema,documentation:record.documentation,
+   evidence:record.standardsReferences,circles,previewBounds,
+   labels:[...labels,...pinPoints.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*8,y+(ct&&y>0?13:-6)])]
+ };
+ parts[key]=[name,short,path,pinPoints];
+}
 for(const record of physicalConnectors){
  const {id,name,symbolId,terminals,manufacturerRecord,propertiesSchema}=record;
  const {manufacturer,series,orderCode}=manufacturerRecord;

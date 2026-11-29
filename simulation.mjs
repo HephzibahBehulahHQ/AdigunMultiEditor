@@ -1,4 +1,5 @@
-import {nets,sourceParts} from './circuit.mjs?v=45';
+import {nets,sourceParts} from './circuit.mjs?v=46';
+import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=1';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
 function valueOf(part){
@@ -32,7 +33,8 @@ function solve(matrix){
 
 const isPlc=p=>sourceParts[p.type]?.modelId==='siemens-sm1223-terminal-map';
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
-const isSensor=p=>['sensor-encoder-frequency','sensor-load-cell'].includes(sourceParts[p.type]?.modelId);
+const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer']);
+const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId);
 export function evaluateSensors(doc){
  return doc.parts.filter(isSensor).map(part=>{
    const source=sourceParts[part.type];
@@ -41,6 +43,19 @@ export function evaluateSensors(doc){
      return value===''?NaN:Number(value);
    };
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='sensor-pt100'||source.modelId==='sensor-thermocouple'){
+     const temperature=read('temperatureC');
+     const rtd=source.modelId==='sensor-pt100';
+     try{
+       const value=rtd?nominalPt100ResistanceOhm(temperature):typeKThermocoupleMillivolt(temperature,read('referenceJunctionC'));
+       return {designator:part.designator,state:value.toPrecision(5)+(rtd?' Ω':' mV')};
+     }catch(error){fail(error.message)}
+   }
+   if(source.modelId==='sensor-current-transformer'){
+     const primary=read('primaryA'),rating=read('ratedPrimaryA');
+     if(!Number.isFinite(primary)||primary<0||!Number.isFinite(rating)||rating<=0)fail('CT current must be nonnegative and the primary rating positive');
+     return {designator:part.designator,state:'S1 '+(primary/rating*5).toPrecision(5)+' A'};
+   }
    if(source.modelId==='sensor-encoder-frequency'){
      const rpm=Math.abs(read('shaftSpeedRpm')),resolution=read('pulsesPerRevolution'),limit=read('maxResponseHz');
      if(!Number.isFinite(rpm)||rpm>6000||!Number.isInteger(resolution)||resolution<1)fail('Encoder shaft speed or resolution is outside the model range');
