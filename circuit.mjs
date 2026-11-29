@@ -49,3 +49,42 @@ export function demo(){
   {id:'w4',a:{part:'g',pin:0},b:{x:-20,y:180,j:'ground-junction'}}
  ]};
 }
+
+export function normalizeCircuit(input){
+ if(!Array.isArray(input?.parts)||!Array.isArray(input?.wires))throw Error('Invalid circuit');
+ const ids=new Set(),components=new Map(),junctions=new Map();
+ function checkedId(item){
+   if(typeof item?.id!=='string'||!item.id||ids.has(item.id))throw Error('Invalid or duplicate circuit ID');
+   ids.add(item.id);
+ }
+ function checkedPoint(point){
+   if(!Number.isFinite(point?.x)||!Number.isFinite(point?.y))throw Error('Invalid circuit coordinates');
+   return snapped(point);
+ }
+ const normalizedParts=input.parts.map(part=>{
+   checkedId(part);
+   if(!Object.hasOwn(parts,part.type))throw Error('Unknown component');
+   const rotation=Number.isFinite(part.r)?Math.round(part.r/90)*90:0;
+   const normalized={...part,...checkedPoint(part),r:((rotation%360)+360)%360,fx:part.fx<0?-1:1,fy:part.fy<0?-1:1};
+   components.set(part.id,normalized);
+   return normalized;
+ });
+ function anchor(value,allowPin){
+   if(value?.part!==undefined){
+     const component=components.get(value.part);
+     const count=component&&(parts[component.type][3]?.length||2);
+     if(!allowPin||!count||!Number.isInteger(value.pin)||value.pin<0||value.pin>=count)throw Error('Invalid wire terminal');
+     return {part:value.part,pin:value.pin};
+   }
+   const point=checkedPoint(value);
+   if(typeof value.j!=='string'||!value.j)return point;
+   if(!junctions.has(value.j))junctions.set(value.j,{...point,j:value.j});
+   return junctions.get(value.j);
+ }
+ const wires=input.wires.map(wire=>{
+   checkedId(wire);
+   if(wire.via!==undefined&&!Array.isArray(wire.via))throw Error('Invalid wire waypoints');
+   return {...wire,a:anchor(wire.a,true),b:anchor(wire.b,true),via:(wire.via||[]).map(point=>anchor(point,false))};
+ });
+ return {...input,parts:normalizedParts,wires};
+}
