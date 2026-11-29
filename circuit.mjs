@@ -27,10 +27,32 @@ import {festoValveCatalog,festoValveGridLeads} from './electrocad-festo.mjs?v=1'
 import {physicalMotors} from './electrocad-motors.mjs?v=1';
 import {physicalConnectors} from './electrocad-connectors.mjs?v=1';
 import {physicalMeasurements} from './electrocad-measurements.mjs?v=2';
+import {controlTransformer} from './electrocad-transformer.mjs?v=1';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+{
+ const {id,name,terminals,manufacturerRecord,propertiesSchema,simulationModelId}=controlTransformer;
+ const {manufacturer,series,orderCode}=manufacturerRecord;
+ const pinPoints=[[-60,-20],[-60,20],[60,-20],[60,20]];
+ const windings=[-1,1].map(side=>{
+   const turns=Array(6).fill(`q ${side*20} 4 0 8`).join(' ');
+   return `M ${side*60} -20 H ${side*25} V -24 H ${side*8} ${turns} H ${side*25} V 20 H ${side*60}`;
+ });
+ const key='electrocad:'+id;
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:controlTransformer.category,family:'Control transformers',
+   manufacturer,model:series,short:orderCode,prefix:controlTransformer.referencePrefix,pins:terminals.map(t=>t.label),
+   terminals,modelId:simulationModelId,fields:Object.fromEntries(Object.entries(propertiesSchema).map(([key,value])=>[
+     key,{type:'number',default:value}
+   ])),
+   specifications:propertiesSchema,evidence:manufacturerRecord,documentation:controlTransformer.documentation,
+   labels:pinPoints.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*8,y-6]),
+   voltageLabels:[['primaryVoltageV',-27,-30],['secondaryVoltageV',27,-30]]
+ };
+ parts[key]=[name,orderCode,[...windings,'M -2 -27 V 27 M 2 -27 V 27'].join(' '),pinPoints];
+}
 // Original bridge arm rotated -45° and reflected into the four quadrants.
 const bridgeArms=[[-1,-1],[-1,1],[1,-1],[1,1]].map(([sx,sy])=>{
  const at=(x,y)=>{

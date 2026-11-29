@@ -1,4 +1,4 @@
-import {nets,sourceParts} from './circuit.mjs?v=47';
+import {nets,sourceParts} from './circuit.mjs?v=48';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
@@ -33,7 +33,7 @@ function solve(matrix){
 
 const isPlc=p=>sourceParts[p.type]?.modelId==='siemens-sm1223-terminal-map';
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
-const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer','catalog-proximity-sensor']);
+const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer','catalog-proximity-sensor','catalog-control-transformer']);
 const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId);
 export function evaluateSensors(doc){
  return doc.parts.filter(isSensor).map(part=>{
@@ -43,6 +43,12 @@ export function evaluateSensors(doc){
      return value===''?NaN:Number(value);
    };
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='catalog-control-transformer'){
+     const primary=read('primaryVoltageV'),secondary=read('secondaryVoltageV'),load=read('loadPercent');
+     if(!Number.isFinite(primary)||primary<=0||!Number.isFinite(secondary)||secondary<=0||
+       !Number.isFinite(load)||load<0||load>100)fail('Enter positive winding voltages and load from 0 to 100%');
+     return {designator:part.designator,state:`${(secondary*(1-load/2000)).toFixed(1)} V AC from ${primary} V AC (ideal)`};
+   }
    if(source.modelId==='catalog-proximity-sensor'){
      const detected=String(part.properties?.detected??source.fields.detected.default)==='true';
      const output=part.properties?.outputType??source.fields.outputType.default;
