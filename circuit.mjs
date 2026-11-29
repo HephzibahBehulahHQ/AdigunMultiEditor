@@ -10,11 +10,17 @@ export const parts = {
  G:['Ground','','M0-20V14M-20 14H20M-14 21H14M-7 28H7',[[0,-20]]]
 };
 import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
-import {autoCadRevision,feedthroughTerminals} from './autocad-terminals.mjs?v=19';
+import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals} from './autocad-terminals.mjs?v=24';
 import {securityIcons} from './drawsheet-security.mjs?v=21';
 import {ciscoSafeFamilies} from './drawsheet-cisco-safe.mjs?v=22';
 import {sm1223} from './electrocad-plc.mjs?v=23';
+import {spsTerminals} from './sps-terminals.mjs?v=26';
+import {eplanParts} from './eplan-mapped-components.mjs?v=27';
+import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+for(const terminal of spsTerminals){
+ sourceParts[terminal.id]=terminal;parts[terminal.id]=[terminal.caption,terminal.model,terminal.path,terminal.pinPoints];
+}
 parts[sm1223.id]=['Siemens SM 1223 · 8 DI / 8 DQ',sm1223.package,sm1223.path,sm1223.pinPoints];
 export {sourceParts};
 for(const [id,source] of Object.entries(coilcraftParts)){
@@ -25,7 +31,7 @@ for(const [id,source] of Object.entries(coilcraftParts)){
    [[-60,0],[60,0]]
  ];
 }
-function feedthroughPart(entry){
+function terminalBlockPart(entry){
  const {terminals,nodeGroups}=entry;
  const width=Math.max(...terminals.map(pin=>Math.abs(pin.x)))*2;
  const levels=[...new Set(terminals.map(pin=>pin.y))].sort((a,b)=>a-b);
@@ -34,12 +40,20 @@ function feedthroughPart(entry){
  const grid=value=>Math.round(value*scale/20)*20;
  const pinPoints=terminals.map(pin=>[grid(pin.x),grid(pin.y)]);
  if(new Set(pinPoints.map(pin=>pin.join(','))).size!==pinPoints.length)throw Error('Overlapping terminals for '+entry.componentId);
- const common=nodeGroups.some(group=>group.length>2);
+ const protectiveEarth=entry.family==='protective-earth-terminal';
+ const common=!protectiveEarth&&nodeGroups.some(group=>group.length>2);
  const edge=15*scale;
  const paths=[],circles=[],labels=[];
  const line=(x,y,X,Y)=>paths.push('M'+x+' '+y+'L'+X+' '+Y);
  const rect=(x,y,w,h)=>paths.push('M'+x+' '+y+'h'+w+'v'+h+'h'+(-w)+'z');
- if(common){
+ if(protectiveEarth){
+   rect(-edge,-11*scale,2*edge,22*scale);
+   labels.push(['PE',0,3*scale]);
+   line(0,11*scale,0,18*scale);
+   for(const [halfWidth,height] of [[10,18],[6,22],[2,26]]){
+     line(-halfWidth*scale,height*scale,halfWidth*scale,height*scale);
+   }
+ }else if(common){
    const top=grid(levels[0]),bottom=grid(levels.at(-1));
    rect(-22*scale,top-7*scale,44*scale,bottom-top+14*scale);
    line(0,top,0,bottom);
@@ -54,11 +68,11 @@ function feedthroughPart(entry){
  pinPoints.forEach(([x,y],index)=>{
    line(x,y,common?0:Math.sign(x)*edge,y);
    circles.push([x,y,3*scale]);
-   labels.push([terminals[index].localNumber,x,y-(common?6:8)*scale]);
+   if(!protectiveEarth)labels.push([terminals[index].localNumber,x,y-(common?6:8)*scale]);
  });
  return {
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
-   category:entry.category,family:'Feed-through terminals',short:entry.orderCode,prefix:'X',
+   category:entry.category,family:protectiveEarth?'Protective-earth terminals':'Feed-through terminals',modelId:'ideal-terminal-block',short:entry.orderCode,prefix:'X',
    manufacturer:entry.manufacturer,model:entry.model,package:entry.geometry.view,
    pins:terminals.map(pin=>pin.name),terminals,
    wiring:nodeGroups.map(group=>group.map(id=>terminals.findIndex(pin=>pin.id===id))),
@@ -66,9 +80,9 @@ function feedthroughPart(entry){
    evidence:entry.sourceEvidence,circles,labels,path:paths.join(' '),pinPoints
  };
 }
-for(const entry of feedthroughTerminals){
+for(const entry of [...feedthroughTerminals,...protectiveEarthTerminals]){
  const id='autocad:'+entry.componentId;
- const source=feedthroughPart(entry);
+ const source=terminalBlockPart(entry);
  sourceParts[id]=source;
  parts[id]=[entry.manufacturer+' '+entry.model+' '+entry.function,entry.orderCode,source.path,source.pinPoints];
 }
@@ -95,6 +109,54 @@ for(const family of ciscoFamilies)for(const [key,name,keywords,,,width,height,an
    previewBounds:[-width*scale/2-2,-height*scale/2-2,width*scale+4,height*scale+4].join(' ')
  };
  parts[id]=[name,'','',pinPoints];
+}
+for(const entry of eplanParts){
+ const id='eplan:'+entry.id;
+ const {symbol}=entry;
+ const smallestGap=Math.min(...symbol.pins.flatMap((pin,i)=>symbol.pins.slice(i+1).map(other=>Math.hypot(pin.x-other.x,pin.y-other.y))));
+ const scale=Math.max(120/Math.min(symbol.width,symbol.height),20/smallestGap);
+ const grid=n=>Math.round(n*scale/20)*20;
+ const pinPoints=symbol.pins.map(({x,y})=>[grid(x),grid(y)]);
+ if(new Set(pinPoints.map(point=>point.join(','))).size!==pinPoints.length)throw Error('Overlapping EPLAN pins: '+id);
+ const endpoint=point=>{
+   const index=symbol.pins.findIndex(p=>p.x===point.x&&p.y===point.y);
+   return index<0?[point.x*scale,point.y*scale]:pinPoints[index];
+ };
+ const paths=[],circles=[];
+ for(const shape of symbol.artwork){
+   if(shape.kind==='line')paths.push('M'+endpoint(shape.from).join(' ')+'L'+endpoint(shape.to).join(' '));
+   else if(shape.kind==='circle')circles.push([shape.center.x*scale,shape.center.y*scale,shape.radiusMm*scale]);
+ }
+ sourceParts[id]={
+   source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',
+   discipline:entry.category==='automation'?'PLC':'Electrical',
+   category:entry.category==='automation'?'Automation':'Protection',family:entry.category==='automation'?'WAGO I/O System':'Protection relays',
+   manufacturer:entry.manufacturer,model:entry.model,short:entry.model,prefix:'U',
+   package:symbol.view,pins:symbol.pins.map(p=>p.localNumber),terminals:symbol.pins,
+   schematic:symbol.id,numberingNote:symbol.numberingNote,
+   specifications:entry.ratings,fields:entry.fields,datasheet:entry.datasheet,circles,
+   previewBounds:[-symbol.width*scale/2-12,-symbol.height*scale/2-12,symbol.width*scale+24,symbol.height*scale+24].join(' ')
+ };
+ parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.name,entry.model,paths.join(' '),pinPoints];
+}
+for(const record of powerLabFeedThrough){
+ const id='autocad:phoenix-contact-'+record.orderCode;
+ const match=sourceParts[id];
+ const groups=new Set(record.terminals.map(pin=>pin.group));
+ if(!match||match.manufacturer!==record.manufacturer||match.model!==record.model||
+    match.terminals.length!==record.terminals.length||groups.size!==match.wiring.length||
+    match.wiring[0].length!==record.terminals.length)throw Error('PowerLab terminal drawing mismatch: '+record.orderCode);
+ match.secondarySource={
+   name:'AdigunPowerLab',revision:powerLabRevision,
+   source:record.source,readiness:record.readiness,terminals:record.terminals
+ };
+ match.specifications={...match.specifications,'PowerLab catalog':{
+   nominalVoltage:{value:record.ratings.voltageV,unit:'V'},
+   nominalCurrent:{value:record.ratings.ratedCurrentA,unit:'A'},
+   crossSection:{value:record.ratings.crossSectionMm2,unit:'mm²'},
+   standard:{value:record.conditions.connectionStandard},color:{value:record.conditions.color},
+   connection:{value:record.connection}
+ }};
 }
 export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});

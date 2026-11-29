@@ -1,6 +1,6 @@
-import {solveDC,evaluatePlcInputs} from './simulation.mjs?v=23';
+import {solveDC,evaluatePlcInputs} from './simulation.mjs?v=28';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit} from './circuit.mjs?v=23';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit} from './circuit.mjs?v=28';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -71,7 +71,7 @@ function symbol(parent,type,properties){
    element('circle',{cx:source.windingStart[0],cy:source.windingStart[1],r:1.5,fill:'currentColor'},group);
    source.pinLabels.forEach(([x,y],i)=>element('text',{x,y,fill:'currentColor',class:'source-pin-label'},group).textContent=String(i+1));
  }
- for(const [x,y,r] of source?.circles||[])element('circle',{cx:x,cy:y,r,fill:'none',stroke:'currentColor','stroke-width':1.4},group);
+ for(const [x,y,r,fill='none'] of source?.circles||[])element('circle',{cx:x,cy:y,r,fill,stroke:'currentColor','stroke-width':1.4},group);
  for(const [label,x,y] of source?.labels||[])element('text',{x,y,'text-anchor':'middle',class:'source-pin-label'},group).textContent=label;
 }
 function applyView(){
@@ -195,7 +195,7 @@ function renderLibrary(){
  for(const [category,types] of Object.entries(libraryGroups)){
    const matching=types.filter(type=>{
      const source=sourceParts[type];
-     return [type,category,...parts[type].slice(0,2),source?.package,source?.keywords,...(source?.pins||[])].join(' ').toLowerCase().includes(query);
+     return [type,category,...parts[type].slice(0,2),source?.package,source?.source,source?.secondarySource?.name,source?.keywords,...(source?.pins||[])].join(' ').toLowerCase().includes(query);
    });
    if(!matching.length)continue;
    const group=document.createElement('details'),heading=document.createElement('summary'),tiles=document.createElement('div');
@@ -272,6 +272,8 @@ function updatePropertyPanel(){
  const source=sourceParts[part.type];
  if(source){
    const specs=document.createElement('p');specs.textContent=[source.manufacturer,source.model,source.package,source.pins.join(' / ')].join(' · ');propertyFields.append(specs);
+   if(source.secondarySource){const provenance=document.createElement('p');provenance.textContent='Catalog: '+source.secondarySource.name+' · Drawing and continuity: '+source.source;propertyFields.append(provenance)}
+   if(source.numberingNote){const note=document.createElement('p');note.textContent=source.numberingNote;propertyFields.append(note)}
    if(source.tolerance!=null){
    const tolerance=document.createElement('label'),input=document.createElement('input');
    tolerance.textContent='Tolerance (%)';input.name='tolerance';input.type='number';input.min=0;input.max=100;input.step='any';input.value=part.tolerance??source.tolerance;tolerance.append(input);propertyFields.append(tolerance);}
