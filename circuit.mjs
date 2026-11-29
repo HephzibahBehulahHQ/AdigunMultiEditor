@@ -24,10 +24,49 @@ import {sm1223} from './electrocad-plc.mjs?v=23';
 import {switchgear} from './electrocad-switchgear.mjs?v=2';
 import {omronEncoderCatalog,hbkLoadCellCatalog,encoderGridTerminalPosition,loadCellBridgeGridLeads} from './electrocad-sensors.mjs?v=1';
 import {festoValveCatalog,festoValveGridLeads} from './electrocad-festo.mjs?v=1';
+import {physicalMotors} from './electrocad-motors.mjs?v=1';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+for(const record of physicalMotors){
+ const {id,name,symbolId,terminals,manufacturerRecord,propertiesSchema}=record;
+ const {manufacturer,series,orderCode}=manufacturerRecord;
+ const servo=symbolId==='motor-sureservo2-absolute';
+ const ac=symbolId==='motor-bodine-psc';
+ const pinPoints=terminals.map(({position},index)=>[
+   Math.sign(position.x)*60,
+   servo?(index<4?[-40,-20,20,40][index]:(index-7)*20):Math.round(position.y/20)*20
+ ]);
+ const leads=pinPoints.map(([x,y],index)=>{
+   if(servo){
+     if(x>0)return `M ${x} ${y} H 35`;
+     return `M ${x} ${y} H -43 V ${[-16,-8,8,16][index]} H ${index===0||index===3?-24:-30}`;
+   }
+   const {x:originalX,y:originalY}=terminals[index].position;
+   const bend=Math.sign(x)*52;
+   return `M ${x} ${y} H ${bend} V ${originalY} H ${originalX}`;
+ });
+ const symbolPath=servo
+   ?'M 6 0 H 18 M 21 -66 H 32 Q 35 -66 35 -63 V 63 Q 35 66 32 66 H 21 Q 18 66 18 63 V -63 Q 18 -66 21 -66 Z'
+   :ac
+     ?'M -47 -16 H -15 M -47 0 H -22 M -47 16 H -15 M 22 0 H 47'
+     :'M -47 -12 H -17 M -47 12 H -17 M 21 0 H 47 M -7 7 H 7 M -7 11 H -4 M -1 11 H 2 M 5 11 H 7';
+ const key='electrocad:'+id;
+ const labels=servo?[['M',-13,4],['E',26,4]]:ac?[['M',0,-2],['1~',0,11]]:[['M',0,1]];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:record.category,
+   family:servo?'Servo motors':'Gearmotors and DC motors',manufacturer,model:series,
+   short:orderCode,prefix:record.referencePrefix,pins:terminals.map(pin=>pin.label),terminals,
+   fields:Object.fromEntries(Object.entries(propertiesSchema).map(([key,value])=>[
+     key,{type:typeof value==='number'?'number':'string',default:value}
+   ])),
+   specifications:propertiesSchema,evidence:manufacturerRecord,documentation:record.documentation,
+   circles:[servo?[-13,0,19]:[0,0,ac?22:21]],previewBounds:'-76 -73 152 146',
+   labels:[...labels,...pinPoints.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*7,y-4])]
+ };
+ parts[key]=[name,orderCode,[symbolPath,...leads].join(' '),pinPoints];
+}
 for(const record of festoValveCatalog){
  const {id,name,symbolId,terminals,manufacturerRecord,propertiesSchema,simulationModelId}=record;
  const fiveWay=symbolId==='pneumatic-vovg-five-way';
