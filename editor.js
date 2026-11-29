@@ -47,9 +47,9 @@ function draw(){
    const d=pathData(geometry(doc,w));
    element('path',{d,class:'wire'+(selection.has(w.id)?' selected':''),'vector-effect':'non-scaling-stroke'});
    element('path',{d,class:'wire-hit','data-wire':w.id,'vector-effect':'non-scaling-stroke'});
-   for(const a of [w.a,w.b,...(w.via||[])])if(a.j)junctions.set(a.j,a);
+   for(const a of [w.a,w.b,...(w.via||[])])if(a.j){const junction=junctions.get(a.j)||{point:a,wires:new Set()};junction.wires.add(w.id);junctions.set(a.j,junction);}
  }
- for(const a of junctions.values())element('circle',{cx:a.x,cy:a.y,r:4.5,class:'junction'});
+ for(const {point:a,wires} of junctions.values())if(wires.size>1)element('circle',{cx:a.x,cy:a.y,r:4.5,class:'junction'});
  for(const p of doc.parts){
    const group=element('g',{transform:'translate('+p.x+' '+p.y+')',class:'part'+(selection.has(p.id)?' selected':''),'data-part':p.id});
    const shape=element('g',{transform:'rotate('+(p.r||0)+') scale('+(p.fx||1)+' '+(p.fy||1)+')'},group);
@@ -65,7 +65,8 @@ function draw(){
    }
  }
  if(pending&&cursor){
-   const end=hover?.part?endpoint(doc,hover):snapped(cursor);
+   const target=hover?.part?null:wireTarget(cursor);
+   const end=hover?.part?endpoint(doc,hover):target?.hit.target||snapped(cursor);
    element('path',{d:pathData(route(endpoint(doc,pending),end,bend)),class:'wire','stroke-dasharray':'6 4'});
  }
  if(hover?.part){
@@ -101,6 +102,9 @@ function atWire(w,a){
  }
  return result;
 }
+function wireTarget(a){
+ for(const wire of doc.wires){const hit=atWire(wire,a);if(hit)return {wire,hit}}
+}
 function join(w,hit){
  const points=geometry(doc,w),junction={...hit.target,j:id()};
  const existing=[w.a,w.b,...(w.via||[])].find(a=>a.j&&a.x===junction.x&&a.y===junction.y);
@@ -128,9 +132,9 @@ canvas.addEventListener('pointerdown',e=>{
  if(e.button===1||space||mode==='Pan'){e.preventDefault();drag={kind:'pan',x:e.clientX-view.x,y:e.clientY-view.y}}
  else if(placement){place(placement,a);choose(null);return}
  else if(pending){
-   const destination=atPin(a),wire=doc.wires.find(w=>w.id===wireId),hit=wire&&atWire(wire,a);
+   const destination=atPin(a),target=wireTarget(a);
    if(destination?.part===pending.part&&destination.pin===pending.pin)return;
-   if(destination||hit)edit(()=>{doc.wires.push({id:id(),a:pending,b:destination||join(wire,hit),bend});pending=null});
+   if(destination||target)edit(()=>{doc.wires.push({id:id(),a:pending,b:destination||join(target.wire,target.hit),bend});pending=null});
    return;
  }
  else if(atPin(a)&&e.detail<2){pending=atPin(a);cursor=a;hover=pending;draw();return}
@@ -205,7 +209,8 @@ function duplicate(offset={x:40,y:40}){
 function copy(){
  const selectedParts=doc.parts.filter(p=>selection.has(p.id));
  const canCopy=a=>!a.part||selection.has(a.part);
- const selectedWires=doc.wires.filter(w=>canCopy(w.a)&&canCopy(w.b)&&(selection.has(w.id)||(w.a.part&&w.b.part)));
+ const detach=a=>canCopy(a)?a:endpoint(doc,a);
+ const selectedWires=doc.wires.filter(w=>selection.has(w.id)||(w.a.part&&w.b.part&&canCopy(w.a)&&canCopy(w.b))).map(w=>({...w,a:detach(w.a),b:detach(w.b)}));
  clipboard=clone({parts:selectedParts,wires:selectedWires});
 }
 function remove(){
