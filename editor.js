@@ -1,0 +1,318 @@
+import {parts,pin,snapped,route,endpoint,geometry,nets,demo} from './circuit.mjs';
+const $=id=>document.getElementById(id);
+const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
+const svgNS='http://www.w3.org/2000/svg';
+const id=()=>crypto.randomUUID();
+const clone=structuredClone;
+let saved;
+try{saved=JSON.parse(localStorage.getItem('adigun-circuit'))}catch{}
+const pages=saved?.pages?.length?saved.pages:[demo()];
+let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectId;
+let view={x:innerWidth/2,y:innerHeight/2,k:1};
+$('title').value=saved?.title||'Untitled Circuit';
+function store(){localStorage.setItem('adigun-circuit',JSON.stringify({pages,title:$('title').value}))}
+function replace(next){doc=next;pages[page]=doc;store();draw()}
+function record(before){undo.push(before);redo=[];store();draw()}
+function edit(fn){const before=clone(doc);fn();record(before)}
+function history(from,to){if(!from.length)return;to.push(clone(doc));selection.clear();pending=null;replace(from.pop())}
+function element(type,attributes,parent=world){
+ const node=document.createElementNS(svgNS,type);
+ for(const [key,value] of Object.entries(attributes))node.setAttribute(key,value);
+ parent.append(node);return node;
+}
+const pathData=points=>points.map(({x,y},i)=>(i?'L':'M')+x+' '+y).join(' ');
+function symbol(parent,type){
+ element('path',{d:parts[type][2],stroke:'currentColor','stroke-width':2.5,'stroke-linejoin':'round',fill:'none'},parent);
+}
+function applyView(){
+ const {x,y,k}=view,size=20*k;
+ world.setAttribute('transform','translate('+x+' '+y+') scale('+k+')');
+ const grid=$('grid');
+ grid.setAttribute('x',x);grid.setAttribute('y',y);grid.setAttribute('width',size);grid.setAttribute('height',size);
+ for(const [dot,offset] of [[$('minor'),.75],[$('major'),.25]]){
+   dot.setAttribute('cx',size*offset);dot.setAttribute('cy',size*offset);
+ }
+ grid.setAttribute('x',x-size/4);grid.setAttribute('y',y-size/4);
+ $('minor').setAttribute('opacity',Math.max(0,Math.min(1,(k-.35)/.65)));
+ const zoom=$('zoom'),value=Math.round(k*100)+'%';
+ zoom.querySelector('[data-current]')?.remove();
+ if(!Array.from(zoom.options).some(o=>o.value===value)){const option=new Option(value,value);option.dataset.current='';zoom.add(option)}
+ zoom.value=value;
+}
+function draw(){
+ world.replaceChildren();applyView();
+ const junctions=new Map();
+ for(const w of doc.wires){
+   const d=pathData(geometry(doc,w));
+   element('path',{d,class:'wire'+(selection.has(w.id)?' selected':''),'vector-effect':'non-scaling-stroke'});
+   element('path',{d,class:'wire-hit','data-wire':w.id,'vector-effect':'non-scaling-stroke'});
+   for(const a of [w.a,w.b,...(w.via||[])])if(a.j)junctions.set(a.j,a);
+ }
+ for(const a of junctions.values())element('circle',{cx:a.x,cy:a.y,r:4.5,class:'junction'});
+ for(const p of doc.parts){
+   const group=element('g',{transform:'translate('+p.x+' '+p.y+')',class:'part'+(selection.has(p.id)?' selected':''),'data-part':p.id});
+   const shape=element('g',{transform:'rotate('+(p.r||0)+') scale('+(p.fx||1)+' '+(p.fy||1)+')'},group);
+   symbol(shape,p.type);
+   if(p.type!=='G'){
+     const vertical=(p.r||0)%180!==0;
+     const label=element('text',{x:vertical?32:0,y:vertical?-3:-22,'text-anchor':vertical?'start':'middle'},group);
+     label.textContent=p.designator+(p.value?'  '+p.value:'');
+   }
+   for(let i=0;i<(parts[p.type][3]?.length||2);i++){
+     const a=pin(p,i);
+     element('circle',{cx:a.x-p.x,cy:a.y-p.y,r:2.5,fill:'currentColor','pointer-events':'none'},group);
+   }
+ }
+ if(pending&&cursor){
+   const end=hover?.part?endpoint(doc,hover):snapped(cursor);
+   element('path',{d:pathData(route(endpoint(doc,pending),end,bend)),class:'wire','stroke-dasharray':'6 4'});
+ }
+ if(hover?.part){
+   const a=endpoint(doc,hover);
+   element('circle',{cx:a.x,cy:a.y,r:9/view.k,class:'ring'});
+ }
+ canvas.style.cursor=hover||placement||pending?'crosshair':mode==='Pan'?'grab':'';
+ $('partCount').textContent=doc.parts.length+' components';
+ $('netCount').textContent=new Set(nets(doc).values()).size+' nets';
+}
+function point(e){return {x:(e.clientX-view.x)/view.k,y:(e.clientY-view.y)/view.k}}
+function atPin(a){
+ let best=14/view.k,result;
+ for(const p of doc.parts)for(let i=0;i<(parts[p.type][3]?.length||2);i++){
+   const b=pin(p,i),distance=Math.hypot(a.x-b.x,a.y-b.y);
+   if(distance<=best){best=distance;result={part:p.id,pin:i}}
+ }
+ return result;
+}
+function atWire(w,a){
+ const points=geometry(doc,w);let best=9/view.k,result;
+ for(let i=1;i<points.length;i++){
+   const s=points[i-1],t=points[i],vertical=s.x===t.x;
+   if(s.x===t.x&&s.y===t.y)continue;
+   const between=(v,b,c)=>Math.max(Math.min(b,c),Math.min(Math.max(b,c),v));
+   const close=vertical?{x:s.x,y:between(a.y,s.y,t.y)}:{x:between(a.x,s.x,t.x),y:s.y};
+   const distance=Math.hypot(close.x-a.x,close.y-a.y);
+   if(distance<best){
+     best=distance;
+     const target=snapped(close);
+     if(s.x!==target.x||s.y!==target.y||i!==1)if(t.x!==target.x||t.y!==target.y||i!==points.length-1)result={target,i};
+   }
+ }
+ return result;
+}
+function join(w,hit){
+ const points=geometry(doc,w),junction={...hit.target,j:id()};
+ const existing=[w.a,w.b,...(w.via||[])].find(a=>a.j&&a.x===junction.x&&a.y===junction.y);
+ if(existing)return existing;
+ const existingJunctions=(w.via||[]).filter(a=>a.j);
+ const marked=points.slice(1,-1).map(p=>existingJunctions.find(a=>a.x===p.x&&a.y===p.y)||p);
+ marked.splice(hit.i-1,0,junction);w.via=marked;
+ return junction;
+}
+function place(type,a){
+ const names=new Set(doc.parts.map(p=>p.designator));let n=1;while(names.has(type+n))n++;
+ edit(()=>{const p={id:id(),type,...snapped(a),designator:type+n,value:parts[type][1]};doc.parts.push(p);selection=new Set([p.id])});
+}
+function notice(value){const n=$('notice');n.textContent=value;n.hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>n.hidden=true,4200)}
+function choose(type){placement=type;pending=null;selectMode('Select');document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('active',b.dataset.partType===type));draw()}
+function closePanels(){flyout.hidden=true;form.hidden=true}
+function popover(el,x,y){
+ el.hidden=false;el.style.left=Math.max(4,Math.min(innerWidth-el.offsetWidth-6,x))+'px';
+ el.style.top=Math.max(4,Math.min(innerHeight-el.offsetHeight-6,y))+'px';
+}
+canvas.addEventListener('pointerdown',e=>{
+ if(e.button!==0&&e.button!==1)return;
+ closePanels();
+ const a=point(e),partId=e.target.closest('[data-part]')?.dataset.part,wireId=e.target.dataset.wire;
+ if(e.button===1||space||mode==='Pan'){e.preventDefault();drag={kind:'pan',x:e.clientX-view.x,y:e.clientY-view.y}}
+ else if(placement){place(placement,a);choose(null);return}
+ else if(pending){
+   const destination=atPin(a),wire=doc.wires.find(w=>w.id===wireId),hit=wire&&atWire(wire,a);
+   if(destination?.part===pending.part&&destination.pin===pending.pin)return;
+   if(destination||hit)edit(()=>{doc.wires.push({id:id(),a:pending,b:destination||join(wire,hit),bend});pending=null});
+   return;
+ }
+ else if(atPin(a)&&e.detail<2){pending=atPin(a);cursor=a;hover=pending;draw();return}
+ else if(partId){
+   if(!selection.has(partId)){if(!e.shiftKey)selection.clear();selection.add(partId)}
+   draw();drag={kind:'move',a,before:clone(doc),partId};
+ }
+ else if(wireId){if(!e.shiftKey)selection.clear();selection.add(wireId);draw();return}
+ else{if(!e.shiftKey)selection.clear();drag={kind:'box',a,x:e.clientX,y:e.clientY};draw()}
+ canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove',e=>{
+ cursor=point(e);
+ if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();return}
+ if(drag?.kind==='move'){
+   const delta=snapped({x:cursor.x-drag.a.x,y:cursor.y-drag.a.y});
+   for(const p of doc.parts)if(selection.has(p.id)){
+     const old=drag.before.parts.find(a=>a.id===p.id);p.x=old.x+delta.x;p.y=old.y+delta.y;
+   }
+   drag.moved=Boolean(delta.x||delta.y);draw();return;
+ }
+ if(drag?.kind==='box'){
+   const box=$('marquee');box.removeAttribute('hidden');
+   for(const [key,value] of Object.entries({x:Math.min(e.clientX,drag.x),y:Math.min(e.clientY,drag.y),width:Math.abs(e.clientX-drag.x),height:Math.abs(e.clientY-drag.y)}))box.setAttribute(key,value);
+   return;
+ }
+ hover=atPin(cursor);draw();
+});
+function finish(e){
+ if(drag?.kind==='move'&&drag.moved)record(drag.before);
+ if(drag?.kind==='box'){
+  const a=drag.a,b=point(e),inside=p=>p.x>=Math.min(a.x,b.x)&&p.x<=Math.max(a.x,b.x)&&p.y>=Math.min(a.y,b.y)&&p.y<=Math.max(a.y,b.y);
+  for(const p of doc.parts)if(inside(p)||Array.from({length:parts[p.type][3]?.length||2},(_,i)=>pin(p,i)).some(inside))selection.add(p.id);
+  for(const w of doc.wires){const points=geometry(doc,w);if(points.some((p,i)=>i&&Math.max(p.x,points[i-1].x)>=Math.min(a.x,b.x)&&Math.min(p.x,points[i-1].x)<=Math.max(a.x,b.x)&&Math.max(p.y,points[i-1].y)>=Math.min(a.y,b.y)&&Math.min(p.y,points[i-1].y)<=Math.max(a.y,b.y)))selection.add(w.id);}
+  $('marquee').setAttribute('hidden','');draw();
+ }
+ drag=null;
+}
+canvas.addEventListener('pointerup',finish);
+canvas.addEventListener('pointercancel',finish);
+canvas.addEventListener('pointerleave',()=>{hover=null;draw()});
+canvas.addEventListener('dblclick',e=>{
+ const a=point(e), hit=e.target.closest('[data-part]')?.dataset.part||atPin(a)?.part; const p=doc.parts.find(p=>p.id===hit)||doc.parts.find(p=>Math.abs(p.x-a.x)<=40&&Math.abs(p.y-a.y)<=40);if(!p)return;
+ pending=null;inspectId=p.id;form.elements.designator.value=p.designator;form.elements.value.value=p.value;popover(form,e.clientX+12,e.clientY+8);form.elements.designator.focus();draw();
+});
+form.addEventListener('submit',e=>{
+ e.preventDefault();const p=doc.parts.find(p=>p.id===inspectId);
+ if(p)edit(()=>{p.designator=form.elements.designator.value.trim()||p.designator;p.value=form.elements.value.value.trim()});
+ form.hidden=true;
+});
+function setZoom(k,x=innerWidth/2,y=innerHeight/2){const prev=view.k;view.k=Math.min(4,Math.max(.12,k));view.x=x-(x-view.x)*view.k/prev;view.y=y-(y-view.y)*view.k/prev;draw()}
+canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(view.k*Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
+$('zoom').onchange=e=>setZoom(parseInt(e.target.value,10)/100);
+function fit(){
+ const points=doc.parts.flatMap(p=>[{x:p.x-65,y:p.y-45},{x:p.x+65,y:p.y+45}]).concat(doc.wires.flatMap(w=>geometry(doc,w)));
+ if(!points.length){view={x:innerWidth/2,y:innerHeight/2,k:1};draw();return}
+ const xs=points.map(p=>p.x),ys=points.map(p=>p.y),l=Math.min(...xs),t=Math.min(...ys),r=Math.max(...xs),b=Math.max(...ys);
+ const k=Math.max(.12,Math.min(2,(innerWidth-90)/(r-l||1),(innerHeight-230)/(b-t||1)));
+ view={k,x:innerWidth/2-(l+r)*k/2,y:innerHeight/2-(t+b)*k/2};draw();
+}
+function duplicate(offset={x:40,y:40}){
+ if(!clipboard?.parts.length&&!clipboard?.wires.length)return;
+ edit(()=>{
+   const remap=new Map(),mapped=new Map(),key=k=>{if(!mapped.has(k))mapped.set(k,id());return mapped.get(k)};
+   const names=new Set(doc.parts.map(p=>p.designator));selection.clear();
+   for(const p of clipboard.parts){const next=id();remap.set(p.id,next);let n=1;while(names.has(p.type+n))n++;const designator=p.type+n;names.add(designator);doc.parts.push({...p,id:next,x:p.x+offset.x,y:p.y+offset.y,designator});selection.add(next)}
+   const shift=a=>a.part?{...a,part:remap.get(a.part)}:{x:a.x+offset.x,y:a.y+offset.y,...(a.j?{j:key(a.j)}:{})};
+   for(const w of clipboard.wires){
+      const next=id();doc.wires.push({...w,id:next,a:shift(w.a),b:shift(w.b),via:(w.via||[]).map(shift)});selection.add(next);
+   }
+ });
+}
+function copy(){
+ const selectedParts=doc.parts.filter(p=>selection.has(p.id));
+ const canCopy=a=>!a.part||selection.has(a.part);
+ const selectedWires=doc.wires.filter(w=>canCopy(w.a)&&canCopy(w.b)&&(selection.has(w.id)||(w.a.part&&w.b.part)));
+ clipboard=clone({parts:selectedParts,wires:selectedWires});
+}
+function remove(){
+ if(!selection.size)return;
+ edit(()=>{
+  doc.parts=doc.parts.filter(p=>!selection.has(p.id));
+  doc.wires=doc.wires.filter(w=>![w.id,w.a.part,w.b.part].some(k=>selection.has(k)));
+  selection.clear();pending=null;hover=null;
+ });
+}
+function transform(key){
+ if(!doc.parts.some(p=>selection.has(p.id)))return;
+ edit(()=>{for(const p of doc.parts)if(selection.has(p.id)){
+  if(key==='r')p.r=((p.r||0)+90)%360;
+  else{const axis=(p.r||0)%180===0?key:key==='x'?'y':'x';p['f'+axis]=-(p['f'+axis]||1)}
+ }});
+}
+function selectMode(value){
+ mode=value;
+ document.querySelectorAll('#toolbar button').forEach(b=>b.classList.toggle('active',b.dataset.action===value));
+}
+const shortcuts='F fit · R rotate · X/Y mirror · Space + drag pan · Space switches wire elbow · Ctrl+C/V copy/paste · Ctrl+D duplicate · Ctrl+Z/Y undo/redo';
+function button(parent,label,action){
+ const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.action=action;b.title=action;b.setAttribute('aria-label',action);parent.append(b);return b;
+}
+const menus={
+ File:['New page','Export circuit','Import circuit'],Edit:['Undo','Redo','Copy','Paste','Duplicate','Delete'],
+ View:['Fit','100%','Library'],Arrange:['Rotate','Mirror horizontal','Mirror vertical'],Extras:['Run','Reset','Settings'],Help:['Shortcuts']
+};
+for(const name of Object.keys(menus))button($('menus'),name,name);
+for(const [label,action] of [['➤','Select'],['✥','Pan'],['⤢','Wire'],['⌁','Resistor'],['⏚','Ground'],['⧉','Duplicate'],['♜','Delete'],['↶','Undo'],['↷','Redo']])button($('toolbar'),label,action);
+for(const [label,action] of [['?','Shortcuts'],['⛶','Fit'],['⚙','Settings']])button($('utilities'),label,action);
+function partButton(parent,type){
+ const b=button(parent,parent===$('dock')?'':parts[type][0],parts[type][0]);b.dataset.partType=type;b.draggable=true;
+ b.addEventListener('dragstart',e=>e.dataTransfer.setData('application/x-adigun-part',type));
+ if(parent===$('dock'))symbol(element('svg',{viewBox:'-65 -43 130 86','aria-hidden':'true'},b),type);
+}
+for(const type of Object.keys(parts))partButton($('dock'),type);
+canvas.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('application/x-adigun-part'))e.preventDefault()});
+canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('application/x-adigun-part');if(!Object.hasOwn(parts,type))return;e.preventDefault();place(type,point(e));choose(null)});
+function setPage(index){
+ page=index;doc=pages[page];selection.clear();pending=null;hover=null;undo=[];redo=[];
+ $('page').replaceChildren(...pages.map((_,i)=>new Option('Page-'+(i+1),i)));$('page').value=page;
+ store();draw();
+}
+$('page').onchange=e=>setPage(Number(e.target.value));
+$('title').onchange=store;
+$('theme').onchange=e=>studio.classList.toggle('light',e.target.value==='Light');
+function exportFile(){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download=($('title').value||'Circuit')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function importFile(){
+ const input=document.createElement('input');input.type='file';input.accept='.json';
+ input.onchange=async()=>{
+  try{
+   const value=JSON.parse(await input.files[0].text());
+   if(!Array.isArray(value.parts)||!Array.isArray(value.wires))throw Error('Invalid circuit');
+   for(const p of value.parts)if(!Object.hasOwn(parts,p.type)||!Number.isFinite(p.x)||!Number.isFinite(p.y))throw Error('Invalid component');
+   for(const w of value.wires)geometry(value,w);
+   const before=clone(doc);selection.clear();hover=null;pending=null;replace(value);record(before);fit();
+  }catch{notice('Could not read this circuit file')}
+ };
+ input.click();
+}
+function toggleRun(value){
+ run=value;$('run').textContent=run?'■ Stop':'▶ Run';
+ if(run)notice('Connectivity checked · '+new Set(nets(doc).values()).size+' nets');
+}
+const actions={
+ Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
+ Wire:()=>{choose(null);selectMode('Wire');notice('Click a terminal to start a wire')},
+ Resistor:()=>choose('R'),Ground:()=>choose('G'),Fit:fit,'100%':()=>setZoom(1),
+ Undo:()=>history(undo,redo),Redo:()=>history(redo,undo),Delete:remove,
+ Copy:copy,Paste:()=>duplicate(),Duplicate:()=>{copy();duplicate()},
+ Rotate:()=>transform('r'),'Mirror horizontal':()=>transform('x'),'Mirror vertical':()=>transform('y'),
+ 'New page':()=>{pages.push({parts:[],wires:[]});setPage(pages.length-1)},
+ 'Export circuit':exportFile,'Import circuit':importFile,
+ Run:()=>toggleRun(!run),Reset:()=>{toggleRun(false);notice('Simulation reset')},
+ Share:async()=>{try{await navigator.clipboard.writeText(location.href);notice('Workspace link copied')}catch{notice(location.href)}},
+ Account:()=>notice('Work is saved in this browser')
+};
+studio.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-action]');if(!b)return;
+ const action=b.dataset.action;
+ if(b.dataset.partType){closePanels();choose(b.dataset.partType);return}
+ const open=!flyout.hidden&&flyout.dataset.name===action;
+ closePanels();
+ if(open)return;
+ if(Object.hasOwn(menus,action)&&b.closest('#menus')||['Library','Shortcuts','Settings'].includes(action)){
+   flyout.replaceChildren();flyout.dataset.name=action;
+   if(action==='Library')for(const type of Object.keys(parts))partButton(flyout,type);
+   else if(action==='Shortcuts')flyout.textContent=shortcuts;
+   else if(action==='Settings'){button(flyout,'100%','100%');button(flyout,'Fit to Screen','Fit')}
+   else for(const name of menus[action])button(flyout,name,name);
+   const r=b.getBoundingClientRect();popover(flyout,r.left,r.bottom+5);
+ }else actions[action]?.();
+});
+addEventListener('keydown',e=>{
+ if(e.key==='Escape'){closePanels();choose(null);selection.clear();draw();return}
+ if(e.target.matches('input,select,textarea'))return;
+ if(e.code==='Space'){e.preventDefault();if(pending){if(!e.repeat){bend=!bend;draw()}}else space=true;return}
+ const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
+ const action=ctrl?{c:'Copy',v:'Paste',d:'Duplicate',z:e.shiftKey?'Redo':'Undo',y:'Redo'}[key]:{r:'Rotate',x:'Mirror horizontal',y:'Mirror vertical',f:'Fit',delete:'Delete',backspace:'Delete'}[key];
+ if(action){e.preventDefault();actions[action]()}
+});
+addEventListener('keyup',e=>{if(e.code==='Space')space=false});
+addEventListener('blur',()=>space=false);
+setPage(0);selectMode('Select');
+
