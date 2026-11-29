@@ -44,3 +44,4 @@
 .hud > #pages{transform-origin:bottom left}
 .hud > #dock{transform-origin:bottom center}
 .hud > #simulation{transform-origin:bottom right}
+#toolbar button svg{display:block;width:16px;height:16px;margin:auto;pointer-events:none}
