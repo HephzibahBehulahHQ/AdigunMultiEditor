@@ -1,4 +1,4 @@
-import {parts,pin,snapped,route,endpoint,geometry,nets,demo} from './circuit.mjs';
+import {parts,pin,snapped,route,endpoint,geometry,nets,demo} from './circuit.mjs?v=2';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
