@@ -1,7 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors} from './simulation.mjs?v=49';
+import {solveDC,evaluateControl,evaluateSensors} from './simulation.mjs?v=50';
+import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized} from './circuit.mjs?v=49';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized} from './circuit.mjs?v=50';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -86,7 +87,8 @@ function symbol(parent,type,properties,active){
    return;
  }
  if(source?.valveTopology)element('rect',{x:active?-34:2,y:-20,width:36,height:40,fill:'#93c5fd','fill-opacity':0.28},group);
- let symbolPath=parts[type][2];
+ const panel=source?.panelSymbol?panelDrawing(source.panelSymbol,source.specifications,properties):undefined;
+ let symbolPath=panel?.path??parts[type][2];
  if(source?.knife)symbolPath+=' '+source.knife[contactsClosed(source,properties)?'closed':'open'];
  if(source?.changeover)symbolPath+=` M 20 -2 L ${(active??relayEnergized(properties))?35:5} 17`;
  element('path',{d:symbolPath,stroke:'currentColor','stroke-width':2.5,'stroke-linejoin':'round',fill:'none'},group);
@@ -95,7 +97,7 @@ function symbol(parent,type,properties,active){
    element('circle',{cx:source.windingStart[0],cy:source.windingStart[1],r:1.5,fill:'currentColor'},group);
    source.pinLabels.forEach(([x,y],i)=>element('text',{x,y,fill:'currentColor',class:'source-pin-label'},group).textContent=String(i+1));
  }
- for(const [x,y,r,fill='none'] of source?.circles||[])element('circle',{cx:x,cy:y,r,fill,stroke:'currentColor','stroke-width':1.4},group);
+ for(const [x,y,r,fill='none'] of panel?.circles??source?.circles??[])element('circle',{cx:x,cy:y,r,fill,stroke:'currentColor','stroke-width':1.4},group);
  for(const [label,x,y] of source?.labels||[])element('text',{x,y,'text-anchor':'middle',class:'source-pin-label'},group).textContent=label;
  for(const [key,x,y] of source?.voltageLabels||[]){
    const voltage=Number(properties?.[key]??source.fields[key].default);
@@ -142,7 +144,7 @@ function draw(){
      const label=element('text',{x:vertical?43:0,y:vertical?-8:-54,'text-anchor':vertical?'start':'middle'},group);
      label.textContent=p.designator;if(p.value)element('tspan',{x:vertical?43:0,dy:27},label).textContent=p.value;
    }
-   for(let i=0;i<(parts[p.type][3]?.length||2);i++){
+   for(let i=0;i<(parts[p.type][3]?.length??2);i++){
      const a=pin(p,i);
      element('circle',{cx:a.x-p.x,cy:a.y-p.y,r:2.5,fill:'currentColor','pointer-events':'none'},group);
    }
@@ -163,7 +165,7 @@ function draw(){
 function point(e){return {x:(e.clientX-view.x)/view.k,y:(e.clientY-view.y)/view.k}}
 function atPin(a){
  let best=14/view.k,result;
- for(const p of doc.parts)for(let i=0;i<(parts[p.type][3]?.length||2);i++){
+ for(const p of doc.parts)for(let i=0;i<(parts[p.type][3]?.length??2);i++){
    const b=pin(p,i),distance=Math.hypot(a.x-b.x,a.y-b.y);
    if(distance<=best){best=distance;result={part:p.id,pin:i}}
  }
@@ -397,7 +399,7 @@ function finish(e){
  if(drag?.kind==='move'&&drag.moved){lastPartClick=null;record(drag.before)}
  if(drag?.kind==='box'){
   const a=drag.a,b=point(e),inside=p=>p.x>=Math.min(a.x,b.x)&&p.x<=Math.max(a.x,b.x)&&p.y>=Math.min(a.y,b.y)&&p.y<=Math.max(a.y,b.y);
-  for(const p of doc.parts)if(inside(p)||Array.from({length:parts[p.type][3]?.length||2},(_,i)=>pin(p,i)).some(inside))selection.add(p.id);
+  for(const p of doc.parts)if(inside(p)||Array.from({length:parts[p.type][3]?.length??2},(_,i)=>pin(p,i)).some(inside))selection.add(p.id);
   for(const w of doc.wires){const points=geometry(doc,w);if(points.some((p,i)=>i&&Math.max(p.x,points[i-1].x)>=Math.min(a.x,b.x)&&Math.min(p.x,points[i-1].x)<=Math.max(a.x,b.x)&&Math.max(p.y,points[i-1].y)>=Math.min(a.y,b.y)&&Math.min(p.y,points[i-1].y)<=Math.max(a.y,b.y)))selection.add(w.id);}
   $('marquee').setAttribute('hidden','');draw();
  }
