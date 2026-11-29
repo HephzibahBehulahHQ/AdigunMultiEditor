@@ -424,4 +424,20 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{if(e.code==='Space')space=false});
 addEventListener('blur',()=>space=false);
-setPage(0,false);selectMode('Select');if(!saved&&innerWidth>=1250){const p=doc.parts.find(part=>part.id==='r');inspectId=p.id;form.elements.designator.value=p.designator;form.elements.value.value=p.value;popover(form,view.x+p.x+35,view.y+p.y-161);}
+const hud=document.querySelector('.hud');
+const permanentControls=[...hud.querySelectorAll(':scope > header,:scope > .account,#toolbar,#telemetry,#sidebar,#pages,#dock,#simulation')];
+function layoutHud(){
+ hud.style.setProperty('--hud-scale','1');
+ const area=element=>{const bounds=element.getBoundingClientRect();return bounds.width*bounds.height};
+ const detachedMenu=document.getElementById('menus');
+ const menuArea=getComputedStyle(detachedMenu).position==='absolute'?area(detachedMenu):0;
+ const total=permanentControls.reduce((sum,control)=>sum+area(control),menuArea);
+ if(total){
+   const scale=Math.min(1,Math.sqrt(innerWidth*innerHeight*.094/total));
+   hud.style.setProperty('--hud-scale',String(scale));
+ }
+}
+addEventListener('resize',layoutHud);
+const hudObserver=new ResizeObserver(layoutHud);
+for(const control of permanentControls)hudObserver.observe(control);
+setPage(0,false);selectMode('Select');layoutHud();

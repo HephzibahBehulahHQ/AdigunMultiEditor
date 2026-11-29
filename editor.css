@@ -35,3 +35,12 @@
 @media(min-width:1001px) and (max-width:1249px){
  .hud header nav{gap:2px}
 }
+.hud > :is(header,.account,#toolbar,#telemetry,#sidebar,#pages,#dock,#simulation){
+ scale:var(--hud-scale,1);
+ transform-origin:top left;
+}
+.hud > .account{transform-origin:top right}
+.hud > #sidebar{transform-origin:center left}
+.hud > #pages{transform-origin:bottom left}
+.hud > #dock{transform-origin:bottom center}
+.hud > #simulation{transform-origin:bottom right}
