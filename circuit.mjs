@@ -14,6 +14,7 @@ import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals,disconnect
 import {securityIcons} from './drawsheet-security.mjs?v=21';
 import {ciscoSafeFamilies} from './drawsheet-cisco-safe.mjs?v=22';
 import {ciscoNetworkingFamilies} from './drawsheet-cisco-networking.mjs?v=30';
+import {alibabaCloudRows} from './drawsheet-alibaba-cloud.mjs?v=31';
 import {sm1223} from './electrocad-plc.mjs?v=23';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
@@ -92,11 +93,12 @@ for(const entry of [...feedthroughTerminals,...protectiveEarthTerminals,...disco
  sourceParts[id]=source;
  parts[id]=[entry.manufacturer+' '+entry.model+' '+entry.function,entry.orderCode,source.path,source.pinPoints];
 }
-const ciscoFamilies=[
+const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
- ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'}))
+ ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
+ {slug:'cloud',name:'Services',namespace:'alibaba',discipline:'Cloud',category:'Alibaba Cloud',manufacturer:'Alibaba Cloud',prefix:'CLD',rows:alibabaCloudRows}
 ];
-for(const family of ciscoFamilies)for(const [key,name,keywords,,,width,height,anchors,palette,artwork] of family.rows){
+for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,anchors,palette,artwork] of family.rows){
  const id='drawsheet:'+family.namespace+'-'+family.slug+':'+key;
  if(new Set(anchors.map(anchor=>anchor.join(','))).size!==anchors.length)throw Error('Repeated logical anchors: '+id);
  let scale=120/Math.min(width,height);
@@ -112,7 +114,7 @@ for(const family of ciscoFamilies)for(const [key,name,keywords,,,width,height,an
    source:'AdigunDrawSheet',revision:'986aa7e70908670d5ef85be11cba886088572b41',
    discipline:family.discipline,category:family.category,family:family.name,
    model:name,short:name.length<=14?name:name.split(/\s+/).map(word=>word[0]).join(''),
-   manufacturer:'Cisco',prefix:family.discipline==='Networking'?'NET':'SEC',package:'Network diagram',
+   manufacturer:family.manufacturer||'Cisco',prefix:family.prefix||(family.discipline==='Networking'?'NET':'SEC'),package:family.discipline==='Cloud'?'Cloud diagram':'Network diagram',
    pins:anchors.map((_,index)=>'Connection '+(index+1)),logical:true,keywords,
    colors,fields,artwork,transform:'scale('+scale+') translate('+(-width/2)+' '+(-height/2)+')',
    previewBounds:[-width*scale/2-2,-height*scale/2-2,width*scale+4,height*scale+4].join(' ')
