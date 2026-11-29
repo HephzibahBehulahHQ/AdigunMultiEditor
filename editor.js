@@ -1,6 +1,6 @@
-import {solveDC,evaluatePlcInputs} from './simulation.mjs?v=29';
+import {solveDC,evaluatePlcInputs} from './simulation.mjs?v=30';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit} from './circuit.mjs?v=29';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit} from './circuit.mjs?v=30';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -53,7 +53,7 @@ function symbol(parent,type,properties){
  const source=sourceParts[type];
  const group=source?.transform?element('g',{transform:source.transform},parent):parent;
  if(source?.logical){
-   for(const [tag,shape] of source.artwork){
+   for(const [tag,shape,content] of source.artwork){
      const attrs={...shape};
      for(const key of ['fill','stroke']){
        const token=attrs[key];
@@ -62,7 +62,12 @@ function symbol(parent,type,properties){
          attrs[key]=typeof value==='string'&&/^(?:#[0-9a-f]{3,8}|none|currentColor)$/i.test(value)?value:source.colors[token];
        }
      }
-     element(tag,attrs,group);
+     const artworkShape=element(tag,attrs,group);
+     if(tag==='text'){
+       artworkShape.textContent=content;
+       artworkShape.style.fontSize=attrs['font-size']+'px';
+       artworkShape.style.fill=attrs.fill;
+     }
    }
    return;
  }
