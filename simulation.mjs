@@ -1,4 +1,4 @@
-import {nets,sourceParts} from './circuit.mjs?v=42';
+import {nets,sourceParts} from './circuit.mjs?v=43';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
 function valueOf(part){
@@ -31,6 +31,7 @@ function solve(matrix){
 }
 
 const isPlc=p=>sourceParts[p.type]?.modelId==='siemens-sm1223-terminal-map';
+const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
 const isSensor=p=>['sensor-encoder-frequency','sensor-load-cell'].includes(sourceParts[p.type]?.modelId);
 export function evaluateSensors(doc){
  return doc.parts.filter(isSensor).map(part=>{
@@ -55,7 +56,7 @@ export function evaluateSensors(doc){
 }
 export function solveDC(doc){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
- const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p));
+ const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p)&&!isValve(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
@@ -65,7 +66,7 @@ export function solveDC(doc){
  const terminal=(p,i)=>terminals.get(terminalKey(p.id,i))||'terminal:'+terminalKey(p.id,i);
  const grounds=new Set(doc.parts.filter(p=>p.type==='G').map(p=>terminal(p,0)));
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
- const elements=doc.parts.filter(p=>p.type!=='G'&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p)).map(p=>({p,a:terminal(p,0),b:terminal(p,1)}));
+ const elements=doc.parts.filter(p=>p.type!=='G'&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p)&&!isValve(p)).map(p=>({p,a:terminal(p,0),b:terminal(p,1)}));
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
  const nodeIds=[...new Set(elements.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
@@ -88,8 +89,15 @@ export function solveDC(doc){
  return elements.map(({p,a,b})=>({designator:p.designator,voltage:voltage(a)-voltage(b)}));
 }
 
-// Ideal nominal-24 V input evaluation from ElectroCAD's wiredControl.ts.
+// Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
+export function evaluateControl(doc){
+ return evaluateWiredControl(doc,doc.parts.filter(part=>isPlc(part)||isValve(part)));
+}
 export function evaluatePlcInputs(doc){
+ return evaluateWiredControl(doc,doc.parts.filter(isPlc));
+}
+function evaluateWiredControl(doc,devices){
+ if(!devices.length)return [];
  const roots=nets(doc), terminals=new Map();
  for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
    if(end.part)terminals.set(end.part+':'+end.pin,roots.get(wire.id));
@@ -97,9 +105,22 @@ export function evaluatePlcInputs(doc){
  const supplies=doc.parts.filter(p=>p.type==='V').map(p=>({
    value:valueOf(p),positive:terminals.get(p.id+':0'),negative:terminals.get(p.id+':1')
  }));
- return doc.parts.filter(isPlc).map(part=>{
+ return devices.map(part=>{
    const definition=sourceParts[part.type];
    const terminal=id=>terminals.get(part.id+':'+definition.terminals.findIndex(p=>p.id===id));
+   const valve=definition.valveTopology;
+   if(valve){
+     const [a,b]=valve.coil.map(terminal);
+     const rating=Number(part.properties?.coilVoltageV??definition.fields.coilVoltageV.default);
+     const dc=String(part.properties?.coilDc??definition.fields.coilDc.default)==='true';
+     const attached=supplies.filter(s=>[a,b].some(net=>net!==undefined&&(net===s.positive||net===s.negative)));
+     const supply=attached.length===1?attached[0]:null;
+     const acrossCoil=supply&&a!==undefined&&b!==undefined&&a!==b&&
+       ((a===supply.positive&&b===supply.negative)||(a===supply.negative&&b===supply.positive));
+     const active=Boolean(acrossCoil&&dc&&rating>0&&Math.abs(Math.abs(supply.value)-rating)<=rating*1e-6);
+     const routes=(active?valve.energized:valve.released).map(pair=>pair.map(id=>id.slice(5)).join('↔'));
+     return {id:part.id,designator:part.designator,active,state:(active?'Energized':'Released')+' '+routes.join(', ')};
+   }
    function energized(positive,common){
      const a=terminal(positive),b=terminal(common);
      if(a===undefined||b===undefined||a===b)return false;
