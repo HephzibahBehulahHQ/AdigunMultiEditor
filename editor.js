@@ -1,19 +1,44 @@
 import {solveDC} from './simulation.mjs?v=12';
 import {menus} from './menus.mjs?v=6';
-import {parts,pin,snapped,route,endpoint,geometry,nets,demo,normalizeCircuit} from './circuit.mjs?v=9';
+import {parts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit} from './circuit.mjs?v=9';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
 const id=()=>crypto.randomUUID();
 const clone=structuredClone;
-let saved;
-try{saved=JSON.parse(localStorage.getItem('adigun-circuit'))}catch{}
-let pages=[demo()];
-try{if(saved?.pages?.length)pages=saved.pages.map(normalizeCircuit)}catch{saved=null}
+const projectPrefix='adigun-circuit:';
+const legacyProjectKey='adigun-circuit';
+const emptyPage=()=>({parts:[],wires:[]});
+let projectKey=null,pages=[emptyPage()];
 let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectId;
 let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
-$('title').value=saved?.title||'Untitled Circuit';
-function store(){localStorage.setItem('adigun-circuit',JSON.stringify({pages,title:$('title').value}))}
+function store(){
+ const key=projectKey||projectPrefix+id();
+ try{
+   localStorage.setItem(key,JSON.stringify({pages,title:$('title').value}));
+   projectKey=key;
+   $('page').hidden=false;
+   return true;
+ }catch{notice('Could not save this project in the browser');return false}
+}
+function openProject(key){
+ try{
+   const saved=JSON.parse(localStorage.getItem(key));
+   const loaded=saved.pages.map(normalizeCircuit);
+   if(!loaded.length)throw Error('Empty project');
+   projectKey=key;pages=loaded;
+   view={x:innerWidth/2,y:innerHeight/2,k:1};
+   $('title').value=saved.title||'Untitled Circuit';
+   setPage(0,false);
+   flyout.hidden=true;
+ }catch{notice('Could not open this saved project')}
+}
+function newProject(){
+ projectKey=null;pages=[emptyPage()];
+ $('title').value='Untitled Circuit';
+ view={x:innerWidth/2,y:innerHeight/2,k:1};
+ setPage(0,false);
+}
 function replace(next){if(run)toggleRun(false);doc=next;pages[page]=doc;store();draw()}
 function record(before){if(run)toggleRun(false);undo.push(before);redo=[];store();draw()}
 function edit(fn){const before=clone(doc);fn();record(before)}
@@ -327,7 +352,7 @@ canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('applicatio
 function setPage(index,persist=true){if(run)toggleRun(false);
  page=index;doc=pages[page];selection.clear();pending=null;hover=null;undo=[];redo=[];
  $('page').replaceChildren(...pages.map((_,i)=>new Option('Page-'+(i+1),i)));$('page').value=page;
- if(persist)store();draw();
+ if(persist)store(); document.getElementById('page').hidden=!projectKey; draw();
 }
 $('page').onchange=e=>setPage(Number(e.target.value));
 $('title').onchange=store;
@@ -395,16 +420,25 @@ function appearance(value){
  const light=value==='Light'||(value==='Automatic'&&matchMedia('(prefers-color-scheme: light)').matches);
  studio.classList.toggle('light',light);document.getElementById('theme').value=light?'Light':'Dark';
 }
+function renderSavedProjects(){
+ for(const key of Object.keys(localStorage)){
+   if(key!==legacyProjectKey&&!key.startsWith(projectPrefix))continue;
+   try{
+     const saved=JSON.parse(localStorage.getItem(key));
+     if(!saved?.pages?.length)continue;
+     const item=button(flyout,saved.title||'Untitled Circuit','Open saved project');
+     item.onclick=()=>openProject(key);
+   }catch{}
+ }
+ if(!flyout.childElementCount)flyout.textContent='No saved projects';
+}
 function openMenuPanel(name){
  const control=document.querySelector('[data-action="'+name+'"]');
  if(control){control.click();return}
  flyout.replaceChildren();
  flyout.dataset.name=name;
- if(name==='Recent pages'){
-   pages.forEach((_,i)=>{
-     const item=button(flyout,'Page-'+(i+1),'Select page');
-     item.onclick=()=>{setPage(i);flyout.hidden=true};
-   });
+ if(name==='Saved projects'){
+   renderSavedProjects();
  }else if(name==='Export formats'){
    const formats=menus.File.find(entry=>Array.isArray(entry)&&entry[0]==='Export as');
    renderMenu(flyout,formats.slice(1),'Export as / ');
@@ -422,9 +456,9 @@ function downloadSvg(){
  const a=document.createElement('a');a.href=url;a.download=(document.getElementById('title').value||'Circuit')+'.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 const menuActions={
- 'New...':actions['New page'],'Open from / Device':importFile,'Import from / Device':importFile,
- 'Open from / Browser':()=>openMenuPanel('Recent pages'),'Open Recent':()=>openMenuPanel('Recent pages'),
- Save:()=>{store();notice('Circuit saved in this browser')},'Save as...':exportFile,'Export...':()=>openMenuPanel('Export formats'),
+ 'New...':newProject,'Open from / Device':importFile,'Import from / Device':importFile,
+ 'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Saved projects'),
+ Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportFile,'Export...':()=>openMenuPanel('Export formats'),
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{pages.push(clone(doc));setPage(pages.length-1)},
  'Export as / AdigunMultiEditor JSON':exportFile,'Export as / SVG':downloadSvg,'Export as / PDF':()=>window.print(),'Export as / URL':actions.Share,
  'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':editSelected,
@@ -463,10 +497,10 @@ function setToolbarExpanded(expanded){ for(const b of toolbar.querySelectorAll('
  const open=!flyout.hidden&&flyout.dataset.name===action;
  closePanels();
  if(open)return;
- if(Object.hasOwn(menus,action)&&b.closest('#menus')||['Library','Shortcuts','Settings','Grid settings','More tools'].includes(action)){
+ if(Object.hasOwn(menus,action)&&b.closest('#menus')||['Library','Projects','Shortcuts','Settings','Grid settings','More tools'].includes(action)){
    flyout.replaceChildren();flyout.dataset.name=action;
    if(action==='Library')for(const type of Object.keys(parts))partButton(flyout,type);
-   else if(action==='Shortcuts')flyout.textContent=shortcuts;
+   else if(action==='Projects')renderSavedProjects(); else if(action==='Shortcuts')flyout.textContent=shortcuts;
    else if(action==='More tools'){for(const name of ['Duplicate','Rotate','Mirror horizontal','Mirror vertical','Export circuit'])button(flyout,name,name)} else if(action==='Grid settings'){button(flyout,'Toggle grid','Toggle grid');button(flyout,'100%','100%')} else if(action==='Settings'){button(flyout,'100%','100%');button(flyout,'Fit to Screen','Fit')}
    else renderMenu(flyout,menus[action]);
    const r=b.getBoundingClientRect();popover(flyout,r.left,r.bottom+5);
