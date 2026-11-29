@@ -127,6 +127,15 @@ function applyView(){
 }
 const gridLayer=()=>canvas.querySelector(':scope > rect');
 const colorValue=(value,fallback='')=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
+const paperSizes={A4:[210,297],A3:[297,420],Letter:[215.9,279.4],Legal:[215.9,355.6]};
+function paperDimensions(format){
+ const dimension=(value,fallback)=>Number.isFinite(value)&&value>=25&&value<=2000?value:fallback;
+ const size=format.paper==='Custom'
+   ?[dimension(format.paperWidth,210),dimension(format.paperHeight,297)]
+   :Object.hasOwn(paperSizes,format.paper)?paperSizes[format.paper]:paperSizes.A4;
+ const [short,long]=[Math.min(...size),Math.max(...size)];
+ return format.orientation==='Landscape'?[long,short]:[short,long];
+}
 function setDiagramFormat(key,value){
  edit(()=>{doc.format={...doc.format,[key]:value}});
 }
@@ -137,6 +146,14 @@ function applyDiagramFormat(){
  canvas.style.backgroundColor=colorValue(format.background);
  for(const [id,fallback] of [['major','#49718b'],['minor','#335670']]){
    $(id).setAttribute('fill',colorValue(format.gridColor,fallback));
+ }
+ const outline=$('paperOutline');
+ outline.toggleAttribute('hidden',format.pageView!==true);
+ if(format.pageView===true){
+   const [width,height]=paperDimensions(format).map(mm=>mm*96/25.4*view.k);
+   for(const [key,value] of Object.entries({x:view.x-width/2,y:view.y-height/2,width,height})){
+     outline.setAttribute(key,value);
+   }
  }
 }
 function draw(){
@@ -313,9 +330,9 @@ function updatePropertyPanel(){
  displayedPart=part;displayedFormat=doc.format;propertyFields.replaceChildren();
  if(!part){
    const heading=document.createElement('strong');heading.textContent='Diagram';propertyFields.append(heading);
-   for(const [key,caption] of [['grid','Grid'],['connectionPoints','Connection points']]){
+   for(const [key,caption,defaultValue] of [['grid','Grid',true],['connectionPoints','Connection points',true],['pageView','Page view',false]]){
      const label=document.createElement('label'),input=document.createElement('input');
-     input.type='checkbox';input.checked=doc.format?.[key]!==false;
+     input.type='checkbox';input.checked=doc.format?.[key]??defaultValue;
      input.onchange=()=>setDiagramFormat(key,input.checked);
      label.append(caption,input);propertyFields.append(label);
    }
@@ -325,6 +342,25 @@ function updatePropertyPanel(){
      input.type='color';input.value=colorValue(doc.format?.[key],fallback);
      input.onchange=()=>setDiagramFormat(key,input.value);
      label.append(caption,input);propertyFields.append(label);
+   }
+   for(const [key,caption,choices] of [
+     ['paper','Paper size',[...Object.keys(paperSizes),'Custom']],
+     ['orientation','Orientation',['Portrait','Landscape']]
+   ]){
+     const label=document.createElement('label'),field=document.createElement('select');
+     for(const choice of choices)field.add(new Option(choice,choice));
+     field.value=choices.includes(doc.format?.[key])?doc.format[key]:choices[0];
+     field.onchange=()=>setDiagramFormat(key,field.value);
+     label.append(caption,field);propertyFields.append(label);
+   }
+   if(doc.format?.paper==='Custom'){
+     for(const [key,caption,fallback] of [['paperWidth','Paper width (mm)',210],['paperHeight','Paper height (mm)',297]]){
+       const label=document.createElement('label'),input=document.createElement('input');
+       input.type='number';input.min=25;input.max=2000;input.step='any';input.required=true;
+       input.value=doc.format[key]??fallback;
+       input.onchange=()=>{if(input.reportValidity())setDiagramFormat(key,input.valueAsNumber)};
+       label.append(caption,input);propertyFields.append(label);
+     }
    }
    const reset=document.createElement('button');reset.type='button';reset.textContent='Reset diagram appearance';
    reset.onclick=()=>edit(()=>{delete doc.format});propertyFields.append(reset);
@@ -447,7 +483,7 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointermove',e=>{
  if(drag&&e.pointerId!==drag.pointerId)return;
  cursor=point(e);
- if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();return}
+ if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();applyDiagramFormat();return}
  if(drag?.kind==='move'){
    const delta=snapped({x:cursor.x-drag.a.x,y:cursor.y-drag.a.y});
    for(const p of doc.parts)if(selection.has(p.id)){
