@@ -248,22 +248,47 @@ function button(parent,label,action){
 }
 for(const name of Object.keys(menus))button($('menus'),name,name);
 const toolbar=$('toolbar');
-button(toolbar,'◧','Library');
+function toolbarIcon(action,path){
+ const control=button(toolbar,'',action);
+ const icon=element('svg',{viewBox:'0 0 20 20','aria-hidden':'true',fill:'none',stroke:'currentColor','stroke-width':'1.45','stroke-linecap':'round','stroke-linejoin':'round'},control);
+ element('path',{d:path},icon);
+ return control;
+}
+toolbarIcon('Library','M3 4h14v12H3zM8 4v12M5.5 6v8');
 const toolbarZoom=document.createElement('select');
 toolbarZoom.id='toolbarZoom'; toolbarZoom.replaceChildren(...[25,50,75,100,125,150,200].map(value=>new Option(value+'%',value+'%')));
 toolbarZoom.setAttribute('aria-label','Toolbar zoom');
 toolbarZoom.onchange=e=>setZoom(parseInt(e.target.value,10)/100);
 toolbar.append(toolbarZoom);
 const toolbarTools=[
- ['⊕','Zoom in'],['⊖','Zoom out'],['↶','Undo'],['↷','Redo'],['⌫','Delete'],
- ['▣','Select all'],['□','Select'],['◩','Toggle grid'],['╱','Wire'],
- ['◫','Pan'],['→','Mirror horizontal'],['⌝','Switch elbow'],['＋','Add resistor'],
- ['◇','Rotate'],['↗','Mirror vertical'],['▦','Grid settings'],['∿','Inductor'],
- ['⋮','More tools'],['⛶','Fit'],['◧','Toggle telemetry'],['⌃','Hide toolbar tools'],
- ['⏚','Ground'],['⧉','Duplicate'],['?','Shortcuts'],['⚙','Settings']
+ ['Zoom in','M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM6 10h8m-4-4v8'],
+ ['Zoom out','M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM6 10h8'],
+ ['Undo','M8 7 4 11l4 4M4 11h8a4 4 0 0 0 4-4'],
+ ['Redo','M12 7l4 4-4 4m4-4H8a4 4 0 0 1-4-4'],
+ ['Delete','M7 5h10v10H7l-5-5zM10 8l4 4m0-4-4 4'],
+ ['Select all','M4 4h12v12H4zM7 7h6v6H7z'],
+ ['Select','M4 4h12v12H4z'],
+ ['Toggle grid','M4 4h12v12H4zM5 15 15 5m-7 10 7-7m-4 7 4-4'],
+ ['Wire','M3 17 17 3'],
+ ['Pan','M3 4h14v12H3zM8 4v12m4-12v12'],
+ ['Mirror horizontal','M4 10h12m-4-4 4 4-4 4'],
+ ['Switch elbow','M4 6h10v8'],
+ ['Add resistor','M4 10h12m-6-6v12'],
+ ['Rotate','m10 3 7 7-7 7-7-7z'],
+ ['Mirror vertical','M5 15 15 5m-5 0h5v5'],
+ ['Grid settings','M3 4h14v12H3zM3 8h14M3 12h14M8 4v12m4-12v12'],
+ ['Inductor','M2 11h2c2-8 4 8 6 0s4 8 6 0h2'],
+ ['More tools','M10 4v1m0 4v1m0 4v1'],
+ ['Fit','M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5'],
+ ['Toggle telemetry','M3 4h14v12H3zM12 4v12m2.5-10v8'],
+ ['Hide toolbar tools','m6 12 4-4 4 4'],
+ ['Ground','M10 2v8m-7 0h14m-11 3h8m-6 3h4'],
+ ['Duplicate','M7 7h10v10H7zM13 7V3H3v10h4'],
+ ['Shortcuts','M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM7 7a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3v.2'],
+ ['Settings','M8 2h4l1 3 3 1 2 3-2 3-3 1-1 3H8l-1-3-3-1-2-3 2-3 3-1zM12 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0z']
 ];
-for(const [label,action] of toolbarTools)button(toolbar,label,action);
-button(toolbar,'⌄','Show toolbar tools').hidden=true;
+for(const [action,path] of toolbarTools)toolbarIcon(action,path);
+toolbarIcon('Show toolbar tools','m6 8 4 4 4-4').hidden=true;
 function partButton(parent,type){
  const b=button(parent,parent===$('dock')?'':parts[type][0],parts[type][0]);b.dataset.partType=type;b.draggable=true;
  b.addEventListener('dragstart',e=>e.dataTransfer.setData('application/x-adigun-part',type));
