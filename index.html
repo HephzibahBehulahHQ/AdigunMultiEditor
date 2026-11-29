@@ -1,8 +1,8 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AdigunMultiEditor</title><link rel="stylesheet" href="editor.css?v=6">
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AdigunMultiEditor</title><link rel="stylesheet" href="editor.css?v=8">
 <div id="studio">
-<svg id="canvas" aria-label="Circuit workspace"><defs><pattern id="grid" patternUnits="userSpaceOnUse"><circle id="minor" fill="#335670" r=".6"/><circle id="major" fill="#49718b" r="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#grid)"/><g id="world"></g><rect id="marquee" hidden/></svg>
+<svg id="canvas" aria-label="Circuit workspace"><defs><pattern id="grid" patternUnits="userSpaceOnUse"><g id="minor" fill="#335670"><circle r=".65"/><circle r=".65"/><circle r=".65"/></g><circle id="major" fill="#49718b" r="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#grid)"/><g id="world"></g><rect id="marquee" hidden/></svg>
 <div class="hud">
-<header class="glass"><b class="brand"><svg viewBox="0 0 48 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 14h12m21 0h11m-4-3 4 3-4 3M14 6h21v16H14zM24 2v8m-4 4h8m-4-4v8"/><circle cx="5" cy="14" r="1.5" fill="currentColor"/></svg>AdigunMultiEditor</b><input id="title" aria-label="Document title" value="Untitled Circuit"><nav id="menus"></nav></header>
+<header class="glass"><div class="brand"><span class="corporate-name">Hephzibah<br>Behulah</span><span class="product-name"><strong>AdigunMultiEditor</strong><small>BY HB TRADING</small></span></div><input id="title" aria-label="Document title" value="Untitled Circuit"><nav id="menus"></nav></header>
 <div class="account glass"><button class="green" data-action="Share">Share</button><select id="language" aria-label="Language"><option>English</option></select><select id="theme" aria-label="Theme"><option>Dark</option><option>Light</option></select><button data-action="Account" title="Account">♙</button></div>
 <div id="toolbar" class="glass"></div>
 <div id="telemetry"><span id="simStatus">Ready</span><span id="partCount"></span><span id="netCount"></span></div>
@@ -13,4 +13,4 @@
 <div id="flyout" class="glass" hidden></div>
 <form id="inspector" class="glass" hidden><label>Designator <input name="designator" required></label><label>Value <input name="value"></label><button>Apply</button></form>
 <output id="notice" hidden></output>
-</div></div><script type="module" src="editor.js?v=7"></script></html>
+</div></div><script type="module" src="editor.js?v=8"></script></html>

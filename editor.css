@@ -20,3 +20,9 @@
 #flyout summary{cursor:pointer;padding:7px 10px}
 #flyout details button{display:block;margin:3px 7px;width:calc(100% - 14px)}
 .compact-header header input,.compact-header .account{display:none!important}
+.brand .corporate-name{color:#ffc438;font-size:12px;line-height:1.1;white-space:nowrap}
+.brand .product-name{display:grid;gap:1px;line-height:1.05;white-space:nowrap}
+.brand strong{font-size:clamp(15px,1.35vw,23px);letter-spacing:-.35px}
+.brand small{font-size:9px;color:var(--green);letter-spacing:.14em}
+.hud>header .brand{gap:14px}
+@media(max-width:420px){.hud>header .brand{gap:6px}.brand .corporate-name{font-size:9px}.hud header input{width:83px}}
