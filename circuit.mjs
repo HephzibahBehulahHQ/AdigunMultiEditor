@@ -39,6 +39,20 @@ const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 const powerJunction='electrocad:junction.power';
 const sixLeadMotor='electrocad:motor.six-terminal';
 {
+ const key='electrocad:supply.three-phase';
+ const terminals=['l1','l2','l3','pe'].map(id=>({id,label:id.toUpperCase(),kind:id==='pe'?'protective-earth':'power',direction:'output'}));
+ const points=[[-40,-40],[0,-40],[40,-40],[60,0]];
+ parts[key]=['Three-phase AC supply','','M -46 -12 H 46 V 12 H -46 Z M -40 -40 V -12 M 0 -40 V -12 M 40 -40 V -12 M 60 0 H 46',points];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Power Supply',family:'AC supplies',model:'Three-phase AC supply',
+   short:'3-phase AC',prefix:'X',modelId:'three-phase-source-v1',pins:terminals.map(t=>t.label),terminals,
+   fields:{voltageV:{type:'number',default:400,label:'Line-to-line voltage (V RMS)'},frequencyHz:{type:'number',default:50}},
+   specifications:{voltageV:400,frequencyHz:50},evidence:['IEC 60038'],
+   labels:[['3~',0,4],...points.map(([x,y],i)=>[terminals[i].label,x,y-6])],
+   documentation:'Ideal balanced three-phase source for the six-terminal motor model.'
+ };
+}
+{
  const offsets=[-40,0,40];
  const terminals=['u1','v1','w1','u2','v2','w2','pe'].map(id=>({
    id,label:id.toUpperCase(),kind:id==='pe'?'protective-earth':'power',direction:'bidirectional'
@@ -60,7 +74,7 @@ const sixLeadMotor='electrocad:motor.six-terminal';
    dashedPath:'M -38 -31 H 38 Q 54 -31 54 -15 V 15 Q 54 31 38 31 H -38 Q -54 31 -54 15 V -15 Q -54 -31 -38 -31 Z',
    labels:[['M 3~',0,27],...pins.map(([x,y],i)=>[terminals[i].label,x,y+(y>0?12:-6)])],
    previewBounds:'-67 -50 134 108',evidence:['IEC 60034-1'],
-   documentation:'Winding connections are classified from the drawing. AC motor current, equivalent circuit analysis, and rotor transients are pending.'
+   documentation:'Winding connections and steady-state current derive from wiring to a balanced three-phase source. Rotor transient analysis is pending.'
  };
 }
 parts[powerJunction]=['Power conductor junction','','',[[0,0]]];
