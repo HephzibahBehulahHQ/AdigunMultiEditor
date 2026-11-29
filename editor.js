@@ -14,7 +14,7 @@ function store(){localStorage.setItem('adigun-circuit',JSON.stringify({pages,tit
 function replace(next){doc=next;pages[page]=doc;store();draw()}
 function record(before){undo.push(before);redo=[];store();draw()}
 function edit(fn){const before=clone(doc);fn();record(before)}
-function history(from,to){if(!from.length)return;to.push(clone(doc));selection.clear();pending=null;replace(from.pop())}
+function history(from,to){if(!from.length)return;to.push(clone(doc));selection.clear();pending=null;hover=null;replace(from.pop())}
 function element(type,attributes,parent=world){
  const node=document.createElementNS(svgNS,type);
  for(const [key,value] of Object.entries(attributes))node.setAttribute(key,value);
@@ -52,11 +52,11 @@ function draw(){
  for(const p of doc.parts){
    const group=element('g',{transform:'translate('+p.x+' '+p.y+')',class:'part'+(selection.has(p.id)?' selected':''),'data-part':p.id});
    const shape=element('g',{transform:'rotate('+(p.r||0)+') scale('+(p.fx||1)+' '+(p.fy||1)+')'},group);
-   symbol(shape,p.type);
+   symbol(shape,p.type);shape.firstChild.setAttribute('class','part-symbol');
    if(p.type!=='G'){
      const vertical=(p.r||0)%180!==0;
-     const label=element('text',{x:vertical?32:0,y:vertical?-3:-22,'text-anchor':vertical?'start':'middle'},group);
-     label.textContent=p.designator+(p.value?'  '+p.value:'');
+     const label=element('text',{x:vertical?43:0,y:vertical?-8:-54,'text-anchor':vertical?'start':'middle'},group);
+     label.textContent=p.designator;if(p.value)element('tspan',{x:vertical?43:0,dy:27},label).textContent=p.value;
    }
    for(let i=0;i<(parts[p.type][3]?.length||2);i++){
      const a=pin(p,i);
@@ -314,5 +314,4 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{if(e.code==='Space')space=false});
 addEventListener('blur',()=>space=false);
-setPage(0);selectMode('Select');
-
+setPage(0);selectMode('Select');if(!saved&&innerWidth>=1250){const p=doc.parts.find(part=>part.id==='r');inspectId=p.id;form.elements.designator.value=p.designator;form.elements.value.value=p.value;popover(form,view.x+p.x+35,view.y+p.y-161);}

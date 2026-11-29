@@ -38,15 +38,14 @@ export function nets(doc){
 }
 export function demo(){
  return {parts:[
-  {id:'v',type:'V',x:-280,y:20,r:90,designator:'V1',value:'5V'},
-  {id:'r',type:'R',x:0,y:-120,designator:'R1',value:'10kΩ'},
-  {id:'c',type:'C',x:280,y:20,r:90,designator:'C1',value:'100nF'},
-  {id:'g',type:'G',x:0,y:220,designator:'G1',value:''}
+  {id:'v',type:'V',x:-380,y:20,r:90,designator:'V1',value:'5V'},
+  {id:'r',type:'R',x:-20,y:-140,designator:'R1',value:'10kΩ'},
+  {id:'c',type:'C',x:340,y:20,r:90,designator:'C1',value:'100nF'},
+  {id:'g',type:'G',x:-20,y:240,designator:'G1',value:''}
  ],wires:[
   {id:'w1',a:{part:'v',pin:0},b:{part:'r',pin:0},bend:true},
   {id:'w2',a:{part:'r',pin:1},b:{part:'c',pin:0}},
-  {id:'w3',a:{part:'v',pin:1},b:{part:'c',pin:1},via:[{x:-280,y:160},{x:0,y:160,j:'ground-junction'},{x:280,y:160}]},
-  {id:'w4',a:{part:'g',pin:0},b:{x:0,y:160,j:'ground-junction'}}
+  {id:'w3',a:{part:'v',pin:1},b:{part:'c',pin:1},via:[{x:-380,y:180},{x:-20,y:180,j:'ground-junction'},{x:340,y:180}]},
+  {id:'w4',a:{part:'g',pin:0},b:{x:-20,y:180,j:'ground-junction'}}
  ]};
 }
-

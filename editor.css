@@ -3,3 +3,10 @@
 @media(max-width:1050px){.hud header{gap:5px}.hud header b{font-size:16px}.hud header input{width:125px}nav button{padding:5px}.account select{max-width:80px}}
 @media(max-width:790px){.hud header nav{position:absolute;top:100%;left:0;background:var(--surface);border-radius:6px}#toolbar,#utilities{top:88px}#telemetry{top:130px}.hud>.account select,.hud>.account button:last-child{display:none}#dock{bottom:64px;max-width:97vw}#dock button{padding:2px}#dock svg{width:33px}.hud header input{width:105px}}
 #studio{background:var(--canvas)}
+@media(min-width:1250px){
+.hud>header{top:10px;left:18px;height:56px;padding:7px 16px;gap:24px}.hud header b{font-size:23px}.hud header input{width:186px}.hud header nav{padding-left:14px;border-left:1px solid var(--edge);gap:12px}.hud header nav button{font-size:17px;padding-inline:11px}.hud>.account{top:10px;right:18px;height:56px;padding:5px 7px;gap:7px}.account #language{width:130px}.account #theme{width:102px}
+#toolbar{top:82px;left:18px}#utilities{top:82px;right:18px}#toolbar button,#utilities button{min-width:44px;height:36px}#telemetry{top:140px;left:18px;gap:9px;font-size:15px}#telemetry span,#telemetry select{padding:7px 12px}
+#dock{height:68px;bottom:24px;gap:0;padding:8px 13px}#dock button{padding:4px 8px}#dock svg{width:49px;height:31px}#pages,#simulation{bottom:24px}#pages{left:18px}#simulation{right:18px;gap:13px}#simulation button{min-width:104px;height:47px;font-size:17px}
+}
+.brand{display:flex;align-items:center;gap:12px}.brand svg{width:48px;height:28px;flex:none;color:var(--green)}.part text{font-size:24px}.wire{stroke-width:3}.part-symbol{stroke-width:3.5}#inspector{padding:15px 22px;width:294px;gap:12px;border-radius:15px}#inspector label{font-size:17px}#inspector input{width:134px}#inspector button{justify-self:end}#inspector:not(:focus-within) button{display:none}
+#inspector:after{content:"";position:absolute;top:100%;left:22px;width:25px;height:22px;background:var(--control);clip-path:polygon(0 0,100% 0,0 100%)}
