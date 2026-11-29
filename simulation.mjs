@@ -1,4 +1,4 @@
-import {nets,sourceParts} from './circuit.mjs?v=48';
+import {nets,sourceParts,relayEnergized} from './circuit.mjs?v=49';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
@@ -33,6 +33,7 @@ function solve(matrix){
 
 const isPlc=p=>sourceParts[p.type]?.modelId==='siemens-sm1223-terminal-map';
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
+const isRelay=p=>Boolean(sourceParts[p.type]?.changeover);
 const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer','catalog-proximity-sensor','catalog-control-transformer']);
 const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId);
 export function evaluateSensors(doc){
@@ -80,11 +81,11 @@ export function evaluateSensors(doc){
    return {designator:part.designator,state:`SIG+ ${(force/capacity*sensitivity*excitation).toPrecision(4)} mV`};
  });
 }
-export function solveDC(doc){
+export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
- const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p)&&!isValve(p));
+ const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p)&&!isValve(p)&&!isRelay(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
- const wireNets=nets(doc), terminals=new Map();
+ const wireNets=nets(doc,relayStates), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
  for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
    if(end.part)terminals.set(terminalKey(end.part,end.pin),'wire:'+wireNets.get(wire.id));
@@ -92,7 +93,7 @@ export function solveDC(doc){
  const terminal=(p,i)=>terminals.get(terminalKey(p.id,i))||'terminal:'+terminalKey(p.id,i);
  const grounds=new Set(doc.parts.filter(p=>p.type==='G').map(p=>terminal(p,0)));
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
- const elements=doc.parts.filter(p=>p.type!=='G'&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p)&&!isValve(p)).map(p=>({p,a:terminal(p,0),b:terminal(p,1)}));
+ const elements=doc.parts.filter(p=>p.type!=='G'&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p)&&!isValve(p)&&!isRelay(p)).map(p=>({p,a:terminal(p,0),b:terminal(p,1)}));
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
  const nodeIds=[...new Set(elements.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
@@ -117,14 +118,23 @@ export function solveDC(doc){
 
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc){
- return evaluateWiredControl(doc,doc.parts.filter(part=>isPlc(part)||isValve(part)));
+ const relays=doc.parts.filter(isRelay);
+ const devices=doc.parts.filter(part=>isPlc(part)||isValve(part)||isRelay(part));
+ let states=new Map(relays.map(part=>[part.id,relayEnergized(part.properties)]));
+ for(let iteration=0;iteration<=relays.length*2+1;iteration++){
+   const results=evaluateWiredControl(doc,devices,states);
+   const next=new Map(results.filter(result=>result.relay).map(result=>[result.id,result.active]));
+   if(relays.every(({id})=>states.get(id)===next.get(id)))return results;
+   states=next;
+ }
+ throw Error('Relay contacts did not settle');
 }
 export function evaluatePlcInputs(doc){
  return evaluateWiredControl(doc,doc.parts.filter(isPlc));
 }
-function evaluateWiredControl(doc,devices){
+function evaluateWiredControl(doc,devices,relayStates){
  if(!devices.length)return [];
- const roots=nets(doc), terminals=new Map();
+ const roots=nets(doc,relayStates), terminals=new Map();
  for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
    if(end.part)terminals.set(end.part+':'+end.pin,roots.get(wire.id));
  }
@@ -135,15 +145,22 @@ function evaluateWiredControl(doc,devices){
    const definition=sourceParts[part.type];
    const terminal=id=>terminals.get(part.id+':'+definition.terminals.findIndex(p=>p.id===id));
    const valve=definition.valveTopology;
-   if(valve){
-     const [a,b]=valve.coil.map(terminal);
+   if(valve||definition.changeover){
+     const [a1,a2]=valve?.coil??['a1','a2'];
+     const relay=Boolean(definition.changeover);
+     const a=terminal(a1),b=terminal(a2);
      const rating=Number(part.properties?.coilVoltageV??definition.fields.coilVoltageV.default);
      const dc=String(part.properties?.coilDc??definition.fields.coilDc.default)==='true';
      const attached=supplies.filter(s=>[a,b].some(net=>net!==undefined&&(net===s.positive||net===s.negative)));
      const supply=attached.length===1?attached[0]:null;
      const acrossCoil=supply&&a!==undefined&&b!==undefined&&a!==b&&
        ((a===supply.positive&&b===supply.negative)||(a===supply.negative&&b===supply.positive));
-     const active=Boolean(acrossCoil&&dc&&rating>0&&Math.abs(Math.abs(supply.value)-rating)<=rating*1e-6);
+     const coilPowered=Boolean(acrossCoil&&dc&&rating>0&&Math.abs(Math.abs(supply.value)-rating)<=rating*1e-6);
+     if(relay){
+       const active=attached.length?coilPowered:relayEnergized(part.properties);
+       return {id:part.id,designator:part.designator,active,relay,state:active?'Energized 11↔14':'Released 11↔12'};
+     }
+     const active=coilPowered;
      const routes=(active?valve.energized:valve.released).map(pair=>pair.map(id=>id.slice(5)).join('↔'));
      return {id:part.id,designator:part.designator,active,state:(active?'Energized':'Released')+' '+routes.join(', ')};
    }
