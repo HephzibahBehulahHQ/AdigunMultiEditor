@@ -10,7 +10,7 @@ export const parts = {
  G:['Ground','','M0-20V14M-20 14H20M-14 21H14M-7 28H7',[[0,-20]]]
 };
 import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
-import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals} from './autocad-terminals.mjs?v=24';
+import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals,disconnectTerminals} from './autocad-terminals.mjs?v=29';
 import {securityIcons} from './drawsheet-security.mjs?v=21';
 import {ciscoSafeFamilies} from './drawsheet-cisco-safe.mjs?v=22';
 import {sm1223} from './electrocad-plc.mjs?v=23';
@@ -41,12 +41,15 @@ function terminalBlockPart(entry){
  const pinPoints=terminals.map(pin=>[grid(pin.x),grid(pin.y)]);
  if(new Set(pinPoints.map(pin=>pin.join(','))).size!==pinPoints.length)throw Error('Overlapping terminals for '+entry.componentId);
  const protectiveEarth=entry.family==='protective-earth-terminal';
+ const disconnect=entry.family==='disconnect-terminal';
  const common=!protectiveEarth&&nodeGroups.some(group=>group.length>2);
  const edge=15*scale;
  const paths=[],circles=[],labels=[];
  const line=(x,y,X,Y)=>paths.push('M'+x+' '+y+'L'+X+' '+Y);
  const rect=(x,y,w,h)=>paths.push('M'+x+' '+y+'h'+w+'v'+h+'h'+(-w)+'z');
- if(protectiveEarth){
+ if(disconnect){
+   labels.push(['1',-60,-12],['2',60,-12]);
+ }else if(protectiveEarth){
    rect(-edge,-11*scale,2*edge,22*scale);
    labels.push(['PE',0,3*scale]);
    line(0,11*scale,0,18*scale);
@@ -65,14 +68,16 @@ function terminalBlockPart(entry){
      labels.push([levels.length===1?entry.model:String(index+1),0,grid(y)+3*scale]);
    });
  }
+ if(disconnect)circles.push([-12*scale,0,2*scale],[12*scale,0,2*scale]);
  pinPoints.forEach(([x,y],index)=>{
-   line(x,y,common?0:Math.sign(x)*edge,y);
+   line(x,y,common?0:Math.sign(x)*(disconnect?12*scale:edge),y);
    circles.push([x,y,3*scale]);
-   if(!protectiveEarth)labels.push([terminals[index].localNumber,x,y-(common?6:8)*scale]);
+   if(!protectiveEarth&&!disconnect)labels.push([terminals[index].localNumber,x,y-(common?6:8)*scale]);
  });
  return {
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
-   category:entry.category,family:protectiveEarth?'Protective-earth terminals':'Feed-through terminals',modelId:'ideal-terminal-block',short:entry.orderCode,prefix:'X',
+   category:entry.category,family:disconnect?'Disconnect terminals':protectiveEarth?'Protective-earth terminals':'Feed-through terminals',
+   knife:disconnect?{open:'M'+(-12*scale)+' 0L'+(12*scale)+' '+(-11*scale),closed:'M'+(-12*scale)+' 0H'+(12*scale)}:null,modelId:'ideal-terminal-block',short:entry.orderCode,prefix:'X',
    manufacturer:entry.manufacturer,model:entry.model,package:entry.geometry.view,
    pins:terminals.map(pin=>pin.name),terminals,
    wiring:nodeGroups.map(group=>group.map(id=>terminals.findIndex(pin=>pin.id===id))),
@@ -80,7 +85,7 @@ function terminalBlockPart(entry){
    evidence:entry.sourceEvidence,circles,labels,path:paths.join(' '),pinPoints
  };
 }
-for(const entry of [...feedthroughTerminals,...protectiveEarthTerminals]){
+for(const entry of [...feedthroughTerminals,...protectiveEarthTerminals,...disconnectTerminals]){
  const id='autocad:'+entry.componentId;
  const source=terminalBlockPart(entry);
  sourceParts[id]=source;
@@ -184,7 +189,9 @@ export function nets(doc){
    }
  }
  for(const part of doc.parts){
-   for(const group of sourceParts[part.type]?.wiring||[]){
+   const definition=sourceParts[part.type];
+   if(definition?.knife&&part.properties?.knifePosition!=='closed')continue;
+   for(const group of definition?.wiring||[]){
      const first=part.id+':'+group[0];
      for(const pin of group.slice(1))parents.set(root(part.id+':'+pin),root(first));
    }
