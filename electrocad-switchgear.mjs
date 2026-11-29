@@ -1706,3 +1706,197 @@ switchgear.push(...(() => {
   const siemens5sl3Catalog = sentronBreakerCatalog("5SL3", 4.5, catalogue);
   return [...siemens5sl4Catalog, ...siemens5sl6Catalog, ...siemens5sl3Catalog];
 })());
+
+// src/catalog/abbSd200Catalog.ts
+switchgear.push(...(() => {
+  const catalogue = "https://library.e.abb.com/public/eae49ddf63fe4ee69ee9f8f5fa0f93dd/A_ELSB_Cat_2022_06_Command%20and%20signaling.pdf";
+
+  const abbSd200Catalog                                  = [1, 2, 3, 4].flatMap(poles => {
+    const { branches, terminals } = numberedBreakerPoles(poles);
+    const physicalTerminals = terminals.map((terminal, index) => ({
+      ...terminal,
+      label: (index % 2 === 0 ? "Upper " : "Lower ") + (Math.floor(index / 2) + 1),
+    }));
+    return [16, 25, 32, 40, 50, 63].map((ratedCurrentA)                                => {
+      const orderCode = "2CDD28" + poles + "101R" + String(ratedCurrentA).padStart(4, "0");
+      return {
+        id: "abb." + orderCode.toLowerCase(),
+        name: "ABB SD20" + poles + "/" + ratedCurrentA + " · " + orderCode,
+        category: "Protection Devices",
+        referencePrefix: "Q",
+        symbolId: "switch-disconnector-" + poles + "p",
+        description: "ABB SD200 switch-disconnector with cylinder-lift terminals.",
+        terminals: physicalTerminals,
+        manufacturerRecord: {
+          manufacturer: "ABB", series: "SD200", orderCode, sourceUrl: catalogue, terminalMap: "verified",
+          documentRevision: "ABB Electrical Installation Solutions 2022, SD200 ordering and terminal construction",
+          topology: { type: "mechanically-linked-disconnector", closed: branches, open: [] },
+        },
+        propertiesSchema: { ratedCurrentA, acVoltageRating: poles === 1 ? "253 VAC" : "440 VAC", closed: true },
+        simulationModelId: "catalog-circuit-breaker",
+        simulationSupport: "connectivity",
+        documentation: "Each CAD anchor represents one upper or lower cylinder-lift terminal. The openings on each terminal share its electrical connection. Simulation models manual continuity.",
+        standardsReferences: ["IEC/EN 60947-3", catalogue],
+      };
+    });
+  });
+  return [...abbSd200Catalog];
+})());
+
+// src/catalog/abbSh200Catalog.ts
+switchgear.push(...(() => {
+  const catalogue = "https://library.e.abb.com/public/77f52e04788f48178b16e42387d989fb/9AKK107991A9809_en_F_Compact%20Home%20Catalogue%202026%20%28PDF%29%20_EN_.pdf";
+  const sh204c1Ordering = "https://library.e.abb.com/public/9fe844bb40a64592bbb20dd86c1d819f/Resheniya-dlya-electrosnabzheniya.pdf";
+  const wiring = "https://library.e.abb.com/public/d751eb4df7cdb9d5c1256f5000348ca4/2CSC400003B0201.pdf";
+  const configurations = [
+    ...[1, 2, 3, 4].map(protectedPoles => ({ protectedPoles, switchedNeutral: false })),
+    ...[1, 3].map(protectedPoles => ({ protectedPoles, switchedNeutral: true })),
+  ];
+  const cAndDCurrents = [0.5, 1, 1.6, 2, 3, 4, 6, 8, 10, 13, 16, 20, 25, 32, 40, 50, 63];
+  const curves = [
+    { curve: "B", suffix: "5", currents: [6, 10, 13, 16, 20, 25, 32, 40, 50, 63] },
+    { curve: "C", suffix: "4", currents: cAndDCurrents },
+  ];
+
+  function createAbbSh200Catalog(series                                          )                                  {
+    const { prefix, modelSuffix, icnKa } = {
+      SH200: { prefix: "2CDS21", modelSuffix: "", icnKa: 6 },
+      SH200L: { prefix: "2CDS24", modelSuffix: "L", icnKa: 4.5 },
+      SH200T: { prefix: "2CDS23", modelSuffix: "T", icnKa: 3 },
+      SH200M: { prefix: "2CDS27", modelSuffix: "M", icnKa: 10 },
+    }[series];
+    const allCurves = [...curves, { curve: "D", suffix: "1", currents: cAndDCurrents }];
+    const availableCurves = series === "SH200M" ? allCurves.filter(({ curve }) => curve !== "B")
+      : series === "SH200" ? allCurves : curves;
+    const standardPoleCode = series === "SH200M" ? "011R" : "001R";
+    const neutralPoleCode = series === "SH200M" ? "113R" : "103R";
+    return configurations.flatMap(({ protectedPoles, switchedNeutral }) => {
+      const poles = protectedPoles + Number(switchedNeutral);
+      const { branches, terminals } = numberedBreakerPoles(poles);
+      const neutralTerminals = switchedNeutral ? branches.at(-1)  : [];
+      const physicalTerminals = terminals.map(terminal =>
+        neutralTerminals.includes(terminal.id) ? { ...terminal, label: terminal.label + "N" } : terminal,
+      );
+      return availableCurves.flatMap(({ curve, suffix, currents }) => currents.map((ratedCurrentA)                                => {
+        const currentCode = ratedCurrentA === 0.5 ? "098" : ratedCurrentA === 1.6 ? "097" : String(ratedCurrentA).padStart(3, "0");
+        const orderCode = prefix + protectedPoles + (switchedNeutral ? neutralPoleCode : standardPoleCode) + currentCode + suffix;
+        const model = "SH20" + protectedPoles + modelSuffix + "-" + curve + ratedCurrentA + (switchedNeutral ? "NA" : "");
+        return {
+          id: "abb." + orderCode.toLowerCase(),
+          name: "ABB " + model + " · " + orderCode,
+          category: "Protection Devices",
+          referencePrefix: "Q",
+          symbolId: "breaker-acti9-" + poles + (switchedNeutral ? "pn" : "p"),
+          description: "ABB Compact Home " + series + " miniature circuit breaker.",
+          terminals: physicalTerminals,
+          manufacturerRecord: {
+            manufacturer: "ABB", series, orderCode, sourceUrl: catalogue, terminalMap: "verified",
+            documentRevision: "ABB Compact Home catalogue 9AKK107991A9809 Rev F, " + curve + " ordering table; 2CSC400003B0201 terminal diagrams",
+            topology: { type: "mechanically-linked-breaker", closed: branches, open: [], protectedPoles, ...(switchedNeutral ? { neutralTerminals } : {}) },
+          },
+          propertiesSchema: { ratedCurrentA, curve, icnKa, ...(switchedNeutral ? { switchedNeutral } : {}), closed: true },
+          simulationModelId: "catalog-circuit-breaker",
+          simulationSupport: "connectivity",
+          documentation: "The Closed setting controls linked contact continuity, including the switched neutral on NA variants. Protection trip curves are outside the simulation scope.",
+          standardsReferences: ["IEC/EN 60898-1", catalogue, wiring, ...(model === "SH204-C1" ? [sh204c1Ordering] : [])],
+        };
+      }));  });
+  }
+
+  const abbSh200lCatalog = createAbbSh200Catalog("SH200L");
+  const abbSh200Catalog = createAbbSh200Catalog("SH200");
+  const abbSh200tCatalog = createAbbSh200Catalog("SH200T");
+  const abbSh200mCatalog = createAbbSh200Catalog("SH200M");
+  return [...abbSh200lCatalog, ...abbSh200Catalog, ...abbSh200tCatalog, ...abbSh200mCatalog];
+})());
+
+// src/catalog/abbSn201Catalog.ts
+switchgear.push(...(() => {
+  const catalogue = "https://library.e.abb.com/public/141f1171b4184f8796b341db8db8d3a7/2CSC402001B0201.pdf";
+  const leftCatalogue = "https://library.e.abb.com/public/651c92f9a1dc4d51bd066b50ccdadb56/1TXH000221C0303_Lessentiel_tableautier.pdf";
+  const orders = [
+    { series: "SN201L", prefix: "2CSS245101", icnKa: 4.5, curve: "B", suffix: "5", currents: [2, 4, 6, 10, 16, 20, 25, 32, 40] },
+    { series: "SN201L", prefix: "2CSS245101", icnKa: 4.5, curve: "C", suffix: "4", currents: [2, 4, 6, 10, 16, 20, 25, 32, 40] },
+    { series: "SN201", prefix: "2CSS255101", icnKa: 6, curve: "B", suffix: "5", currents: [6, 10, 16, 20, 25, 32, 40] },
+    { series: "SN201", prefix: "2CSS255101", icnKa: 6, curve: "C", suffix: "4", currents: [2, 4, 6, 10, 13, 16, 20, 25, 32, 40] },
+    { series: "SN201", prefix: "2CSS255101", icnKa: 6, curve: "D", suffix: "1", currents: [6, 10, 16, 20, 25, 32, 40] },
+    { series: "SN201M", prefix: "2CSS275101", icnKa: 10, curve: "B", suffix: "5", currents: [6, 10, 16, 20, 25, 32, 40] },
+    { series: "SN201M", prefix: "2CSS275101", icnKa: 10, curve: "C", suffix: "4", currents: [2, 4, 6, 10, 16, 20, 25, 32, 40] },
+  ];
+  const leftOrders = [
+    { series: "SN201L", prefix: "2CSS245102", icnKa: 4.5, curve: "C", suffix: "4", currents: [2, 6, 10, 16, 20, 25, 32] },
+    { series: "SN201", prefix: "2CSS255102", icnKa: 6, curve: "C", suffix: "4", currents: [2, 6, 10, 16, 20, 25, 32] },
+    { series: "SN201", prefix: "2CSS255102", icnKa: 6, curve: "D", suffix: "1", currents: [10, 16, 20, 25, 32, 40] },
+  ];
+  const { branches, terminals } = numberedBreakerPoles(2);
+
+  const abbSn201Catalog                                  = [
+    ...orders.map(order => ({ ...order, neutralSide: "right", sourceUrl: catalogue })),
+    ...leftOrders.map(order => ({ ...order, neutralSide: "left", sourceUrl: leftCatalogue })),
+  ].flatMap(({ series, prefix, icnKa, curve, suffix, currents, neutralSide, sourceUrl }) => {
+    const neutralOnLeft = neutralSide === "left";
+    const neutralTerminals = branches[neutralOnLeft ? 0 : 1];
+    const physicalTerminals = terminals.map((terminal, index) => ({
+      ...terminal,
+      label: neutralTerminals.includes(terminal.id) ? "N" : String(index % 2 + 1),
+    }));
+    return currents.map((ratedCurrentA)                                => {
+      const orderCode = prefix + "R" + String(ratedCurrentA).padStart(3, "0") + suffix;
+      return {
+        id: "abb." + orderCode.toLowerCase(),
+        name: "ABB " + series + "-" + curve + ratedCurrentA + (neutralOnLeft ? "-L" : "") + " · " + orderCode,
+        category: "Protection Devices",
+        referencePrefix: "Q",
+        symbolId: "breaker-acti9-2pn",
+        description: "ABB compact one-module miniature circuit breaker with a protected line pole and switched neutral.",
+        terminals: physicalTerminals,
+        manufacturerRecord: {
+          manufacturer: "ABB", series, orderCode, sourceUrl, terminalMap: "verified",
+          documentRevision: neutralOnLeft ? "ABB 1TXH000221C0303, SN201 left-neutral order data" : "ABB 2CSC402001B0201, SN201 ordering tables and 1+N diagrams",
+          topology: { type: "mechanically-linked-breaker", closed: branches, open: [], protectedPoles: 1, neutralTerminals },
+        },
+        propertiesSchema: { ratedCurrentA, curve, icnKa, switchedNeutral: true, neutralSide, closed: true },
+        simulationModelId: "catalog-circuit-breaker",
+        simulationSupport: "connectivity",
+        documentation: "The neutral switches with the line pole. Simulation represents manual contact continuity.",
+        standardsReferences: ["IEC/EN 60898-1", sourceUrl],
+      };
+    });
+  });
+  return [...abbSn201Catalog];
+})());
+
+// src/catalog/siemens5sp4Catalog.ts
+switchgear.push(...(() => {
+  const catalogue = "https://cache.industry.siemens.com/dl/files/638/109750638/att_1134477/v1/03_MiniatureCircuitBreakers_LV10_102022_EN_202303231210577774.pdf";
+  const orderRows = [
+    { ratedCurrentA: 80, code: "80", curves: ["B", "C", "D"] },
+    { ratedCurrentA: 100, code: "91", curves: ["B", "C", "D"] },
+    { ratedCurrentA: 125, code: "92", curves: ["B", "C"] },
+  ]         ;
+  const suffixes = { B: 6, C: 7, D: 8 };
+
+  const siemens5sp4Catalog                                  = [1, 2, 3, 4].flatMap(poles => {
+    const { branches, terminals } = numberedBreakerPoles(poles);
+    return orderRows.flatMap(({ ratedCurrentA, code, curves }) => curves.map((curve)                                => {
+      const orderCode = "5SP4" + poles + code + "-" + suffixes[curve];
+      return {
+        id: "siemens." + orderCode.toLowerCase(),
+        name: "Siemens " + orderCode + " · SENTRON 5SP4",
+        category: "Protection Devices", referencePrefix: "Q", symbolId: "breaker-acti9-" + poles + "p",
+        description: "SENTRON 5SP4 high-current miniature breaker, " + poles + "P.",
+        terminals,
+        manufacturerRecord: {
+          manufacturer: "Siemens", series: "SENTRON 5SP4", orderCode, sourceUrl: catalogue, terminalMap: "verified",
+          documentRevision: "Siemens LV 10 (10/2022), 5SP4 selection tables and terminal diagrams",
+          topology: { type: "mechanically-linked-breaker", closed: branches, open: [], protectedPoles: poles },
+        },
+        propertiesSchema: { ratedCurrentA, curve, voltageRating: poles === 1 ? "230/400 VAC" : "400 VAC", icnKa: 10, closed: true },
+        simulationModelId: "catalog-circuit-breaker", simulationSupport: "connectivity",
+        documentation: "The Closed setting controls the linked contacts. The catalog Icn is the IEC/EN 60898-1 rating. Simulation covers manual switching continuity.",
+        standardsReferences: ["IEC/EN 60898-1", catalogue],
+      };
+    }));
+  });
+  return [...siemens5sp4Catalog];
+})());
