@@ -21,7 +21,7 @@ import {aws17Tools} from './drawsheet-aws17-tools.mjs?v=34';
 import {aws17Operations} from './drawsheet-aws17-operations.mjs?v=35';
 import {aws17Platform} from './drawsheet-aws17-platform.mjs?v=36';
 import {sm1223} from './electrocad-plc.mjs?v=23';
-import {switchgear} from './electrocad-switchgear.mjs?v=1';
+import {switchgear} from './electrocad-switchgear.mjs?v=2';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
@@ -43,7 +43,7 @@ for(const record of switchgear){
  ]).join(' ');
  const key='electrocad:'+id;
  const fields=Object.fromEntries(Object.entries(propertiesSchema)
-   .filter(([key])=>key!=='closed')
+   .filter(([key])=>!['closed','neutralSide','switchedNeutral'].includes(key))
    .map(([key,value])=>[key,{type:typeof value==='number'?'number':'string',default:String(value)}]));
  fields.knifePosition={type:'choice',label:'Contacts',default:propertiesSchema.closed?'closed':'open',choices:{closed:'Closed',open:'Open'}};
  sourceParts[key]={

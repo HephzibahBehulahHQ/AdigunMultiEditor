@@ -1,7 +1,7 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluatePlcInputs} from './simulation.mjs?v=40';
+import {solveDC,evaluatePlcInputs} from './simulation.mjs?v=41';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed} from './circuit.mjs?v=40';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed} from './circuit.mjs?v=41';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
