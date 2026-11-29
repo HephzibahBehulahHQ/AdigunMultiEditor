@@ -1,6 +1,6 @@
-import {solveDC} from './simulation.mjs?v=12';
+import {solveDC,evaluatePlcInputs} from './simulation.mjs?v=23';
 import {menus} from './menus.mjs?v=6';
-import {parts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit} from './circuit.mjs?v=9';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit} from './circuit.mjs?v=23';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -49,8 +49,30 @@ function element(type,attributes,parent=world){
  parent.append(node);return node;
 }
 const pathData=points=>points.map(({x,y},i)=>(i?'L':'M')+x+' '+y).join(' ');
-function symbol(parent,type){
- element('path',{d:parts[type][2],stroke:'currentColor','stroke-width':2.5,'stroke-linejoin':'round',fill:'none'},parent);
+function symbol(parent,type,properties){
+ const source=sourceParts[type];
+ const group=source?.transform?element('g',{transform:source.transform},parent):parent;
+ if(source?.logical){
+   for(const [tag,shape] of source.artwork){
+     const attrs={...shape};
+     for(const key of ['fill','stroke']){
+       const token=attrs[key];
+       if(Object.hasOwn(source.colors,token)){
+         const value=properties?.[token];
+         attrs[key]=typeof value==='string'&&/^(?:#[0-9a-f]{3,8}|none|currentColor)$/i.test(value)?value:source.colors[token];
+       }
+     }
+     element(tag,attrs,group);
+   }
+   return;
+ }
+ element('path',{d:parts[type][2],stroke:'currentColor','stroke-width':2.5,'stroke-linejoin':'round',fill:'none'},group);
+ if(source?.windingStart){
+   element('circle',{cx:source.windingStart[0],cy:source.windingStart[1],r:1.5,fill:'currentColor'},group);
+   source.pinLabels.forEach(([x,y],i)=>element('text',{x,y,fill:'currentColor',class:'source-pin-label'},group).textContent=String(i+1));
+ }
+ for(const [x,y,r] of source?.circles||[])element('circle',{cx:x,cy:y,r,fill:'none',stroke:'currentColor','stroke-width':1.4},group);
+ for(const [label,x,y] of source?.labels||[])element('text',{x,y,'text-anchor':'middle',class:'source-pin-label'},group).textContent=label;
 }
 function applyView(){
  const {x,y,k}=view,size=20*k;
@@ -73,6 +95,7 @@ function applyView(){
  zoom.value=value;
 }
 function draw(){
+ updatePropertyPanel();
  world.replaceChildren();applyView();
  const junctions=new Map();
  for(const w of doc.wires){
@@ -85,7 +108,7 @@ function draw(){
  for(const p of doc.parts){
    const group=element('g',{transform:'translate('+p.x+' '+p.y+')',class:'part'+(selection.has(p.id)?' selected':''),'data-part':p.id});
    const shape=element('g',{transform:'rotate('+(p.r||0)+') scale('+(p.fx||1)+' '+(p.fy||1)+')'},group);
-   symbol(shape,p.type);shape.firstChild.setAttribute('class','part-symbol');
+   symbol(shape,p.type,p.properties);shape.firstChild.setAttribute('class','part-symbol');
    if(p.type!=='G'){
      const vertical=(p.r||0)%180!==0;
      const label=element('text',{x:vertical?43:0,y:vertical?-8:-54,'text-anchor':vertical?'start':'middle'},group);
@@ -147,11 +170,147 @@ function join(w,hit){
  return junction;
 }
 function place(type,a){
- const names=new Set(doc.parts.map(p=>p.designator));let n=1;while(names.has(type+n))n++;
- edit(()=>{const p={id:id(),type,...snapped(a),designator:type+n,value:parts[type][1]};doc.parts.push(p);selection=new Set([p.id])});
+ const names=new Set(doc.parts.map(p=>p.designator));let n=1;const prefix=sourceParts[type]?.prefix||type;while(names.has(prefix+n))n++;
+ edit(()=>{const p={id:id(),type,...snapped(a),designator:prefix+n,value:parts[type][1]};doc.parts.push(p);selection=new Set([p.id])});
 }
 function notice(value){const n=$('notice');n.textContent=value;n.hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>n.hidden=true,4200)}
 function choose(type){placement=type;pending=null;selectMode('Select');document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('active',b.dataset.partType===type));draw()}
+const componentPanel=$('componentPanel'), propertyPanel=$('propertyPanel');
+const componentSearch=$('componentSearch'), componentDetails=$('componentDetails'), propertyFields=$('propertyFields');
+let displayedPart;
+const libraryGroups={
+ 'Electronics / Passive':['R','C','L','D'],
+ 'Electrical / Sources':['V','G'],
+ 'Electronics / Semiconductors':['Q','U','IC']
+};
+for(const [type,source] of Object.entries(sourceParts)){
+ const family=source.family||source.model.split('-')[0];
+ const category=[source.discipline||'Electronics',source.category,family].join(' / ');
+ (libraryGroups[category]??=[]).push(type);
+}
+function renderLibrary(){
+ const target=$('componentGroups'),query=componentSearch.value.trim().toLowerCase();
+ target.replaceChildren();componentDetails.hidden=true;
+ const branches=new Map();
+ for(const [category,types] of Object.entries(libraryGroups)){
+   const matching=types.filter(type=>{
+     const source=sourceParts[type];
+     return [type,category,...parts[type].slice(0,2),source?.package,source?.keywords,...(source?.pins||[])].join(' ').toLowerCase().includes(query);
+   });
+   if(!matching.length)continue;
+   const group=document.createElement('details'),heading=document.createElement('summary'),tiles=document.createElement('div');
+   const labels=category.split(' / ');
+   let parent=target,path='';
+   for(const label of labels.slice(0,-1)){
+     path+='/'+label;
+     if(!branches.has(path)){
+       const branch=document.createElement('details'),summary=document.createElement('summary');
+       summary.textContent=label;branch.open=Boolean(query);branch.append(summary);parent.append(branch);branches.set(path,branch);
+     }
+     parent=branches.get(path);
+   }
+   heading.textContent=labels.at(-1)+' ('+matching.length+')';
+   tiles.className='component-tiles';group.append(heading,tiles);parent.append(group);
+   let rendered=0;
+   const more=document.createElement('button');
+   more.type='button';
+   more.textContent='Show more';
+   const appendBatch=()=>{
+     const batch=matching.slice(rendered,rendered+24);
+     for(const type of batch){
+     const [name,value]=parts[type];
+     const source=sourceParts[type]; const tile=button(tiles,source?.short||type,name);tile.dataset.partType=type;
+     tile.draggable=true;tile.title=[name,value,source?.package,source?.tolerance!=null?'Tolerance ±'+source.tolerance+'%':'',source?.pins.join(' / ')].filter(Boolean).join(' · ');
+     symbol(element('svg',{viewBox:source?.previewBounds||'-65 -45 130 90','aria-hidden':'true'},tile),type);
+     tile.addEventListener('dragstart',e=>e.dataTransfer.setData('application/x-adigun-part',type));
+     const reveal=()=>{componentDetails.textContent=tile.title;componentDetails.hidden=false};
+     tile.addEventListener('mouseenter',reveal);tile.addEventListener('focus',reveal);
+     tile.addEventListener('mouseleave',()=>{if(document.activeElement!==tile)componentDetails.hidden=true});
+     tile.addEventListener('blur',()=>{if(!tile.matches(':hover'))componentDetails.hidden=true});
+     }
+     rendered+=batch.length;
+     if(rendered<matching.length)group.append(more);else more.remove();
+   };
+   group.addEventListener('toggle',()=>{if(group.open&&!rendered)appendBatch()});
+   more.addEventListener('click',appendBatch);
+   if(query&&matching.length===1)group.open=true;
+ }
+ if(!target.childElementCount)target.textContent='No matching components';
+}
+function toggleLibrary(){
+ componentPanel.hidden=!componentPanel.hidden;
+ if(!componentPanel.hidden){renderLibrary();componentSearch.focus()}
+}
+function renderSpecifications(source){
+ const details=document.createElement('details'),heading=document.createElement('summary'),list=document.createElement('dl');
+ heading.textContent='Source specifications';details.append(heading,list);
+ function addSpecifications(record,prefix=''){
+   for(const [name,entry] of Object.entries(record)){
+     if(entry==null)continue;
+     const label=prefix+name.replace(/[A-Z]/g,letter=>' '+letter.toLowerCase());
+     if(typeof entry==='object'&&!Array.isArray(entry)&&!Object.hasOwn(entry,'value')&&!Object.hasOwn(entry,'minimum')){
+       addSpecifications(entry,label+' / ');
+       continue;
+     }
+     const term=document.createElement('dt'),description=document.createElement('dd');
+     term.textContent=label;
+     const value=entry.value??(Object.hasOwn(entry,'minimum')?entry.minimum+'–'+entry.maximum:entry);
+     description.textContent=(Array.isArray(value)?value.join(', '):String(value))+(entry.unit?' '+entry.unit:'');
+     list.append(term,description);
+   }
+ }
+ addSpecifications(source.specifications);
+ return details;
+}
+function updatePropertyPanel(){
+ if(propertyPanel.hidden)return;
+ const part=doc.parts.find(item=>selection.has(item.id));
+ if(part===displayedPart&&propertyFields.childElementCount)return;
+ displayedPart=part;propertyFields.replaceChildren();
+ if(!part){propertyFields.textContent='Select a component';return}
+ const heading=document.createElement('strong');heading.textContent=parts[part.type][0];propertyFields.append(heading);
+ const source=sourceParts[part.type];
+ if(source){
+   const specs=document.createElement('p');specs.textContent=[source.manufacturer,source.model,source.package,source.pins.join(' / ')].join(' · ');propertyFields.append(specs);
+   if(source.tolerance!=null){
+   const tolerance=document.createElement('label'),input=document.createElement('input');
+   tolerance.textContent='Tolerance (%)';input.name='tolerance';input.type='number';input.min=0;input.max=100;input.step='any';input.value=part.tolerance??source.tolerance;tolerance.append(input);propertyFields.append(tolerance);}
+   for(const [key,schema] of Object.entries(source.fields||{})){
+     if(schema.type!=='string')continue;
+     const label=document.createElement('label'),field=document.createElement('input');
+     label.textContent=key.replace(/[A-Z]/g,char=>' '+char.toLowerCase());field.name='source:'+key;field.value=part.properties?.[key]??schema.default??'';
+     if(Number.isInteger(schema.maximumLength))field.maxLength=schema.maximumLength;
+     if(source.logical)field.pattern='(?:#[0-9a-fA-F]{3,8}|none|currentColor)';
+     label.append(field);propertyFields.append(label);
+   }
+ }
+ for(const [label,key] of [['Designator','designator'],['Value','value']]){
+   const field=document.createElement('label'),input=document.createElement('input');
+   field.textContent=label;input.name=key;input.value=part[key];input.required=key==='designator';
+   field.append(input);propertyFields.append(field);
+ }
+ const submit=document.createElement('button');submit.textContent='Apply';propertyFields.append(submit);
+ if(source?.specifications)propertyFields.append(renderSpecifications(source));
+}
+function toggleProperties(){
+ propertyPanel.hidden=!propertyPanel.hidden;displayedPart=null;updatePropertyPanel();
+}
+componentSearch.addEventListener('input',renderLibrary);
+$('collapseLibrary').onclick=()=>{componentPanel.hidden=true};
+$('collapseProperties').onclick=()=>{propertyPanel.hidden=true};
+propertyPanel.addEventListener('submit',e=>{
+ e.preventDefault();
+ if(!displayedPart)return;
+ const values=new FormData(propertyPanel);
+ edit(()=>{
+   displayedPart.designator=String(values.get('designator')).trim()||displayedPart.designator;
+   displayedPart.value=String(values.get('value')).trim();
+   if(values.has('tolerance'))displayedPart.tolerance=Number(values.get('tolerance'));
+   const properties=Object.fromEntries([...values].filter(([key])=>key.startsWith('source:')).map(([key,value])=>[key.slice(7),value]));
+   if(Object.keys(properties).length)displayedPart.properties={...displayedPart.properties,...properties};
+   displayedPart=null;
+ });
+});
 function closePanels(){document.querySelector('#toolbar [data-action="More tools"]')?.setAttribute('aria-expanded','false');flyout.hidden=true;form.hidden=true}
 function popover(el,x,y){
  el.hidden=false;el.style.left=Math.max(4,Math.min(innerWidth-el.offsetWidth-6,x))+'px';
@@ -241,7 +400,7 @@ function openInspector(p,x,y){ pending=null;inspectId=p.id;form.elements.designa
 });
 form.addEventListener('submit',e=>{
  e.preventDefault();const p=doc.parts.find(p=>p.id===inspectId);
- if(p)edit(()=>{p.designator=form.elements.designator.value.trim()||p.designator;p.value=form.elements.value.value.trim()});
+ if(p)edit(()=>{p.designator=form.elements.designator.value.trim()||p.designator;p.value=form.elements.value.value.trim();displayedPart=null});
  form.hidden=true;
 });
 function setZoom(k,x=innerWidth/2,y=innerHeight/2){const prev=view.k;view.k=Math.min(4,Math.max(.12,k));view.x=x-(x-view.x)*view.k/prev;view.y=y-(y-view.y)*view.k/prev;draw()}
@@ -261,7 +420,7 @@ function duplicate(offset={x:40,y:40}){
  edit(()=>{
    const remap=new Map(),mapped=new Map(),key=k=>{if(!mapped.has(k))mapped.set(k,id());return mapped.get(k)};
    const names=new Set(doc.parts.map(p=>p.designator));selection.clear();
-   for(const p of clipboard.parts){const next=id();remap.set(p.id,next);let n=1;while(names.has(p.type+n))n++;const designator=p.type+n;names.add(designator);doc.parts.push({...p,id:next,x:p.x+offset.x,y:p.y+offset.y,designator});selection.add(next)}
+   for(const p of clipboard.parts){const next=id();remap.set(p.id,next);let n=1;const prefix=sourceParts[p.type]?.prefix||p.type;while(names.has(prefix+n))n++;const designator=prefix+n;names.add(designator);doc.parts.push({...p,id:next,x:p.x+offset.x,y:p.y+offset.y,designator});selection.add(next)}
    const shift=a=>a.part?{...a,part:remap.get(a.part)}:{x:a.x+offset.x,y:a.y+offset.y,...(a.j?{j:key(a.j)}:{})};
    for(const w of clipboard.wires){
       const next=id();doc.wires.push({...w,id:next,a:shift(w.a),b:shift(w.b),via:(w.via||[]).map(shift)});selection.add(next);
@@ -374,11 +533,14 @@ async function importFile(){
 let dcResults=[];
 function toggleRun(value){
  if(value){
-   try{dcResults=solveDC(doc)}
+   try{
+     const plc=evaluatePlcInputs(doc);
+     dcResults=plc.length&&!doc.parts.some(p=>p.type==='G')?plc:[...solveDC(doc),...plc];
+   }
    catch(error){notice(error.message);return}
  }
  run=value;document.getElementById('simStatus').textContent=run?'Running':'Ready';$('run').textContent=run?'■ Stop':'▶ Run';
- if(run)notice('DC · '+dcResults.map(result=>result.designator+' '+Number(result.voltage.toPrecision(4))+' V').join(' · '));
+ if(run)notice('DC · '+dcResults.map(result=>result.designator+' '+(result.state??Number(result.voltage.toPrecision(4))+' V')).join(' · '));
 }
 const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>{const grid=canvas.querySelector(':scope > rect');grid.toggleAttribute('hidden')},'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
  Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
@@ -464,7 +626,7 @@ const menuActions={
  'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':editSelected,
  Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
  'Edit Data':editSelected,'Edit Geometry':editSelected,'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
- 'Format Panel':editSelected,Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
+ 'Format Panel':toggleProperties,Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
  Grid:actions['Toggle grid'],Fullscreen:()=>{if(document.fullscreenElement)document.exitFullscreen();else studio.requestFullscreen?.()},
  'Zoom In':actions['Zoom in'],'Zoom Out':actions['Zoom out'],
  'To Front':()=>reorder(true),'To Back':()=>reorder(false),'Bring Forward':()=>reorder(true),'Send Backward':()=>reorder(false),
@@ -521,6 +683,7 @@ function renderOverflow(){
  const open=!flyout.hidden&&flyout.dataset.name===action;
  closePanels();
  if(open)return;
+ if(action==='Library'){toggleLibrary();return}
  if(Object.hasOwn(menus,action)&&b.closest('#menus')||['Library','Projects','Shortcuts','Settings','Grid settings','More tools','Layout tools'].includes(action)){
    flyout.replaceChildren();flyout.dataset.name=action;
    if(action==='Library')for(const type of Object.keys(parts))partButton(flyout,type);

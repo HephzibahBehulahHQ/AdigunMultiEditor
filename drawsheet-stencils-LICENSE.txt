@@ -1,0 +1,352 @@
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+Kubernetes, Sitemap, Mockup Containers, Mockup Forms, Mockup Graphics, Mockup Markup, Mockup Misc, Mockup Navigation, Mockup Text, Salesforce Components, Salesforce Product, Salesforce Platform, Salesforce Industry, Alibaba Cloud, Allied Telesis Buildings, Allied Telesis Computer and Terminals, Allied Telesis Media Converters, Allied Telesis Security, Allied Telesis Storage, Allied Telesis Switch, Allied Telesis Wireless, AWS17 Analytics, AWS17 Application Services, AWS17 Artificial Intelligence, AWS17 Business Productivity, AWS17 Compute, AWS17 Contact Center, AWS17 Database, AWS17 Desktop and App Streaming, AWS17 Developer Tools, AWS17 Game Development, AWS17 General, AWS17 Groups, AWS17 Internet of Things, AWS17 Management Tools, AWS17 Messaging, AWS17 Migration, AWS17 Mobile Services, AWS17 Network and Content Delivery, AWS17 On-Demand Workforce, AWS17 SDK, AWS17 Security Identity and Compliance, AWS17 Storage, Cisco Servers, Cisco Storage, Cisco Switches, Cisco Wireless, Cisco Safe Architecture, Cisco Safe Business Icons, Cisco Safe Capability, Cisco Safe Design, Cisco Safe IoT Things Icons, Cisco Safe People, Places, Things Icons, Cisco Safe Security Icons, Cisco Safe Technology Icons, Cisco Safe Threat, Cumulus, Citrix Locations, Citrix Users and Devices, Citrix Cloud Services, Citrix Components, Citrix Resources, Citrix NetScaler, Citrix Networking, Citrix Authentication, Citrix legacy, Dynamics365 App, Dynamics365 Mixed Reality, Dynamics365 Product Family, Dynamics365 Sub App, GCP Categories, GCP Core Products, GCP Paths, GCP Zones, GCP Service Cards, GCP User and Device Cards, GCP Compute, GCP API Management, GCP Security, GCP Data Analytics, GCP Data Transfer, GCP AI and Machine Learning, GCP Internet of Things, GCP Databases, GCP Storage, GCP Operations, GCP Networking, GCP CI - CD, GCP Expanded Product Cards, GCP Product Cards, GCP General Icons, GCP2 AI Icons, GCP AI Icons, GCP2 Compute Icons, GCP Compute Icons, GCP Serverless Icons, GCP Analytics Icons, GCP Operations Icons, GCP2 Networking Icons, GCP Networking Icons, GCP CI/CD Icons, GCP Integration Services Icons, GCP2 API Management Icons, GCP API Management Icons, GCP2 Internet of Things Icons, GCP Internet of Things Icons, GCP2 Databases Icons, GCP Databases Icons, GCP2 Storage Icons, GCP Storage Icons, GCP2 Security Icons, GCP Security Icons, GCP2 Migration Icons, GCP Migration Icons, GCP2 Hybrid Icons, GCP Open Source Icons, GCP Data Analytics Icons, GCP Developer Tools Icons, GCP Expanded Product Card Icons, GCP Generic Icons, GCP Management Tools Icons, IBM Analytics, IBM Applications, IBM Blockchain, IBM Data, IBM DevOps, IBM Infrastructure, IBM Management, IBM Miscellaneous, IBM Security, IBM Social, IBM Users, IBM VPC, IBM Boxes, IBM Connectors, IBM Groups, IBM Actors, IBM AI, IBM Compute, IBM Containers, IBM Cloud Data, IBM Cloud DevOps, IBM Cloud Network, IBM Cloud Observability, IBM Cloud Security, IBM Cloud Storage, IBM Cloud Connectors, Network 2025, and Network 2018 source stencil artwork from draw.io, JGraph Holdings Ltd and draw.io AG.
+The icon sets and stencil libraries included in this software, and any derivatives thereof (including conversions to other formats, traced reproductions, substantially similar visual representations, or AI-generated images created using these icons as reference or training input), may not be used as software assets in, distributed for use with, or incorporated into Atlassian products or products distributed through the Atlassian marketplace or plugin ecosystem, without explicit written permission.
+
+This restriction does not apply to end-user diagram output (such as exported images or documents) created using this software.
+
+Office Clouds stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Office Communications stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Office Concepts stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Office Databases stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Office Devices stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Office Security stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Office Servers stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Office Services stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Office Sites stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Office Users stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+OpenStack Blue stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Rack General stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Rack APC stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Rack Cisco stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Rack Dell stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Rack F5 stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Rack HP stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Rack Aruba Gateways stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Rack Aruba Security stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Rack Aruba Switches stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Rack IBM stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Rack Oracle stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Veeam Auxiliary stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Veeam Data Center stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Veeam Features stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Veeam General stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Veeam Products and Components stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Veeam Software stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Veeam States stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Veeam Storage stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+Veeam 3D stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 4 Common stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 4 Relationships stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 4 Motivation stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 4 Strategy stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 4 Business stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 4 Application stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 4 Technology stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 4 Implementation stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 3.2 Generic stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 3.2 Relationships stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 3.2 Motivation stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 3.2 Strategy stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 3.2 Business stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 3.2 Application stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 3.2 Technology stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 3.2 Implementation stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+ArchiMate 2.1 stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN 2.0 data-object stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN 2.0 data-object stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN General lanes stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN General conversations stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN General annotation stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN General horizontal pools stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN General swimlanes and vertical pools stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN General Group stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN General associations stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN General sequence flows stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN General Message Flows stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN task markers stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN typed tasks stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN subprocess and transaction tasks stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN event subprocesses stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN call activities stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN choreography tasks stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN sub-choreographies stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN call choreographies stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN alternate choreographies stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN participants stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN Events stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+BPMN Gateways stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+SysML Model Notes stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+
+SysML Block stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
+

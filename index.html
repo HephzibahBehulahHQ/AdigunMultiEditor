@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AdigunMultiEditor</title><link rel="stylesheet" href="editor.css?v=13">
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AdigunMultiEditor</title><link rel="stylesheet" href="editor.css?v=20">
 <div id="studio">
 <svg id="canvas" aria-label="Circuit workspace"><defs><pattern id="grid" patternUnits="userSpaceOnUse"><g id="minor" fill="#335670"><circle r=".65"/><circle r=".65"/><circle r=".65"/></g><circle id="major" fill="#49718b" r="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#grid)"/><g id="world"></g><rect id="marquee" hidden/></svg>
 <div class="hud">
@@ -10,7 +10,16 @@
 <div id="pages" class="glass"><button data-action="New page" title="New page">＋</button><select id="page" aria-label="Active page" hidden></select></div>
 <div id="dock" class="glass" aria-label="Component palette"></div>
 <div id="simulation" class="glass"><button class="green" id="run" data-action="Run">▶ Run</button><button data-action="Reset">⟳ Reset</button></div>
+<section id="componentPanel" class="glass library-panel" aria-label="Component library" hidden>
+ <header><strong>Components</strong><button type="button" id="collapseLibrary" aria-label="Collapse component library">‹</button></header>
+ <input id="componentSearch" type="search" placeholder="Search components" aria-label="Search components">
+ <div id="componentGroups"></div><output id="componentDetails" hidden></output>
+</section>
+<form id="propertyPanel" class="glass library-panel" aria-label="Component properties" hidden>
+ <header><strong>Properties</strong><button type="button" id="collapseProperties" aria-label="Collapse property editor">›</button></header>
+ <div id="propertyFields"></div>
+</form>
 <div id="flyout" class="glass" hidden></div>
 <form id="inspector" class="glass" hidden><label>Designator <input name="designator" required></label><label>Value <input name="value"></label><button>Apply</button></form>
 <output id="notice" hidden></output>
-</div></div><script type="module" src="editor.js?v=17"></script></html>
+</div></div><script type="module" src="editor.js?v=23"></script></html>
