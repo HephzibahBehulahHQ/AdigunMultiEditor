@@ -1,7 +1,7 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors} from './simulation.mjs?v=48';
+import {solveDC,evaluateControl,evaluateSensors} from './simulation.mjs?v=49';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed} from './circuit.mjs?v=48';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized} from './circuit.mjs?v=49';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -50,7 +50,7 @@ function element(type,attributes,parent=world){
  parent.append(node);return node;
 }
 const pathData=points=>points.map(({x,y},i)=>(i?'L':'M')+x+' '+y).join(' ');
-function symbol(parent,type,properties,valveActive=false){
+function symbol(parent,type,properties,active){
  const source=sourceParts[type];
  const group=source?.transform?element('g',{transform:source.transform},parent):parent;
  if(source?.logical){
@@ -85,8 +85,11 @@ function symbol(parent,type,properties,valveActive=false){
    }
    return;
  }
- if(source?.valveTopology)element('rect',{x:valveActive?-34:2,y:-20,width:36,height:40,fill:'#93c5fd','fill-opacity':0.28},group);
- element('path',{d:parts[type][2]+(source?.knife?' '+source.knife[contactsClosed(source,properties)?'closed':'open']:''),stroke:'currentColor','stroke-width':2.5,'stroke-linejoin':'round',fill:'none'},group);
+ if(source?.valveTopology)element('rect',{x:active?-34:2,y:-20,width:36,height:40,fill:'#93c5fd','fill-opacity':0.28},group);
+ let symbolPath=parts[type][2];
+ if(source?.knife)symbolPath+=' '+source.knife[contactsClosed(source,properties)?'closed':'open'];
+ if(source?.changeover)symbolPath+=` M 20 -2 L ${(active??relayEnergized(properties))?35:5} 17`;
+ element('path',{d:symbolPath,stroke:'currentColor','stroke-width':2.5,'stroke-linejoin':'round',fill:'none'},group);
  if(source?.dashedPath)element('path',{d:source.dashedPath,stroke:'currentColor','stroke-width':2.5,'stroke-dasharray':'3 4',fill:'none'},group);
  if(source?.windingStart){
    element('circle',{cx:source.windingStart[0],cy:source.windingStart[1],r:1.5,fill:'currentColor'},group);
@@ -133,7 +136,7 @@ function draw(){
  for(const p of doc.parts){
    const group=element('g',{transform:'translate('+p.x+' '+p.y+')',class:'part'+(selection.has(p.id)?' selected':''),'data-part':p.id});
    const shape=element('g',{transform:'rotate('+(p.r||0)+') scale('+(p.fx||1)+' '+(p.fy||1)+')'},group);
-   symbol(shape,p.type,p.properties,run&&dcResults.some(result=>result.id===p.id&&result.active));shape.firstChild.setAttribute('class','part-symbol');
+   symbol(shape,p.type,p.properties,run?dcResults.find(result=>result.id===p.id)?.active:undefined);shape.firstChild.setAttribute('class','part-symbol');
    if(p.type!=='G'){
      const vertical=(p.r||0)%180!==0;
      const label=element('text',{x:vertical?43:0,y:vertical?-8:-54,'text-anchor':vertical?'start':'middle'},group);
@@ -155,7 +158,7 @@ function draw(){
  }
  canvas.style.cursor=hover||placement||pending?'crosshair':mode==='Pan'?'grab':'';
  $('partCount').textContent=doc.parts.length+' components';
- $('netCount').textContent=new Set(nets(doc).values()).size+' nets';
+ $('netCount').textContent=new Set(nets(doc,run?relayStates:undefined).values()).size+' nets';
 }
 function point(e){return {x:(e.clientX-view.x)/view.k,y:(e.clientY-view.y)/view.k}}
 function atPin(a){
@@ -553,12 +556,13 @@ async function importFile(){
  };
  input.click();
 }
-let dcResults=[];
+let dcResults=[],relayStates;
 function toggleRun(value){
  if(value){
    try{
      const signals=[...evaluateControl(doc),...evaluateSensors(doc)];
-     dcResults=signals.length&&!doc.parts.some(p=>p.type==='G')?signals:[...solveDC(doc),...signals];
+     relayStates=new Map(signals.filter(result=>result.relay).map(result=>[result.id,result.active]));
+     dcResults=signals.length&&!doc.parts.some(p=>p.type==='G')?signals:[...solveDC(doc,relayStates),...signals];
    }
    catch(error){notice(error.message);return}
  }

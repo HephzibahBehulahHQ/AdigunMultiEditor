@@ -28,10 +28,31 @@ import {physicalMotors} from './electrocad-motors.mjs?v=1';
 import {physicalConnectors} from './electrocad-connectors.mjs?v=1';
 import {physicalMeasurements} from './electrocad-measurements.mjs?v=2';
 import {controlTransformer} from './electrocad-transformer.mjs?v=1';
+import {finderRelay} from './electrocad-relay.mjs?v=1';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+{
+ const {id,name,terminals,manufacturerRecord,propertiesSchema,simulationModelId}=finderRelay;
+ const {manufacturer,series,orderCode}=manufacturerRecord;
+ const key='electrocad:'+id;
+ const pinPoints=[[-60,-20],[-60,20],[20,-40],[0,40],[40,40]];
+ const path='M -41 -24 H -36 Q -34 -24 -34 -22 V 22 Q -34 24 -36 24 H -41 Q -43 24 -43 22 V -22 Q -43 -24 -41 -24 Z M -40 -8 q 5 4 0 8 q -5 4 0 8 M -60 -20 H -43 M -60 20 H -43 M 20 -40 V -2 M 0 40 V 17 H 5 M 40 40 V 17 H 35';
+ const booleanFields={coilDc:{true:'DC',false:'AC'},energized:{true:'Yes',false:'No'}};
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:finderRelay.category,family:'Interface relays',
+   manufacturer,model:series,short:'38.51',prefix:finderRelay.referencePrefix,terminals,pins:terminals.map(t=>t.label),
+   modelId:simulationModelId,changeover:{common:2,normallyClosed:3,normallyOpen:4},
+   fields:Object.fromEntries(Object.entries(propertiesSchema).map(([key,value])=>[
+     key,typeof value==='boolean'?{type:'choice',default:String(value),choices:booleanFields[key]}:{type:'number',default:value}
+   ])),
+   specifications:propertiesSchema,evidence:manufacturerRecord,documentation:finderRelay.documentation,
+   labels:pinPoints.map(([x,y],index)=>[terminals[index].label,x,y+(y===40?13:-7)]),
+   previewBounds:'-70 -56 126 116'
+ };
+ parts[key]=[name,orderCode,path,pinPoints];
+}
 {
  const {id,name,terminals,manufacturerRecord,propertiesSchema,simulationModelId}=controlTransformer;
  const {manufacturer,series,orderCode}=manufacturerRecord;
@@ -441,7 +462,8 @@ export function geometry(doc,w){
  const stops=[endpoint(doc,w.a),...(w.via||[]),endpoint(doc,w.b)];
  return stops.slice(1).flatMap((b,i)=>route(stops[i],b,w.bend).slice(i?1:0));
 }
-export function nets(doc){
+export const relayEnergized=properties=>String(properties?.energized)==='true';
+export function nets(doc,relayStates){
  const parents=new Map();
  const root=k=>{if(!parents.has(k))parents.set(k,k);while(parents.get(k)!==k)k=parents.get(k);return k};
  const key=a=>a.part ? a.part+':'+a.pin : a.j || null;
@@ -455,7 +477,10 @@ export function nets(doc){
  for(const part of doc.parts){
    const definition=sourceParts[part.type];
    if(definition?.knife&&!contactsClosed(definition,part.properties))continue;
-   for(const group of definition?.wiring||[]){
+   const relay=definition?.changeover;
+   const active=relayStates?.get(part.id)??relayEnergized(part.properties);
+   const groups=relay?[[relay.common,active?relay.normallyOpen:relay.normallyClosed]]:definition?.wiring||[];
+   for(const group of groups){
      const first=part.id+':'+group[0];
      for(const pin of group.slice(1))parents.set(root(part.id+':'+pin),root(first));
    }
