@@ -1,4 +1,4 @@
-import {parts,pin,snapped,route,endpoint,geometry,nets,demo} from './circuit.mjs?v=3';
+import {parts,pin,snapped,route,endpoint,geometry,nets,demo} from './circuit.mjs?v=4';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -37,7 +37,7 @@ function applyView(){
  const zoom=$('zoom'),value=Math.round(k*100)+'%';
  zoom.querySelector('[data-current]')?.remove();
  if(!Array.from(zoom.options).some(o=>o.value===value)){const option=new Option(value,value);option.dataset.current='';zoom.add(option)}
- zoom.value=value;
+ zoom.value=value;const toolbarZoom=toolbarZoom;if(toolbarZoom){toolbarZoom.replaceChildren(...Array.from(zoom.options,o=>new Option(o.text,o.value)));toolbarZoom.value=value;}
 }
 function draw(){
  world.replaceChildren();applyView();
@@ -236,7 +236,23 @@ const menus={
  View:['Fit','100%','Library'],Arrange:['Rotate','Mirror horizontal','Mirror vertical'],Extras:['Run','Reset','Settings'],Help:['Shortcuts']
 };
 for(const name of Object.keys(menus))button($('menus'),name,name);
-for(const [label,action] of [['➤','Select'],['✥','Pan'],['⤢','Wire'],['⌁','Resistor'],['⏚','Ground'],['⧉','Duplicate'],['♜','Delete'],['↶','Undo'],['↷','Redo']])button($('toolbar'),label,action);
+const toolbar=$('toolbar');
+button(toolbar,'◧','Library');
+const toolbarZoom=document.createElement('select');
+toolbarZoom.id='toolbarZoom';
+toolbarZoom.setAttribute('aria-label','Toolbar zoom');
+toolbarZoom.onchange=e=>setZoom(parseInt(e.target.value,10)/100);
+toolbar.append(toolbarZoom);
+const toolbarTools=[
+ ['⊕','Zoom in'],['⊖','Zoom out'],['↶','Undo'],['↷','Redo'],['⌫','Delete'],
+ ['▣','Select all'],['□','Select'],['◩','Toggle grid'],['╱','Wire'],
+ ['◫','Pan'],['→','Mirror horizontal'],['⌝','Switch elbow'],['＋','Add resistor'],
+ ['◇','Rotate'],['↗','Mirror vertical'],['▦','Grid settings'],['∿','Inductor'],
+ ['⋮','More tools'],['⛶','Fit'],['◧','Toggle telemetry'],['⌃','Hide toolbar tools'],
+ ['➤','Select'],['✥','Pan'],['⤢','Wire'],['⌁','Resistor'],['⏚','Ground'],['⧉','Duplicate'],['♜','Delete']
+];
+for(const [label,action] of toolbarTools)button(toolbar,label,action);
+button(toolbar,'⌄','Show toolbar tools').hidden=true;
 for(const [label,action] of [['?','Shortcuts'],['⛶','Fit'],['⚙','Settings']])button($('utilities'),label,action);
 function partButton(parent,type){
  const b=button(parent,parent===$('dock')?'':parts[type][0],parts[type][0]);b.dataset.partType=type;b.draggable=true;
@@ -275,7 +291,7 @@ function toggleRun(value){
  run=value;$('run').textContent=run?'■ Stop':'▶ Run';
  if(run)notice('Connectivity checked · '+new Set(nets(doc).values()).size+' nets');
 }
-const actions={
+const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>{const grid=canvas.querySelector(':scope > rect');grid.toggleAttribute('hidden')},'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>telemetry.toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
  Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
  Wire:()=>{choose(null);selectMode('Wire');notice('Click a terminal to start a wire')},
  Resistor:()=>choose('R'),Ground:()=>choose('G'),Fit:fit,'100%':()=>setZoom(1),
@@ -288,18 +304,18 @@ const actions={
  Share:async()=>{try{await navigator.clipboard.writeText(location.href);notice('Workspace link copied')}catch{notice(location.href)}},
  Account:()=>notice('Work is saved in this browser')
 };
-studio.addEventListener('click',e=>{
+function setToolbarExpanded(expanded){ for(const b of toolbar.querySelectorAll('button'))if(b.dataset.action!=='Library')b.hidden=b.dataset.action==='Show toolbar tools'?expanded:!expanded; } studio.addEventListener('click',e=>{
  const b=e.target.closest('button[data-action]');if(!b)return;
  const action=b.dataset.action;
  if(b.dataset.partType){closePanels();choose(b.dataset.partType);return}
  const open=!flyout.hidden&&flyout.dataset.name===action;
  closePanels();
  if(open)return;
- if(Object.hasOwn(menus,action)&&b.closest('#menus')||['Library','Shortcuts','Settings'].includes(action)){
+ if(Object.hasOwn(menus,action)&&b.closest('#menus')||['Library','Shortcuts','Settings','Grid settings','More tools'].includes(action)){
    flyout.replaceChildren();flyout.dataset.name=action;
    if(action==='Library')for(const type of Object.keys(parts))partButton(flyout,type);
    else if(action==='Shortcuts')flyout.textContent=shortcuts;
-   else if(action==='Settings'){button(flyout,'100%','100%');button(flyout,'Fit to Screen','Fit')}
+   else if(action==='More tools'){for(const name of ['Duplicate','Rotate','Mirror horizontal','Mirror vertical','Export circuit'])button(flyout,name,name)} else if(action==='Grid settings'){button(flyout,'Toggle grid','Toggle grid');button(flyout,'100%','100%')} else if(action==='Settings'){button(flyout,'100%','100%');button(flyout,'Fit to Screen','Fit')}
    else for(const name of menus[action])button(flyout,name,name);
    const r=b.getBoundingClientRect();popover(flyout,r.left,r.bottom+5);
  }else actions[action]?.();
