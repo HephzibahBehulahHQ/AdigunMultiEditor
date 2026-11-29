@@ -1,5 +1,5 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors} from './simulation.mjs?v=65';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors} from './simulation.mjs?v=66';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
 import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection} from './circuit.mjs?v=65';
@@ -380,6 +380,13 @@ function renderSpecifications(source,title='Source specifications'){
  addSpecifications(source.specifications);
  return details;
 }
+function updateMotorReadout(){
+ const readout=propertyFields.querySelector('[data-motor-readout]');
+ if(!readout)return;
+ const result=run?dcResults.find(result=>result.id===displayedPart?.id):undefined;
+ readout.hidden=!result;
+ readout.textContent=result?.state??'';
+}
 function updatePropertyPanel(){
  if(propertyPanel.hidden)return;
  const part=doc.parts.find(item=>selection.has(item.id));
@@ -387,6 +394,7 @@ function updatePropertyPanel(){
  if(part===displayedPart&&wire===displayedWire&&propertyFields.childElementCount&&(part||wire||displayedFormat===doc.format)){
    const winding=propertyFields.querySelector('[data-winding-connection]');
    if(winding)winding.textContent='Winding connection · '+windingConnection(doc,part.id,run?relayStates:undefined);
+   updateMotorReadout();
    return;
  }
  displayedPart=part;displayedWire=wire;displayedFormat=doc.format;propertyFields.replaceChildren();
@@ -477,6 +485,10 @@ function updatePropertyPanel(){
      winding.dataset.windingConnection='';
      winding.textContent='Winding connection · '+windingConnection(doc,part.id,run?relayStates:undefined);
      propertyFields.append(winding);
+     const readout=document.createElement('p');
+     readout.dataset.motorReadout='';
+     propertyFields.append(readout);
+     updateMotorReadout();
    }
    const specs=document.createElement('p');specs.textContent=[source.source,source.manufacturer,source.model,source.package].filter(Boolean).join(' · ');propertyFields.append(specs);
    if(source.secondarySource){const provenance=document.createElement('p');provenance.textContent='Catalog: '+source.secondarySource.name+' · Drawing and continuity: '+source.source;propertyFields.append(provenance)}
@@ -874,6 +886,7 @@ function toggleRun(value){
    const showSpeed=()=>{
      status.textContent=`${transients[0].speedRpm.toFixed(0)} rpm`;
      status.title=transients.map(result=>result.designator+' '+result.state).join(' · ');
+     if(!propertyPanel.hidden)updateMotorReadout();
    };
    showSpeed();
    motorTimer=setInterval(()=>{
