@@ -125,9 +125,23 @@ function applyView(){
  if(!Array.from(zoom.options).some(o=>o.value===value)){const option=new Option(value,value);option.dataset.current='';zoom.add(option)}
  zoom.value=value;
 }
+const gridLayer=()=>canvas.querySelector(':scope > rect');
+const colorValue=(value,fallback='')=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
+function setDiagramFormat(key,value){
+ edit(()=>{doc.format={...doc.format,[key]:value}});
+}
+function applyDiagramFormat(){
+ const format=doc.format??{};
+ gridLayer().toggleAttribute('hidden',format.grid===false);
+ canvas.classList.toggle('hide-pin-marks',format.connectionPoints===false);
+ canvas.style.backgroundColor=colorValue(format.background);
+ for(const [id,fallback] of [['major','#49718b'],['minor','#335670']]){
+   $(id).setAttribute('fill',colorValue(format.gridColor,fallback));
+ }
+}
 function draw(){
  updatePropertyPanel();
- world.replaceChildren();applyView();
+ world.replaceChildren();applyView();applyDiagramFormat();
  const junctions=new Map();
  for(const w of doc.wires){
    const d=pathData(geometry(doc,w));
@@ -208,7 +222,7 @@ function notice(value){const n=$('notice');n.textContent=value;n.hidden=false;cl
 function choose(type){placement=type;pending=null;selectMode('Select');document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('active',b.dataset.partType===type));draw()}
 const componentPanel=$('componentPanel'), propertyPanel=$('propertyPanel');
 const componentSearch=$('componentSearch'), componentDetails=$('componentDetails'), propertyFields=$('propertyFields');
-let displayedPart;
+let displayedPart,displayedFormat;
 const libraryGroups=createLibraryGroups(sourceParts);
 function renderLibrary(){
  const target=$('componentGroups'),query=componentSearch.value.trim().toLowerCase();
@@ -295,18 +309,25 @@ function renderSpecifications(source,title='Source specifications'){
 function updatePropertyPanel(){
  if(propertyPanel.hidden)return;
  const part=doc.parts.find(item=>selection.has(item.id));
- if(part===displayedPart&&propertyFields.childElementCount)return;
- displayedPart=part;propertyFields.replaceChildren();
+ if(part===displayedPart&&propertyFields.childElementCount&&(part||displayedFormat===doc.format))return;
+ displayedPart=part;displayedFormat=doc.format;propertyFields.replaceChildren();
  if(!part){
-   const grid=canvas.querySelector(':scope > rect');
-   for(const [caption,checked,apply] of [
-     ['Grid',!grid.hasAttribute('hidden'),value=>grid.toggleAttribute('hidden',!value)],
-     ['Connection points',!canvas.classList.contains('hide-pin-marks'),value=>canvas.classList.toggle('hide-pin-marks',!value)]
-   ]){
+   const heading=document.createElement('strong');heading.textContent='Diagram';propertyFields.append(heading);
+   for(const [key,caption] of [['grid','Grid'],['connectionPoints','Connection points']]){
      const label=document.createElement('label'),input=document.createElement('input');
-     input.type='checkbox';input.checked=checked;input.onchange=()=>apply(input.checked);
+     input.type='checkbox';input.checked=doc.format?.[key]!==false;
+     input.onchange=()=>setDiagramFormat(key,input.checked);
      label.append(caption,input);propertyFields.append(label);
    }
+   const background=colorValue(getComputedStyle(studio).getPropertyValue('--canvas').trim(),'#070e1f');
+   for(const [key,caption,fallback] of [['gridColor','Grid color','#49718b'],['background','Background',background]]){
+     const label=document.createElement('label'),input=document.createElement('input');
+     input.type='color';input.value=colorValue(doc.format?.[key],fallback);
+     input.onchange=()=>setDiagramFormat(key,input.value);
+     label.append(caption,input);propertyFields.append(label);
+   }
+   const reset=document.createElement('button');reset.type='button';reset.textContent='Reset diagram appearance';
+   reset.onclick=()=>edit(()=>{delete doc.format});propertyFields.append(reset);
    propertyFields.append('Snap grid · 20 px');
    return;
  }
@@ -351,7 +372,7 @@ function updatePropertyPanel(){
    input.type='checkbox';input.name=key;input.checked=part[key]===-1;
    label.append(caption,input);arrange.append(label);
  }
- if(source?.pins.length){
+ if(source?.pins?.length){
    const terminals=Object.fromEntries(source.pins.map((pin,index)=>{
      const terminal=source.terminals?.[index];
      return [`${index+1}. ${pin}`,[terminal?.id,terminal?.kind??terminal?.electricalType,terminal?.direction,terminal?.leadColor].filter(Boolean).join(' · ')||'Connection point'];
@@ -619,7 +640,7 @@ function toggleRun(value){
  draw();
  if(run)notice(dcResults.map(result=>result.designator+' '+(result.state??Number(result.voltage.toPrecision(4))+' V')).join(' · '));
 }
-const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>{const grid=canvas.querySelector(':scope > rect');grid.toggleAttribute('hidden')},'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
+const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>setDiagramFormat('grid',doc.format?.grid===false),'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
  Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
  Wire:()=>{choose(null);selectMode('Wire');notice('Click a terminal to start a wire')},
  Resistor:()=>choose('R'),Ground:()=>choose('G'),Fit:fit,'100%':()=>setZoom(1),
