@@ -51,14 +51,14 @@ export function evaluateMotors(doc,relayStates){
    return value===''?NaN:Number(value);
  };
  return motors.map(part=>{
-   const designator=part.designator;
+   const {id,designator}=part;
    const connection=windingConnection(doc,part.id,relayStates);
-   if(connection!=='star'&&connection!=='delta')return {designator,state:'Windings: '+connection};
+   if(connection!=='star'&&connection!=='delta')return {id,designator,state:'Windings: '+connection};
    const phases=phasePins(part),phaseSet=new Set(phases);
    const attached=supplies.filter(s=>s.phases.some(net=>net!==undefined&&phaseSet.has(net)));
    const supply=attached.length===1?attached[0]:null;
    if(!supply||phaseSet.has(undefined)||!supply.phases.every(net=>phaseSet.has(net))||new Set(supply.phases).size!==3){
-     return {designator,state:connection+' · balanced three-phase supply incomplete'};
+     return {id,designator,state:connection+' · balanced three-phase supply incomplete'};
    }
    const voltage=read(supply.part,'voltageV'),frequencyHz=read(supply.part,'frequencyHz');
    if(!Number.isFinite(voltage)||voltage<=0||!Number.isFinite(frequencyHz)||frequencyHz<=0){
@@ -80,7 +80,7 @@ export function evaluateMotors(doc,relayStates){
          throw Error(designator+': enter positive inertia, nonnegative load torque, and a valid initial speed');
        }
        const operatingPoint=()=>inductionMotorOperatingPoint(parameters,voltage,1-speedRpm/synchronousSpeedRpm,connection);
-       const result={designator,speedRpm,state:''};
+       const result={id,designator,speedRpm,state:''};
        const update=()=>{
          result.speedRpm=speedRpm;
          result.state=`${connection} · ${operatingPoint().lineCurrentA.toPrecision(4)} A line RMS · ${speedRpm.toFixed(0)} rpm`;
@@ -102,7 +102,7 @@ export function evaluateMotors(doc,relayStates){
      if(!Number.isFinite(impedance)||impedance<=0||resistance<0)throw Error(designator+': enter a valid winding impedance');
      current=voltage/impedance*(connection==='star'?1/Math.sqrt(3):Math.sqrt(3));
    }
-   return {designator,state:`${connection} · ${current.toPrecision(4)} A line RMS`};
+   return {id,designator,state:`${connection} · ${current.toPrecision(4)} A line RMS`};
  });
 }
 const hydraulicModels={
