@@ -1,4 +1,4 @@
-import {nets,sourceParts} from './circuit.mjs?v=41';
+import {nets,sourceParts} from './circuit.mjs?v=42';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
 function valueOf(part){
@@ -31,9 +31,31 @@ function solve(matrix){
 }
 
 const isPlc=p=>sourceParts[p.type]?.modelId==='siemens-sm1223-terminal-map';
+const isSensor=p=>['sensor-encoder-frequency','sensor-load-cell'].includes(sourceParts[p.type]?.modelId);
+export function evaluateSensors(doc){
+ return doc.parts.filter(isSensor).map(part=>{
+   const source=sourceParts[part.type];
+   const read=key=>{
+     const value=part.properties?.[key]??source.fields[key].default;
+     return value===''?NaN:Number(value);
+   };
+   const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='sensor-encoder-frequency'){
+     const rpm=Math.abs(read('shaftSpeedRpm')),resolution=read('pulsesPerRevolution'),limit=read('maxResponseHz');
+     if(!Number.isFinite(rpm)||rpm>6000||!Number.isInteger(resolution)||resolution<1)fail('Encoder shaft speed or resolution is outside the model range');
+     const index=rpm/60,phase=index*resolution;
+     if(!Number.isFinite(limit)||limit<=0||phase>limit)fail('Encoder channel frequency exceeds its response limit');
+     return {designator:part.designator,state:`A/B ${phase.toPrecision(4)} Hz · Z ${index.toPrecision(4)} Hz`};
+   }
+   const capacity=read('capacityN'),force=read('forceN'),sensitivity=read('sensitivityMvPerV'),excitation=read('excitationV');
+   if(!Number.isFinite(capacity)||capacity<=0||!Number.isFinite(force)||force<0||force>capacity)fail('Load-cell force or capacity is outside the model range');
+   if(!Number.isFinite(sensitivity)||sensitivity<=0||!Number.isFinite(excitation)||excitation<0.5||excitation>12)fail('Check load-cell sensitivity and excitation (0.5–12 V)');
+   return {designator:part.designator,state:`SIG+ ${(force/capacity*sensitivity*excitation).toPrecision(4)} mV`};
+ });
+}
 export function solveDC(doc){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
- const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!isFeedthrough(p)&&!isPlc(p));
+ const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
@@ -43,7 +65,7 @@ export function solveDC(doc){
  const terminal=(p,i)=>terminals.get(terminalKey(p.id,i))||'terminal:'+terminalKey(p.id,i);
  const grounds=new Set(doc.parts.filter(p=>p.type==='G').map(p=>terminal(p,0)));
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
- const elements=doc.parts.filter(p=>p.type!=='G'&&!isFeedthrough(p)&&!isPlc(p)).map(p=>({p,a:terminal(p,0),b:terminal(p,1)}));
+ const elements=doc.parts.filter(p=>p.type!=='G'&&!isFeedthrough(p)&&!isPlc(p)&&!isSensor(p)).map(p=>({p,a:terminal(p,0),b:terminal(p,1)}));
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
  const nodeIds=[...new Set(elements.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
