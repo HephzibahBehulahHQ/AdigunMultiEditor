@@ -21,10 +21,46 @@ import {aws17Tools} from './drawsheet-aws17-tools.mjs?v=34';
 import {aws17Operations} from './drawsheet-aws17-operations.mjs?v=35';
 import {aws17Platform} from './drawsheet-aws17-platform.mjs?v=36';
 import {sm1223} from './electrocad-plc.mjs?v=23';
+import {abbBreakers} from './electrocad-abb-s200.mjs?v=1';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+for(const record of abbBreakers){
+ const {id,name,symbolId,terminals,manufacturerRecord,propertiesSchema}=record;
+ const {manufacturer,series,orderCode,topology}=manufacturerRecord;
+ const poles=topology.closed.length;
+ const offsets=Array.from({length:poles},(_,index)=>(index-(poles-1)/2)*40);
+ const reach=60;
+ const pinPoints=offsets.flatMap(x=>[[x,-reach],[x,reach]]);
+ const contact=closed=>offsets.map(x=>
+   `M ${x} ${-reach} V -12 L ${x+(closed?0:9)} ${closed?8:2} M ${x} 8 V ${reach}`
+ ).join(' ');
+ const path=offsets.flatMap((x,index)=>index>=topology.protectedPoles?[]:[
+   `M ${x-3} -22 l 6 6 m -6 0 l 6 -6`
+ ]).join(' ');
+ const key='electrocad:'+id;
+ const fields=Object.fromEntries(Object.entries(propertiesSchema)
+   .filter(([key])=>key!=='closed')
+   .map(([key,value])=>[key,{type:typeof value==='number'?'number':'string',default:String(value)}]));
+ fields.knifePosition={type:'choice',label:'Contacts',default:'closed',choices:{closed:'Closed',open:'Open'}};
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:record.category,family:series,
+   manufacturer,model:name.split(' · ')[0],short:orderCode,prefix:record.referencePrefix,
+   modelId:'ideal-terminal-block',schematic:symbolId,previewBounds:`${offsets[0]-34} -86 ${offsets.at(-1)-offsets[0]+68} 180`,
+   pins:terminals.map(terminal=>terminal.label),terminals,
+   labels:pinPoints.map(([x,y],index)=>[terminals[index].label,x,y+(y<0?-8:15)]),
+   wiring:topology.closed.map(pair=>pair.map(id=>terminals.findIndex(terminal=>terminal.id===id))),
+   knife:{open:contact(false),closed:contact(true)},fields,
+   dashedPath:poles>1?`M ${offsets[0]} -7 H ${offsets.at(-1)}`:undefined,
+   evidence:manufacturerRecord,specifications:propertiesSchema,documentation:record.documentation
+ };
+ parts[key]=[name,orderCode,path,pinPoints];
+}
+
+export function contactsClosed(source,properties){
+ return (properties?.knifePosition??source.fields?.knifePosition?.default)==='closed';
+}
 for(const terminal of spsTerminals){
  sourceParts[terminal.id]=terminal;parts[terminal.id]=[terminal.caption,terminal.model,terminal.path,terminal.pinPoints];
 }
@@ -202,7 +238,7 @@ export function nets(doc){
  }
  for(const part of doc.parts){
    const definition=sourceParts[part.type];
-   if(definition?.knife&&part.properties?.knifePosition!=='closed')continue;
+   if(definition?.knife&&!contactsClosed(definition,part.properties))continue;
    for(const group of definition?.wiring||[]){
      const first=part.id+':'+group[0];
      for(const pin of group.slice(1))parents.set(root(part.id+':'+pin),root(first));
