@@ -35,6 +35,17 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD windingCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
+const powerJunction='electrocad:junction.power';
+parts[powerJunction]=['Power conductor junction','','',[[0,0]]];
+sourceParts[powerJunction]={
+ source:'AdigunElectroCAD',discipline:'Electrical',category:'Terminal Blocks',family:'Power junctions',
+ model:'Power conductor junction',short:'Junction',prefix:'X',modelId:'ideal-terminal-block',
+ pins:['J'],terminals:[{id:'node',label:'J',kind:'power',direction:'bidirectional',position:{x:0,y:0}}],
+ circles:[[0,0,4,'currentColor']],previewBounds:'-16 -16 32 32',
+ documentation:'All wires attached to J share the same electrical node without introducing impedance.',
+ evidence:['IEC 60617 — conductors and connecting devices']
+};
 const hydraulicSymbols={
  'hydraulic-pump-ported':{
    short:'Pump',path:'M -60 0 H -16 M 60 0 H 16',
