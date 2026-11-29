@@ -157,6 +157,9 @@ function paperDimensions(format){
  const [short,long]=[Math.min(...size),Math.max(...size)];
  return format.orientation==='Landscape'?[long,short]:[short,long];
 }
+function backgroundImageUrl(value){
+ return typeof value==='string'&&value.length<=1400100&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)?value:'';
+}
 function setDiagramFormat(key,value){
  edit(()=>{doc.format={...doc.format,[key]:value}});
 }
@@ -170,10 +173,17 @@ function applyDiagramFormat(){
  }
  const outline=$('paperOutline');
  outline.toggleAttribute('hidden',format.pageView!==true);
- if(format.pageView===true){
+ const image=$('diagramBackgroundImage'),imageUrl=backgroundImageUrl(format.backgroundImage);
+ image.toggleAttribute('hidden',!imageUrl);
+ if(imageUrl){
+   if(image.getAttribute('href')!==imageUrl)image.setAttribute('href',imageUrl);
+ }else image.removeAttribute('href');
+ if(format.pageView===true||imageUrl){
    const [width,height]=paperDimensions(format).map(mm=>mm*96/25.4*view.k);
-   for(const [key,value] of Object.entries({x:view.x-width/2,y:view.y-height/2,width,height})){
+   const bounds={x:view.x-width/2,y:view.y-height/2,width,height};
+   for(const [key,value] of Object.entries(bounds)){
      outline.setAttribute(key,value);
+     if(imageUrl)image.setAttribute(key,value);
    }
  }
 }
@@ -406,6 +416,28 @@ function updatePropertyPanel(){
        input.onchange=()=>{if(input.reportValidity())setDiagramFormat(key,input.valueAsNumber)};
        label.append(caption,input);propertyFields.append(label);
      }
+   }
+   const imageLabel=document.createElement('label'),image=document.createElement('input');
+   image.type='file';image.accept='image/png,image/jpeg,image/webp';
+   image.onchange=()=>{
+     const file=image.files?.[0];
+     if(!file)return;
+     if(file.size>1048576){notice('Choose a background image up to 1 MiB');return}
+     const currentPage=doc,currentFormat=doc.format,reader=new FileReader();
+     reader.onerror=()=>notice('Could not read the background image');
+     reader.onload=()=>{
+       if(doc!==currentPage||doc.format!==currentFormat||image.files?.[0]!==file)return;
+       const url=backgroundImageUrl(reader.result);
+       if(url)setDiagramFormat('backgroundImage',url);
+       else notice('Choose a PNG, JPEG, or WebP image');
+     };
+     reader.readAsDataURL(file);
+   };
+   imageLabel.append('Background image',image);propertyFields.append(imageLabel);
+   if(backgroundImageUrl(doc.format?.backgroundImage)){
+     const remove=document.createElement('button');remove.type='button';remove.textContent='Remove background image';
+     remove.onclick=()=>edit(()=>{doc.format={...doc.format};delete doc.format.backgroundImage});
+     propertyFields.append(remove);
    }
    const reset=document.createElement('button');reset.type='button';reset.textContent='Reset diagram appearance';
    reset.onclick=()=>edit(()=>{delete doc.format});propertyFields.append(reset);
