@@ -354,6 +354,10 @@ function renderSpecifications(source,title='Source specifications'){
    for(const [name,entry] of Object.entries(record)){
      if(entry==null)continue;
      const label=prefix+name.replace(/[A-Z]/g,letter=>' '+letter.toLowerCase());
+     if(Array.isArray(entry)&&entry.length&&entry.every(item=>item&&typeof item==='object'&&!Array.isArray(item))){
+       entry.forEach((item,index)=>addSpecifications(item,`${label} ${index+1} / `));
+       continue;
+     }
      if(typeof entry==='object'&&!Array.isArray(entry)&&!Object.hasOwn(entry,'value')&&!Object.hasOwn(entry,'minimum')){
        addSpecifications(entry,label+' / ');
        continue;
@@ -544,9 +548,30 @@ function updatePropertyPanel(){
    propertyFields.append(renderSpecifications({specifications:terminals},'Terminals'));
  }
  if(source?.specifications)propertyFields.append(renderSpecifications(source));
- if(source?.evidence){
-   const evidence=Array.isArray(source.evidence)?{references:source.evidence}:source.evidence;
-   propertyFields.append(renderSpecifications({specifications:evidence},'Source references'));
+ if(source){
+   const evidence={
+     revision:source.revision,
+     datasheet:source.datasheet,
+     license:source.license,
+     catalogInductance:source.inductance===undefined?undefined:{value:source.inductance,unit:'µH'},
+     modelStatus:source.modelStatus,
+     schematic:source.schematic,
+     references:source.evidence
+   };
+   if(Object.values(evidence).some(value=>value!=null)){
+     propertyFields.append(renderSpecifications({specifications:evidence},'Source references'));
+   }
+   const connections=(source.wiring??[]).map(group=>group.map(index=>source.pins[index]).join(' ↔ '));
+   if(source.changeover){
+     const {common,normallyClosed,normallyOpen}=source.changeover;
+     connections.push(`Released: ${source.pins[common]} ↔ ${source.pins[normallyClosed]}`,
+       `Energized: ${source.pins[common]} ↔ ${source.pins[normallyOpen]}`);
+   }
+   if(connections.length){
+     const specifications={paths:connections};
+     if(source.knife)specifications.condition='Contacts closed';
+     propertyFields.append(renderSpecifications({specifications},'Internal connections'));
+   }
  }
 }
 function toggleProperties(){
