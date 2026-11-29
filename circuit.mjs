@@ -35,6 +35,21 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+{
+ const key='electrocad:supply.control';
+ const pinPoints=[[60,-60],[60,60]];
+ const path='M 60 -60 H 24 V -18 H 12 M 60 60 H 24 V -8 H 12 M -9 -13 Q -4 -25 0 -13 T 9 -13';
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Power Supply',family:'AC supplies',
+   short:'Control AC',model:'230 V control supply',prefix:'X',modelId:'control-supply-v1',
+   pins:['L','N'],terminals:[{id:'line',label:'L',kind:'control',direction:'output'},{id:'neutral',label:'N',kind:'control',direction:'output'}],
+   fields:{voltageV:{type:'number',default:230,label:'Control voltage (V RMS)'},frequencyHz:{type:'number',default:50}},
+   specifications:{voltageV:230,frequencyHz:50},evidence:['IEC 60038'],
+   circles:[[0,-13,13]],labels:[['L',54,-67],['N',54,73]],previewBounds:'-21 -75 93 157',
+   documentation:'Isolated AC control source for ideal coil circuits. The voltage setting is RMS.'
+ };
+ parts[key]=['230 V control supply','',path,pinPoints];
+}
 // ElectroCAD dolCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
 for(const [model,contactType,pins] of [['START','NO',['13','14']],['STOP','NC',['21','22']]]){
  const key=`electrocad:pushbutton.${model.toLowerCase()}-${contactType.toLowerCase()}`;

@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection} from './circuit.mjs?v=69';
+import {nets,sourceParts,relayEnergized,windingConnection} from './circuit.mjs?v=70';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
@@ -37,6 +37,7 @@ const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
 const isRelay=p=>Boolean(sourceParts[p.type]?.changeover);
 const isMotor=p=>sourceParts[p.type]?.modelId==='six-terminal-windings';
 const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1';
+const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
 export function evaluateMotors(doc,relayStates){
  const motors=doc.parts.filter(isMotor);
  if(!motors.length)return [];
@@ -168,7 +169,7 @@ export function evaluateSensors(doc){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p);
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p)||isControlAC(p);
  const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!outsideDC(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
@@ -224,8 +225,9 @@ function evaluateWiredControl(doc,devices,relayStates){
  for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
    if(end.part)terminals.set(end.part+':'+end.pin,roots.get(wire.id));
  }
- const supplies=doc.parts.filter(p=>p.type==='V').map(p=>({
-   value:valueOf(p),positive:terminals.get(p.id+':0'),negative:terminals.get(p.id+':1')
+ const supplies=doc.parts.filter(p=>p.type==='V'||isControlAC(p)).map(p=>({
+   value:p.type==='V'?valueOf(p):Number(p.properties?.voltageV??sourceParts[p.type].fields.voltageV.default),
+   dc:p.type==='V',positive:terminals.get(p.id+':0'),negative:terminals.get(p.id+':1')
  }));
  return devices.map(part=>{
    const definition=sourceParts[part.type];
@@ -241,7 +243,7 @@ function evaluateWiredControl(doc,devices,relayStates){
      const supply=attached.length===1?attached[0]:null;
      const acrossCoil=supply&&a!==undefined&&b!==undefined&&a!==b&&
        ((a===supply.positive&&b===supply.negative)||(a===supply.negative&&b===supply.positive));
-     const coilPowered=Boolean(acrossCoil&&dc&&rating>0&&Math.abs(Math.abs(supply.value)-rating)<=rating*1e-6);
+     const coilPowered=Boolean(acrossCoil&&dc===supply.dc&&rating>0&&Math.abs(Math.abs(supply.value)-rating)<=rating*1e-6);
      if(relay){
        const active=attached.length?coilPowered:relayEnergized(part.properties);
        return {id:part.id,designator:part.designator,active,relay,state:active?'Energized 11↔14':'Released 11↔12'};
@@ -254,7 +256,7 @@ function evaluateWiredControl(doc,devices,relayStates){
      const a=terminal(positive),b=terminal(common);
      if(a===undefined||b===undefined||a===b)return false;
      const attached=supplies.filter(s=>[a,b].some(net=>net===s.positive||net===s.negative));
-     return attached.length===1&&attached[0].value===24&&a===attached[0].positive&&b===attached[0].negative;
+     return attached.length===1&&attached[0].dc&&attached[0].value===24&&a===attached[0].positive&&b===attached[0].negative;
    }
    let state='UNPOWERED';
    if(energized('x10-1','x10-2')){
