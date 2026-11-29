@@ -21,12 +21,12 @@ import {aws17Tools} from './drawsheet-aws17-tools.mjs?v=34';
 import {aws17Operations} from './drawsheet-aws17-operations.mjs?v=35';
 import {aws17Platform} from './drawsheet-aws17-platform.mjs?v=36';
 import {sm1223} from './electrocad-plc.mjs?v=23';
-import {abbBreakers} from './electrocad-abb-s200.mjs?v=1';
+import {switchgear} from './electrocad-switchgear.mjs?v=1';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
-for(const record of abbBreakers){
+for(const record of switchgear){
  const {id,name,symbolId,terminals,manufacturerRecord,propertiesSchema}=record;
  const {manufacturer,series,orderCode,topology}=manufacturerRecord;
  const poles=topology.closed.length;
@@ -36,14 +36,16 @@ for(const record of abbBreakers){
  const contact=closed=>offsets.map(x=>
    `M ${x} ${-reach} V -12 L ${x+(closed?0:9)} ${closed?8:2} M ${x} 8 V ${reach}`
  ).join(' ');
- const path=offsets.flatMap((x,index)=>index>=topology.protectedPoles?[]:[
+ const neutralTerminals=new Set(topology.neutralTerminals);
+ const disconnector=symbolId.startsWith('switch-disconnector-');
+ const path=offsets.flatMap((x,index)=>disconnector||neutralTerminals.has(terminals[index*2].id)?[]:[
    `M ${x-3} -22 l 6 6 m -6 0 l 6 -6`
  ]).join(' ');
  const key='electrocad:'+id;
  const fields=Object.fromEntries(Object.entries(propertiesSchema)
    .filter(([key])=>key!=='closed')
    .map(([key,value])=>[key,{type:typeof value==='number'?'number':'string',default:String(value)}]));
- fields.knifePosition={type:'choice',label:'Contacts',default:'closed',choices:{closed:'Closed',open:'Open'}};
+ fields.knifePosition={type:'choice',label:'Contacts',default:propertiesSchema.closed?'closed':'open',choices:{closed:'Closed',open:'Open'}};
  sourceParts[key]={
    source:'AdigunElectroCAD',discipline:'Electrical',category:record.category,family:series,
    manufacturer,model:name.split(' · ')[0],short:orderCode,prefix:record.referencePrefix,
