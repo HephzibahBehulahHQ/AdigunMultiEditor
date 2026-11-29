@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection} from './circuit.mjs?v=65';
+import {nets,sourceParts,relayEnergized,windingConnection} from './circuit.mjs?v=67';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
