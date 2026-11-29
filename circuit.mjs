@@ -16,6 +16,7 @@ import {ciscoSafeFamilies} from './drawsheet-cisco-safe.mjs?v=22';
 import {ciscoNetworkingFamilies} from './drawsheet-cisco-networking.mjs?v=30';
 import {alibabaCloudRows} from './drawsheet-alibaba-cloud.mjs?v=31';
 import {aws17Families} from './drawsheet-aws17-services.mjs?v=32';
+import {aws17Infrastructure} from './drawsheet-aws17-infrastructure.mjs?v=33';
 import {sm1223} from './electrocad-plc.mjs?v=23';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
@@ -98,9 +99,9 @@ const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
  {slug:'cloud',name:'Services',namespace:'alibaba',discipline:'Cloud',category:'Alibaba Cloud',manufacturer:'Alibaba Cloud',prefix:'CLD',rows:alibabaCloudRows},
- ...aws17Families.map(f=>({...f,namespace:'aws17',discipline:'Cloud',category:'AWS17',manufacturer:'Amazon Web Services',prefix:'AWS'}))
+ ...[...aws17Families,...aws17Infrastructure].map(f=>({...f,namespace:'aws17',discipline:'Cloud',category:'AWS17',manufacturer:'Amazon Web Services',prefix:'AWS'}))
 ];
-for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,anchors,palette,artwork] of family.rows){
+for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,anchors,palette,artwork,gradient] of family.rows){
  const id='drawsheet:'+family.namespace+'-'+family.slug+':'+key;
  if(new Set(anchors.map(anchor=>anchor.join(','))).size!==anchors.length)throw Error('Repeated logical anchors: '+id);
  let scale=120/Math.min(width,height);
@@ -118,7 +119,7 @@ for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,
    model:name,short:name.length<=14?name:name.split(/\s+/).map(word=>word[0]).join(''),
    manufacturer:family.manufacturer||'Cisco',prefix:family.prefix||(family.discipline==='Networking'?'NET':'SEC'),package:family.discipline==='Cloud'?'Cloud diagram':'Network diagram',
    pins:anchors.map((_,index)=>'Connection '+(index+1)),logical:true,keywords,
-   colors,fields,artwork,transform:'scale('+scale+') translate('+(-width/2)+' '+(-height/2)+')',
+   colors,fields,artwork,gradient,transform:'scale('+scale+') translate('+(-width/2)+' '+(-height/2)+')',
    previewBounds:[-width*scale/2-2,-height*scale/2-2,width*scale+4,height*scale+4].join(' ')
  };
  parts[id]=[name,'','',pinPoints];
