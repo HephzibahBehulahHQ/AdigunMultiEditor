@@ -1,4 +1,4 @@
-import {nets,sourceParts} from './circuit.mjs?v=39';
+import {nets,sourceParts} from './circuit.mjs?v=40';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
 function valueOf(part){
