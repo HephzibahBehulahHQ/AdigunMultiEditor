@@ -74,7 +74,7 @@ const sixLeadMotor='electrocad:motor.six-terminal';
    dashedPath:'M -38 -31 H 38 Q 54 -31 54 -15 V 15 Q 54 31 38 31 H -38 Q -54 31 -54 15 V -15 Q -54 -31 -38 -31 Z',
    labels:[['M 3~',0,27],...pins.map(([x,y],i)=>[terminals[i].label,x,y+(y>0?12:-6)])],
    previewBounds:'-67 -50 134 108',evidence:['IEC 60034-1'],
-   documentation:'Winding connections and steady-state current derive from wiring to a balanced three-phase source. Rotor transient analysis is pending.'
+   documentation:'Winding connections and current derive from wiring to a balanced three-phase source. Rotor transients use the equivalent circuit, entered inertia and load torque, and 10 ms steps.'
  };
 }
 parts[powerJunction]=['Power conductor junction','','',[[0,0]]];
