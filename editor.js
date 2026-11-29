@@ -74,7 +74,7 @@ function draw(){
  if(pending&&cursor){
    const target=hover?.part?null:wireTarget(cursor);
    const end=hover?.part?endpoint(doc,hover):target?.hit.target||snapped(cursor);
-   element('path',{d:pathData(route(endpoint(doc,pending),end,bend)),class:'wire','stroke-dasharray':'6 4'});
+   element('path',{d:pathData(geometry(doc,{a:pending.start,b:end,via:pending.via,bend})),class:'wire','stroke-dasharray':'6 4'});
  }
  if(hover?.part){
    const a=endpoint(doc,hover);
@@ -140,11 +140,21 @@ canvas.addEventListener('pointerdown',e=>{
  else if(placement){place(placement,a);choose(null);return}
  else if(pending){
    const destination=atPin(a),target=wireTarget(a);
-   if(destination?.part===pending.part&&destination.pin===pending.pin)return;
-   if(destination||target)edit(()=>{doc.wires.push({id:id(),a:pending,b:destination||join(target.wire,target.hit),bend});pending=null});
+   const {start,via}=pending;
+   if(destination?.part===start.part&&destination.pin===start.pin)return;
+   if(destination||target){
+     edit(()=>{doc.wires.push({id:id(),a:start,b:destination||join(target.wire,target.hit),via,bend});pending=null});
+   }else{
+     const previous=via.at(-1)||endpoint(doc,start);
+     for(const next of route(previous,snapped(a),bend).slice(1)){
+       const last=via.at(-1)||previous;
+       if(last.x!==next.x||last.y!==next.y)via.push(next);
+     }
+     cursor=a;draw();
+   }
    return;
  }
- else if(atPin(a)&&e.detail<2){pending=atPin(a);cursor=a;hover=pending;draw();return}
+ else if(e.detail<2&&atPin(a)){hover=atPin(a);pending={start:hover,via:[]};cursor=a;draw();return}
  else if(partId){ const now=performance.now(); if(lastPartClick?.id===partId&&now-lastPartClick.time<420){lastPartClick=null;openInspector(doc.parts.find(p=>p.id===partId),e.clientX,e.clientY);return} lastPartClick={id:partId,time:now};
    if(!selection.has(partId)){if(!e.shiftKey)selection.clear();selection.add(partId)}
    draw();drag={kind:'move',a,before:clone(doc),partId};
@@ -259,7 +269,7 @@ function selectMode(value){
  mode=value;
  document.querySelectorAll('#toolbar button').forEach(b=>b.classList.toggle('active',b.dataset.action===value));
 }
-const shortcuts='F fit · R rotate · X/Y mirror · Space + drag pan · Space switches wire elbow · Ctrl+C/V copy/paste · Ctrl+D duplicate · Ctrl+Z/Y undo/redo';
+const shortcuts='F fit · R rotate · X/Y mirror · Space + drag pan · Click to place a wire waypoint · Space switches wire elbow · Ctrl+C/V copy/paste · Ctrl+D duplicate · Ctrl+Z/Y undo/redo';
 function button(parent,label,action){
  const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.action=action;b.title=action;b.setAttribute('aria-label',action);parent.append(b);return b;
 }
