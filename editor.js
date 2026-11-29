@@ -194,11 +194,14 @@ form.addEventListener('submit',e=>{
 function setZoom(k,x=innerWidth/2,y=innerHeight/2){const prev=view.k;view.k=Math.min(4,Math.max(.12,k));view.x=x-(x-view.x)*view.k/prev;view.y=y-(y-view.y)*view.k/prev;draw()}
 canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(view.k*Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
 function fit(){
- const points=doc.parts.flatMap(p=>[{x:p.x-65,y:p.y-45},{x:p.x+65,y:p.y+45}]).concat(doc.wires.flatMap(w=>geometry(doc,w)));
- if(!points.length){view={x:innerWidth/2,y:innerHeight/2,k:1};draw();return}
- const xs=points.map(p=>p.x),ys=points.map(p=>p.y),l=Math.min(...xs),t=Math.min(...ys),r=Math.max(...xs),b=Math.max(...ys);
- const k=Math.max(.12,Math.min(2,(innerWidth-90)/(r-l||1),(innerHeight-230)/(b-t||1)));
- view={k,x:innerWidth/2-(l+r)*k/2,y:innerHeight/2-(t+b)*k/2};draw();
+ if(!doc.parts.length&&!doc.wires.length){view={x:innerWidth/2,y:innerHeight/2,k:1};draw();return}
+ const content=world.getBBox();
+ const toolbarBottom=Math.max(...['toolbar','telemetry'].map(name=>document.getElementById(name).getBoundingClientRect().bottom));
+ const controlsTop=Math.min(...['dock','simulation','pages'].map(name=>document.getElementById(name).getBoundingClientRect().top));
+ const top=toolbarBottom+18,bottom=controlsTop-18;
+ const availableHeight=Math.max(1,bottom-top);
+ const k=Math.max(.12,Math.min(2,(innerWidth-90)/Math.max(1,content.width),availableHeight/Math.max(1,content.height)));
+ view={k,x:innerWidth/2-(content.x+content.width/2)*k,y:(top+bottom)/2-(content.y+content.height/2)*k};draw();
 }
 function duplicate(offset={x:40,y:40}){
  if(!clipboard?.parts.length&&!clipboard?.wires.length)return;
@@ -265,7 +268,7 @@ function partButton(parent,type){
  b.addEventListener('dragstart',e=>e.dataTransfer.setData('application/x-adigun-part',type));
  if(parent===$('dock'))symbol(element('svg',{viewBox:'-65 -43 130 86','aria-hidden':'true'},b),type);
 }
-for(const type of Object.keys(parts))partButton($('dock'),type);
+for(const type of Object.keys(parts).slice(0,7))partButton($('dock'),type);
 canvas.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('application/x-adigun-part'))e.preventDefault()});
 canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('application/x-adigun-part');if(!Object.hasOwn(parts,type))return;e.preventDefault();place(type,point(e));choose(null)});
 function setPage(index,persist=true){
