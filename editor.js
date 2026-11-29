@@ -1,3 +1,4 @@
+import {createLibraryGroups} from './catalog-template.mjs?v=38';
 import {solveDC,evaluatePlcInputs} from './simulation.mjs?v=36';
 import {menus} from './menus.mjs?v=6';
 import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit} from './circuit.mjs?v=36';
@@ -196,21 +197,12 @@ function choose(type){placement=type;pending=null;selectMode('Select');document.
 const componentPanel=$('componentPanel'), propertyPanel=$('propertyPanel');
 const componentSearch=$('componentSearch'), componentDetails=$('componentDetails'), propertyFields=$('propertyFields');
 let displayedPart;
-const libraryGroups={
- 'Electronics / Passive':['R','C','L','D'],
- 'Electrical / Sources':['V','G'],
- 'Electronics / Semiconductors':['Q','U','IC']
-};
-for(const [type,source] of Object.entries(sourceParts)){
- const family=source.family||source.model.split('-')[0];
- const category=[source.discipline||'Electronics',source.category,family].join(' / ');
- (libraryGroups[category]??=[]).push(type);
-}
+const libraryGroups=createLibraryGroups(sourceParts);
 function renderLibrary(){
  const target=$('componentGroups'),query=componentSearch.value.trim().toLowerCase();
  target.replaceChildren();componentDetails.hidden=true;
  const branches=new Map();
- for(const [category,types] of Object.entries(libraryGroups)){
+ for(const [category,types] of libraryGroups){
    const matching=types.filter(type=>{
      const source=sourceParts[type];
      return [type,category,...parts[type].slice(0,2),source?.package,source?.source,source?.secondarySource?.name,source?.keywords,...(source?.pins||[])].join(' ').toLowerCase().includes(query);
