@@ -12,6 +12,15 @@ export const parts = {
 import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
 import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals,disconnectTerminals} from './autocad-terminals.mjs?v=29';
 import {cylindricalCh10x38} from './autocad-eti-ch10x38.mjs?v=1';
+import * as cylindricalFuse1 from './autocad-eti-ch10x85.mjs?v=1';
+import * as cylindricalFuse2 from './autocad-eti-ch14x51.mjs?v=1';
+import * as cylindricalFuse3 from './autocad-eti-ch8x32.mjs?v=1';
+import * as cylindricalFuse4 from './autocad-eti-ch22x58.mjs?v=1';
+import * as cylindricalFuse5 from './autocad-eti-ch5x20.mjs?v=1';
+import * as cylindricalFuse6 from './autocad-eti-ch6-3x32.mjs?v=1';
+import * as cylindricalFuse7 from './autocad-eti-green-protect-ch.mjs?v=1';
+import * as cylindricalFuse8 from './autocad-eti-green-protect-ch-su.mjs?v=1';
+import * as cylindricalFuse9 from './autocad-eti-green-protect-ch-in.mjs?v=1';
 import {securityIcons} from './drawsheet-security.mjs?v=21';
 import {ciscoSafeFamilies} from './drawsheet-cisco-safe.mjs?v=22';
 import {ciscoNetworkingFamilies} from './drawsheet-cisco-networking.mjs?v=30';
@@ -1646,21 +1655,24 @@ for(const entry of [...feedthroughTerminals,...protectiveEarthTerminals,...disco
  sourceParts[id]=source;
  parts[id]=[entry.manufacturer+' '+entry.model+' '+entry.function,entry.orderCode,source.path,source.pinPoints];
 }
-for(const entry of cylindricalCh10x38){
+const cylindricalFuses=[
+ {links:cylindricalCh10x38,artwork:{symbol:'fuse.eti.ch10x38.v1',path:'M -60 0 H 60 M -25 -10 H 25 V 10 H -25 Z',circles:[[-60,0,4.3],[60,0,4.3]]}},
+ cylindricalFuse1, cylindricalFuse2, cylindricalFuse3, cylindricalFuse4, cylindricalFuse5, cylindricalFuse6, cylindricalFuse7, cylindricalFuse8, cylindricalFuse9
+];
+for(const {links,artwork} of cylindricalFuses)for(const entry of links){
  const id='autocad:'+entry.id;
- // AiAutoCad fuseLinkGeometry, with the end caps expanded from ±36 mm to ±60 px.
- const points=[[-60,0],[60,0]],path='M -60 0 H 60 M -25 -10 H 25 V 10 H -25 Z';
- const {manufacturerPartNumber,model,pins}=entry;
+ const points=[[-60,0],[60,0]];
+ const {manufacturerPartNumber,model}=entry,pins=artwork.pins??entry.pins;
  sourceParts[id]={
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
    category:'Protection Devices',family:'Cylindrical fuse links',
    manufacturer:'ETI',model,short:manufacturerPartNumber,prefix:'F',
-   pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:'fuse.eti.ch10x38.v1',
+   pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:artwork.symbol,
    fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
-   circles:[[-60,0,4.3],[60,0,4.3]],
+   circles:artwork.circles,
    documentation:'Two interchangeable end caps. Connectivity retains separate nets across the protection device.'
  };
- parts[id]=['ETI '+model+' · '+manufacturerPartNumber,manufacturerPartNumber,path,points];
+ parts[id]=['ETI '+model+' · '+manufacturerPartNumber,manufacturerPartNumber,artwork.path,points];
 }
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
