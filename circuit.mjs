@@ -2497,6 +2497,31 @@ for(const entry of phoenixTerminalSwitches){
  };
  parts[id]=[entry.name,entry.partNumber,'M -60 0 H -12 M 12 0 H 60 M -5 5 V -4 L 0 -8 L 5 -4 V 5 Z M 9 -9 l 5 -5 M 11 -2 l 6 -2',[[-60,0],[60,0]]];
 }
+{
+ const id='sps:siemensSirius3RT20171WB41';
+ const entry={"name":"Siemens SIRIUS 3RT2017-1WB41 power contactor · 3-pole + 1 NO","category":"Contactors and relays","prefix":"K","terminals":["1/L1","3/L2","5/L3","13","A1+","2/T1","4/T2","6/T3","14","A2−"],"kind":"contactor","mainPairs":[["1/L1","2/T1"],["3/L2","4/T2"],["5/L3","6/T3"]],"coil":["A1+","A2−"],"auxNOPair":["13","14"],"coilSupply":{"kind":"dc","minimumVoltageV":20.4,"maximumVoltageV":44.4},"manufacturer":"Siemens","partNumber":"3RT2017-1WB41","source":{"title":"Siemens SIRIUS 3RT2017-1WB41 data sheet","url":"https://support.industry.siemens.com/teddatasheet/?caller=SIOS&format=pdf&language=en&mlfbs=3RT2017-1WB41"},"terminalNotes":{"13":"Normally-open auxiliary contact input","14":"Normally-open auxiliary contact output","1/L1":"Main power contact pole 1 input","2/T1":"Main power contact pole 1 output","3/L2":"Main power contact pole 2 input","4/T2":"Main power contact pole 2 output","5/L3":"Main power contact pole 3 input","6/T3":"Main power contact pole 3 output","A1+":"Contactor coil positive","A2−":"Contactor coil negative"},"simulationLimitations":"The documented 24 V DC coil energizes only from a wired modeled DC source within the published 0.85–1.85 × Uc operating range (20.4–44.4 V). Main and auxiliary contacts switch immediately in the educational connectivity model; coil power, response time, contact ratings, arc behavior, motor protection, and device performance are not simulated."};
+ const points=entry.terminals.map((_,index)=>[index<5?-60:60,20*(index%5)-40]);
+ const labels=points.map(([x,y],i)=>[entry.terminals[i],x,y-7]);
+ const paths=[false,true].map(closed=>{
+   const poles=[...entry.mainPairs,entry.auxNOPair].map((_,index)=>{
+     const y=points[index][1];
+     return `M -60 ${y} H -23 M 23 ${y} H 60 M -23 ${y-6} V ${y+6} M 23 ${y-6} V ${y+6} M -23 ${y} L ${closed?23:14} ${closed?y:y-9}`;
+   });
+   return [...poles,'M -60 40 H -21 V 51 H 21 V 40 H 60 M -21 40 H 21'].join(' ');
+ });
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'Contactors & Starters',family:'SIRIUS contactors',manufacturer:entry.manufacturer,
+   model:entry.name,short:entry.partNumber,prefix:entry.prefix,modelId:'sps-wired-contactor',
+   pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id,name:entry.terminalNotes[id]})),
+   coilTerminals:entry.coil,coilSupply:entry.coilSupply,
+   switchedContacts:{released:[],energized:[...entry.mainPairs,entry.auxNOPair].map(pair=>pair.map(pin=>entry.terminals.indexOf(pin)))},
+   energizedPath:paths[1],labels,specifications:entry.terminalNotes,evidence:entry.source,
+   fields:{marking:{type:'string',default:'',maximumLength:40}},
+   documentation:entry.simulationLimitations,previewBounds:'-75 -58 150 125'
+ };
+ parts[id]=[entry.name,entry.partNumber,paths[0],points];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
