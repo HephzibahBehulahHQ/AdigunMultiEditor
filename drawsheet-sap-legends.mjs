@@ -34,3 +34,21 @@ export const sapLegendFamily={
   return [key,name,'SAP Essentials '+name,null,null,width,height,[[0,.5],[1,.5]],fields,artwork];
  })
 };
+
+const componentFields=[['Title','Legend'],['Panel color','#f5f6f7'],['Title color','#000000'],
+ ['Text color','#556b82'],['Arrow color','#354a5f']];
+const componentArtwork=[
+ ['rect',{width:210,height:130,fill:'Panel color'}],
+ ['text',{x:8,y:17,fill:'Title color','font-family':'Arial','font-size':12,'font-weight':'bold'},{field:'Title'}]
+];
+for(const [index,y] of [50,70,90,110].entries()){
+ const field='Caption '+(index+1);
+ componentFields.push([field,'Description #1']);
+ componentArtwork.push(
+  ['path',{d:'M15 '+y+'H80',fill:'none',stroke:'Arrow color','stroke-width':1.5}],
+  ['path',{d:'M80 '+y+'L75 '+(y-2.5)+'V'+(y+2.5)+'Z',fill:'Arrow color'}],
+  ['text',{x:92,y:y+3,fill:'Text color','font-family':'Arial','font-size':10},{field}]
+ );
+}
+sapLegendFamily.rows.push(['components-legend','Components Legend','SAP Components Legend',null,null,
+ 210,130,[[0,.5],[1,.5]],componentFields,componentArtwork]);
