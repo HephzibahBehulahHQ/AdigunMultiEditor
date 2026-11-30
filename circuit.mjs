@@ -196,6 +196,7 @@ import {googleCloudFamilies} from './drawsheet-google-cloud.mjs';
 import {ibmGroupFamily} from './drawsheet-ibm-groups.mjs';
 import {ibmCompositeFamilies} from './drawsheet-ibm-composites.mjs';
 import {ibmBoxFamily} from './drawsheet-ibm-boxes.mjs';
+import {basicArrowFamilies} from './drawsheet-basic-arrows.mjs';
 import {ibmFamilies} from './drawsheet-ibm.mjs';
 import {salesforceComponentFamily} from './drawsheet-salesforce-components.mjs';
 import {salesforceFamilies} from './drawsheet-salesforce.mjs';
@@ -3696,6 +3697,7 @@ for(const entry of spsAnalogModules){
  parts[id]=[entry.name,'',path,points];
 }
 const diagramFamilies=[
+ ...basicArrowFamilies,
  ...[...ibmFamilies,ibmBoxFamily,ibmGroupFamily,...ibmCompositeFamilies].map(f=>({...f,namespace:'ibm',discipline:'Cloud',category:'IBM Cloud',manufacturer:'IBM',prefix:'IBM'})),
  ...[...salesforceFamilies,salesforceComponentFamily].map(f=>({...f,namespace:'salesforce',discipline:'Cloud',category:'Salesforce',manufacturer:'Salesforce',prefix:'CRM'})),
  {...sitemapFamily,namespace:'sitemap',discipline:'Web design',category:'Sitemap',manufacturer:'',prefix:'WEB',package:'Sitemap diagram'},
