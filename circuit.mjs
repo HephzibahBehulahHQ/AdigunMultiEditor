@@ -222,6 +222,7 @@ import {mockupTableFamily} from './drawsheet-mockup-tables.mjs';
 import {mockupPinFamily} from './drawsheet-mockup-pins.mjs';
 import {mockupChoiceFamily} from './drawsheet-mockup-choice.mjs';
 import {mockupWidgetFamily} from './drawsheet-mockup-widgets.mjs';
+import {mockupGroupFamily} from './drawsheet-mockup-groups.mjs';
 import {mockupTabFamilies} from './drawsheet-mockup-tabs.mjs';
 import {mockupInputFamily} from './drawsheet-mockup-inputs.mjs';
 import {ciscoNetworkingFamilies} from './drawsheet-cisco-networking.mjs?v=30';
@@ -3632,7 +3633,7 @@ const diagramFamilies=[
  })),
  {namespace:'sysml',slug:'model-elements',name:'Model Elements',discipline:'Engineering',category:'SysML',
   manufacturer:'',prefix:'NOTE',package:'SysML model',rows:sysmlNoteRows},
- ...[...mockupArtworkFamilies,mockupNavigationFamily,mockupFormFamily,mockupFormattingFamily,mockupProgressFamily,mockupRatingFamily,mockupRulerFamily,mockupTableFamily,mockupPinFamily,mockupChoiceFamily,mockupWidgetFamily,mockupInputFamily,...mockupTabFamilies].map(f=>({...f,namespace:'mockup',discipline:'Design',category:'Mockups',
+ ...[...mockupArtworkFamilies,mockupNavigationFamily,mockupFormFamily,mockupFormattingFamily,mockupProgressFamily,mockupRatingFamily,mockupRulerFamily,mockupTableFamily,mockupPinFamily,mockupChoiceFamily,mockupWidgetFamily,mockupInputFamily,...mockupTabFamilies,mockupGroupFamily].map(f=>({...f,namespace:'mockup',discipline:'Design',category:'Mockups',
   manufacturer:'',prefix:'UI',package:'Interface mockup'})),
  ...dynamics365Families.map(f=>({...f,namespace:'dynamics365',discipline:'IT infrastructure',category:'Dynamics 365',
   manufacturer:'Microsoft',prefix:'D365',package:'Application diagram'})),
