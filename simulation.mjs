@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=99';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=100';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -213,6 +213,8 @@ const cablePowerResult=read=>{
  const resistance=Math.max(0,read('lengthM'))/1000*Math.max(0,read('resistanceOhmPerKm'));
  return `${(Math.sqrt(3)*current*resistance).toFixed(2)} V / ${(3*current**2*resistance).toFixed(1)} W`;
 };
+const heaterOutput=read=>`${(read('temperatureC')<read('setpointC')?Math.max(0,read('ratedPowerW')):0).toFixed(0)} W`;
+const fanCooling=read=>`${(Math.max(0,read('airflowM3PerHour'))/3*Math.max(0,read('temperatureRiseC'))).toFixed(1)} W`;
 const configuredEquipmentModels={
  'cable-tray':read=>`${clamp(Math.max(0,read('usedAreaMm2'))/Math.max(1,read('availableAreaMm2'))*100,0,100).toFixed(1)}%`,
  'cable-multicore':cablePowerResult,
@@ -220,8 +222,10 @@ const configuredEquipmentModels={
  'cable-shielded':(read,properties)=>String(properties?.shieldBonded??true)==='true'?'0.10':'1.00',
  'pneumatic-compressor':(read,properties)=>`${(String(properties?.running)==='true'?Math.max(0,read('ratedLpm'))*clamp(read('loadFactor'),0,1):0).toFixed(1)} L/min`,
  'pneumatic-frl':read=>`${Math.max(0,Math.min(read('supplyBar'),read('regulatorBar'))-Math.max(0,read('dropBar'))).toFixed(2)} bar`,
- 'hvac-heater':read=>`${(read('temperatureC')<read('setpointC')?Math.max(0,read('ratedPowerW')):0).toFixed(0)} W`,
- 'hvac-cooling-fan':read=>`${(Math.max(0,read('airflowM3PerHour'))/3*Math.max(0,read('temperatureRiseC'))).toFixed(1)} W`,
+ 'hvac-heater':heaterOutput,
+ 'panel-heater':heaterOutput,
+ 'hvac-cooling-fan':fanCooling,
+ 'panel-cooling-fan':fanCooling,
  'hvac-chiller':(read,properties)=>`${(String(properties?.compressorRunning??true)==='true'?Math.max(0,read('ratedCoolingW')):0).toFixed(0)} W`
 };
 const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer','catalog-proximity-sensor','catalog-control-transformer','panel-busbar',...Object.keys(hydraulicModels),...Object.keys(renewableModels),...Object.keys(poweredSensorModels)]);
