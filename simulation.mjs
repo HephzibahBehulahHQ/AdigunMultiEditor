@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=118';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=119';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -818,6 +818,7 @@ function evaluateWiredControl(doc,devices,relayStates){
    const valve=definition.valveTopology;
    const indicator=isIndicator(part);
    const solenoid=isSolenoid(part);
+   const interfaceRelay=definition.modelId==='catalog-interface-relay';
    if(valve||isRelay(part)||indicator||solenoid){
      const [a1,a2]=indicator?['t1','t2']:valve?.coil??['a1','a2'];
      const relay=isRelay(part);
@@ -829,7 +830,7 @@ function evaluateWiredControl(doc,devices,relayStates){
      const supply=attached.length===1?attached[0]:null;
      const acrossCoil=supply&&a!==undefined&&b!==undefined&&a!==b&&
        ((a===supply.positive&&b===supply.negative)||(a===supply.negative&&b===supply.positive));
-     const coilPowered=Boolean(acrossCoil&&(solenoid||dc===supply.dc)&&Number.isFinite(rating)&&rating>0&&Math.abs(Math.abs(supply.value)-rating)<=rating*1e-6);
+     const coilPowered=Boolean(acrossCoil&&(solenoid||interfaceRelay||dc===supply.dc)&&Number.isFinite(rating)&&rating>0&&Math.abs(Math.abs(supply.value)-rating)<=rating*1e-6);
      if(solenoid){
        const wired=a!==undefined||b!==undefined;
        const active=wired?coilPowered:relayEnergized(part.properties);
@@ -843,6 +844,10 @@ function evaluateWiredControl(doc,devices,relayStates){
        return {id:part.id,designator:part.designator,active,state:active?'Lit':rating>0?'Off':'Set rated voltage'};
      }
      if(relay){
+       if(interfaceRelay){
+         const active=a!==undefined||b!==undefined?coilPowered:relayEnergized(part.properties);
+         return {id:part.id,designator:part.designator,active,relay,state:active?'Energized · NO contacts closed':'Released · NC contacts closed'};
+       }
        const active=attached.length||definition.switchedContacts?coilPowered:relayEnergized(part.properties);
        if(definition.switchedContacts)return {id:part.id,designator:part.designator,active,relay,state:active?'Energized · main poles closed':'Released · main poles open'};
        return {id:part.id,designator:part.designator,active,relay,state:active?'Energized 11↔14':'Released 11↔12'};

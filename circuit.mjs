@@ -35,6 +35,40 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD modeledCatalog.ts interface relay family.
+for(let variant=1;variant<=45;variant++){
+ const index=String(variant).padStart(2,'0'),key='electrocad:iec.interface-relay.'+index;
+ const nominalVoltageV=[24,48,110,230,400,480][(variant-1)%6],ratedCurrentA=Number((1.6+variant*2.5).toFixed(1));
+ const coilVoltageV=[12,24,48,110][(variant-1)%4],changeoverContacts=1+(variant-1)%3;
+ const name=`Interface relay · ${nominalVoltageV}V/${Math.round(ratedCurrentA)}A`;
+ const pins=['A1','A2'],points=[[-60,-20],[-60,20]],released=[],energized=[];
+ let body='M -43 -24 H -34 V 24 H -43 Z M -40 -8 q 5 4 0 8 q -5 4 0 8 M -60 -20 H -43 M -60 20 H -43';
+ const contactPaths={released:'',energized:''};
+ for(let pole=0;pole<changeoverContacts;pole++){
+   const x=pole*60,start=pins.length;
+   pins.push(...['1','2','4'].map(n=>String(pole+1)+n));
+   points.push([x+20,-40],[x,40],[x+40,40]);
+   released.push([start,start+1]);
+   energized.push([start,start+2]);
+   body+=` M ${x+20} -40 V -2 M ${x} 40 V 17 H ${x+5} M ${x+40} 40 V 17 H ${x+35}`;
+   contactPaths.released+=` M ${x+20} -2 L ${x+5} 17`;
+   contactPaths.energized+=` M ${x+20} -2 L ${x+35} 17`;
+ }
+ const ratings={nominalVoltageV,ratedCurrentA,coilVoltageV,changeoverContacts};
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Relays',family:'Interface relays',
+   model:name,short:changeoverContacts+' CO · '+index,prefix:'K',modelId:'catalog-interface-relay',pins,
+   terminals:pins.map(label=>({id:label.toLowerCase(),label,kind:'control',direction:'bidirectional'})),
+   specifications:ratings,evidence:['IEC 61810-1'],
+   fields:{...Object.fromEntries(Object.entries(ratings).filter(([key])=>key!=='changeoverContacts').map(([key,value])=>[key,{type:'number',default:value}])),
+     energized:{type:'choice',default:'false',choices:{false:'Released',true:'Energized'}}},
+   switchedContacts:{released,energized},contactPaths,
+   labels:points.map(([x,y],i)=>[pins[i],x,y+(y===40?13:-7)]),
+   previewBounds:`-75 -54 ${points.at(-1)[0]+88} 115`,
+   documentation:'Each changeover pole is independent. The modeled coil uses nominal voltage magnitude or the configured state when unwired.'
+ };
+ parts[key]=[name,'',body,points];
+}
 // ElectroCAD modeledCatalog.ts inductive proximity sensor family.
 {
  const points=[[-60,-20],[60,0],[-60,20]];
