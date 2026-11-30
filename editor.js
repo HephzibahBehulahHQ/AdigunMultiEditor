@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=135';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=136';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=128';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=129';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -253,9 +253,22 @@ function applyDiagramFormat(){
    }
  }
 }
+function drawGraphics(graphics,artwork){
+  for(const graphic of graphics){
+    const {kind,x1,y1,x2,y2}=graphic;
+    const width=Math.abs(x2-x1),height=Math.abs(y2-y1);
+    const style={stroke:colorValue(graphic.color,'currentColor'),fill:colorValue(graphic.fillColor,'none'),
+      'stroke-width':Number.isFinite(graphic.strokeWidth)&&graphic.strokeWidth>0?graphic.strokeWidth:2};
+    if(kind==='line')element('line',{...style,x1,y1,x2,y2},artwork);
+    else if(kind==='rectangle')element('rect',{...style,x:Math.min(x1,x2),y:Math.min(y1,y2),width,height},artwork);
+    else if(kind==='ellipse')element('ellipse',{...style,cx:(x1+x2)/2,cy:(y1+y2)/2,rx:width/2,ry:height/2},artwork);
+    else element(kind,{...style,points:(graphic.points??[{x:x1,y:y1},{x:x2,y:y2}]).map(({x,y})=>x+','+y).join(' ')},artwork);
+  }
+}
 function draw(){
  updatePropertyPanel();
  world.replaceChildren();applyView();applyDiagramFormat();
+ if(doc.graphics?.length)drawGraphics(doc.graphics,element('g',{'pointer-events':'none'}));
  const junctions=new Map();
  for(const w of doc.wires){
    const d=pathData(geometry(doc,w));
@@ -275,16 +288,7 @@ function draw(){
    const active=run?(relayStates.get(p.id)??simulationResult?.active):undefined;
    if(p.type==='electrocad:user.drawn-symbol'){
      const artwork=element('g',{class:'part-symbol'},shape);
-     for(const graphic of p.customSymbolGraphics){
-       const {kind,x1,y1,x2,y2}=graphic;
-       const width=Math.abs(x2-x1),height=Math.abs(y2-y1);
-       const style={stroke:colorValue(graphic.color,'currentColor'),fill:colorValue(graphic.fillColor,'none'),
-         'stroke-width':Number.isFinite(graphic.strokeWidth)&&graphic.strokeWidth>0?graphic.strokeWidth:2};
-       if(kind==='line')element('line',{...style,x1,y1,x2,y2},artwork);
-       else if(kind==='rectangle')element('rect',{...style,x:Math.min(x1,x2),y:Math.min(y1,y2),width,height},artwork);
-       else if(kind==='ellipse')element('ellipse',{...style,cx:(x1+x2)/2,cy:(y1+y2)/2,rx:width/2,ry:height/2},artwork);
-       else element(kind,{...style,points:(graphic.points??[{x:x1,y:y1},{x:x2,y:y2}]).map(({x,y})=>x+','+y).join(' ')},artwork);
-     }
+     drawGraphics(p.customSymbolGraphics,artwork);
    }else{
      symbol(shape,p.type,p.properties,active,simulationResult);
      shape.firstChild.setAttribute('class','part-symbol');
@@ -919,7 +923,7 @@ form.addEventListener('submit',e=>{
 function setZoom(k,x=innerWidth/2,y=innerHeight/2){const prev=view.k;view.k=Math.min(4,Math.max(Math.min(.12,prev),k));view.x=x-(x-view.x)*view.k/prev;view.y=y-(y-view.y)*view.k/prev;draw()}
 canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(view.k*Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
 function fit(){
- if(!doc.parts.length&&!doc.wires.length){view={x:innerWidth/2,y:innerHeight/2,k:1};draw();return}
+ if(!doc.parts.length&&!doc.wires.length&&!doc.graphics?.length){view={x:innerWidth/2,y:innerHeight/2,k:1};draw();return}
  const content=world.getBBox();
  const toolbarBottom=Math.max(...['toolbar','telemetry'].map(name=>document.getElementById(name).getBoundingClientRect().bottom));
  const controlsTop=Math.min(...['dock','simulation','pages'].map(name=>document.getElementById(name).getBoundingClientRect().top));
