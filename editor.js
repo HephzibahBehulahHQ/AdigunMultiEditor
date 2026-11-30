@@ -6,10 +6,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=319';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=320';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=311';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=312';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -82,18 +82,20 @@ function symbol(parent,type,properties,active,simulationResult){
      const value=properties?.[token];
      return typeof value==='string'&&/^(?:#[0-9a-f]{3,8}|none|currentColor)$/i.test(value)?value:source.colors[token];
    };
-   let gradientFill;
+   const gradientFills=new Map();
    if(source.gradient){
-     const [from,to,direction]=source.gradient;
-     const [x1,y1,x2,y2]={north:[0,1,0,0],south:[0,0,0,1],east:[0,0,1,0],west:[1,0,0,0]}[direction];
-     const gradientId='stencil-gradient-'+id();
      const defs=element('defs',{},group);
-     const gradient=element('linearGradient',{id:gradientId,x1,y1,x2,y2},defs);
-     for(const [offset,token] of [[0,from],[1,to]]){
-       const color=paint(token);
-       element('stop',{offset,'stop-color':color==='none'?'#000000':color,'stop-opacity':color==='none'?0:1},gradient);
+     const gradients=Array.isArray(source.gradient[0])?source.gradient:[source.gradient];
+     for(const [from,to,direction] of gradients){
+       const [x1,y1,x2,y2]={north:[0,1,0,0],south:[0,0,0,1],east:[0,0,1,0],west:[1,0,0,0]}[direction];
+       const gradientId='stencil-gradient-'+id();
+       const gradient=element('linearGradient',{id:gradientId,x1,y1,x2,y2},defs);
+       for(const [offset,token] of [[0,from],[1,to]]){
+         const color=paint(token);
+         element('stop',{offset,'stop-color':color==='none'?'#000000':color,'stop-opacity':color==='none'?0:1},gradient);
+       }
+       gradientFills.set(from,'url(#'+gradientId+')');
      }
-     gradientFill='url(#'+gradientId+')';
    }
    const artwork=source.renderArtwork?.(properties)??source.switchingArtwork?.[Number(properties?.switchingStep??1)-1]??source.artwork;
    for(const [tag,shape,content] of artwork){
@@ -103,7 +105,7 @@ function symbol(parent,type,properties,active,simulationResult){
        attrs.stroke??='currentColor';
        attrs['stroke-width']??=2;
      }
-     if(attrs.fill!==undefined)attrs.fill=source.gradient&&attrs.fill===source.gradient[0]?gradientFill:paint(attrs.fill);
+     if(attrs.fill!==undefined)attrs.fill=gradientFills.get(attrs.fill)??paint(attrs.fill);
      if(attrs.stroke!==undefined)attrs.stroke=paint(attrs.stroke);
      const artworkShape=element(tag,attrs,group);
      if(tag==='text'){
