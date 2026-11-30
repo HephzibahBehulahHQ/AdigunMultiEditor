@@ -214,6 +214,7 @@ import {powerLabEvlink} from './powerlab-evlink.mjs';
 import {powerLabApcUps} from './powerlab-apc-ups.mjs';
 import {powerLabLinergy} from './powerlab-linergy.mjs';
 import {powerLabPeTerminals} from './powerlab-pe-terminals.mjs';
+import {powerLabDcSources} from './powerlab-dc-sources.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3637,6 +3638,27 @@ for(const entry of powerLabPeTerminals){
  for(const existing of ['autocad:phoenix-contact-'+entry.orderCode,'sps:phoenix-contact:'+entry.orderCode]){
    if(sourceParts[existing])sourceParts[existing].libraryAliasOf=id;
  }
+}
+for(const entry of powerLabDcSources){
+ const solar=entry.ratings.vmpV!==undefined;
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.model;
+ const points=entry.terminals.map(pin=>pin.id==='positive'?[-60,0]:pin.id==='negative'?[60,0]:[0,60]);
+ const path=solar?'M -60 0 H -33 M 33 0 H 60 M -33 -24 H 33 V 24 H -33 Z M -11 -24 V 24 M 11 -24 V 24 M -33 -8 H 33 M -33 8 H 33 M 0 24 V 60':
+   'M -60 0 H -18 M 18 0 H 60 M -18 -23 V 23 M -6 -13 V 13 M 6 -23 V 23 M 18 -13 V 13 M -48 -14 H -36 M -42 -20 V -8 M 36 -14 H 48';
+ const voltage=solar?entry.ratings.vmpV:entry.ratings.nominalV;
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
+   category:'Power Sources',family:solar?'Photovoltaic modules':'AGM batteries',manufacturer:entry.manufacturer,model:name,
+   short:entry.orderCode??entry.model,prefix:solar?'PV':'BAT',modelId:'powerlab-dc-source',dcNominalVoltage:voltage,
+   pins:entry.terminals.map(pin=>pin.id),
+   terminals:entry.terminals.map(pin=>({...pin,label:pin.id==='positive'?'+':pin.id==='negative'?'−':'Frame',name:pin.connector})),
+   fields:{marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
+   labels:solar?[['+',-47,-9],['−',47,-9],['Frame',22,52]]:[],previewBounds:solar?'-72 -35 144 109':'-72 -33 144 66',
+   documentation:solar?'Ideal DC source initialized to the catalog maximum-power voltage. Frame is isolated. Irradiance and I–V behavior are outside the model.':
+     'Ideal DC source initialized to the catalog nominal voltage. Charge state and battery discharge curves are outside the model.'
+ };
+ parts[id]=[name,voltage+' V',path,points];
 }
 for(const record of powerLabFeedThrough){
  const id='autocad:phoenix-contact-'+record.orderCode;
