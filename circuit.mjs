@@ -2771,6 +2771,23 @@ for(const entry of spsWiringTerminals){
  };
  parts[id]=[entry.name,'','M -60 0 H -20 M 20 0 H 60 M -14 0 H -6 L -1 -10 L 5 10 L 10 0 H 14',[[-60,0],[60,0]]];
 }
+for(const source of [true,false]){
+ const id=source?'sps:analogVoltageSource':'sps:analogVoltageIndicator';
+ const name=source?'Differential voltage source · volts':'Differential voltage indicator · volts';
+ const pins=['SIG+','SIG−'];
+ const path=source?'M -60 0 H -20 M 20 0 H 60 M -12 0 H -6 L -2 -9 L 4 9 L 8 0 H 12':'M -60 0 H -20 M 20 0 H 60 M -8 -8 L 0 9 L 8 -8';
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:source?'Sensors':'Measuring & Indication',family:source?'Analog signal sources':'Analog indicators',
+   short:source?'Voltage out':'Voltage in',prefix:source?'B':'Y',model:name,
+   modelId:source?'sps-scalar-source':'sps-scalar-indicator',signalKind:'differential-voltage',signalUnit:'V',
+   pins,terminals:pins.map(id=>({id,label:id,kind:'signal',direction:source?'output':'input'})),
+   fields:source?{signalValue:{type:'number',default:0,label:'Differential voltage (V)'}}:undefined,
+   circles:[[0,0,20]],labels:[['SIG+',-47,15],['SIG−',47,15]],previewBounds:'-72 -33 144 66',
+   documentation:'Ideal differential signal on the wired terminal pair. Reversing the indicator leads reverses the reading.'
+ };
+ parts[id]=[name,'',path,[[-60,0],[60,0]]];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),

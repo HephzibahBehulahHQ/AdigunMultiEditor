@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=184';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=185';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -939,9 +939,9 @@ function evaluateWiredControl(doc,devices,relayStates){
      const signal=terminalOf(part,'SIG+'),common=terminalOf(part,'SIG−');
      const raw=part.properties?.signalValue??definition.fields.signalValue.default;
      const value=String(raw).trim()===''?NaN:Number(raw);
-     const unit=String(part.properties?.signalUnit??'').trim().slice(0,16);
+     const unit=definition.signalUnit??String(part.properties?.signalUnit??'').trim().slice(0,16);
      const active=Number.isFinite(value)&&signal!==undefined&&common!==undefined&&signal!==common;
-     scalarSignals.set(part.id,{id:part.id,designator:part.designator,active,signal,common,value,unit,
+     scalarSignals.set(part.id,{id:part.id,designator:part.designator,active,signal,common,value,unit,kind:definition.signalKind,
        state:active?[value,unit].filter(item=>item!=='').join(' '):'Scalar output unavailable'});
      continue;
    }
@@ -963,11 +963,16 @@ function evaluateWiredControl(doc,devices,relayStates){
    const terminal=id=>terminals.get(part.id+':'+definition.terminals.findIndex(p=>p.id===id));
    if(definition.modelId==='sps-scalar-indicator'){
      const signal=terminal('SIG+'),common=terminal('SIG−');
+     const kind=definition.signalKind, differential=kind==='differential-voltage';
      const sources=signal===undefined||common===undefined||signal===common?[]:
-       [...scalarSignals.values()].filter(item=>item.active&&item.signal===signal&&item.common===common);
+       [...scalarSignals.values()].filter(item=>item.active&&item.kind===kind&&
+         ((item.signal===signal&&item.common===common)||(differential&&item.signal===common&&item.common===signal)));
      const active=sources.length===1;
-     return {id:part.id,designator:part.designator,active,state:active?sources[0].state:
-       sources.length?'Conflicting scalar signals':'No powered scalar signal'};
+     const source=sources[0];
+     const reading=active&&differential?`${source.signal===signal?source.value:-source.value} V`:source?.state;
+     return {id:part.id,designator:part.designator,active,state:active?reading:
+       sources.length?'Conflicting '+(differential?'voltage':'scalar')+' signals':
+         differential?'No differential voltage signal':'No powered scalar signal'};
    }
    if(isSpsDcLoad(part)){
      const [first,second]=definition.terminals;
