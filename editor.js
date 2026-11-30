@@ -13,10 +13,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=422';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=423';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=414';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=415';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -122,6 +122,15 @@ function symbol(parent,type,properties,active,simulationResult){
      }
      if(attrs.fill!==undefined)attrs.fill=gradientFills.get(attrs.fill)??paint(attrs.fill);
      if(attrs.stroke!==undefined)attrs.stroke=paint(attrs.stroke);
+     if(content?.sketchPattern&&attrs.fill!=='none'){
+       const kind=content.sketchPattern,patternId='stencil-sketch-'+id();
+       const pattern=element('pattern',{id:patternId,width:8,height:8,patternUnits:'userSpaceOnUse',
+         ...(kind==='dots'?{}:{patternTransform:'rotate(45)'})},element('defs',{},group));
+       if(kind==='dots')element('circle',{cx:4,cy:4,r:1,fill:attrs.fill},pattern);
+       else element('path',{d:kind==='cross'?'M0 4H8 M4 0V8':'M0 4H8',
+         stroke:attrs.fill,'stroke-width':kind==='cross'?1:4},pattern);
+       attrs.fill='url(#'+patternId+')';
+     }
      const artworkShape=element(tag,attrs,group);
      if(tag==='text'){
        const value=content?.field?String(properties?.[content.field]??source.fields[content.field]?.default??''):content;

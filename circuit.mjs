@@ -260,6 +260,7 @@ import {sapGenericFamily} from './drawsheet-sap-generic.mjs';
 import {sapServiceFamilies} from './drawsheet-sap-services.mjs';
 import {sapAreaFamilies} from './drawsheet-sap-areas.mjs';
 import {dataFlowFamily} from './drawsheet-data-flow.mjs';
+import {sketchFamily} from './drawsheet-sketches.mjs';
 import {umlBehaviorFamily} from './drawsheet-uml-behavior.mjs';
 import {umlStructureFamily} from './drawsheet-uml-structure.mjs';
 import {miscImageFamily} from './drawsheet-misc-images.mjs';
@@ -3705,7 +3706,7 @@ for(const entry of spsAnalogModules){
  parts[id]=[entry.name,'',path,points];
 }
 const diagramFamilies=[
- generalStencilFamily,generalTextFamily,processBarFamily,processStepFamily,...stencilFamilies,strokeStencilFamily,
+ generalStencilFamily,generalTextFamily,processBarFamily,processStepFamily,...stencilFamilies,strokeStencilFamily,sketchFamily,
  ...[...ibmFamilies,ibmBoxFamily,ibmGroupFamily,...ibmCompositeFamilies].map(f=>({...f,namespace:'ibm',discipline:'Cloud',category:'IBM Cloud',manufacturer:'IBM',prefix:'IBM'})),
  ...[...salesforceFamilies,salesforceComponentFamily].map(f=>({...f,namespace:'salesforce',discipline:'Cloud',category:'Salesforce',manufacturer:'Salesforce',prefix:'CRM'})),
  {...sitemapFamily,namespace:'sitemap',discipline:'Web design',category:'Sitemap',manufacturer:'',prefix:'WEB',package:'Sitemap diagram'},
