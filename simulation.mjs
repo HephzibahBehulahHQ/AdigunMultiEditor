@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState} from './circuit.mjs?v=109';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState} from './circuit.mjs?v=110';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -246,6 +246,7 @@ for(const model of Object.keys(monitorModels))sensorModels.add(model);
 sensorModels.add('safety-phase-failure');
 sensorModels.add('catalog-on-delay-timer');
 sensorModels.add('catalog-selector-switch');
+sensorModels.add('catalog-feed-through-terminal');
 for(const model of ['hvac-thermostat','hvac-humidistat','hvac-damper'])sensorModels.add(model);
 const transmitterRanges={
  'signal-resistance-transmitter':['resistanceOhm','lowerOhm','upperOhm','sensor-pt100'],
@@ -346,6 +347,10 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    const source=sourceParts[part.type];
    const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='catalog-feed-through-terminal'){
+     const active=contactsClosed(source,part.properties);
+     return {id:part.id,designator:part.designator,active,state:active?'Connected':'Open'};
+   }
    if(source.modelId==='catalog-selector-switch'){
      const active=contactsClosed(source,part.properties);
      return {id:part.id,designator:part.designator,active,state:active?'Closed':'Open'};
