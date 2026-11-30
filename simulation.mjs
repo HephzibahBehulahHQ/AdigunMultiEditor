@@ -298,7 +298,7 @@ export function solveDC(doc,relayStates){
  });
  const result=solve(matrix);
  const voltage=id=>grounds.has(id)?0:result[indices.get(id)];
- return elements.map(({p,a,b})=>({designator:p.designator,voltage:voltage(a)-voltage(b)}));
+ return elements.map(({p,a,b})=>({id:p.id,designator:p.designator,voltage:voltage(a)-voltage(b)}));
 }
 
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
