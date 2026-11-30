@@ -2393,6 +2393,24 @@ export function resolveBackplaneCpu(doc,module){
  const matches=doc.parts.filter(part=>part.designator===value);
  return matches.length===1&&candidates.includes(matches[0])?matches[0]:undefined;
 }
+{
+ const key='autocad:siemens-sitop-psu100c-6ep1332-5ba00',part=sourceParts[key];
+ // Add the second 0 V screw from AdigunSPs without changing the five existing pin indices.
+ const profile={"name":"Siemens SITOP PSU100C · 24 V / 2.5 A","category":"Power supplies","prefix":"PS","terminals":["L","N","PE","+","−A","−B"],"terminalLabels":{"−A":"−","−B":"−"},"kind":"power-converter","manufacturer":"Siemens","partNumber":"6EP1332-5BA00","nominalVoltageV":24,"ratedVoltageV":24,"ratedCurrentA":2.5,"source":{"title":"SITOP PSU100C Operating Instructions","url":"https://support.industry.siemens.com/cs/attachments/65647808/PSU100C_Handbuch_englisch_en-US.pdf"},"terminalNotes":{"L":"AC line","N":"AC neutral","PE":"Protective earth","+":"24 V DC positive output","−A":"0 V DC output terminal (first of two)","−B":"0 V DC output terminal (second of two)"},"simulationLimitations":"Educational ideal converter: the 24 V DC output is enabled by wired single-phase line/neutral paths. AC waveform, regulation, overload/current limiting, startup behavior, isolation, protection and device faults are not simulated."};
+ part.terminals=[...part.terminals,{id:'output-negative-2',localNumber:'−B',name:profile.terminalNotes['−B'],
+   x:90,y:0,electricalType:'passive',connectionType:'screw terminal'}];
+ part.pins=[...part.pins,'−B'];
+ parts[key][3]=[...parts[key][3],[120,0]];
+ part.artwork=[...part.artwork,['path',{d:'M 55 0 H 90'}],['circle',{cx:90,cy:0,r:2.6}],
+   ['text',{x:95,y:2,'font-size':6,fill:'currentColor','text-anchor':'start'},'−B']];
+ part.wiring=[[4,5]];
+ part.modelId='sps-sitop-converter';
+ part.fields={...part.fields,nominalVoltageV:{type:'number',default:profile.nominalVoltageV,label:'Nominal output (V DC)'}};
+ part.secondarySource={name:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',source:profile.source};
+ part.specifications={...part.specifications,'SPs model':{value:'Ideal AC to DC conversion'},
+   'Rated DC output current':{value:profile.ratedCurrentA,unit:'A'}};
+ part.documentation=profile.simulationLimitations;
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
