@@ -28,6 +28,7 @@ import {relays as finderSeries62Part2} from './autocad-finder-series62-part-2.mj
 import {relays as finderSeries66} from './autocad-finder-series66.mjs?v=1';
 import {interfaceRelays} from './autocad-interface-relays.mjs?v=1';
 import {capacitorVariants} from './autocad-eti-lpc-capacitors.mjs?v=1';
+import {panelControls} from './autocad-panel-controls.mjs?v=1';
 import {coilSwitchVariants as industrialMotorContactor1} from './autocad-industrial-motor-contactor-1.mjs?v=1';
 import {coilSwitchVariants as industrialMotorContactor2} from './autocad-industrial-motor-contactor-2.mjs?v=1';
 import {coilSwitchVariants as industrialMotorContactor3} from './autocad-industrial-motor-contactor-3.mjs?v=1';
@@ -2169,6 +2170,47 @@ for(const [family,variants] of coilSwitchCatalogs)for(const {artwork,devices} of
    };
    parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,switchingPaths[0],points];
  }
+}
+const panelControlFamilies={
+ pushbutton:['Switches & Pushbuttons','Pushbuttons'],
+ lamp:['Measuring & Indication','Pilot lights'],
+ 'rectifier-diode':['Semiconductors','Rectifier diodes'],
+ 'solenoid-coil':['Industrial Loads & Actuators','Solenoid coils']
+};
+for(const entry of panelControls){
+ const [category,family]=panelControlFamilies[entry.family];
+ const {pins,geometry}=entry.symbol;
+ const points=pins.map(({x,y})=>[Math.sign(x)*60,y]);
+ const circles=[];
+ let path;
+ if(entry.family==='pushbutton'){
+   const normallyOpen=entry.electricalFunctions.pushButton.normalContactState==='open';
+   path='M -60 0 H -12 M 12 0 H 60 M -8 -31 H 8 V -26 H -8 Z '+
+     (normallyOpen?'M -8 -2 L 8 -14 M 0 -24 V -16':'M -8 -1 H 8 M 0 -2 V -24');
+   circles.push([-10,0,2.5],[10,0,2.5]);
+ }else if(entry.family==='lamp'){
+   path='M -60 0 H -13 M 13 0 H 60 M -8 -8 L 8 8 M 8 -8 L -8 8';
+   circles.push([0,0,13]);
+ }else{
+   const coordinate=(x,y)=>{
+     const index=pins.findIndex(pin=>pin.x===x&&pin.y===y);
+     return index<0?[x,y]:points[index];
+   };
+   path=geometry.map(({kind,x,y,x2,y2})=>{
+     const [a,b]=coordinate(x,y),[c,d]=coordinate(x2,y2);
+     return kind==='rect'?`M ${a} ${b} H ${c} V ${d} H ${a} Z`:`M ${a} ${b} L ${c} ${d}`;
+   }).join(' ');
+ }
+ const id='autocad:'+entry.id;
+ sourceParts[id]={
+   source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',category,family,
+   manufacturer:entry.manufacturer,model:entry.model,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,
+   pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:entry.symbol.id,fields:entry.instanceProperties,
+   specifications:entry.specifications,evidence:entry.sources,circles,
+   labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y-8]),previewBounds:'-72 -46 144 100',
+   documentation:entry.electricalFunctions.pushButton?.simulationNote??entry.electricalFunctions.simulationNote
+ };
+ parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
 }
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
