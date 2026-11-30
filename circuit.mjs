@@ -193,6 +193,7 @@ import {bpmnCoreFamilies} from './drawsheet-bpmn-core.mjs';
 import {archimateFamilies} from './drawsheet-archimate.mjs';
 import {googleCloudCardFamilies} from './drawsheet-google-cloud-cards.mjs';
 import {googleCloudFamilies} from './drawsheet-google-cloud.mjs';
+import {rackFamilies} from './drawsheet-racks.mjs';
 import {openStackFamilies} from './drawsheet-openstack.mjs';
 import {officeFamilies} from './drawsheet-office.mjs';
 import {citrixFamilies} from './drawsheet-citrix.mjs';
@@ -3583,6 +3584,7 @@ for(const entry of spsAnalogModules){
  parts[id]=[entry.name,'',path,points];
 }
 const diagramFamilies=[
+ ...rackFamilies.map(f=>({...f,namespace:'rack',discipline:'IT infrastructure',category:'Rack equipment',manufacturer:f.slug==='general'?'':f.name,prefix:'RACK',package:'Rack diagram',fitLongSide:true})),
  ...openStackFamilies.map(f=>({...f,namespace:'openstack',discipline:'Cloud',category:'OpenStack',manufacturer:'OpenInfra Foundation',prefix:'CLD'})),
  ...officeFamilies.map(f=>({...f,namespace:'office',discipline:'IT infrastructure',category:'Microsoft Office',manufacturer:'Microsoft',prefix:'IT',package:'IT infrastructure diagram'})),
  ...[...googleCloudFamilies,...googleCloudCardFamilies].map(f=>({...f,discipline:'Cloud',category:f.namespace==='gcp2'?'Google Cloud 2':'Google Cloud',manufacturer:'Google',prefix:'GCP'})),
@@ -3607,7 +3609,7 @@ const diagramFamilies=[
 for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,anchors,palette,artwork,gradient,image,label] of family.rows){
  const id='drawsheet:'+family.namespace+'-'+family.slug+':'+key;
  if(new Set(anchors.map(anchor=>anchor.join(','))).size!==anchors.length)throw Error('Repeated logical anchors: '+id);
- let scale=120/Math.min(width,height);
+ let scale=120/(family.fitLongSide?Math.max(width,height):Math.min(width,height));
  let pinPoints;
  while(true){
    pinPoints=anchors.map(([x,y])=>[Math.round((x-.5)*width*scale/20)*20,Math.round((y-.5)*height*scale/20)*20]);
@@ -3620,7 +3622,7 @@ for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,
    source:'AdigunDrawSheet',revision:'986aa7e70908670d5ef85be11cba886088572b41',
    discipline:family.discipline,category:family.category,family:family.name,
    model:name,short:name.length<=14?name:name.split(/\s+/).map(word=>word[0]).join(''),
-   manufacturer:family.manufacturer||'Cisco',prefix:family.prefix||(family.discipline==='Networking'?'NET':'SEC'),package:family.package??(family.discipline==='Cloud'?'Cloud diagram':'Network diagram'),
+   manufacturer:family.manufacturer??'Cisco',prefix:family.prefix||(family.discipline==='Networking'?'NET':'SEC'),package:family.package??(family.discipline==='Cloud'?'Cloud diagram':'Network diagram'),
    pins:anchors.map((_,index)=>'Connection '+(index+1)),logical:true,keywords,
    colors,fields,artwork,gradient,image:image?{href:image,width,height}:undefined,transform:'scale('+scale+') translate('+(-width/2)+' '+(-height/2)+')',
    previewBounds:[-width*scale/2-2,-height*scale/2-2,width*scale+4,height*scale+4].join(' ')
