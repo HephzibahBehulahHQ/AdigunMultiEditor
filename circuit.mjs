@@ -186,6 +186,7 @@ import {panelHardware,panelDrawing} from './electrocad-panel.mjs?v=1';
 import {hydraulicDevices} from './electrocad-hydraulics.mjs?v=1';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {siemensG2Controllers} from './sps-siemens-g2.mjs?v=1';
+import {siemensG2Modules} from './sps-siemens-g2-modules.mjs?v=1';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
@@ -2271,8 +2272,14 @@ for(const entry of industrialDevices){
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,'',points];
 }
-for(const entry of siemensG2Controllers){
- const layout=entry.terminalLayout,sideCount=Math.ceil(layout.length/2),halfHeight=sideCount*10;
+const g2Families={
+ plc:'S7-1200 G2 PLC CPUs','digital-input-module':'G2 digital inputs','digital-output-module':'G2 digital outputs',
+ 'digital-io-module':'G2 digital I/O','analog-input-module':'G2 analog inputs',
+ 'analog-output-module':'G2 analog outputs','analog-io-module':'G2 analog I/O'
+};
+for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
+ const layout=entry.terminalLayout??entry.terminals,sideCount=Math.ceil(layout.length/2),halfHeight=sideCount*10;
+ const cpu=entry.kind==='plc';
  const points=[],terminals=[],terminalArtwork=[];
  for(const [index,id] of layout.entries()){
    const left=index<sideCount,side=left?-1:1,slot=left?index:index-sideCount;
@@ -2280,23 +2287,24 @@ for(const entry of siemensG2Controllers){
    const connected=entry.terminals.includes(id);
    if(connected){
      points.push([x,y]);
-     terminals.push({id,label:id,name:entry.terminalNotes[id]});
+     terminals.push({id,label:entry.terminalLabels?.[id]??id,name:entry.terminalNotes?.[id]??id});
      terminalArtwork.push(['path',{d:`M ${x} ${y} H ${side*150}`}]);
    }
    terminalArtwork.push(['text',{x:side*142,y:y+3,'text-anchor':left?'start':'end','font-size':10,fill:'currentColor',stroke:'none'},
-     id+(connected?'':' · unassigned')]);
+     (entry.terminalLabels?.[id]??id)+(connected?'':' · unassigned')]);
  }
  const key='sps:'+entry.id;
  const glyph=entry.artwork.map(([tag,attrs,label])=>[tag,{...attrs,transform:`translate(-48 ${-halfHeight-58})`},label]);
  sourceParts[key]={
    source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
-   category:'PLC & I/O',family:'S7-1200 G2 PLC CPUs',manufacturer:entry.manufacturer,
+   category:'PLC & I/O',family:g2Families[entry.kind],manufacturer:entry.manufacturer,
    model:entry.name,short:entry.partNumber,prefix:entry.prefix,pins:terminals.map(pin=>pin.label),terminals,
-   modelId:'sps-siemens-g2-cpu',plcChannels:entry.channels,controllerSupply:entry.controllerSupply,
+   ...(cpu?{modelId:'sps-siemens-g2-cpu',plcChannels:entry.channels,controllerSupply:entry.controllerSupply}:{}),
    artwork:[['rect',{x:-150,y:-halfHeight-62,width:300,height:halfHeight*2+82,rx:5}],...glyph,...terminalArtwork],
    fields:{marking:{type:'string',default:'',maximumLength:40}},
    specifications:entry.terminalNotes,evidence:entry.source,
-   documentation:'Run shows CPU supply status and wired digital input levels. Output actuation and tag execution are pending.',
+   documentation:cpu?'Run shows CPU supply status and wired digital input levels. Output actuation and tag execution are pending.':
+     'Verified schematic and terminal map. Backplane and channel simulation are pending.',
    previewBounds:`-195 ${-halfHeight-72} 390 ${halfHeight*2+102}`
  };
  parts[key]=[entry.name,entry.partNumber,'',points];
