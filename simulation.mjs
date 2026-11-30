@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=90';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=91';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -228,14 +228,14 @@ const comparisons={
  'logic-comparator-less-than':(left,right)=>left<right,
  'logic-comparator-equal-to':(left,right)=>Math.abs(left-right)<=0.000001
 };
-const isOutputCoil=part=>sourceParts[part.type]?.modelId==='logic-output-coil';
-const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId)||isOutputCoil(p);
+const isBooleanControl=part=>['logic-output-coil','logic-no','logic-nc'].includes(sourceParts[part.type]?.modelId);
+const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId)||isBooleanControl(p);
 const dacMilliamp=raw=>4+clamp(raw/27648,0,1)*16;
 export function evaluateSensors(doc,relayStates,damperRun){
  const terminalNets=new Map();
  if(doc.parts.some(part=>{
    const model=sourceParts[part.type]?.modelId;
-   return model==='signal-adc'||model==='hvac-damper'||isOutputCoil(part)||Object.hasOwn(transmitterRanges,model)||Object.hasOwn(comparisons,model);
+   return model==='signal-adc'||model==='hvac-damper'||isBooleanControl(part)||Object.hasOwn(transmitterRanges,model)||Object.hasOwn(comparisons,model);
  })){
    const wireNets=nets(doc,relayStates);
    for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
@@ -428,23 +428,37 @@ export function evaluateSensors(doc,relayStates,damperRun){
    readings.push({id:part.id,designator:part.designator,active,valid,state:!valid?'Invalid · comparator input':active?'True':'False'});
  }
  const booleanOutputs=new Map();
+ const registerOutput=(part,pin,read)=>{
+   const net=terminalNets.get(part.id+':'+pin);
+   if(net===undefined)return;
+   const outputs=booleanOutputs.get(net)??[];
+   outputs.push(read);
+   booleanOutputs.set(net,outputs);
+ };
  for(const reading of readings){
    const part=partsById.get(reading.id);
    const model=sourceParts[part.type]?.modelId;
    const pin=Object.hasOwn(comparisons,model)?2:model==='hvac-thermostat'||model==='hvac-humidistat'?1:undefined;
-   if(pin===undefined)continue;
-   const net=terminalNets.get(part.id+':'+pin);
-   if(net===undefined)continue;
-   const outputs=booleanOutputs.get(net)??[];
-   outputs.push(reading);
-   booleanOutputs.set(net,outputs);
+   if(pin!==undefined)registerOutput(part,pin,()=>reading);
  }
- for(const part of doc.parts.filter(isOutputCoil)){
+ const controls=doc.parts.filter(isBooleanControl), resolved=new Map(), resolving=new Set();
+ const evaluateBoolean=part=>{
+   if(resolved.has(part.id))return resolved.get(part.id);
+   if(resolving.has(part.id))return {valid:false};
+   resolving.add(part.id);
    const inputs=booleanOutputs.get(terminalNets.get(part.id+':0'))??[];
-   const valid=inputs.length<=1&&inputs[0]?.valid!==false;
-   const active=valid&&(inputs[0]?.active??String(part.properties?.input)==='true');
-   readings.push({id:part.id,designator:part.designator,active,state:!valid?'Invalid · output coil input':active?'On':'Off'});
- }
+   const input=inputs.length===1?inputs[0]():undefined;
+   const valid=inputs.length<=1&&input?.valid!==false;
+   const model=sourceParts[part.type].modelId;
+   const active=valid&&((model==='logic-nc')!==(input?.active??String(part.properties?.input)==='true'));
+   const state=!valid?'Invalid · Boolean input':model==='logic-output-coil'?(active?'On':'Off'):(active?'Contact closed':'Contact open');
+   const reading={id:part.id,designator:part.designator,active,valid,state};
+   resolved.set(part.id,reading);
+   resolving.delete(part.id);
+   return reading;
+ };
+ for(const part of controls)registerOutput(part,1,()=>evaluateBoolean(part));
+ for(const part of controls)readings.push(evaluateBoolean(part));
  return readings;
 }
 export function solveDC(doc,relayStates){
