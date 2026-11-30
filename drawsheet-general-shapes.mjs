@@ -118,6 +118,20 @@ function autosizeTitleArtwork({Caption=titleDefault}={}){
 const autosizeTitleRow=['autosize-title',titleDefault,titleDefault,null,null,160,40,[[0,.5],[1,.5]],
  [['Caption',titleDefault],['Text color','#dceaff']],autosizeTitleArtwork()
 ];
+export const linkAnnotationType='drawsheet:stencil-general-text:link';
+export const defaultLinkUrl='https://www.draw.io';
+export function linkAnnotationUrl(value){
+ try{
+  const url=new URL(String(value));
+  return ['http:','https:'].includes(url.protocol)&&!url.username&&!url.password?url.href:'';
+ }catch{return ''}
+}
+const linkRow=['link','Link','Hyperlink annotation',null,null,60,40,[[0,.5],[1,.5]],
+ [['Caption','Link'],['Text color','#0000ee'],['Destination',defaultLinkUrl]],
+ [['rect',{width:60,height:40,fill:'transparent','pointer-events':'all'}],
+  ['text',{x:30,y:20,fill:'Text color','font-size':12,'font-family':'Arial, sans-serif',
+   'text-anchor':'middle','dominant-baseline':'central','text-decoration':'underline'},{field:'Caption'}]]
+];
 const curvedTextRow=['curved-text','Curved Text','Curved Text',null,null,70,50,[[0,.5],[1,.5]],
  [['Caption','Curved Text'],['Text color','#dceaff']],
  [['rect',{width:70,height:50,fill:'transparent','pointer-events':'all'}],
@@ -171,9 +185,9 @@ const timestampRow=['timestamp','Timestamp','Timestamp date time',null,null,160,
 ];
 export const generalTextFamily={
  ...generalStencilFamily,slug:'general-text',name:'Text and list items',
- fieldOptions:{Caption:{multiline:true,maximumLength:2000}},
+ fieldOptions:{Caption:{multiline:true,maximumLength:2000},Destination:{maximumLength:2048}},
  renderArtwork:{'autosize-text':autosizeTextArtwork,'autosize-title':autosizeTitleArtwork,variable:variableArtwork,timestamp:timestampArtwork},
- rows:[autosizeTextRow,autosizeTitleRow,curvedTextRow,timestampRow,variableRow,advancedContainer,...listRows,...annotationRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
+ rows:[linkRow,autosizeTextRow,autosizeTitleRow,curvedTextRow,timestampRow,variableRow,advancedContainer,...listRows,...annotationRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
   id,name,name,null,null,width,height,[[0,.5],[1,.5]],
   [['Caption',caption],['Text color','#dceaff']],
   [['rect',{width,height,fill:'transparent','pointer-events':'all'}],
