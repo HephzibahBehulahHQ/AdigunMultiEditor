@@ -218,6 +218,7 @@ import {powerLabDcSources} from './powerlab-dc-sources.mjs';
 import {powerLabInverters} from './powerlab-inverters.mjs';
 import {powerLabDownlights} from './powerlab-downlights.mjs';
 import {powerLabPhaseRelays} from './powerlab-phase-relays.mjs';
+import {powerLabWegMotors} from './powerlab-weg-motors.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3728,6 +3729,29 @@ for(const entry of powerLabPhaseRelays){
    specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
    labels:points.map(([x,y],i)=>[entry.terminals[i].id.toUpperCase(),x*.85,y-6]),previewBounds:'-96 -48 192 '+(bottom+57),
    documentation:'Ideal changeover switching with all three phases present, correct phase sequence and catalog-range line voltage. Timing, asymmetry and regeneration are outside the model.'
+ };
+ parts[id]=[name,entry.orderCode,path,points];
+}
+for(const entry of powerLabWegMotors){
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.model;
+ const sideCount=Math.ceil(entry.terminals.length/2);
+ const points=entry.terminals.map((_,i)=>[i<sideCount?-80:80,(i%sideCount-Math.floor(sideCount/2))*20]);
+ const top=points[0][1]-16,bottom=points[sideCount-1][1]+16;
+ const path='M -42 '+top+' H 42 V '+bottom+' H -42 Z '+points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*42).join(' ');
+ const operating=entry.ratings.operatingPoints[0];
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',category:'Motors',
+   family:'WEG W22 NEMA terminal boards',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,prefix:'M',
+   modelId:'ideal-terminal-block',pins:entry.terminals.map(pin=>pin.id),
+   terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.connector})),
+   wiring:[],fields:{marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...entry.ratings,...entry.conditions,
+     'Rated operating points':operating.lineVoltageV.map((voltage,i)=>voltage+' V / '+operating.lineCurrentA[i]+' A').join(' · '),
+     'Rated speed':{value:operating.speedRpm,unit:'rpm'},
+     Source:entry.source.url,'Source page':entry.source.page},
+   circles:[[0,0,23,'none']],labels:[['M 3~',0,4],...points.map(([x,y],i)=>[entry.terminals[i].group,x*.87,y-5])],
+   previewBounds:'-96 '+(top-5)+' 192 '+(bottom-top+10),
+   documentation:'The recorded NEMA leads can be wired individually. Winding links and operating simulation require the model-specific connection diagram.'
  };
  parts[id]=[name,entry.orderCode,path,points];
 }
