@@ -2570,6 +2570,23 @@ for(const entry of phoenixTerminalSwitches){
  };
  parts[id]=[entry.name,entry.partNumber,switchingPaths[0],points];
 }
+{
+ const id='autocad:siemens-3rv2011-1ja10',device=sourceParts[id];
+ const profile={"source":{"title":"Siemens SIRIUS 3RV2011-1JA10 data sheet","url":"https://support.industry.siemens.com/teddatasheet/?caller=SIOS&format=pdf&language=en&mlfbs=3RV2011-1JA10"},"mainPairs":[["1/L1","2/T1"],["3/L2","4/T2"],["5/L3","6/T3"]],"simulationLimitations":"Three main-pole terminal pairs are manually opened and closed together. This is ideal continuity only; thermal/magnetic trip behavior, current adjustment, arc behavior and protective performance are not simulated."};
+ const polePairs=profile.mainPairs.map(pair=>pair.map(label=>device.terminals.findIndex(pin=>pin.localNumber===label)));
+ if(polePairs.some(pair=>pair.includes(-1)))throw Error('SIRIUS motor breaker terminal mismatch');
+ const closedArtwork=device.artwork.map(([tag,attrs,content])=>{
+   const contact=tag==='path'&&attrs.d?.match(/^M(-?\d+) -34L(-?\d+) -14$/);
+   return contact?[tag,{...attrs,d:`M${contact[1]} -34L${contact[1]} -14`},content]:[tag,attrs,content];
+ });
+ Object.assign(device,{
+   modelId:'ideal-terminal-block',wiring:[],switchingSequence:[polePairs,[]],
+   switchingArtwork:[closedArtwork,device.artwork],
+   fields:{...device.fields,switchingStep:{type:'choice',default:'1',label:'Breaker position',choices:{1:'Closed',2:'Open'}}},
+   secondarySource:{name:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',source:profile.source},
+   documentation:profile.simulationLimitations
+ });
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
