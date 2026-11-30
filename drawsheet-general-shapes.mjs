@@ -77,10 +77,15 @@ const listRows=[
  }
  return [id,name,name,null,null,width,height,cardinal,fields,artwork];
 });
+const advancedContainer=['advanced-container','Advanced Container','Advanced Container',null,null,200,200,cardinal,
+ [['Caption','Container'],['Text color','#dceaff'],[fill,'#18314a'],[stroke,'#dceaff']],
+ [rect(200,200),detail('M0 40H200'),['text',{x:100,y:20,fill:'Text color','font-size':14,
+  'font-family':'Arial, sans-serif','text-anchor':'middle','dominant-baseline':'central'},{field:'Caption'}]]
+];
 export const generalTextFamily={
  ...generalStencilFamily,slug:'general-text',name:'Text and list items',
  fieldOptions:{Caption:{multiline:true,maximumLength:2000}},
- rows:[...listRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
+ rows:[advancedContainer,...listRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
   id,name,name,null,null,width,height,[[0,.5],[1,.5]],
   [['Caption',caption],['Text color','#dceaff']],
   [['rect',{width,height,fill:'transparent','pointer-events':'all'}],
