@@ -35,6 +35,32 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD modeledCatalog.ts variable-frequency drive family.
+{
+ const points=[[-60,-20],[-60,0],[-60,20],[60,-20],[60,0],[60,20],[0,40]];
+ const pins=['L1','L2','L3','U/T1','V/T2','W/T3','PE'];
+ const terminals=['l1-in','l2-in','l3-in','u1','v1','w1','pe'].map((id,i)=>({
+   id,label:pins[i],kind:i===6?'protective-earth':'power',direction:i===6?'bidirectional':i<3?'input':'output'
+ }));
+ const path='M -28 -22 H 28 Q 30 -22 30 -20 V 20 Q 30 22 28 22 H -28 Q -30 22 -30 20 V -20 Q -30 -22 -28 -22 Z M 0 -17 V 17 M -60 -20 H -30 M -60 0 H -30 M -60 20 H -30 M 30 -20 H 60 M 30 0 H 60 M 30 20 H 60 M 0 22 V 40';
+ for(let variant=1;variant<=32;variant++){
+   const index=String(variant).padStart(2,'0'),key='electrocad:iec.variable-frequency-drive.'+index;
+   const nominalVoltageV=[24,48,110,230,400,480][(variant-1)%6],ratedCurrentA=Number((1.6+variant*2.5).toFixed(1));
+   const settings={nominalVoltageV,ratedCurrentA,enabled:false,commandHz:0,
+     maximumFrequencyHz:50+((variant-1)%4)*10,ratedPowerKw:Number((0.37+variant*1.1).toFixed(2))};
+   const name=`Variable-frequency drive · ${nominalVoltageV}V/${Math.round(ratedCurrentA)}A`;
+   sourceParts[key]={
+     source:'AdigunElectroCAD',discipline:'Electrical',category:'Drives & Power Electronics',family:'Variable-frequency drives',
+     model:name,short:'VFD '+index,prefix:'U',modelId:'catalog-variable-frequency-drive',pins,terminals,
+     specifications:settings,evidence:['IEC 61800-5-1'],
+     fields:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,typeof value==='boolean'
+       ?{type:'choice',default:String(value),choices:{false:'Disabled',true:'Enabled'}}:{type:'number',default:value}])),
+     labels:[['~',-15,5],['f',15,5],...points.map(([x,y],i)=>[pins[i],x===0?0:Math.sign(x)*47,y+(i===6?14:-6)])],
+     previewBounds:'-75 -37 150 99',documentation:'The model calculates output frequency. Wired input requires a complete three-phase source.'
+   };
+   parts[key]=[name,'',path,points];
+ }
+}
 // ElectroCAD modeledCatalog.ts solenoid actuator family.
 for(let variant=1;variant<=35;variant++){
  const index=String(variant).padStart(2,'0'),key='electrocad:iec.solenoid-actuator.'+index;

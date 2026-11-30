@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState} from './circuit.mjs?v=113';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState} from './circuit.mjs?v=114';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -248,6 +248,7 @@ sensorModels.add('safety-phase-failure');
 sensorModels.add('catalog-on-delay-timer');
 sensorModels.add('catalog-selector-switch');
 sensorModels.add('catalog-feed-through-terminal');
+sensorModels.add('catalog-variable-frequency-drive');
 for(const model of ['hvac-thermostat','hvac-humidistat','hvac-damper'])sensorModels.add(model);
 const transmitterRanges={
  'signal-resistance-transmitter':['resistanceOhm','lowerOhm','upperOhm','sensor-pt100'],
@@ -292,7 +293,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
  const terminalNets=new Map();
  if(doc.parts.some(part=>{
    const model=sourceParts[part.type]?.modelId;
-   return model==='signal-adc'||model==='catalog-panel-meter'||model==='hvac-damper'||model==='safety-phase-failure'||model==='safety-dual-relay'||isBooleanControl(part)||isPneumaticControl(part)||Object.hasOwn(transmitterRanges,model)||
+   return model==='signal-adc'||model==='catalog-panel-meter'||model==='catalog-variable-frequency-drive'||model==='hvac-damper'||model==='safety-phase-failure'||model==='safety-dual-relay'||isBooleanControl(part)||isPneumaticControl(part)||Object.hasOwn(transmitterRanges,model)||
      Object.hasOwn(comparisons,model)||Object.hasOwn(mathOperations,model);
  })){
    const wireNets=nets(doc,relayStates);
@@ -304,6 +305,9 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    const value=part.properties?.[key]??sourceParts[part.type].fields[key].default;
    return value===''?NaN:Number(value);
  };
+ const phaseInputs=part=>[0,1,2].map(pin=>terminalNets.get(part.id+':'+pin));
+ const hasThreePhase=phases=>phases.every(net=>net!==undefined)&&new Set(phases).size===3&&
+   doc.parts.filter(isThreePhase).some(supply=>phases.every(net=>phaseInputs(supply).includes(net)));
  const climateContact=part=>{
    const thermostat=sourceParts[part.type].modelId==='hvac-thermostat';
    const measured=readNumber(part,thermostat?'temperatureC':'humidityPercent');
@@ -349,6 +353,15 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    const source=sourceParts[part.type];
    const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='catalog-variable-frequency-drive'){
+     const enabled=String(part.properties?.enabled)==='true';
+     const inputs=phaseInputs(part),ready=inputs.every(net=>net===undefined)||hasThreePhase(inputs);
+     const command=read('commandHz'),maximum=read('maximumFrequencyHz');
+     const valid=Number.isFinite(command)&&Number.isFinite(maximum)&&maximum>=0;
+     const value=enabled&&ready&&valid?clamp(command,0,maximum):undefined;
+     const state=!enabled?'Disabled':!ready?'Input supply incomplete':!valid?'Invalid · drive frequency':value.toFixed(1)+' Hz';
+     return {id:part.id,designator:part.designator,state,measurement:{kind:'Frequency',value,pins:[3,4,5]}};
+   }
    if(source.modelId==='catalog-feed-through-terminal'){
      const active=contactsClosed(source,part.properties);
      return {id:part.id,designator:part.designator,active,state:active?'Connected':'Open'};
@@ -372,9 +385,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
      return {id:part.id,designator:part.designator,active,state:active?'Enabled':'Inhibited'};
    }
    if(source.modelId==='safety-phase-failure'){
-     const wired=[0,1,2].map(pin=>terminalNets.get(part.id+':'+pin));
-     const supplied=wired.every(net=>net!==undefined)&&new Set(wired).size===3&&doc.parts.filter(isThreePhase).some(supply=>
-       wired.every(net=>[0,1,2].some(pin=>terminalNets.get(supply.id+':'+pin)===net)));
+     const supplied=hasThreePhase(phaseInputs(part));
      const active=String(part.properties?.requireWiredPhases)==='true'?supplied:
        ['l1','l2','l3'].every(key=>String(part.properties?.[key]??true)==='true');
      return {id:part.id,designator:part.designator,active,state:active?'Healthy':'Phase failure'};
@@ -539,7 +550,10 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
  for(const reading of readings){
    const part=partsById.get(reading.id);
    if(sourceParts[part.type]?.modelId==='hvac-damper')registerOutput(numericOutputs,part,1,()=>reading.positionPercent);
-   if(reading.measurement)registerOutput(measurementOutputs,part,reading.measurement.pin,()=>reading.measurement);
+   if(reading.measurement){
+     const pins=reading.measurement.pins??[reading.measurement.pin];
+     for(const pin of pins)registerOutput(measurementOutputs,part,pin,()=>reading.measurement);
+   }
  }
  const numericInputs=part=>['left','right'].map((key,pin)=>{
    const drivers=numericOutputs.get(terminalNets.get(part.id+':'+pin))??[];
