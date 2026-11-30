@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun} from './simulation.mjs?v=73';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun} from './simulation.mjs?v=74';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=73';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=74';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -89,7 +89,7 @@ function symbol(parent,type,properties,active){
  if(source?.valveTopology)element('rect',{x:active?-34:2,y:-20,width:36,height:40,fill:'#93c5fd','fill-opacity':0.28},group);
  const panel=source?.panelSymbol?panelDrawing(source.panelSymbol,source.specifications,properties):undefined;
  let symbolPath=panel?.path??parts[type][2];
- if(source?.knife)symbolPath+=' '+source.knife[contactsClosed(source,properties)?'closed':'open'];
+ if(source?.knife)symbolPath+=' '+source.knife[contactsClosed(source,properties,active)?'closed':'open'];
  if(source?.changeover)symbolPath+=` M 20 -2 L ${(active??relayEnergized(properties))?35:5} 17`;
  if(source?.contactPaths){
    const switched=switchedContactState(source,properties,active);
@@ -217,7 +217,8 @@ function draw(){
    const group=element('g',{transform:'translate('+p.x+' '+p.y+')',class:'part'+(selection.has(p.id)?' selected':''),'data-part':p.id});
    const shape=element('g',{transform:'rotate('+(p.r||0)+') scale('+(p.fx||1)+' '+(p.fy||1)+')'},group);
    Object.assign(shape.style,componentSymbolStyle(p.symbolStyle??{}));
-   symbol(shape,p.type,p.properties,run?dcResults.find(result=>result.id===p.id)?.active:undefined);shape.firstChild.setAttribute('class','part-symbol');
+   const active=run?(relayStates.get(p.id)??dcResults.find(result=>result.id===p.id)?.active):undefined;
+   symbol(shape,p.type,p.properties,active);shape.firstChild.setAttribute('class','part-symbol');
    if(p.type!=='G'){
      const vertical=(p.r||0)%180!==0;
      const label=element('text',{x:vertical?43:0,y:vertical?-8:-54,'text-anchor':vertical?'start':'middle'},group);
@@ -400,6 +401,8 @@ function updatePropertyPanel(){
    const winding=propertyFields.querySelector('[data-winding-connection]');
    if(winding)winding.textContent='Winding connection · '+windingConnection(doc,part.id,run?relayStates:undefined);
    updateMotorReadout();
+   const momentary=propertyFields.querySelector('[data-momentary]');
+   if(momentary)momentary.disabled=!run;
    return;
  }
  displayedPart=part;displayedWire=wire;displayedFormat=doc.format;propertyFields.replaceChildren();
@@ -485,6 +488,34 @@ function updatePropertyPanel(){
  const heading=document.createElement('strong');heading.textContent=parts[part.type][0];propertyFields.append(heading);
  const source=sourceParts[part.type];
  if(source){
+   if(source.normallyClosed!==undefined){
+     const momentary=document.createElement('button');
+     momentary.type='button';momentary.dataset.momentary='';momentary.textContent='Hold '+source.short;
+     momentary.disabled=!run;
+     const setPressed=pressed=>{
+       if(!run||!recalculateRun)return;
+       if(pressed)relayStates.set(part.id,true);
+       else relayStates.delete(part.id);
+       try{recalculateRun();draw()}
+       catch(error){toggleRun(false);notice(error.message)}
+     };
+     momentary.onpointerdown=event=>{
+       if(event.button!==0)return;
+       momentary.setPointerCapture(event.pointerId);setPressed(true);
+     };
+     momentary.onlostpointercapture=()=>setPressed(false);
+     momentary.onkeydown=event=>{
+       if(event.key!==' '&&event.key!=='Enter')return;
+       event.preventDefault();event.stopPropagation();
+       if(!event.repeat)setPressed(true);
+     };
+     momentary.onkeyup=event=>{
+       if(event.key!==' '&&event.key!=='Enter')return;
+       event.preventDefault();event.stopPropagation();setPressed(false);
+     };
+     momentary.onblur=()=>{if(relayStates?.get(part.id))setPressed(false)};
+     propertyFields.append(momentary);
+   }
    if(source.modelId==='six-terminal-windings'){
      const winding=document.createElement('p');
      winding.dataset.windingConnection='';
@@ -876,7 +907,7 @@ async function importFile(){
  };
  input.click();
 }
-let dcResults=[],relayStates,simulationTimer;
+let dcResults=[],relayStates,simulationTimer,recalculateRun;
 function toggleRun(value){
  let thermal=[],motors=[];
  const calculate=()=>{
@@ -906,6 +937,7 @@ function toggleRun(value){
  const status=$('simStatus');
  status.removeAttribute('title');
  run=value;status.textContent=run?'Running':'Ready';$('run').textContent=run?'■ Stop':'▶ Run';
+ recalculateRun=run?calculate:undefined;
  draw();
  if(run&&(thermal.length||motors.some(result=>result.advance))){
    const showResults=()=>{
