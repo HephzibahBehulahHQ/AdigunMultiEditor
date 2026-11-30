@@ -28,6 +28,16 @@ import {relays as finderSeries62Part2} from './autocad-finder-series62-part-2.mj
 import {relays as finderSeries66} from './autocad-finder-series66.mjs?v=1';
 import {interfaceRelays} from './autocad-interface-relays.mjs?v=1';
 import {capacitorVariants} from './autocad-eti-lpc-capacitors.mjs?v=1';
+import {coilSwitchVariants as industrialMotorContactor1} from './autocad-industrial-motor-contactor-1.mjs?v=1';
+import {coilSwitchVariants as industrialMotorContactor2} from './autocad-industrial-motor-contactor-2.mjs?v=1';
+import {coilSwitchVariants as industrialMotorContactor3} from './autocad-industrial-motor-contactor-3.mjs?v=1';
+import {coilSwitchVariants as industrialMotorContactor4} from './autocad-industrial-motor-contactor-4.mjs?v=1';
+import {coilSwitchVariants as modularContactor1} from './autocad-modular-contactor-1.mjs?v=1';
+import {coilSwitchVariants as modularContactor2} from './autocad-modular-contactor-2.mjs?v=1';
+import {coilSwitchVariants as modularContactor3} from './autocad-modular-contactor-3.mjs?v=1';
+import {coilSwitchVariants as modularContactor4} from './autocad-modular-contactor-4.mjs?v=1';
+import {coilSwitchVariants as modularStepRelay1} from './autocad-modular-step-relay-1.mjs?v=1';
+import {coilSwitchVariants as modularStepRelay2} from './autocad-modular-step-relay-2.mjs?v=1';
 import {surgeVariants as legacySurge1} from './autocad-eti-spd-legacy-1.mjs?v=1';
 import {surgeVariants as modularSurge1} from './autocad-eti-spd-modular-1.mjs?v=1';
 import {surgeVariants as overheadSurge1} from './autocad-eti-spd-overhead-1.mjs?v=1';
@@ -2124,6 +2134,40 @@ for(const {artwork,devices} of [...legacySurge1, ...modularSurge1, ...overheadSu
      previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`
    };
    parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
+ }
+}
+const coilSwitchCatalogs=[
+ ['Industrial motor contactors',[...industrialMotorContactor1, ...industrialMotorContactor2, ...industrialMotorContactor3, ...industrialMotorContactor4]],
+ ['Modular contactors',[...modularContactor1, ...modularContactor2, ...modularContactor3, ...modularContactor4]],
+ ['Modular step relays',[...modularStepRelay1, ...modularStepRelay2]],
+];
+for(const [family,variants] of coilSwitchCatalogs)for(const {artwork,devices} of variants){
+ const {pins,paths,circles,sequence,groups}=artwork;
+ const scale=value=>Number((value*5/3).toFixed(3));
+ const points=pins.map(({x,y})=>[Math.round(x/12)*20,Math.round(y/12)*20]);
+ const coordinate=(x,y)=>{
+   const index=pins.findIndex(pin=>pin.x===x&&pin.y===y);
+   return index<0?[scale(x),scale(y)]:points[index];
+ };
+ const switchingPaths=paths.map(segments=>segments.map(([x,y,a,b])=>`M ${coordinate(x,y).join(' ')} L ${coordinate(a,b).join(' ')}`).join(' '));
+ const terminalIndex=id=>pins.findIndex(pin=>pin.id===id);
+ const wiring=groups.map(group=>group.map(terminalIndex));
+ const switchingSequence=sequence?.map(step=>step.map(group=>group.map(terminalIndex)));
+ const extent=Math.max(60,...points.flat().map(Math.abs))+18;
+ for(const entry of devices){
+   const id='autocad:'+entry.id;
+   sourceParts[id]={
+     source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
+     category:family==='Modular step relays'?'Relays':'Contactors & Starters',family,
+     manufacturer:entry.manufacturer,model:entry.model,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,
+     pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:artwork.symbol,numberingNote:artwork.numberingNote,
+     wiring,switchingSequence,switchingPaths:sequence?switchingPaths:undefined,
+     fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,documentation:entry.note,
+     circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
+     labels:points.map(([x,y],index)=>[pins[index].manufacturerMarking??pins[index].localNumber,x,y+(y<0?-9:12)]),
+     previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`
+   };
+   parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,switchingPaths[0],points];
  }
 }
 const diagramFamilies=[
