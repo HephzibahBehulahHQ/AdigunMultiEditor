@@ -191,6 +191,7 @@ import {hmiPanels} from './sps-hmi-panels.mjs?v=1';
 import {throughWagoTerminals} from './eplan-wago-through-terminals.mjs';
 import {stackableWagoPcbTerminals} from './eplan-wago-pcb-stackable.mjs';
 import {wagoPcbTerminals} from './eplan-wago-pcb-terminals.mjs';
+import {eplanWagoCables} from './eplan-wago-cables.mjs';
 import {wagoWinstaConnectors} from './eplan-wago-winsta-connectors.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
@@ -3096,6 +3097,41 @@ for(const entry of wagoWinstaConnectors){
      'Datasheet revision':entry.revision,Datasheet:entry.datasheet},
    labels,previewBounds:'-78 '+(top-43)+' 156 '+(bottom-top+82),
    documentation:'Each mating contact shares continuity with its matching wire clamps. Separate poles remain isolated.'
+ };
+ parts[id]=[name,entry.orderCode,paths.join(' '),points];
+}
+for(const entry of eplanWagoCables){
+ const order=entry.orderCode.replaceAll('/','_'),id='eplan:wago-'+order;
+ const free=entry.termination?entry.termination.endsWith('-free'):/\/1/.test(entry.orderCode);
+ const start=entry.leftEnd??(entry.termination==='plug-free'?'Plug':'Socket');
+ const end=entry.rightEnd??(free?'Free leads':'Plug');
+ const name='WAGO '+entry.orderCode+' · '+(entry.productKind??'WINSTA '+entry.series)+' · '+entry.lengthM+' m';
+ const terminals=[],points=[],wiring=[],labels=[],paths=[];
+ const top=-Math.floor(entry.markings.length/2)*40,bottom=top+(entry.markings.length-1)*40;
+ const housing=(left,right)=>'M '+left+' '+(top-16)+' H '+right+' V '+(bottom+16)+' H '+left+' Z';
+ paths.push(housing(-52,-36));
+ if(end!=='Free leads'&&end!=='free leads')paths.push(housing(36,52));
+ entry.markings.forEach((mark,index)=>{
+   const y=top+index*40,color=entry.conductorColors?.[index];
+   wiring.push([points.length,points.length+1]);
+   terminals.push({id:'a'+index,label:'A '+mark,name:start+' '+mark},
+     {id:'b'+index,label:'B '+mark,name:color?end+' '+mark+' · '+color:end+' '+mark});
+   points.push([-80,y],[80,y]);labels.push(['A '+mark,-69,y-7],['B '+mark,69,y-7]);
+   paths.push('M -80 '+y+' H 80');
+ });
+ sourceParts[id]={
+   source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'Electrical',
+   category:'Wiring & Cables',family:entry.productKind??'WINSTA '+entry.series+' cables',
+   manufacturer:'WAGO',model:name,short:entry.orderCode,prefix:'W',modelId:'ideal-terminal-block',
+   pins:terminals.map(pin=>pin.id),terminals,wiring,labels,fields:{marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{'End A':start,'End B':end,'Cable length':{value:entry.lengthM,unit:'m'},Conductors:entry.markings.join(' / '),
+     ...(entry.coding?{Coding:entry.coding,'Cable type':entry.cableType}:{}),
+     ...(entry.conductorPreparation?{'Conductor preparation':entry.conductorPreparation}:{}),
+     ...(entry.conductorColors?{'Conductor colors':entry.markings.map((mark,i)=>mark+': '+entry.conductorColors[i]).join(' · ')}:{}),
+     ...(entry.ratedCurrent?{'Rated current':{value:entry.ratedCurrent,unit:'A'},'Rated voltage':{value:entry.nominalVoltage,unit:'V'}}:{}),
+     'Datasheet revision':entry.revision,Datasheet:'https://wago.priintcloud.com/datasheets/'+order+'/en'},
+   previewBounds:'-100 '+(top-27)+' 200 '+(bottom-top+54),
+   documentation:'Each conductor connects its documented A and B terminals. Adjacent conductors remain isolated.'
  };
  parts[id]=[name,entry.orderCode,paths.join(' '),points];
 }
