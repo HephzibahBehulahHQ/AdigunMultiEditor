@@ -1143,6 +1143,67 @@ function evaluateWiredControl(doc,devices,relayStates){
  const differentialSources=(signal,common)=>signal===undefined||common===undefined||signal===common?[]:
    [...scalarSignals.values(),...channelSignals].filter(item=>item.active&&item.kind==='differential-voltage'&&
      ((item.signal===signal&&item.common===common)||(item.signal===common&&item.common===signal)));
+ const logicOutput=label=>/^(?:[1-6]Y|Y[0-7]_N|[12]Q(?:BAR)?)$/.test(label);
+ const hcDevices=new Map(),hcDrivers=new Map(),hcValues=new Map(),hcResolving=new Set();
+ for(const part of devices.filter(isSimulatorTiHc)){
+   const definition=sourceParts[part.type];
+   const rootsByLabel=new Map(definition.terminals.map(({label},index)=>[label,terminals.get(part.id+':'+index)]));
+   const high=rootsByLabel.get('VCC'),low=rootsByLabel.get('GND');
+   const powered=high!==undefined&&low!==undefined&&high!==low&&
+     supplies.some(s=>s.dc&&s.positive===high&&s.negative===low&&s.value>=2&&s.value<=6);
+   hcDevices.set(part.id,{definition,rootsByLabel,high,low,powered});
+   if(!powered)continue;
+   for(const [label,root] of rootsByLabel){
+     if(root===undefined||!logicOutput(label))continue;
+     if(!hcDrivers.has(root))hcDrivers.set(root,[]);
+     hcDrivers.get(root).push({part,label,high,low});
+   }
+ }
+ const evaluateHcPin=(part,label)=>{
+   const key=part.id+':'+label;
+   if(hcValues.has(key))return hcValues.get(key);
+   if(hcResolving.has(key))return undefined;
+   hcResolving.add(key);
+   const {definition,rootsByLabel,high,low}=hcDevices.get(part.id);
+   const read=name=>{
+     const root=rootsByLabel.get(name),drivers=hcDrivers.get(root)??[];
+     if(root===high||root===low)return drivers.length?undefined:root===high;
+     if(drivers.length!==1)return undefined;
+     const driver=drivers[0];
+     return driver.high===high&&driver.low===low?evaluateHcPin(driver.part,driver.label):undefined;
+   };
+   const op=definition.op;
+   let value;
+   if(op==='138'){
+     const enable=[read('G1'),read('G2A_N'),read('G2B_N')],bits=['A','B','C'].map(read);
+     const selected=bits.every(b=>b!==undefined)?bits.reduce((n,b,i)=>n+(b?2**i:0),0):undefined;
+     value=enable[0]===false||enable[1]===true||enable[2]===true?true:
+       enable.includes(undefined)||selected===undefined?undefined:Number(label[1])!==selected;
+   }else if(op==='74'){
+     const i=label[0];
+     const [clr,pre,clk,d]=['CLR','PRE','CLK','D'].map(name=>read(i+name));
+     const past=String(part.properties?.['clock'+i])==='true';
+     const q=clr===undefined||pre===undefined?undefined:!pre?true:!clr?false:
+       clk===undefined?undefined:!past&&clk?d:String(part.properties?.['q'+i])==='true';
+     value=label.endsWith('BAR')?(clr===false&&pre===false?true:q===undefined?undefined:!q):q;
+   }else{
+     const binary={'00':(a,b)=>!(a&&b),'02':(a,b)=>!(a||b),'08':(a,b)=>a&&b,'32':(a,b)=>a||b,'86':(a,b)=>a!==b}[op];
+     const a=read(label[0]+'A'),b=binary?read(label[0]+'B'):false;
+     value=a===undefined||b===undefined?undefined:binary?binary(a,b):!a;
+   }
+   hcResolving.delete(key);
+   hcValues.set(key,value);
+   return value;
+ };
+ const evaluateHc=part=>{
+   const {rootsByLabel,powered}=hcDevices.get(part.id);
+   const result={id:part.id,designator:part.designator,active:powered};
+   if(!powered)return {...result,state:'Wire VCC and GND to a 2–6 V DC source'};
+   const outputs=Object.fromEntries([...rootsByLabel.keys()].filter(logicOutput).map(label=>[
+     label.replace(/_N$/,''),evaluateHcPin(part,label)
+   ]));
+   return {...result,outputs,state:Object.entries(outputs).map(([label,value])=>label+' '+(value===undefined?'?':value?'1':'0')).join(' · ')};
+ };
  return devices.map(part=>{
    if(scalarSignals.has(part.id))return scalarSignals.get(part.id);
    if(converters.has(part.id))return converters.get(part.id);
@@ -1238,40 +1299,7 @@ function evaluateWiredControl(doc,devices,relayStates){
      return {id:part.id,designator:part.designator,active:readings.some(row=>row.match),
        state:readings.map((row,i)=>readings.length===1?row.text:'Q'+(i+1)+': '+row.text).join(' / ')};
    }
-   if(isSimulatorTiHc(part)){
-     const high=terminal(definition.terminals.find(p=>p.label==='VCC').id);
-     const low=terminal(definition.terminals.find(p=>p.label==='GND').id);
-     const power=high!==undefined&&low!==undefined&&high!==low&&
-       supplies.some(s=>s.dc&&s.positive===high&&s.negative===low&&s.value>=2&&s.value<=6);
-     const result={id:part.id,designator:part.designator,active:Boolean(power)};
-     if(!power)return {...result,state:'Wire VCC and GND to a 2–6 V DC source'};
-     const read=name=>{
-       const root=terminal(definition.terminals.find(p=>p.label===name).id);
-       return root===high?true:root===low?false:undefined;
-     };
-     const outputs={};
-     if(definition.op==='138'){
-       const enable=[read('G1'),read('G2A_N'),read('G2B_N')],bits=['A','B','C'].map(read);
-       const selected=bits.every(b=>b!==undefined)?bits.reduce((n,b,i)=>n+(b?2**i:0),0):undefined;
-       for(let i=0;i<8;i++)outputs['Y'+i]=enable[0]===false||enable[1]===true||enable[2]===true?true:
-         enable.includes(undefined)||selected===undefined?undefined:i!==selected;
-     }else if(definition.op==='74'){
-       for(const i of [1,2]){
-         const [clr,pre,clk,d]=['CLR','PRE','CLK','D'].map(label=>read(i+label));
-         const past=String(part.properties?.['clock'+i])==='true';
-         const q=clr===undefined||pre===undefined?undefined:!pre?true:!clr?false:
-           clk===undefined?undefined:!past&&clk?d:String(part.properties?.['q'+i])==='true';
-         outputs[i+'Q']=q;outputs[i+'QBAR']=clr===false&&pre===false?true:q===undefined?undefined:!q;
-       }
-     }else{
-       const binary={'00':(a,b)=>!(a&&b),'02':(a,b)=>!(a||b),'08':(a,b)=>a&&b,'32':(a,b)=>a||b,'86':(a,b)=>a!==b}[definition.op];
-       for(let i=1;i<=(binary?4:6);i++){
-         const a=read(i+'A'),b=binary?read(i+'B'):false;
-         outputs[i+'Y']=a===undefined||b===undefined?undefined:binary?binary(a,b):!a;
-       }
-     }
-     return {...result,outputs,state:Object.entries(outputs).map(([label,value])=>label+' '+(value===undefined?'?':value?'1':'0')).join(' · ')};
-   }
+   if(isSimulatorTiHc(part))return evaluateHc(part);
    if(isSimulatorTriac(part)){
      const reference=terminal('1'),gate=terminal('3');
      const result={id:part.id,designator:part.designator,active:false};
