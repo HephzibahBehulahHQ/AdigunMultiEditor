@@ -556,7 +556,12 @@ for(const record of switchgear){
    wiring:topology.closed.map(pair=>pair.map(id=>terminals.findIndex(terminal=>terminal.id===id))),
    knife:{open:contact(false),closed:contact(true)},fields,
    dashedPath:poles>1?`M ${offsets[0]} -7 H ${offsets.at(-1)}`:undefined,
-   evidence:manufacturerRecord,specifications:propertiesSchema,documentation:record.documentation
+   evidence:manufacturerRecord,specifications:propertiesSchema,documentation:record.documentation,
+   // The separate modeledCatalog entry describes this same Siemens order code.
+   ...(id==='siemens.5sy6332-7'?{
+     datasheet:'https://mall.industry.siemens.com/mall/en/de/Catalog/Product/5SY6332-7',
+     keywords:'SENTRON 5SY6332-7 industrial miniature breaker iec.industrial-miniature-breaker.01'
+   }:{})
  };
  parts[key]=[name,orderCode,path,pinPoints];
 }
