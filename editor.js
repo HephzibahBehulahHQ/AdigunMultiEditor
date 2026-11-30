@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=245';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=246';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=238';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=239';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -54,6 +54,16 @@ const pathData=points=>points.map(({x,y},i)=>(i?'L':'M')+x+' '+y).join(' ');
 function symbol(parent,type,properties,active,simulationResult){
  const source=sourceParts[type];
  const group=source?.transform?element('g',{transform:source.transform},parent):parent;
+ if(source?.nativeWindingArt){
+   const {path,shapes,transform}=source.nativeWindingArt;
+   const art=element('g',{transform},group);
+   element('path',{d:path,stroke:'currentColor',fill:'none','stroke-width':2,'vector-effect':'non-scaling-stroke'},art);
+   for(const [kind,cx,cy,...sizes] of shapes){
+     const filled=sizes.pop();
+     const geometry=kind==='circle'?{r:sizes[0]}:{rx:sizes[0],ry:sizes[1]};
+     element(kind,{cx,cy,...geometry,fill:filled?'currentColor':'none',stroke:'currentColor','vector-effect':'non-scaling-stroke'},art);
+   }
+ }
  if(source?.artwork){
    const paint=token=>{
      if(!source.colors||!Object.hasOwn(source.colors,token))return token;

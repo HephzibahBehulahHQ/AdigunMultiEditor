@@ -16,6 +16,7 @@ import {simulatorSmbj} from './simulator-smbj.mjs';
 import * as simulatorNexperiaDiodes from './simulator-nexperia-diodes.mjs';
 import * as simulatorVishayCrcw from './simulator-vishay-crcw.mjs';
 import * as simulatorKemetC0g from './simulator-kemet-c0g.mjs';
+import * as simulatorCoilcraftTransformers from './simulator-coilcraft-transformers.mjs';
 import {simulatorCoilcraftInductors} from './simulator-coilcraft-inductors.mjs';
 import {simulatorNexperiaBipolar} from './simulator-nexperia-bipolar.mjs';
 import {simulatorNexperiaMosfet} from './simulator-nexperia-mosfet.mjs';
@@ -2079,6 +2080,42 @@ for(const [catalog,manufacturer,description,symbol,unit,rating,ratingUnit] of [
    };
    parts[id]=[name,String(nominal)+unit,parts[symbol][2],[[-60,0],[60,0]]];
  }
+}
+for(const [sourceId,order,type,pack,datasheet,terminals,layoutIndex] of simulatorCoilcraftTransformers.rows){
+ const id='simulator:'+sourceId,layout=simulatorCoilcraftTransformers.layouts[layoutIndex];
+ const [left,top,width,height]=layout.view,cx=left+width/2,cy=top+height/2;
+ const pins=terminals.map(([id])=>id),coords=pins.map(id=>layout.coords[id]);
+ const scale=Math.max(1.4,...coords.flatMap(([x,y],i)=>coords.slice(i+1).map(([otherX,otherY])=>{
+   const distance=Math.max(Math.abs(x-otherX),Math.abs(y-otherY));
+   return distance>0?20/distance:1.4;
+ })));
+ const native=coords.map(([x,y])=>[(x-cx)*scale,(y-cy)*scale]);
+ const points=native.map(([x,y],i)=>[(coords[i][0]<coords[i][2]?Math.floor(x/20):Math.ceil(x/20))*20,Math.round(y/20)*20]);
+ const leads=points.map(([x,y],i)=>{
+   const [nx,ny]=native[i];
+   return 'M '+x+' '+y+' V '+ny+' H '+nx;
+ }).join(' ');
+ const pad=30,viewWidth=scale*width+2*pad,viewHeight=scale*height+2*pad;
+ const groups=new Map();
+ for(const [[,description],i] of terminals.map((pin,index)=>[pin,index])){
+   const winding=description.match(/^(Primary(?: \d+)?|Secondary(?: \d+)?|Auxiliary|Bias|Sync) /)?.[1];
+   if(!winding||description.startsWith('No winding'))continue;
+   if(!groups.has(winding))groups.set(winding,[]);
+   groups.get(winding).push(i);
+ }
+ const name='Coilcraft '+order+' · '+type;
+ const wiring=[...groups.values()].filter(group=>group.length>1);
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Passive components',family:'Coilcraft '+type.toLowerCase()+'s',
+   manufacturer:'Coilcraft',model:name,short:order,prefix:'T',modelId:'ideal-terminal-block',
+   pins,terminals:terminals.map(([id,name])=>({id,label:id,name})),package:pack,wiring,
+   specifications:{Datasheet:datasheet},labels:points.map(([x,y],i)=>[pins[i],x,y-6]),
+   nativeWindingArt:{path:layout.paths,shapes:layout.shapes,transform:'scale('+scale+') translate('+(-cx)+' '+(-cy)+')'},
+   previewBounds:[-viewWidth/2,-viewHeight/2,viewWidth,viewHeight].join(' '),
+   documentation:'Schematic continuity follows the source winding and tap map. Separate windings remain isolated. Induced voltage and current are outside this model.'
+ };
+ parts[id]=[name,order,leads,points];
 }
 for(const entry of simulatorCoilcraftInductors){
  const id='simulator:'+entry.id,pins=Object.keys(entry.pins);
