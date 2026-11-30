@@ -197,6 +197,7 @@ import {wagoWinstaConnectors} from './eplan-wago-winsta-connectors.mjs';
 import {eplanWagoRelays} from './eplan-wago-relays.mjs';
 import {eplanWagoBreakers} from './eplan-wago-breakers.mjs';
 import {eplanWagoSupplies} from './eplan-wago-supplies.mjs';
+import {eplanWagoDigitalIo} from './eplan-wago-digital-io.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
@@ -3242,6 +3243,39 @@ for(const entry of eplanWagoSupplies){
  };
  parts[id]=[name,entry.nominalOutputVoltage+' V DC',path,points];
 }
+for(const entry of eplanWagoDigitalIo){
+ const order=entry.orderCode.replaceAll('/','_'),baseId='wago-'+order,input=entry.direction==='DI';
+ const id='eplan:'+baseId+(eplanParts.some(part=>part.id===baseId)?':io':'');
+ const channels=Array.from({length:entry.channels},(_,i)=>entry.direction+(i+1));
+ const rows=Array.from({length:entry.channels/2},(_,i)=>channels.slice(i*2,i*2+2));
+ const ribbon=entry.connectionTechnology==='DIN 41651 20-pole connector';
+ const railNames=entry.fieldSupplyTerminals?[['24V-L','24V-R'],['0V-L','0V-R']]:
+   ribbon?[['24V-17','24V-19','24V-21'],['0V-18','0V-20','0V-22']]:[];
+ if(entry.fieldSupplyTerminals)rows.splice(1,0,...railNames);
+ if(ribbon)rows.push(...railNames[0].map((pin,i)=>[pin,railNames[1][i]]));
+ const pins=rows.flat(),points=rows.flatMap((_,i)=>[[-80,(i-Math.floor(rows.length/2))*20],[80,(i-Math.floor(rows.length/2))*20]]);
+ const top=points[0][1]-15,bottom=points.at(-1)[1]+15;
+ const path='M -50 '+top+' H 50 V '+bottom+' H -50 Z '+points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*50).join(' ');
+ const name='WAGO '+entry.orderCode+' · '+entry.channels+' '+entry.direction;
+ const low=entry.switching==='low',wiring=railNames.map(group=>group.map(pin=>pins.indexOf(pin)));
+ sourceParts[id]={
+   source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'PLC',category:'WAGO '+entry.orderCode.slice(0,3)+' I/O',
+   family:input?'Digital inputs':'Digital outputs',manufacturer:'WAGO',model:name,short:entry.orderCode,prefix:'A',
+   modelId:'eplan-digital-io',pins,terminals:pins.map((id,i)=>({id,label:ribbon?id.replace(/^(?:DO|24V-|0V-)/,''):id,
+     name:id,kind:channels.includes(id)?'signal':'power',direction:channels.includes(id)?input?'input':'output':'bidirectional'})),
+   digitalInputs:input?channels:[],digitalOutputs:!input&&railNames.length?channels:[],ioRails:railNames,lowSide:low,wiring,
+   fields:{comment:{type:'string',default:'',maximumLength:160},
+     ...Object.fromEntries((input||!railNames.length?[]:channels).map(pin=>['force'+pin,{type:'choice',label:'Force '+pin,default:'false',choices:{false:'Off',true:'On'}}]))},
+   specifications:{Channels:entry.channels,Switching:entry.switching+'-side','Field voltage':{value:24,unit:'V DC'},
+     Technology:entry.connectionTechnology,...(input?{'Input filter':{value:entry.filterMs,unit:'ms'}}:{'Output current':{value:entry.outputCurrentA,unit:'A'}}),
+     'Width (mm)':entry.widthMm,'Height (mm)':entry.heightMm,'Depth above rail (mm)':entry.railDepthMm,
+     'Datasheet revision':entry.revision,Datasheet:'https://wago.priintcloud.com/datasheets/'+order+'/en'},
+   labels:points.map(([x,y],i)=>[ribbon?pins[i].replace(/^(?:DO|24V-|0V-)/,''):pins[i],x*.87,y-5]),
+   previewBounds:'-98 '+(top-10)+' 196 '+(bottom-top+20),
+   documentation:'Field connector and documented supply links. Live I/O requires accessible field supply terminals. Side-bus and timing are outside this model.'
+ };
+ parts[id]=[name,'24 V DC',path,points];
+}
 for(const entry of eplanParts){
  const id='eplan:'+entry.id;
  const {symbol}=entry;
@@ -3264,6 +3298,7 @@ for(const entry of eplanParts){
    discipline:entry.category==='automation'?'PLC':'Electrical',
    category:entry.category==='automation'?'Automation':'Protection',family:entry.category==='automation'?'WAGO I/O System':'Protection relays',
    manufacturer:entry.manufacturer,model:entry.model,short:entry.model,prefix:'U',
+   libraryAliasOf:sourceParts[id+':io']?id+':io':undefined,
    package:symbol.view,pins:symbol.pins.map(p=>p.localNumber),terminals:symbol.pins,
    schematic:symbol.id,numberingNote:symbol.numberingNote,
    specifications:entry.ratings,fields:entry.fields,datasheet:entry.datasheet,circles,
@@ -3328,6 +3363,11 @@ export function conductiveGroups(part,relayStates){
    const positive=definition.pins.indexOf('L+');
    return definition.digitalOutputs.filter(pin=>String(part.properties?.['force'+pin])==='true')
      .map(pin=>[positive,definition.pins.indexOf(pin)]);
+ }
+ if(definition?.modelId==='eplan-digital-io'){
+   const rail=definition.wiring[definition.lowSide?1:0]?.[0];
+   const forced=relayStates?.get(part.id)===true?definition.digitalOutputs.filter(pin=>String(part.properties?.['force'+pin])==='true'):[];
+   return [...definition.wiring,...forced.map(pin=>[rail,definition.pins.indexOf(pin)])];
  }
  const indicator=definition?.fuseIndicator;
  if(indicator)return [[indicator.common,String(part.properties?.switchingStep)==='2'?indicator.normallyOpen:indicator.normallyClosed]];
