@@ -13,6 +13,7 @@ import {simulatorOmronSwitches} from './simulator-omron-switches.mjs';
 import {simulatorKingbrightDisplays} from './simulator-kingbright-displays.mjs';
 import {simulatorRs485} from './simulator-rs485.mjs';
 import {simulatorSmbj} from './simulator-smbj.mjs';
+import {simulatorCoilcraftInductors} from './simulator-coilcraft-inductors.mjs';
 import {simulatorNexperiaBipolar} from './simulator-nexperia-bipolar.mjs';
 import {simulatorNexperiaMosfet} from './simulator-nexperia-mosfet.mjs';
 import {simulatorStTriac} from './simulator-st-triac.mjs';
@@ -2034,6 +2035,23 @@ for(const asset of simulatorSamtecHeaders){
    documentation:'All numbered header contacts are electrically independent.'
  };
  parts[id]=[name,order,path,points];
+}
+for(const entry of simulatorCoilcraftInductors){
+ const id='simulator:'+entry.id,pins=Object.keys(entry.pins);
+ const name='Coilcraft '+entry.order+' · Shielded power inductor',series=entry.order.split('-')[0];
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Passive components',family:'Coilcraft '+series+' power inductors',
+   manufacturer:'Coilcraft',model:name,short:entry.order,prefix:'L',modelId:'simulator-coilcraft-ideal-inductor',
+   pins,terminals:pins.map(id=>({id,label:id,name:entry.pins[id]})),package:entry.package,
+   fields:{inductanceMicrohenries:{type:'number',default:entry.inductance,min:0.000001,max:1000000,label:'Model inductance (µH)'},
+     analysisFrequencyHz:{type:'number',default:100000,min:1,max:100000000,label:'Model frequency (Hz)'}},
+   specifications:{'Nominal inductance':{value:entry.inductance,unit:'µH'},
+     Tolerance:{value:entry.tolerance,unit:'%'},Datasheet:entry.datasheet},
+   documentation:'Run calculates ideal inductive reactance at the selected frequency and inductance. Parasitic loss, saturation and self-resonance are outside this model.'
+ };
+ const path='M -60 0 H -36 A 9 12 0 0 1 -18 0 A 9 12 0 0 1 0 0 A 9 12 0 0 1 18 0 A 9 12 0 0 1 36 0 H 60';
+ parts[id]=[name,entry.inductance+'µH',path,[[-60,0],[60,0]]];
 }
 for(const [id,source] of Object.entries(coilcraftParts)){
  const model=coilcraftAcModels[id];
