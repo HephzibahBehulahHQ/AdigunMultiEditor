@@ -213,6 +213,7 @@ import {sysmlNoteRows} from './drawsheet-sysml.mjs';
 import {dynamics365Families} from './drawsheet-dynamics365.mjs';
 import {mockupArtworkFamilies} from './drawsheet-mockup-artwork.mjs';
 import {mockupNavigationFamily} from './drawsheet-mockup-navigation.mjs';
+import {mockupFormFamily} from './drawsheet-mockup-forms.mjs';
 import {ciscoNetworkingFamilies} from './drawsheet-cisco-networking.mjs?v=30';
 import {alibabaCloudRows} from './drawsheet-alibaba-cloud.mjs?v=31';
 import {aws17Families} from './drawsheet-aws17-services.mjs?v=32';
@@ -3621,7 +3622,7 @@ const diagramFamilies=[
  })),
  {namespace:'sysml',slug:'model-elements',name:'Model Elements',discipline:'Engineering',category:'SysML',
   manufacturer:'',prefix:'NOTE',package:'SysML model',rows:sysmlNoteRows},
- ...[...mockupArtworkFamilies,mockupNavigationFamily].map(f=>({...f,namespace:'mockup',discipline:'Design',category:'Mockups',
+ ...[...mockupArtworkFamilies,mockupNavigationFamily,mockupFormFamily].map(f=>({...f,namespace:'mockup',discipline:'Design',category:'Mockups',
   manufacturer:'',prefix:'UI',package:'Interface mockup'})),
  ...dynamics365Families.map(f=>({...f,namespace:'dynamics365',discipline:'IT infrastructure',category:'Dynamics 365',
   manufacturer:'Microsoft',prefix:'D365',package:'Application diagram'})),
@@ -3637,7 +3638,7 @@ const diagramFamilies=[
 for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,anchors,palette,artwork,gradient,image,label] of family.rows){
  const id='drawsheet:'+family.namespace+'-'+family.slug+':'+key;
  if(new Set(anchors.map(anchor=>anchor.join(','))).size!==anchors.length)throw Error('Repeated logical anchors: '+id);
- let scale=120/(family.fitLongSide?Math.max(width,height):Math.min(width,height));
+ let scale=Math.max(family.minScale??0,120/(family.fitLongSide?Math.max(width,height):Math.min(width,height)));
  let pinPoints;
  while(true){
    pinPoints=anchors.map(([x,y])=>[Math.round((x-.5)*width*scale/20)*20,Math.round((y-.5)*height*scale/20)*20]);
@@ -3645,7 +3646,7 @@ for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,
    scale*=1.15;
  }
  const colors=Object.fromEntries(palette);
- const fields=Object.fromEntries(palette.map(([key,value])=>[key,{type:'string',default:value,maximumLength:32}]));
+ const fields=Object.fromEntries(palette.map(([key,value])=>[key,{type:'string',default:value,maximumLength:32,...family.fieldOptions?.[key]}]));
  sourceParts[id]={
    source:'AdigunDrawSheet',revision:'986aa7e70908670d5ef85be11cba886088572b41',
    discipline:family.discipline,category:family.category,family:family.name,
