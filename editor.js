@@ -578,10 +578,18 @@ function updateSimulationReadout(){
  readout.hidden=!value;
  if(readout.textContent!==value)readout.textContent=value;
 }
+let propertySelection;
 function updatePropertyPanel(){
- if(propertyPanel.hidden)return;
  const part=doc.parts.find(item=>selection.has(item.id));
  const wire=part?undefined:doc.wires.find(item=>selection.has(item.id));
+ const selectedId=part?.id??wire?.id;
+ const selectionChanged=selectedId!==propertySelection;
+ propertySelection=selectedId;
+ if(propertyPanel.hidden){
+   if(!selectedId||!selectionChanged)return;
+   toggleProperties(true);
+   return;
+ }
  if(part===displayedPart&&wire===displayedWire&&propertyFields.childElementCount&&(part||wire||displayedFormat===doc.format)){
    const winding=propertyFields.querySelector('[data-winding-connection]');
    if(winding)winding.textContent='Winding connection · '+windingConnection(doc,part.id,run?relayStates:undefined);
@@ -884,8 +892,7 @@ function updatePropertyPanel(){
 function toggleProperties(open=propertyPanel.hidden){
  propertyPanel.hidden=!open;
  $('showProperties').setAttribute('aria-expanded',String(open));
- displayedPart=null;
- updatePropertyPanel();
+ if(open)updatePropertyPanel();
 }
 componentSearch.addEventListener('input',renderLibrary);
 $('collapseLibrary').onclick=()=>{componentPanel.hidden=true};
