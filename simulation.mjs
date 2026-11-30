@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=95';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=96';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -254,14 +254,15 @@ const mathOperations={
  'logic-math-multiply':(a,b)=>a*b,
  'logic-math-divide':(a,b)=>a/b
 };
-const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId)||
+const isPneumaticControl=part=>/^pneumatic-(?:valve|cylinder)-/.test(sourceParts[part.type]?.modelId??'');
+const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||isPneumaticControl(p)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId)||
  Object.hasOwn(mathOperations,sourceParts[p.type]?.modelId)||isBooleanControl(p);
 const dacMilliamp=raw=>4+clamp(raw/27648,0,1)*16;
 export function evaluateSensors(doc,relayStates,damperRun){
  const terminalNets=new Map();
  if(doc.parts.some(part=>{
    const model=sourceParts[part.type]?.modelId;
-   return model==='signal-adc'||model==='hvac-damper'||isBooleanControl(part)||Object.hasOwn(transmitterRanges,model)||
+   return model==='signal-adc'||model==='hvac-damper'||isBooleanControl(part)||isPneumaticControl(part)||Object.hasOwn(transmitterRanges,model)||
      Object.hasOwn(comparisons,model)||Object.hasOwn(mathOperations,model);
  })){
    const wireNets=nets(doc,relayStates);
@@ -513,6 +514,45 @@ export function evaluateSensors(doc,relayStates,damperRun){
  };
  for(const part of controls)registerOutput(booleanOutputs,part,Object.hasOwn(gates,sourceParts[part.type].modelId)?2:1,()=>evaluateBoolean(part));
  for(const part of controls)readings.push(evaluateBoolean(part));
+ const pneumatic=doc.parts.filter(isPneumaticControl),motionOutputs=new Map();
+ const driversAt=(outputs,part,pin)=>outputs.get(terminalNets.get(part.id+':'+pin))??[];
+ const readCommand=(part,pin,key)=>{
+   const drivers=driversAt(booleanOutputs,part,pin);
+   if(drivers.length>1)return {valid:false};
+   return drivers.length?drivers[0]():{active:String(part.properties?.[key])==='true'};
+ };
+ for(const part of pneumatic){
+   const model=sourceParts[part.type].modelId;
+   if(!model.startsWith('pneumatic-valve-'))continue;
+   const dual=model==='pneumatic-valve-5-2';
+   const extend=readCommand(part,0,dual?'extendCoil':'energized');
+   const retract=dual?readCommand(part,1,'retractCoil'):{active:false};
+   const initial=dual?part.properties?.initialPosition??'retract':'retract';
+   const valid=extend.valid!==false&&retract.valid!==false&&!(extend.active&&retract.active)&&['extend','retract'].includes(initial);
+   const direction=valid?(extend.active?'extend':retract.active?'retract':initial):undefined;
+   readings.push({id:part.id,designator:part.designator,state:direction??'Invalid · valve command'});
+   registerOutput(motionOutputs,part,dual?2:1,()=>direction);
+ }
+ for(const part of pneumatic){
+   const model=sourceParts[part.type].modelId;
+   if(!model.startsWith('pneumatic-cylinder-'))continue;
+   const dual=model==='pneumatic-cylinder-double';
+   const motion=driversAt(motionOutputs,part,dual?2:1);
+   const direct=driversAt(booleanOutputs,part,0).length>0||(dual&&driversAt(booleanOutputs,part,1).length>0);
+   const position=readNumber(part,'positionPercent'),elapsed=readNumber(part,'elapsedSeconds'),travel=readNumber(part,'travelSeconds');
+   let direction=part.properties?.direction??(dual?'hold':'retract');
+   if(motion.length===1&&!direct)direction=motion[0]();
+   if(direct&&!motion.length){
+     const extend=readCommand(part,0,'extendCommand'),retract=dual?readCommand(part,1,'retractCommand'):{active:false};
+     direction=extend.valid===false||retract.valid===false||(extend.active&&retract.active)?undefined:
+       extend.active?'extend':retract.active||!dual?'retract':'hold';
+   }
+   const valid=motion.length<=1&&!(motion.length&&direct)&&['extend','retract','hold'].includes(direction)&&
+     [position,elapsed,travel].every(Number.isFinite)&&position>=0&&position<=100&&elapsed>=0&&travel>=0.001;
+   const sign=direction==='extend'?1:direction==='retract'?-1:0;
+   const next=sign?clamp(position+sign*(elapsed/travel)*100,0,100):position;
+   readings.push({id:part.id,designator:part.designator,state:valid?next.toFixed(1)+'%':'Invalid · cylinder command or travel'});
+ }
  return readings;
 }
 export function solveDC(doc,relayStates){
