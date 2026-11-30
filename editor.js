@@ -1,5 +1,5 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=128';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=129';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
 import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=122';
@@ -1022,6 +1022,9 @@ function safetyInput(part,key){
 function toggleRun(value){
  let thermal=[],motors=[];
  const damperRun={positions:new Map(),elapsedSeconds:0};
+ const plcRun={scans:new Map(),elapsedSeconds:undefined};
+ const safetyRun={memory:safetyMemory,input:safetyInput};
+ const readSensors=()=>evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun);
  const calculate=()=>{
    for(const part of doc.parts){
      if(sourceParts[part.type]?.modelId!=='catalog-safety-relay')continue;
@@ -1036,7 +1039,7 @@ function toggleRun(value){
    motors=evaluateMotors(doc,relayStates).map(result=>
      previous.find(item=>item.id===result.id&&item.advance&&JSON.stringify(item.feeds)===JSON.stringify(result.feeds))??result
    );
-   const signals=[...control,...evaluateSensors(doc,relayStates,damperRun,{memory:safetyMemory,input:safetyInput}),...motors];
+   const signals=[...control,...readSensors(),...motors];
    const dcPresent=doc.parts.some(part=>['R','V','C','L'].includes(part.type));
    const hasGround=doc.parts.some(part=>part.type==='G');
    dcResults=(signals.length||thermal.length)&&(!hasGround||((motors.length||thermal.length)&&!dcPresent))
@@ -1060,7 +1063,7 @@ function toggleRun(value){
  run=value;status.textContent=run?'Running':'Ready';$('run').textContent=run?'■ Stop':'▶ Run';
  recalculateRun=run?calculate:undefined;
  draw();
- if(run&&(thermal.length||motors.some(result=>result.advance)||dcResults.some(result=>result.moving))){
+ if(run&&(thermal.length||motors.some(result=>result.advance)||dcResults.some(result=>result.moving)||plcRun.scans.size)){
    const showResults=()=>{
      const transients=motors.filter(result=>result.advance);
      status.textContent=thermal.some(device=>device.state.tripped)?'Overload tripped':
@@ -1087,10 +1090,12 @@ function toggleRun(value){
          draw();
          notice(thermal.filter(device=>device.state.tripped).map(device=>device.designator+' tripped').join(' · '));
        }
-       if(dcResults.some(result=>result.moving)){
+       if(dcResults.some(result=>result.moving)||plcRun.scans.size){
          damperRun.elapsedSeconds=0.1;
-         const readings=new Map(evaluateSensors(doc,relayStates,damperRun,{memory:safetyMemory,input:safetyInput}).map(result=>[result.id,result]));
+         plcRun.elapsedSeconds=0.1;
+         const readings=new Map(readSensors().map(result=>[result.id,result]));
          damperRun.elapsedSeconds=0;
+         plcRun.elapsedSeconds=undefined;
          dcResults=dcResults.map(result=>readings.get(result.id)??result);
          draw();
        }
