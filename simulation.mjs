@@ -1,5 +1,6 @@
-import {nets,sourceParts,relayEnergized,windingConnection} from './circuit.mjs?v=72';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=73';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
+import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
@@ -41,6 +42,61 @@ const isRelay=p=>{
 const isMotor=p=>sourceParts[p.type]?.modelId==='six-terminal-windings';
 const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1';
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
+const isOverload=part=>sourceParts[part.type]?.contactStateProperty==='tripped';
+export function createThermalRun(doc){
+ const devices=doc.parts.filter(part=>isOverload(part)&&String(part.properties?.thermalEnabled)==='true').map(part=>{
+   const fields=sourceParts[part.type].fields;
+   const keys=['settingA','overloadFactor','heatingTimeSeconds','coolingTimeSeconds','resetLevel'];
+   const parameters=Object.fromEntries(keys.map(key=>[key,Number(part.properties?.[key]??fields[key].default)]));
+   if(parameters.settingA<11||parameters.settingA>16)throw Error(part.designator+': overload setting must be between 11 and 16 A');
+   return {id:part.id,designator:part.designator,parameters,state:advanceThermalOverload(coldThermalOverload(),0,0,false,parameters)};
+ });
+ return devices;
+}
+export function advanceThermalRun(devices,currents,seconds){
+ let changed=false;
+ for(const device of devices){
+   const current=currents.get(device.id);
+   device.error=current?.error;
+   if(device.error)continue;
+   device.currentA=current?.currentA??0;
+   const previous=device.state;
+   device.state=advanceThermalOverload(previous,device.currentA,seconds,false,device.parameters);
+   changed||=previous.tripped!==device.state.tripped;
+ }
+ return changed;
+}
+const terminalKey=(part,pin)=>`${part}:${pin}`;
+export function evaluateOverloadCurrents(doc,motors,relayStates){
+ const overloads=doc.parts.filter(isOverload).map(({id})=>({
+   id,poles:[0,1,2].map(index=>({input:terminalKey(id,index),output:terminalKey(id,index+3)}))
+ }));
+ if(!overloads.length)return new Map();
+ const graph=new Map();
+ const add=(a,b)=>{
+   if(!graph.has(a))graph.set(a,[]);
+   graph.get(a).push(b);
+ };
+ const link=(a,b)=>{add(a,b);add(b,a)};
+ for(const wire of doc.wires){
+   const node='wire:'+wire.id;
+   for(const end of [wire.a,...(wire.via??[]),wire.b]){
+     if(end.part)link(node,terminalKey(end.part,end.pin));
+     else if(end.j)link(node,'junction:'+end.j);
+   }
+ }
+ for(const part of doc.parts){
+   if(isOverload(part))continue;
+   for(const [first,...rest] of conductiveGroups(part,relayStates)){
+     for(const pin of rest)link(terminalKey(part.id,first),terminalKey(part.id,pin));
+   }
+ }
+ for(const {poles} of overloads)for(const {input,output} of poles)add(input,output);
+ const loads=motors.filter(result=>result.feeds).map(result=>({
+   reference:result.designator,currentA:result.currentA,feeds:result.feeds
+ }));
+ return traceOverloadCurrents(graph,overloads,loads);
+}
 export function evaluateMotors(doc,relayStates){
  const motors=doc.parts.filter(isMotor);
  if(!motors.length)return [];
@@ -65,6 +121,9 @@ export function evaluateMotors(doc,relayStates){
      return {id,designator,state:connection+' · balanced three-phase supply incomplete'};
    }
    const voltage=read(supply.part,'voltageV'),frequencyHz=read(supply.part,'frequencyHz');
+   const feeds=phases.map((net,index)=>({
+     source:terminalKey(supply.part.id,supply.phases.indexOf(net)),terminal:terminalKey(id,index)
+   }));
    if(!Number.isFinite(voltage)||voltage<=0||!Number.isFinite(frequencyHz)||frequencyHz<=0){
      throw Error(supply.part.designator+': enter positive line voltage and frequency');
    }
@@ -84,10 +143,11 @@ export function evaluateMotors(doc,relayStates){
          throw Error(designator+': enter positive inertia, nonnegative load torque, and a valid initial speed');
        }
        const operatingPoint=()=>inductionMotorOperatingPoint(parameters,voltage,1-speedRpm/synchronousSpeedRpm,connection);
-       const result={id,designator,speedRpm,state:''};
+       const result={id,designator,speedRpm,feeds,state:''};
        const update=()=>{
          result.speedRpm=speedRpm;
-         result.state=`${connection} · ${operatingPoint().lineCurrentA.toPrecision(4)} A line RMS · ${speedRpm.toFixed(0)} rpm`;
+         result.currentA=operatingPoint().lineCurrentA;
+         result.state=`${connection} · ${result.currentA.toPrecision(4)} A line RMS · ${speedRpm.toFixed(0)} rpm`;
        };
        result.advance=steps=>{
          for(let step=0;step<steps;step++){
@@ -106,7 +166,7 @@ export function evaluateMotors(doc,relayStates){
      if(!Number.isFinite(impedance)||impedance<=0||resistance<0)throw Error(designator+': enter a valid winding impedance');
      current=voltage/impedance*(connection==='star'?1/Math.sqrt(3):Math.sqrt(3));
    }
-   return {id,designator,state:`${connection} · ${current.toPrecision(4)} A line RMS`};
+   return {id,designator,feeds,currentA:current,state:`${connection} · ${current.toPrecision(4)} A line RMS`};
  });
 }
 const hydraulicModels={
@@ -207,13 +267,15 @@ export function solveDC(doc,relayStates){
 }
 
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
-export function evaluateControl(doc){
+export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
  const devices=doc.parts.filter(part=>isPlc(part)||isValve(part)||isRelay(part));
- let states=new Map(relays.map(part=>[part.id,relayEnergized(part.properties)]));
+ let states=new Map(runtime);
+ for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
    const results=evaluateWiredControl(doc,devices,states);
-   const next=new Map(results.filter(result=>result.relay).map(result=>[result.id,result.active]));
+   const next=new Map(states);
+   for(const result of results)if(result.relay)next.set(result.id,result.active);
    if(relays.every(({id})=>states.get(id)===next.get(id)))return results;
    states=next;
  }

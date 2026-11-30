@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors} from './simulation.mjs?v=72';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun} from './simulation.mjs?v=73';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=72';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=73';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -876,42 +876,69 @@ async function importFile(){
  };
  input.click();
 }
-let dcResults=[],relayStates,motorTimer;
+let dcResults=[],relayStates,simulationTimer;
 function toggleRun(value){
+ let thermal=[],motors=[];
+ const calculate=()=>{
+   const control=evaluateControl(doc,relayStates);
+   for(const result of control)if(result.relay)relayStates.set(result.id,result.active);
+   const previous=motors;
+   motors=evaluateMotors(doc,relayStates).map(result=>
+     previous.find(item=>item.id===result.id&&item.advance&&JSON.stringify(item.feeds)===JSON.stringify(result.feeds))??result
+   );
+   const signals=[...control,...evaluateSensors(doc),...motors];
+   const dcPresent=doc.parts.some(part=>['R','V','C','L'].includes(part.type));
+   const hasGround=doc.parts.some(part=>part.type==='G');
+   dcResults=(signals.length||thermal.length)&&(!hasGround||((motors.length||thermal.length)&&!dcPresent))
+     ?signals:[...solveDC(doc,relayStates),...signals];
+ };
  if(value){
    try{
-     const signals=[...evaluateControl(doc),...evaluateSensors(doc)];
-     relayStates=new Map(signals.filter(result=>result.relay).map(result=>[result.id,result.active]));
-     const motors=evaluateMotors(doc,relayStates);
-     signals.push(...motors);
-     const dcPresent=doc.parts.some(p=>['R','V','C','L'].includes(p.type));
-     const hasGround=doc.parts.some(p=>p.type==='G');
-     dcResults=signals.length&&(!hasGround||(motors.length&&!dcPresent))?signals:[...solveDC(doc,relayStates),...signals];
+     relayStates=new Map();
+     thermal=createThermalRun(doc);
+     calculate();
+     if(thermal.length)advanceThermalRun(thermal,evaluateOverloadCurrents(doc,motors,relayStates),0);
    }
    catch(error){notice(error.message);return}
  }
- clearInterval(motorTimer);
- motorTimer=undefined;
+ clearInterval(simulationTimer);
+ simulationTimer=undefined;
  const status=$('simStatus');
  status.removeAttribute('title');
  run=value;status.textContent=run?'Running':'Ready';$('run').textContent=run?'■ Stop':'▶ Run';
  draw();
- const transients=run?dcResults.filter(result=>result.advance):[];
- if(transients.length){
-   const showSpeed=()=>{
-     status.textContent=`${transients[0].speedRpm.toFixed(0)} rpm`;
-     status.title=transients.map(result=>result.designator+' '+result.state).join(' · ');
+ if(run&&(thermal.length||motors.some(result=>result.advance))){
+   const showResults=()=>{
+     const transients=motors.filter(result=>result.advance);
+     status.textContent=thermal.some(device=>device.state.tripped)?'Overload tripped':
+       transients.length?`${transients[0].speedRpm.toFixed(0)} rpm`:'Running';
+     status.title=[...transients.map(result=>result.designator+' '+result.state),
+       ...thermal.map(device=>device.designator+' '+(device.error??`${device.currentA.toFixed(2)} A · ${Math.round(device.state.level*100)}% heat`))].join(' · ');
      if(!propertyPanel.hidden)updateMotorReadout();
    };
-   showSpeed();
-   motorTimer=setInterval(()=>{
+   showResults();
+   simulationTimer=setInterval(()=>{
      try{
-       for(const result of transients)result.advance(10);
-       showSpeed();
+       let redraw=false;
+       for(let step=0;step<10;step++){
+         for(const result of motors)result.advance?.(1);
+         if(!thermal.length)continue;
+         const currents=evaluateOverloadCurrents(doc,motors,relayStates);
+         if(advanceThermalRun(thermal,currents,0.01)){
+           for(const device of thermal)relayStates.set(device.id,device.state.tripped);
+           calculate();
+           redraw=true;
+         }
+       }
+       if(redraw){
+         draw();
+         notice(thermal.filter(device=>device.state.tripped).map(device=>device.designator+' tripped').join(' · '));
+       }
+       showResults();
      }catch(error){toggleRun(false);notice(error.message)}
    },100);
  }
- if(run)notice(dcResults.map(result=>result.designator+' '+(result.state??Number(result.voltage.toPrecision(4))+' V')).join(' · '));
+ if(run&&dcResults.length)notice(dcResults.map(result=>result.designator+' '+(result.state??Number(result.voltage.toPrecision(4))+' V')).join(' · '));
 }
 const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>setDiagramFormat('grid',doc.format?.grid===false),'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
  Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
