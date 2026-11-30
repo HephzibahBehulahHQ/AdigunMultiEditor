@@ -5,7 +5,7 @@ function route(){
  if(open){
    if(!document.querySelector('script[data-studio-entry]')){
      const entry=document.createElement('script');
-     entry.type='module';entry.src='./editor.js?v=77';entry.dataset.studioEntry='';
+     entry.type='module';entry.src='./editor.js?v=78';entry.dataset.studioEntry='';
      document.head.append(entry);
    }else{
      dispatchEvent(new Event('resize'));

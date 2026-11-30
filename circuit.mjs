@@ -207,7 +207,7 @@ for(const [model,contactType,pins] of [['START','NO',['13','14']],['STOP','NC',[
  };
  parts[key]=['Three-pole circuit breaker','18 A',path,pins];
 }
-// ElectroCAD windingCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
+// ElectroCAD windingCatalog.ts and modeledCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
 const powerJunction='electrocad:junction.power';
 const sixLeadMotor='electrocad:motor.six-terminal';
 {
@@ -248,6 +248,34 @@ const sixLeadMotor='electrocad:motor.six-terminal';
    previewBounds:'-67 -50 134 108',evidence:['IEC 60034-1'],
    documentation:'Winding connections and current derive from wiring to a balanced three-phase source. Rotor transients use the equivalent circuit, entered inertia and load torque, and 10 ms steps.'
  };
+}
+{
+ const name='Siemens SIMOTICS GP 1LE1003-1CB23-4AA4';
+ const sixLead='electrocad:iec.induction-motor.41',fixedDelta='electrocad:iec.induction-motor.01';
+ const base=sourceParts[sixLeadMotor];
+ const nameplate={nominalVoltageV:400,ratedCurrentA:14.3,ratedPowerKw:7.5,nominalSpeedRpm:1470,
+   frequencyHz:50,powerFactor:0.84,efficiencyPercent:90.4};
+ const nameplateFields=Object.fromEntries(Object.entries(nameplate).map(([key,value])=>[key,{type:'number',default:value}]));
+ const shared={source:'AdigunElectroCAD',discipline:'Electrical',category:'Motors',family:'SIMOTICS GP',
+   prefix:'M',manufacturer:'Siemens',model:name,datasheet:'https://media-pim.rubix.com/medias/products/73/94/8843818729473/technicaldatasheet-it0.pdf?attachment=true&v=180831152153+0200',
+   evidence:['IEC 60034-1','https://cache.industry.siemens.com/dl/files/362/32182362/att_1163295/v1/EN_1LE1_1FP1_1FP3_1PC1_1PC3_op_Instr_1123.pdf']};
+ sourceParts[sixLead]={
+   ...base,...shared,short:'SIMOTICS 6-lead',
+   fields:{...base.fields,polePairs:{type:'number',default:2}},
+   specifications:{...nameplate,starVoltageV:690,starCurrentA:8.3,polePairs:2},
+   documentation:base.documentation+' The default winding impedance is an educational assumption. Enter sourced winding values for engineering analysis.'
+ };
+ parts[sixLead]=[name+' · six leads','7.5 kW',...parts[sixLeadMotor].slice(2)];
+ const terminals=[...base.terminals.slice(0,3).map(terminal=>({...terminal,direction:'input'})),base.terminals[6]];
+ const points=[[-40,-40],[0,-40],[40,-40],[60,0]];
+ const path='M -40 -40 V -23 L -12 -16 M 0 -40 V -20 M 40 -40 V -23 L 12 -16 M 60 0 H 20';
+ sourceParts[fixedDelta]={
+   ...shared,short:'SIMOTICS Δ',modelId:'catalog-induction-motor',terminals,pins:terminals.map(t=>t.label),
+   fields:nameplateFields,specifications:{...nameplate,windingConnection:'Delta'},
+   circles:[[0,0,20]],labels:[['M',0,-1],['3~',0,13],...points.map(([x,y],i)=>[terminals[i].label,x,y-7])],
+   documentation:'Nominal fixed-delta mode reports the nameplate operating point when connected to a matching three-phase source.'
+ };
+ parts[fixedDelta]=[name+' · fixed delta','7.5 kW',path,points];
 }
 parts[powerJunction]=['Power conductor junction','','',[[0,0]]];
 sourceParts[powerJunction]={
