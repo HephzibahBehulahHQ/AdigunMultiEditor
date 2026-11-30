@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=104';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=105';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -239,9 +239,11 @@ for(const model of ['panel-door-interlock','panel-stack-light'])sensorModels.add
 const monitorModels={
  'safety-light-curtain':(read,properties)=>String(properties?.interrupted)!=='true',
  'safety-pull-cord':(read,properties)=>String(properties?.pulled)!=='true',
- 'safety-zero-speed':read=>Math.abs(read('rpm'))<=Math.max(0,read('thresholdRpm'))
+ 'safety-zero-speed':read=>Math.abs(read('rpm'))<=Math.max(0,read('thresholdRpm')),
+ 'safety-earth-leakage':read=>Math.max(0,read('residualMilliamp'))<Math.max(0,read('settingMilliamp'))
 };
 for(const model of Object.keys(monitorModels))sensorModels.add(model);
+sensorModels.add('safety-phase-failure');
 for(const model of ['hvac-thermostat','hvac-humidistat','hvac-damper'])sensorModels.add(model);
 const transmitterRanges={
  'signal-resistance-transmitter':['resistanceOhm','lowerOhm','upperOhm','sensor-pt100'],
@@ -285,7 +287,7 @@ export function evaluateSensors(doc,relayStates,damperRun){
  const terminalNets=new Map();
  if(doc.parts.some(part=>{
    const model=sourceParts[part.type]?.modelId;
-   return model==='signal-adc'||model==='hvac-damper'||isBooleanControl(part)||isPneumaticControl(part)||Object.hasOwn(transmitterRanges,model)||
+   return model==='signal-adc'||model==='hvac-damper'||model==='safety-phase-failure'||isBooleanControl(part)||isPneumaticControl(part)||Object.hasOwn(transmitterRanges,model)||
      Object.hasOwn(comparisons,model)||Object.hasOwn(mathOperations,model);
  })){
    const wireNets=nets(doc,relayStates);
@@ -339,13 +341,22 @@ export function evaluateSensors(doc,relayStates,damperRun){
    const source=sourceParts[part.type];
    const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='safety-phase-failure'){
+     const wired=[0,1,2].map(pin=>terminalNets.get(part.id+':'+pin));
+     const supplied=wired.every(net=>net!==undefined)&&new Set(wired).size===3&&doc.parts.filter(isThreePhase).some(supply=>
+       wired.every(net=>[0,1,2].some(pin=>terminalNets.get(supply.id+':'+pin)===net)));
+     const active=String(part.properties?.requireWiredPhases)==='true'?supplied:
+       ['l1','l2','l3'].every(key=>String(part.properties?.[key]??true)==='true');
+     return {id:part.id,designator:part.designator,active,state:active?'Healthy':'Phase failure'};
+   }
    if(Object.hasOwn(monitorModels,source.modelId)){
      const valid=Object.entries(source.fields).every(([key,field])=>field.type!=='number'||Number.isFinite(read(key)));
      const active=valid&&monitorModels[source.modelId](read,part.properties);
      const states={
        'safety-light-curtain':['Blocked','Clear'],
        'safety-pull-cord':['Tripped','Healthy'],
-       'safety-zero-speed':['Moving','Zero speed']
+       'safety-zero-speed':['Moving','Zero speed'],
+       'safety-earth-leakage':['Tripped','Healthy']
      };
      return {id:part.id,designator:part.designator,valid,active,state:valid?states[source.modelId][Number(active)]:'Invalid · monitor input'};
    }
