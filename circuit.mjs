@@ -2297,10 +2297,20 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
  }
  const key='sps:'+entry.id;
  const glyph=entry.artwork.map(([tag,attrs,label])=>[tag,{...attrs,transform:`translate(-48 ${-halfHeight-58})`},label]);
+ const commonPairs=[
+   entry.channels?.relayCommonPins,
+   entry.channels?.inputPolarity==='sink-source'?entry.channels.inputCommonPins:null,
+   ...(entry.inputGroups??[]).flatMap(({common,commonAliases=[]})=>commonAliases.map(alias=>[common,alias])),
+   ...(entry.relayOutputGroups??[]).map(group=>group.commonPins),
+   ...(entry.sensorPairs??[])
+ ];
+ const wiring=commonPairs.filter(pair=>pair?.length>=2).map(([first,second])=>
+   [first,second].map(id=>terminals.findIndex(pin=>pin.id===id)));
+ if(wiring.some(group=>group.includes(-1)))throw Error('Unknown G2 common terminal: '+entry.id);
  sourceParts[key]={
    source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
    category:'PLC & I/O',family:g2Families[entry.kind],manufacturer:entry.manufacturer,
-   model:entry.name,short:entry.partNumber,prefix:entry.prefix,pins:terminals.map(pin=>pin.label),terminals,
+   model:entry.name,short:entry.partNumber,prefix:entry.prefix,pins:terminals.map(pin=>pin.label),terminals,wiring,
    ...(cpu?{modelId:'sps-siemens-g2-cpu',plcChannels:entry.channels,controllerSupply:entry.controllerSupply}:{}),
    ...(digitalInputs?{modelId:'sps-siemens-g2-digital-input',inputModule:entry}:{}),
    artwork:[['rect',{x:-150,y:-halfHeight-62,width:300,height:halfHeight*2+82,rx:5}],...glyph,...terminalArtwork],
