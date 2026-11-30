@@ -801,8 +801,7 @@ function toggleProperties(open=propertyPanel.hidden){
 }
 componentSearch.addEventListener('input',renderLibrary);
 $('collapseLibrary').onclick=()=>{componentPanel.hidden=true};
-$('collapseProperties').onclick=()=>{toggleProperties(false);$('showProperties').focus()};
-$('showProperties').onclick=()=>{toggleProperties(true);$('collapseProperties').focus()};
+$('showProperties').onclick=()=>toggleProperties();
 propertyPanel.addEventListener('submit',e=>{
  e.preventDefault();
  const values=new FormData(propertyPanel);
@@ -1260,7 +1259,7 @@ const menuActions={
  Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportFile,'Export...':()=>openMenuPanel('Export formats'),
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{pages.push(clone(doc));setPage(pages.length-1)},
  'Export as / AdigunMultiEditor JSON':exportFile,'Export as / SVG':downloadSvg,'Export as / PDF':()=>window.print(),'Export as / URL':actions.Share,
- 'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
+ 'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':()=>{toggleProperties(true);$('showProperties').focus()},
  Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
  'Edit Data':editSelected,'Edit Geometry':editSelected,'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
  'Format Panel':()=>toggleProperties(),Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
