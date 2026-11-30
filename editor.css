@@ -49,11 +49,6 @@
 .library-panel header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .library-panel header button{padding:2px 8px}
 #componentPanel{left:18px}
-#propertyPanel{right:18px;top:clamp(130px,19vh,184px);max-height:max(100px,calc(100dvh - clamp(130px,19vh,184px) - 76px));grid-template-rows:auto minmax(0,1fr);overflow:hidden;z-index:1}
-#propertyPanel header{border-bottom:1px solid var(--edge);padding-bottom:8px}
-#showProperties{position:absolute;right:18px;top:calc(clamp(130px,19vh,184px) - 39px);z-index:1;font-weight:650}
-#showProperties[aria-expanded="true"]{border-color:var(--green)}
-#showProperties[aria-expanded="true"] span{display:inline-block;transform:rotate(180deg)}
 #flyout,#inspector,#notice{z-index:2}
 #componentSearch{width:100%}
 #componentGroups details summary{cursor:pointer;padding:6px 1px}
