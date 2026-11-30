@@ -1,7 +1,7 @@
 import {processBarType,processBarBounds} from './drawsheet-process-bar.mjs';
 
 const containerTypes=new Set(['container','vertical-container','horizontal-container']
- .map(name=>'drawsheet:stencil-general:'+name).concat(processBarType));
+ .map(name=>'drawsheet:stencil-general:'+name).concat(processBarType,'drawsheet:stencil-general-text:advanced-container'));
 export const isContainer=part=>containerTypes.has(part?.type);
 
 export function containerMembers(parts,selected){
