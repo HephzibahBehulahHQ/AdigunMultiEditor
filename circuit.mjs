@@ -194,6 +194,7 @@ import {wagoPcbTerminals} from './eplan-wago-pcb-terminals.mjs';
 import {eplanWagoCables} from './eplan-wago-cables.mjs';
 import {wagoWinstaConnectors} from './eplan-wago-winsta-connectors.mjs';
 import {eplanWagoRelays} from './eplan-wago-relays.mjs';
+import {eplanWagoBreakers} from './eplan-wago-breakers.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
@@ -3171,6 +3172,32 @@ for(const entry of eplanWagoRelays){
    documentation:'A compatible AC or DC voltage at A1/A2 operates the simulated contact sets. Different poles remain isolated.'
  };
  parts[id]=[name,entry.orderCode,paths.join(' '),points];
+}
+for(const entry of eplanWagoBreakers){
+ const order=entry.orderCode.replaceAll('/','_'),id='eplan:wago-'+order;
+ const name='WAGO '+entry.orderCode+' · Single-channel electronic breaker';
+ const names=['S2','VIN+','VIN+','GND','S1','VOUT+','VOUT+','GND'];
+ const points=names.map((_,i)=>[i<4?-80:80,(i%4)*40-60]);
+ const base='M -52 -78 H 52 V 78 H -52 Z '+points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*52).join(' ')+
+   ' M -52 -20 H -38 V 20 H -52 M -38 0 H -22 M 52 -20 H 38 V 20 H 52 M 38 0 H 22 M -52 60 H 52';
+ const switchingPaths=[base+' M -22 0 L 15 -15',base+' M -22 0 H 22'];
+ sourceParts[id]={
+   source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'Electrical',
+   category:'Protection Devices',family:'WAGO electronic breakers',manufacturer:'WAGO',model:name,short:entry.orderCode,
+   prefix:'F',modelId:'ideal-terminal-block',pins:names.map((_,i)=>String(i+1)),
+   terminals:names.map((name,i)=>({id:String(i+1),label:String(i+1),name})),
+   wiring:[[1,2],[3,7],[5,6]],switchingSequence:[[],[[1,5]]],switchingPaths,
+   fields:{switchingStep:{type:'choice',default:'1',label:'Simulated channel state',choices:{1:'Open / tripped',2:'Closed'}},
+     marking:{type:'string',default:'',maximumLength:40},comment:{type:'string',default:'',maximumLength:160}},
+   specifications:{'Nominal input':{value:entry.nominalInputVoltage,unit:'V DC'},
+     'Input range':entry.minimumInputVoltage+'–'+entry.maximumInputVoltage+' V DC',
+     'Current setting options':{value:entry.currentSettings.join(' / '),unit:'A'},
+     Mounting:'DIN-35 rail','Width (mm)':entry.widthMm,'Height (mm)':entry.heightMm,'Depth (mm)':entry.depthMm,
+     'Datasheet revision':entry.revision,Datasheet:'https://wago.priintcloud.com/datasheets/'+order+'/en'},
+   labels:points.map(([x,y],i)=>[(i+1)+' '+names[i],x*.87,y-7]),previewBounds:'-106 -89 212 178',
+   documentation:'Fixed internal links follow the terminal diagram. Properties manually switches the ideal output. Automatic tripping, S1 and S2 behavior are outside the model.'
+ };
+ parts[id]=[name,entry.orderCode,switchingPaths[0],points];
 }
 for(const entry of eplanParts){
  const id='eplan:'+entry.id;
