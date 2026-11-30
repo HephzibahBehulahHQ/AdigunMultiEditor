@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=177';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=178';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -60,6 +60,7 @@ const driveFrequency=(command,maximum)=>Number.isFinite(command)&&Number.isFinit
  ?Math.max(0,Math.min(command,maximum)):undefined;
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
 const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter'].includes(sourceParts[p.type]?.modelId);
+const isSpsDcLoad=p=>sourceParts[p.type]?.modelId==='sps-ideal-dc-load';
 const isIndicator=p=>sourceParts[p.type]?.modelId==='indicator-lamp-v1';
 const isSolenoid=p=>sourceParts[p.type]?.modelId==='catalog-solenoid-actuator';
 const isOverload=part=>sourceParts[part.type]?.contactStateProperty==='tripped';
@@ -836,7 +837,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSafetyRelay(p)||isSolenoid(p);
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>!['R','C','L','G'].includes(p.type)&&!isDcSource(p)&&!outsideDC(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
@@ -873,7 +874,7 @@ export function solveDC(doc,relayStates){
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -956,6 +957,14 @@ function evaluateWiredControl(doc,devices,relayStates){
      const active=sources.length===1;
      return {id:part.id,designator:part.designator,active,state:active?sources[0].state:
        sources.length?'Conflicting pressure signals':'No powered scalar signal'};
+   }
+   if(isSpsDcLoad(part)){
+     const [first,second]=definition.terminals;
+     const voltage=Number(part.properties?.ratedVoltageV??definition.fields.ratedVoltageV.default);
+     const tolerance=voltage*1e-6;
+     const active=voltage>0&&Number.isFinite(voltage)&&hasSupply(part,first.id,second.id,
+       {minimumVoltageV:voltage-tolerance,maximumVoltageV:voltage+tolerance},true,true);
+     return {id:part.id,designator:part.designator,active,state:active?definition.loadActiveState:'Off'};
    }
    if(definition.modelId==='sps-hmi-power'){
      const [positive,negative]=definition.terminals;

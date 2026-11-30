@@ -2654,6 +2654,28 @@ for(const entry of spsMultiConductorTerminals){
  };
  parts[id]=[entry.name,entry.partNumber??'',symbol.path,symbol.points];
 }
+const spsLoads=[{"id":"relayCoil","name":"control relay coil · 24 V DC simulation","category":"Contactors and relays","prefix":"K","terminals":["A1","A2"],"coil":["A1","A2"],"kind":"load"},{"id":"pilotLamp","name":"pilot lamp","category":"Actuators and indicators","prefix":"H","terminals":["X1","X2"],"kind":"load"},{"id":"solenoidValve","name":"solenoid valve coil · 24 V DC simulation","category":"Actuators and indicators","prefix":"Y","terminals":["A1","A2"],"kind":"load"},{"id":"buzzer","name":"Audible buzzer · on/off simulation","category":"Actuators and indicators","prefix":"H","terminals":["X1","X2"],"kind":"load"},{"id":"heaterElement","name":"Heater element · on/off simulation","category":"Actuators and indicators","prefix":"E","terminals":["1","2"],"kind":"load"}];
+const spsLoadSymbols={
+ relayCoil:{name:'Relay coil',path:'M -60 0 H -18 M 18 0 H 60 M -18 -18 H 18 V 18 H -18 Z',labels:[['K',0,4]],state:'Energized'},
+ pilotLamp:{name:'Pilot lamp',path:'M -60 0 H -20 M 20 0 H 60 M -11 -11 L 11 11 M 11 -11 L -11 11',circles:[[0,0,20,'none']],state:'Lit'},
+ solenoidValve:{name:'Valve coil',path:'M -60 0 H -24 M 24 0 H 60 M -24 -15 H 24 V 15 H -24 Z',labels:[['Y',0,4]],state:'Energized'},
+ buzzer:{name:'Buzzer',path:'M -60 0 H -24 M 36 0 H 60 M -24 -7 H -13 L 2 -19 V 19 L -13 7 H -24 Z M 11 -10 Q 27 0 11 10 M 18 -16 Q 43 0 18 16',state:'Sounding'},
+ heaterElement:{name:'Heater',path:'M -60 0 H -33 M 33 0 H 60 M -33 -18 H 33 V 18 H -33 Z M -27 7 Q -20 -15 -13 7 T 1 7 T 15 7 T 29 7',state:'Heating'}
+};
+for(const entry of spsLoads){
+ const id='sps:'+entry.id, symbol=spsLoadSymbols[entry.id];
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:entry.category,family:entry.id==='relayCoil'?'Coils':'24 V DC loads',
+   model:entry.name,short:symbol.name,prefix:entry.prefix,modelId:'sps-ideal-dc-load',loadActiveState:symbol.state,
+   pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id,kind:'power',direction:'input'})),
+   fields:{ratedVoltageV:{type:'number',default:24,min:0.1,label:'Rated DC voltage (V)'}},
+   circles:symbol.circles,labels:[...(symbol.labels??[]),[entry.terminals[0],-47,15],[entry.terminals[1],47,15]],
+   previewBounds:'-72 -32 144 64',
+   documentation:'Ideal on/off indication at the configured DC voltage. Current draw and physical output are outside this model.'
+ };
+ parts[id]=[entry.name,'24 V DC',symbol.path,[[-60,0],[60,0]]];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
