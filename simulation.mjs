@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=212';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=213';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -60,6 +60,7 @@ const driveFrequency=(command,maximum)=>Number.isFinite(command)&&Number.isFinit
  ?Math.max(0,Math.min(command,maximum)):undefined;
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
 const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter','eplan-wired-supply','powerlab-abl6-transformer'].includes(sourceParts[p.type]?.modelId);
+const isEvlink=p=>sourceParts[p.type]?.modelId==='powerlab-evlink';
 const isPowerLabMeter=p=>sourceParts[p.type]?.modelId==='powerlab-energy-meter';
 const isPowerLabHeater=p=>sourceParts[p.type]?.modelId==='powerlab-ac-heater';
 const isSpsDcLoad=p=>sourceParts[p.type]?.modelId==='sps-ideal-dc-load';
@@ -858,7 +859,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isPowerLabHeater(p)||isPowerLabMeter(p)||isSafetyRelay(p)||isSolenoid(p);
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isPowerLabHeater(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>!['R','C','L','G'].includes(p.type)&&!isDcSource(p)&&!outsideDC(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
@@ -895,7 +896,7 @@ export function solveDC(doc,relayStates){
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isPowerLabHeater(part)||isPowerLabMeter(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isPowerLabHeater(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -1061,6 +1062,20 @@ function evaluateWiredControl(doc,devices,relayStates){
      return {id:part.id,designator:part.designator,active,state:active?reading:
        sources.length?'Conflicting '+label+' signals':
          differential?'No differential voltage signal':'No powered '+label+' signal'};
+   }
+   if(isEvlink(part)){
+     const three=definition.evlinkPhases===3,phaseIds=three?['l1','l2','l3']:['l1'];
+     const phases=phaseIds.map(terminal),neutral=terminal('n'),earth=terminal('pe');
+     const enabled=String(part.properties?.enabled??definition.fields.enabled.default)==='true';
+     const input=[...phases,neutral,earth];
+     const separate=input.every(net=>net!==undefined)&&new Set(input).size===input.length;
+     const power=three?doc.parts.filter(phaseSupplyEnabled).some(source=>{
+       const sourcePhases=[0,1,2].map(i=>terminals.get(source.id+':'+i));
+       return phases.every(phase=>sourcePhases.includes(phase));
+     }):hasSupply(part,'l1','n',{minimumVoltageV:230,maximumVoltageV:230},false);
+     const active=enabled&&separate&&power;
+     return {id:part.id,designator:part.designator,active,state:!enabled?'Disabled':
+       active?'Input detected · '+definition.specifications.powerKW+' kW rated':'AC input, neutral or PE wiring incomplete'};
    }
    if(isPowerLabMeter(part)){
      const range=definition.meterSupply;
