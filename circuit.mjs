@@ -222,7 +222,7 @@ import {mockupTableFamily} from './drawsheet-mockup-tables.mjs';
 import {mockupPinFamily,mobilePinFamily} from './drawsheet-mockup-pins.mjs?v=2';
 import {mockupChoiceFamily} from './drawsheet-mockup-choice.mjs';
 import {mockupWidgetFamily} from './drawsheet-mockup-widgets.mjs';
-import {iosWidgetFamily} from './drawsheet-mockup-ios-widgets.mjs';
+import {iosWidgetFamily} from './drawsheet-mockup-ios-widgets.mjs?v=2';
 import {iosDeviceFrameFamily} from './drawsheet-mockup-ios-device-frames.mjs';
 import {iosUtilityFamilies} from './drawsheet-mockup-ios-utilities.mjs';
 import {mobileKeyboardFamily} from './drawsheet-mockup-mobile-keyboards.mjs';
