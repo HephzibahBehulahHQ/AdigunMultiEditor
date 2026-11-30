@@ -2676,6 +2676,30 @@ for(const entry of spsLoads){
  };
  parts[id]=[entry.name,'24 V DC',symbol.path,[[-60,0],[60,0]]];
 }
+const spsManualSwitches=[{"id":"emergencyStopNC","name":"Emergency-stop switch · latching NC model","category":"Control devices","prefix":"ES","terminals":["11","12"],"kind":"manual-switch","normallyClosed":true},{"id":"toggleSwitchNO","name":"Maintained toggle switch · NO","category":"Control devices","prefix":"SA","terminals":["13","14"],"kind":"manual-switch","normallyClosed":false},{"id":"toggleSwitchNC","name":"Maintained toggle switch · NC","category":"Control devices","prefix":"SA","terminals":["21","22"],"kind":"manual-switch","normallyClosed":true},{"id":"circuitBreaker","name":"manually-reset circuit breaker","category":"Protection","prefix":"QF","terminals":["1","2"],"kind":"manual-switch","normallyClosed":false,"initialClosed":true},{"id":"fuse","name":"fuse · replace-after-open simulation","category":"Protection","prefix":"FU","terminals":["1","2"],"kind":"manual-switch","normallyClosed":false,"initialClosed":true,"replaceAfterTrip":true}];
+for(const entry of spsManualSwitches){
+ const id='sps:'+entry.id, fuse=entry.replaceAfterTrip===true, stop=entry.id==='emergencyStopNC',breaker=entry.id==='circuitBreaker';
+ const label=fuse?'Fuse':stop?'E-stop':breaker?'Breaker':entry.normallyClosed?'Toggle NC':'Toggle NO';
+ const choices=fuse?{closed:'Intact / replaced',open:'Blown'}:stop?{closed:'Released / reset',open:'Pressed / latched'}:
+   breaker?{closed:'Closed / reset',open:'Open / tripped'}:{closed:'Closed',open:'Open'};
+ const knife=fuse?{closed:'M -20 6 L 20 -6',open:'M -20 6 L -7 2 M 7 -2 L 20 -6'}:
+   {closed:'M -24 0 H 24',open:'M -24 0 L 19 -13'};
+ const base=fuse?'M -60 0 H -27 M 27 0 H 60 M -27 -12 H 27 V 12 H -27 Z':
+   'M -60 0 H -24 M 24 0 H 60'+(stop?' M 0 -7 V -25 M -16 -25 H 16 M -16 -25 Q -16 -34 0 -34 Q 16 -34 16 -25':'');
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:entry.category,family:fuse||breaker?'Manual protection':'Maintained switches',model:entry.name,
+   short:label,prefix:entry.prefix,modelId:'ideal-terminal-block',pins:entry.terminals,
+   terminals:entry.terminals.map(id=>({id,label:id,kind:'power',direction:'bidirectional'})),
+   knife,wiring:[[0,1]],fields:{knifePosition:{type:'choice',label:fuse?'Fuse state':'Switch state',
+     default:entry.initialClosed||entry.normallyClosed?'closed':'open',choices}},
+   circles:fuse?undefined:[[-24,0,3,'currentColor'],[24,0,3,'currentColor']],
+   labels:[[entry.terminals[0],-45,14],[entry.terminals[1],45,14]],previewBounds:'-72 -43 144 74',
+   documentation:fuse||breaker?'Manual continuity simulation. Automatic current-based tripping is outside this model.':
+     'Maintained contact state persists until changed in Properties.'
+ };
+ parts[id]=[entry.name,'',base,[[-60,0],[60,0]]];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
