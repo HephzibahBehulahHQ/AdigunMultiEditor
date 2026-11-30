@@ -199,7 +199,7 @@ import {ibmBoxFamily} from './drawsheet-ibm-boxes.mjs';
 import {drawsheetElbows,elbowRoute} from './drawsheet-elbows.mjs';
 import {strokeStencilFamily} from './drawsheet-drawing-strokes.mjs?v=2';
 import {processBarFamily,processStepFamily} from './drawsheet-process-bar.mjs';
-import {generalStencilFamily,generalTextFamily} from './drawsheet-general-shapes.mjs?v=10';
+import {generalStencilFamily,generalTextFamily,autosizeTextType,autosizeTextLayout} from './drawsheet-general-shapes.mjs?v=11';
 import {stencilFamilies} from './drawsheet-basic-arrows.mjs?v=8';
 import {ibmFamilies} from './drawsheet-ibm.mjs';
 import {salesforceComponentFamily} from './drawsheet-salesforce-components.mjs';
@@ -4570,8 +4570,14 @@ export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
 const customSymbolType='electrocad:user.drawn-symbol';
 parts[customSymbolType]=['User-drawn symbol','','',[]];
-export const pinOffsets=p=>p.type===customSymbolType?
+export const pinOffsets=p=>{
+ if(p.type===autosizeTextType){
+  const half=autosizeTextLayout(p.properties).width/2;
+  return [[-half,0],[half,0]];
+ }
+ return p.type===customSymbolType?
  (p.customTerminals??[]).map(({x,y})=>[x,y]):parts[p.type][3]??[[-60,0],[60,0]];
+};
 export const pin = (p,i) => {
  let [x,y]=pinOffsets(p)[i];
  x*=p.fx||1; y*=p.fy||1;
