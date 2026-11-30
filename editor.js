@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=101';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=102';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=98';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=99';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -112,6 +112,12 @@ function symbol(parent,type,properties,active,simulationResult){
  }
  element('path',{d:symbolPath,stroke:'currentColor','stroke-width':2.5,'stroke-linejoin':'round',fill:'none'},group);
  if(source?.filledPath)element('path',{d:source.filledPath,fill:'currentColor'},group);
+ if(source?.modelId==='panel-stack-light'){
+   for(const [channel,color,y] of [['red','#d5242a',-16],['yellow','#d39700',0],['green','#18865d',16]]){
+     const lit=String(properties?.[channel]??source.fields[channel].default)==='true';
+     element('circle',{cx:0,cy:y,r:4,fill:color,'fill-opacity':lit?1:.22},group);
+   }
+ }
  if(source?.damperBlades){
    const position=simulationResult?.positionPercent??Number(properties?.positionPercent??source.fields.positionPercent.default);
    const rise=position>=0&&position<=100?8*(1-position/100):4;
