@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=122';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=123';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -141,6 +141,8 @@ export function evaluateMotors(doc,relayStates){
  return motors.map(part=>{
    const {id,designator}=part;
    const fixedDelta=sourceParts[part.type].modelId==='catalog-induction-motor';
+   const nominalVariant=sourceParts[part.type].nominalMotorVariant;
+   if(nominalVariant&&!relayEnergized(part.properties))return {id,designator,state:'Standby'};
    const connection=fixedDelta?'delta':windingConnection(doc,part.id,relayStates);
    if(connection!=='star'&&connection!=='delta')return {id,designator,state:'Windings: '+connection};
    const phases=phasePins(part),phaseSet=new Set(phases);
@@ -162,6 +164,12 @@ export function evaluateMotors(doc,relayStates){
      const currentA=read(part,'ratedCurrentA'),speed=read(part,'nominalSpeedRpm'),power=read(part,'ratedPowerKw');
      if(![nominalVoltage,nominalFrequency,currentA,speed,power].every(value=>Number.isFinite(value)&&value>0)){
        throw Error(designator+': enter positive nominal motor ratings');
+     }
+     if(nominalVariant){
+       const order=feeds.map(feed=>Number(feed.source.split(':').at(-1)));
+       const reversed=Number(order[0]>order[1])+Number(order[0]>order[2])+Number(order[1]>order[2]);
+       const speedRpm=speed*frequencyHz/nominalFrequency*(reversed%2?-1:1);
+       return {id,designator,feeds,currentA,speedRpm,state:`${speedRpm.toFixed(0)} rpm · ${power} kW · ${currentA} A nominal`};
      }
      if(Math.abs(voltage-nominalVoltage)>nominalVoltage*1e-6||Math.abs(frequencyHz-nominalFrequency)>nominalFrequency*1e-6){
        return {id,designator,state:'Supply differs from the nominal delta operating point'};
