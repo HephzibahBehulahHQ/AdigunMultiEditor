@@ -128,11 +128,34 @@ const doubleOutlines=[
  };
  return [name,width,height,cardinal,[outline(0,1),outline(inset,0)]];
 });
+const paths=[
+ ['User',40,60,'M0 60C0 36 0 24 20 24C6.666667 24 6.666667 0 20 0C33.333333 0 33.333333 24 20 24C40 24 40 36 40 60Z'],
+ ['Cross',80,80,'M0 32H32V0H48V32H80V48H48V80H32V48H0Z'],
+ ['Corner',80,80,'M0 0H80V20H20V80H0Z'],
+ ['Tee',80,80,'M0 0H80V20H50V80H30V20H0Z'],
+ ['Advanced Data Store',60,60,'M0 8C0 -2.666667 60 -2.666667 60 8V52C60 62.666667 0 62.666667 0 52Z',
+  'M0 8C0 16 60 16 60 8M0 12C0 20 60 20 60 12M0 16C0 24 60 24 60 16'],
+ ['Sort',80,80,'M40 0L80 40L40 80L0 40Z','M0 40H80'],
+ ['Collate',80,80,'M0 0H80L40 40ZM0 80H80L40 40Z'],
+ ['Switch',60,60,'M0 0Q30 30 60 0Q30 30 60 60Q30 30 0 60Q30 30 0 0Z',null,
+  [[0,0],[.5,.25],[1,0],[.25,.5],[.75,.5],[0,1],[.5,.75],[1,1]]]
+].map(([name,width,height,outline,detail,anchors=cardinal])=>[
+ name,width,height,anchors,[[1,1,null,null,'path',outline],...(detail?[[0,1,null,null,'path',detail]]:[])]
+]);
+const dividedEllipses=[
+ ['Advanced Or','M0 40H80M40 0V80'],
+ ['Sum','M11.6 11.6L68.4 68.4M68.4 11.6L11.6 68.4'],
+ ['Ellipse with horizontal divider','M0 40H80'],
+ ['Ellipse with vertical divider','M40 0V80']
+].map(([name,divider])=>[
+ name,80,80,cardinal,[[1,1,null,null,'ellipse',0,0,80,80],[0,1,null,null,'path',divider]]
+]);
 export const stencilFamilies=[
  {slug:'basic',name:'Basic',rows:[...basic,...partialRectangles]},
  {slug:'arrows',name:'Arrows',rows:arrows},
  {slug:'flowchart',name:'Flowchart',rows:flowchart},
- {slug:'advanced',name:'Advanced outlines',rows:doubleOutlines}
+ {slug:'advanced',name:'Advanced outlines',rows:doubleOutlines},
+ {slug:'advanced-profiles',name:'Advanced diagram shapes',rows:[...paths,...dividedEllipses]}
 ].map(({slug,name,rows})=>({
  namespace:'stencil',slug,name,discipline:'Design',category:'Diagram shapes',
  manufacturer:'',prefix:'SH',package:'Diagram stencil',minScale:1,fitLongSide:true,
