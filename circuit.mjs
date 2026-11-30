@@ -222,6 +222,7 @@ import {mockupTableFamily} from './drawsheet-mockup-tables.mjs';
 import {mockupPinFamily,mobilePinFamily} from './drawsheet-mockup-pins.mjs?v=2';
 import {mockupChoiceFamily} from './drawsheet-mockup-choice.mjs';
 import {mockupWidgetFamily} from './drawsheet-mockup-widgets.mjs';
+import {iosKeyboardFamily} from './drawsheet-mockup-ios7-keyboards.mjs';
 import {iosMessageFamily} from './drawsheet-mockup-ios-messages.mjs';
 import {iosSearchFamily} from './drawsheet-mockup-ios-search.mjs';
 import {iosSegmentedFamily} from './drawsheet-mockup-ios-segmented.mjs';
@@ -3670,7 +3671,7 @@ const diagramFamilies=[
  })),
  {namespace:'sysml',slug:'model-elements',name:'Model Elements',discipline:'Engineering',category:'SysML',
   manufacturer:'',prefix:'NOTE',package:'SysML model',rows:sysmlNoteRows},
- ...[...mockupArtworkFamilies,mockupNavigationFamily,mockupFormFamily,mockupFormattingFamily,mockupProgressFamily,mockupRatingFamily,mockupRulerFamily,mockupTableFamily,mockupPinFamily,mockupChoiceFamily,mockupWidgetFamily,mockupInputFamily,...mockupTabFamilies,mockupGroupFamily,mockupDialogFamily,mockupVideoFamily,mockupPageFamily,mockupScrollbarFamily,mockupStepsFamily,mockupMapFamily,mockupChartFamily,mockupPointChartFamily,mockupGanttFamily,mockupSeriesChartFamily,mockupMarkupFamily,mockupCalloutFamily,...mockupTextFamilies,...mockupButtonFamilies,mockupIndicatorFamily,mockupMobileChoiceFamily,mobileFieldFamily,mobileListFamily,mobileToggleFamily,mobileDialogFamily,mobileProgressFamily,mobileMediaFamily,mobileScreenFamily,mobileBarFamily,mobileLocationFamily,mobileIconFamily,mobilePinFamily,mobileButtonGroupFamily,mobileBackgroundFamily,mobileFrameFamily,mobileKeyboardFamily,...iosUtilityFamilies,iosDeviceFrameFamily,iosWidgetFamily,iosBasicControlFamily,iosStatusFamily,iosSegmentedFamily,iosSearchFamily,iosMessageFamily].map(f=>({...f,namespace:'mockup',discipline:'Design',category:'Mockups',
+ ...[...mockupArtworkFamilies,mockupNavigationFamily,mockupFormFamily,mockupFormattingFamily,mockupProgressFamily,mockupRatingFamily,mockupRulerFamily,mockupTableFamily,mockupPinFamily,mockupChoiceFamily,mockupWidgetFamily,mockupInputFamily,...mockupTabFamilies,mockupGroupFamily,mockupDialogFamily,mockupVideoFamily,mockupPageFamily,mockupScrollbarFamily,mockupStepsFamily,mockupMapFamily,mockupChartFamily,mockupPointChartFamily,mockupGanttFamily,mockupSeriesChartFamily,mockupMarkupFamily,mockupCalloutFamily,...mockupTextFamilies,...mockupButtonFamilies,mockupIndicatorFamily,mockupMobileChoiceFamily,mobileFieldFamily,mobileListFamily,mobileToggleFamily,mobileDialogFamily,mobileProgressFamily,mobileMediaFamily,mobileScreenFamily,mobileBarFamily,mobileLocationFamily,mobileIconFamily,mobilePinFamily,mobileButtonGroupFamily,mobileBackgroundFamily,mobileFrameFamily,mobileKeyboardFamily,...iosUtilityFamilies,iosDeviceFrameFamily,iosWidgetFamily,iosBasicControlFamily,iosStatusFamily,iosSegmentedFamily,iosSearchFamily,iosMessageFamily,iosKeyboardFamily].map(f=>({...f,namespace:'mockup',discipline:'Design',category:'Mockups',
   manufacturer:'',prefix:'UI',package:'Interface mockup'})),
  ...dynamics365Families.map(f=>({...f,namespace:'dynamics365',discipline:'IT infrastructure',category:'Dynamics 365',
   manufacturer:'Microsoft',prefix:'D365',package:'Application diagram'})),
