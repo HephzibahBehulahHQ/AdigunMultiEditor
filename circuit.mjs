@@ -2610,6 +2610,27 @@ for(const entry of wegMotorProfiles){
  };
  parts[id]=[entry.name,entry.partNumber,path,points];
 }
+// AdigunSPs electrical distribution symbols, with each source terminal on the 20 px grid.
+const spsDistribution=[{"id":"dcPowerRail","name":"24 V DC distribution rail","category":"Terminals and wiring","prefix":"XR","terminals":["1","2","3","4","5","6","7","8"],"kind":"junction"},{"id":"neutralRail","name":"Neutral distribution rail · N","category":"Terminals and wiring","prefix":"XN","terminals":["N1","N2","N3","N4","N5","N6","N7","N8"],"kind":"junction"},{"id":"groundCommon","name":"Ground / common node · simulated equipotential","category":"Terminals and wiring","prefix":"COM","terminals":["COM1","COM2","COM3","COM4"],"kind":"junction"}];
+for(const entry of spsDistribution){
+ const id='sps:'+entry.id,common=entry.id==='groundCommon';
+ const points=entry.terminals.map((_,index)=>[20*index-entry.terminals.length*10,40]);
+ const left=points[0][0],right=points.at(-1)[0],middle=(left+right)/2;
+ const path=`M ${left} 0 H ${right} `+points.map(([x,y])=>`M ${x} 0 V ${y}`).join(' ');
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'Wiring & Cables',family:'Distribution rails and commons',model:entry.name,
+   short:common?'Common':entry.id==='neutralRail'?'Neutral rail':'24 V rail',prefix:entry.prefix,
+   modelId:'ideal-terminal-block',pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id,kind:'power',direction:'bidirectional'})),
+   wiring:[points.map((_,index)=>index)],fields:{marking:{type:'string',default:'',maximumLength:40}},
+   circles:points.map(([x])=>[x,0,2.7,'currentColor']),
+   labels:[[common?'COM':entry.id==='neutralRail'?'N':'+24 V DC',middle,-12],
+     ...points.map(([x,y],index)=>[entry.terminals[index],x,y+13])],
+   previewBounds:`${left-12} -34 ${right-left+24} 96`,
+   documentation:'All terminals belong to one equipotential net. Connect the intended supply, neutral, or return externally.'
+ };
+ parts[id]=[entry.name,'',path,points];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
