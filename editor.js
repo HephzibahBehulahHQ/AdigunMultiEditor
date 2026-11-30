@@ -1,3 +1,4 @@
+import {veeamConnectors} from './drawsheet-veeam-connectors.mjs';
 import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
@@ -213,7 +214,7 @@ function applyView(){
 }
 const gridLayer=()=>canvas.querySelector(':scope > rect');
 const colorValue=(value,fallback='')=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
-const wireRelationships={...archimateRelationships,...bpmnConnectors,...googleCloudPaths};
+const wireRelationships={...archimateRelationships,...bpmnConnectors,...googleCloudPaths,...veeamConnectors};
 const relationshipShapes={open:'M 2 2 L 10 6 L 2 10',openAsync:'M 2 2 L 10 6',block:'M 2 2 L 10 6 L 2 10 Z',
  openThin:'M 2 3 L 10 6 L 2 9',blockThin:'M 2 3 L 10 6 L 2 9 Z',dash:'M 4 2 L 8 10',
  diamondThin:'M 0 6 L 5 3 L 10 6 L 5 9 Z',oval:'M 3 6 A 3.5 3.5 0 1 0 10 6 A 3.5 3.5 0 1 0 3 6 Z'};
