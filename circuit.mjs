@@ -204,6 +204,7 @@ import {powerLabEatonPvFuses} from './powerlab-eaton-pv-fuses.mjs';
 import {powerLabLappCables} from './powerlab-lapp-cables.mjs';
 import {powerLabTransformers} from './powerlab-transformers.mjs';
 import {powerLabResidualAndSwitches} from './powerlab-residual-and-switches.mjs';
+import {powerLabMotorBreakers} from './powerlab-motor-breakers.mjs';
 import {powerLabMiniatureBreakers} from './powerlab-miniature-breakers.mjs';
 import {powerLabContactors} from './powerlab-contactors.mjs';
 import {powerLabHeaters} from './powerlab-heaters.mjs';
@@ -3393,10 +3394,12 @@ for(const entry of powerLabTransformers){
  };
  parts[id]=[name,entry.orderCode,path,points];
 }
-for(const entry of [...powerLabMiniatureBreakers,...powerLabResidualAndSwitches]){
+for(const entry of [...powerLabMiniatureBreakers,...powerLabResidualAndSwitches,...powerLabMotorBreakers]){
  const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.orderCode+' · '+entry.family;
  const count=entry.ratings.poles,points=[],paths=[],open=[],closed=[],groups=[],labels=[];
  const residual=entry.family==='iID',isolator=entry.family==='iSW';
+ const motor=entry.ratings.thermalMinA!==undefined;
+ const terminalLabels=entry.terminals.map((pin,i)=>motor?pin.connector.split(' ')[0]:pin.id.startsWith('neutral-')?'N':String(i+1));
  for(let pole=0;pole<count;pole++){
    const stem=residual&&pole===count-1?'neutral':'pole-'+(pole+1);
    const group=['top','bottom'].map(side=>entry.terminals.findIndex(pin=>pin.id===stem+'-'+side));
@@ -3406,14 +3409,15 @@ for(const entry of [...powerLabMiniatureBreakers,...powerLabResidualAndSwitches]
    paths.push('M '+x+' -60 V -13 M '+x+' 13 V 60');
    open.push('M '+x+' -13 L '+(x+12)+' 7');
    closed.push('M '+x+' -13 V 13');
-   labels.push([stem==='neutral'?'N':String(pole*2+1),x,-67],[stem==='neutral'?'N':String(pole*2+2),x,74]);
+   labels.push([terminalLabels[group[0]],x,-67],[terminalLabels[group[1]],x,74]);
  }
- const nameplate=entry.ratings.curve?entry.ratings.curve+entry.ratings.ratedCurrentA:entry.ratings.ratedCurrentA+' A';
+ const nameplate=motor?entry.ratings.thermalMinA+'–'+entry.ratings.thermalMaxA+' A':
+   entry.ratings.curve?entry.ratings.curve+entry.ratings.ratedCurrentA:entry.ratings.ratedCurrentA+' A';
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
    category:isolator?'Switchgear':'Protection Devices',family:'Schneider '+entry.family,manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
    prefix:isolator?'QS':'QF',modelId:'ideal-terminal-block',pins:entry.terminals.map(pin=>pin.id),
-   terminals:entry.terminals.map((pin,i)=>({...pin,label:pin.id.startsWith('neutral-')?'N':String(i+1),name:pin.id})),
+   terminals:entry.terminals.map((pin,i)=>({...pin,label:terminalLabels[i],name:motor?pin.connector:pin.id})),
 
    wiring:groups,knife:{open:open.join(' '),closed:closed.join(' ')},
    fields:{knifePosition:{type:'choice',label:isolator?'Switch position':'Breaker state',default:'closed',choices:{closed:'Closed',open:isolator?'Open':'Open / tripped'}},
