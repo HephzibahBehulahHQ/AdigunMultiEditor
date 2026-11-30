@@ -1974,6 +1974,29 @@ for(const entry of simulatorNexperiaMosfet){
  };
  parts[id]=[name,entry.order,paths.join(' '),points];
 }
+// Nominal transfer and package data from the pinned AdigunSimulator parts ledger.
+for(const [sourceId,manufacturer,order,pack,supplyLabel,minimumVoltageV,maximumVoltageV,offsetMv,datasheet] of [
+ ['ti.lm35dz-nopb','Texas Instruments','LM35DZ/NOPB','TO-92 LP','+VS',4,30,0,'https://www.ti.com/lit/ds/symlink/lm35.pdf'],
+ ['microchip.mcp9700a-e-to','Microchip','MCP9700A-E/TO','TO-92 TO','VDD',2.3,5.5,500,
+   'https://ww1.microchip.com/downloads/aemDocuments/documents/MSLD/ProductDocuments/DataSheets/MCP970X-Family-Data-Sheet-DS20001942.pdf']
+]){
+ const id='simulator:'+sourceId,pins=['1','2','3'],names=[supplyLabel,'VOUT','GND'];
+ const points=[[0,-60],[60,0],[0,60]],name=manufacturer+' '+order+' · Analog temperature sensor';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Sensors and measurement transducers',family:'Analog temperature sensors',
+   manufacturer,model:name,short:order,prefix:'U',modelId:'simulator-analog-temperature',pins,package:pack,
+   terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),
+   profile:{minimumVoltageV,maximumVoltageV,offsetMv,gainMv:10},
+   fields:{temperatureC:{type:'number',default:25,min:0,max:100,label:'Model temperature (°C)'}},
+   specifications:{'Operating DC supply':minimumVoltageV+'–'+maximumVoltageV+' V',
+     'Nominal gain':{value:10,unit:'mV/°C'},'Nominal output at 0 °C':{value:offsetMv,unit:'mV'},Datasheet:datasheet},
+   labels:[[supplyLabel,20,-38],['VOUT',46,-7],['GND',20,48]],
+   documentation:'Ideal single-supply transfer model for 0–100 °C. The voltage output can feed a compatible differential analog input. Loading, tolerance and response time are outside this model.'
+ };
+ const path='M -34 -27 H 32 V 27 H -34 Z M 0 -60 V -27 M 32 0 H 60 M 0 27 V 60 M -13 8 V -13 A 4 4 0 0 1 -5 -13 V 8 A 8 8 0 1 1 -13 8 Z M -9 -6 V 13';
+ parts[id]=[name,order,path,points];
+}
 for(const [sourceId,order,type,pack,datasheet,names] of simulatorTiHc){
  const id='simulator:'+sourceId,half=names.length/2,top=-Math.floor(half/2)*20,bottom=top+(half-1)*20;
  const points=names.map((_,i)=>[i<half?-100:100,top+20*(i<half?i:names.length-1-i)]);
