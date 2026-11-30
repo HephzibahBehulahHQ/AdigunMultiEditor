@@ -2016,6 +2016,25 @@ for(const entry of [...simulatorNexperiaMosfet,{
  };
  parts[id]=[name,'ST-0603-4','M -106 -77 H 106 V 77 H -106 Z '+traces.join(' '),points];
 }
+// Vishay TSOP38438 pin map and supply ratings from the Simulator ledger.
+{
+ const id='simulator:vishay.tsop38438',name='Vishay TSOP38438 · 38 kHz infrared receiver';
+ const pins=['1','2','3'],names=['OUT','GND','VS'],points=[[60,0],[0,60],[0,-60]];
+ const path='M -32 -32 H 30 V 32 H -32 Z M 30 0 H 60 M 0 32 V 60 M 0 -32 V -60'+
+   ' M -64 -20 L -39 -5 M -48 -6 L -39 -5 L -43 -13 M -64 -2 L -39 13 M -48 12 L -39 13 L -43 5';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'RF, wireless, and communication parts',family:'Infrared receivers',
+   manufacturer:'Vishay',model:name,short:'TSOP38438',prefix:'U',modelId:'simulator-vishay-ir',
+   pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),package:'Minicast, leaded, 3 pins',
+   fields:{carrierKhz:{type:'number',default:0,min:0,max:100,label:'Model incident carrier (kHz)'}},
+   specifications:{'Operating supply':'2–5.5 V','Nominal carrier':{value:38,unit:'kHz'},
+     Datasheet:'https://www.vishay.com/docs/82491/tsop382.pdf'},
+   labels:[['1 OUT',47,-7],['2 GND',18,47],['3 VS',16,-42]],
+   documentation:'Ideal readout assumes an incident 38 kHz burst drives the output low. Set carrier to 0 for idle. Optical sensitivity, tolerance, burst timing and AGC are outside this model.'
+ };
+ parts[id]=[name,'TSOP38438',path,points];
+}
 // TI LM555 source pin map and supply rating from the Simulator ledger.
 {
  const id='simulator:ti.lm555p',name='Texas Instruments LM555 · 555 timer';
