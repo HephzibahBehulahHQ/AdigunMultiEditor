@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=115';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=116';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -46,7 +46,10 @@ export function scanSafetyReset(state,channelA,channelB,reset){
  return {armed:state.armed||accepted,resetReady:!reset,previousReset:reset};
 }
 const isMotor=p=>['six-terminal-windings','catalog-induction-motor'].includes(sourceParts[p.type]?.modelId);
-const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1';
+const isCatalogAC=p=>sourceParts[p.type]?.modelId==='catalog-ac-supply';
+const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1'||isCatalogAC(p);
+const phaseSupplyEnabled=p=>isThreePhase(p)&&(!isCatalogAC(p)||String(p.properties?.outputEnabled??true)==='true');
+const phaseVoltageKey=p=>isCatalogAC(p)?'nominalVoltageV':'voltageV';
 const isDrive=p=>sourceParts[p.type]?.modelId==='catalog-variable-frequency-drive';
 const driveFrequency=(command,maximum)=>Number.isFinite(command)&&Number.isFinite(maximum)&&maximum>=0
  ?Math.max(0,Math.min(command,maximum)):undefined;
@@ -117,7 +120,7 @@ export function evaluateMotors(doc,relayStates){
    if(end.part)terminals.set(end.part+':'+end.pin,roots.get(wire.id));
  }
  const phasePins=part=>[0,1,2].map(pin=>terminals.get(part.id+':'+pin));
- const supplies=doc.parts.filter(isThreePhase).map(part=>({part,phases:phasePins(part),firstPin:0}));
+ const supplies=doc.parts.filter(phaseSupplyEnabled).map(part=>({part,phases:phasePins(part),firstPin:0}));
  const read=(part,key)=>{
    const value=part.properties?.[key]??sourceParts[part.type].fields[key].default;
    return value===''?NaN:Number(value);
@@ -132,7 +135,7 @@ export function evaluateMotors(doc,relayStates){
    const source=attached[0], frequency=driveFrequency(read(part,'commandHz'),read(part,'maximumFrequencyHz'));
    if(!(frequency>0)||!(read(source.part,'frequencyHz')>0))continue;
    supplies.push({part,phases:[3,4,5].map(pin=>terminals.get(part.id+':'+pin)),firstPin:3,
-     voltage:read(source.part,'voltageV'),frequency,upstream:inputs.map(net=>terminalKey(source.part.id,source.phases.indexOf(net)))});
+     voltage:read(source.part,phaseVoltageKey(source.part)),frequency,upstream:inputs.map(net=>terminalKey(source.part.id,source.phases.indexOf(net)))});
  }
  return motors.map(part=>{
    const {id,designator}=part;
@@ -145,7 +148,7 @@ export function evaluateMotors(doc,relayStates){
    if(!supply||phaseSet.has(undefined)||!supply.phases.every(net=>phaseSet.has(net))||new Set(supply.phases).size!==3){
      return {id,designator,state:connection+' · balanced three-phase supply incomplete'};
    }
-   const voltage=supply.voltage??read(supply.part,'voltageV'),frequencyHz=supply.frequency??read(supply.part,'frequencyHz');
+   const voltage=supply.voltage??read(supply.part,phaseVoltageKey(supply.part)),frequencyHz=supply.frequency??read(supply.part,'frequencyHz');
    const feeds=phases.map((net,index)=>({
      source:supply.upstream?.[supply.phases.indexOf(net)]??terminalKey(supply.part.id,supply.phases.indexOf(net)+supply.firstPin),
      terminal:terminalKey(id,index)
@@ -234,6 +237,8 @@ const cablePowerResult=read=>{
 const heaterOutput=read=>`${(read('temperatureC')<read('setpointC')?Math.max(0,read('ratedPowerW')):0).toFixed(0)} W`;
 const fanCooling=read=>`${(Math.max(0,read('airflowM3PerHour'))/3*Math.max(0,read('temperatureRiseC'))).toFixed(1)} W`;
 const configuredEquipmentModels={
+ 'catalog-ac-supply':(read,properties)=>String(properties?.outputEnabled??true)==='true'
+   ?`${read('nominalVoltageV')} V / ${read('frequencyHz')} Hz`:'Output disabled',
  'panel-din-rail':read=>`${clamp(Math.max(0,read('occupiedMm'))/Math.max(1,read('railLengthMm'))*100,0,100).toFixed(1)}%`,
  'panel-distribution-board':read=>`${clamp(Math.max(0,read('energizedWays'))/Math.max(1,read('totalWays'))*100,0,100).toFixed(1)}%`,
  'cable-tray':read=>`${clamp(Math.max(0,read('usedAreaMm2'))/Math.max(1,read('availableAreaMm2'))*100,0,100).toFixed(1)}%`,
@@ -324,7 +329,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
  };
  const phaseInputs=part=>[0,1,2].map(pin=>terminalNets.get(part.id+':'+pin));
  const hasThreePhase=phases=>phases.every(net=>net!==undefined)&&new Set(phases).size===3&&
-   doc.parts.filter(isThreePhase).some(supply=>phases.every(net=>phaseInputs(supply).includes(net)));
+   doc.parts.filter(phaseSupplyEnabled).some(supply=>phases.every(net=>phaseInputs(supply).includes(net)));
  const climateContact=part=>{
    const thermostat=sourceParts[part.type].modelId==='hvac-thermostat';
    const measured=readNumber(part,thermostat?'temperatureC':'humidityPercent');
