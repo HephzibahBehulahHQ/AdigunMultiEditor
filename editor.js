@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=134';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=135';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=127';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=128';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -1042,9 +1042,9 @@ async function importFile(){
  const input=document.createElement('input');input.type='file';input.accept='.json';
  input.onchange=async()=>{
   try{
-   const value=normalizeCircuit(JSON.parse(await input.files[0].text()));
+   const value=importCircuit(JSON.parse(await input.files[0].text()));
    const before=clone(doc);selection.clear();hover=null;pending=null;replace(value);record(before);fit();
-  }catch{notice('Could not read this circuit file')}
+  }catch(error){notice(error.message||'Could not read this circuit file')}
  };
  input.click();
 }
