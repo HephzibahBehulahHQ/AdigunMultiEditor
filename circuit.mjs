@@ -2064,21 +2064,26 @@ for(const entry of simulatorStLm317){
  };
  parts[id]=[name,entry.order,body+' '+leads,points];
 }
-for(const entry of simulatorStL78){
+for(const entry of [...simulatorStL78,{
+ id:'ti.lm7805ct-nopb',order:'LM7805CT/NOPB',package:'TO-220-3',voltage:5,manufacturer:'Texas Instruments',
+ names:['INPUT','GND','OUTPUT'],minimumInputVoltage:7.5,maximumInputVoltage:20,
+ datasheet:'https://www.ti.com/lit/ds/symlink/lm7800.pdf'
+}]){
  const id='simulator:'+entry.id;
- const name='ST '+entry.order+' · Fixed positive voltage regulator';
- const pins=['1','2','3'],names=['IN','GND','OUT'];
+ const name=(entry.manufacturer??'ST')+' '+entry.order+' · Fixed positive voltage regulator';
+ const pins=['1','2','3'],names=entry.names??['IN','GND','OUT'];
  const points=[[-80,0],[0,60],[80,0]];
  const path='M -46 -20 H 46 V 30 H -46 Z M -80 0 H -46 M 46 0 H 80 M 0 30 V 60';
  sourceParts[id]={
    source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
-   discipline:'Electronics',category:'Power-management ICs',family:'ST L78 positive regulators',
-   manufacturer:'STMicroelectronics',model:name,short:entry.order,prefix:'U',modelId:'simulator-st-l78',
+   discipline:'Electronics',category:'Power-management ICs',family:entry.manufacturer?'TI LM7800 positive regulators':'ST L78 positive regulators',
+   manufacturer:entry.manufacturer??'STMicroelectronics',model:name,short:entry.order,prefix:'U',modelId:'simulator-st-l78',
    pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),
-   package:entry.package,outputVoltage:entry.voltage,
-   fields:{headroom:{type:'number',default:3,min:0,max:10,label:'Model input headroom (V)'}},
+   package:entry.package,outputVoltage:entry.voltage,minimumInputVoltage:entry.minimumInputVoltage,maximumInputVoltage:entry.maximumInputVoltage,
+   fields:{headroom:{type:'number',default:entry.minimumInputVoltage===undefined?3:entry.minimumInputVoltage-entry.voltage,min:0,max:10,label:'Model input headroom (V)'}},
    specifications:{'Nominal output voltage':{value:entry.voltage,unit:'V'},
-     Datasheet:'https://www.st.com/resource/en/datasheet/l78.pdf'},
+     ...(entry.minimumInputVoltage===undefined?{}:{'Recommended input for 5 V output':'7.5–20 V','Maximum input voltage':{value:35,unit:'V'},'Maximum output current':{value:1.5,unit:'A'},'Operating temperature':'0–125 °C'}),
+     Datasheet:entry.datasheet??'https://www.st.com/resource/en/datasheet/l78.pdf'},
    labels:[['1 IN',-63,-6],['2 GND',16,45],['3 OUT',63,-6]],
    previewBounds:'-90 -30 180 100',
    documentation:'Ideal DC model produces the fixed nominal output when input exceeds it by the configured headroom. It omits current limits, thermal effects and transient response.'
