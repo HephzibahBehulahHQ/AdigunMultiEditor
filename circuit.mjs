@@ -222,7 +222,7 @@ import {mockupTableFamily} from './drawsheet-mockup-tables.mjs';
 import {mockupPinFamily,mobilePinFamily} from './drawsheet-mockup-pins.mjs?v=2';
 import {mockupChoiceFamily} from './drawsheet-mockup-choice.mjs';
 import {mockupWidgetFamily} from './drawsheet-mockup-widgets.mjs';
-import {sapWorkzoneFamily} from './drawsheet-sap-workzone.mjs';
+import {sapWorkzoneFamily,sapWorkzoneCellFamily} from './drawsheet-sap-workzone.mjs';
 import {sapLabelFamilies} from './drawsheet-sap-labels.mjs';
 import {sapGenericFamily} from './drawsheet-sap-generic.mjs';
 import {sapServiceFamilies} from './drawsheet-sap-services.mjs';
@@ -3691,7 +3691,7 @@ const diagramFamilies=[
  })),
  {namespace:'sysml',slug:'model-elements',name:'Model Elements',discipline:'Engineering',category:'SysML',
   manufacturer:'',prefix:'NOTE',package:'SysML model',rows:sysmlNoteRows},
- entityShapeFamily,entityTableFamily,dataFlowFamily,...sapAreaFamilies,...sapServiceFamilies,sapGenericFamily,...sapLabelFamilies,sapWorkzoneFamily,
+ entityShapeFamily,entityTableFamily,dataFlowFamily,...sapAreaFamilies,...sapServiceFamilies,sapGenericFamily,...sapLabelFamilies,sapWorkzoneFamily,sapWorkzoneCellFamily,
  ...[...mockupArtworkFamilies,mockupNavigationFamily,mockupFormFamily,mockupFormattingFamily,mockupProgressFamily,mockupRatingFamily,mockupRulerFamily,mockupTableFamily,mockupPinFamily,mockupChoiceFamily,mockupWidgetFamily,mockupInputFamily,...mockupTabFamilies,mockupGroupFamily,mockupDialogFamily,mockupVideoFamily,mockupPageFamily,mockupScrollbarFamily,mockupStepsFamily,mockupMapFamily,mockupChartFamily,mockupPointChartFamily,mockupGanttFamily,mockupSeriesChartFamily,mockupMarkupFamily,mockupCalloutFamily,...mockupTextFamilies,...mockupButtonFamilies,mockupIndicatorFamily,mockupMobileChoiceFamily,mobileFieldFamily,mobileListFamily,mobileToggleFamily,mobileDialogFamily,mobileProgressFamily,mobileMediaFamily,mobileScreenFamily,mobileBarFamily,mobileLocationFamily,mobileIconFamily,mobilePinFamily,mobileButtonGroupFamily,mobileBackgroundFamily,mobileFrameFamily,mobileKeyboardFamily,...iosUtilityFamilies,iosDeviceFrameFamily,iosWidgetFamily,iosBasicControlFamily,iosStatusFamily,iosSegmentedFamily,iosSearchFamily,iosMessageFamily,iosKeyboardFamily,iosIconFamily,androidNavigationFamily,androidDeviceFamily,androidControlFamily,androidSelectionFamily,androidProgressFamily,...androidMenuFamilies,androidActionBarFamily,androidSpinnerFamily,androidFinalControlFamily,androidWidgetFamily,androidDetailFamily].map(f=>({...f,namespace:'mockup',discipline:'Design',category:'Mockups',
   manufacturer:'',prefix:'UI',package:'Interface mockup'})),
  ...dynamics365Families.map(f=>({...f,namespace:'dynamics365',discipline:'IT infrastructure',category:'Dynamics 365',
@@ -3708,7 +3708,7 @@ const diagramFamilies=[
 for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,anchors,palette,artwork,gradient,image,label] of family.rows){
  const id='drawsheet:'+family.namespace+'-'+family.slug+':'+key;
  if(new Set(anchors.map(anchor=>anchor.join(','))).size!==anchors.length)throw Error('Repeated logical anchors: '+id);
- let scale=Math.max(family.minScale??0,120/(family.fitLongSide?Math.max(width,height):Math.min(width,height)));
+ let scale=family.hidden?1:Math.max(family.minScale??0,120/(family.fitLongSide?Math.max(width,height):Math.min(width,height)));
  let pinPoints;
  while(true){
    pinPoints=anchors.map(([x,y])=>[Math.round((x-.5)*width*scale/20)*20,Math.round((y-.5)*height*scale/20)*20]);
@@ -3723,7 +3723,7 @@ for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,
    model:name,short:name.length<=14?name:name.split(/\s+/).map(word=>word[0]).join(''),
    manufacturer:family.manufacturer??'Cisco',prefix:family.prefix||(family.discipline==='Networking'?'NET':'SEC'),package:family.package??(family.discipline==='Cloud'?'Cloud diagram':'Network diagram'),
    pins:anchors.map((_,index)=>'Connection '+(index+1)),logical:true,keywords,
-   colors,fields,artwork,renderArtwork:family.renderArtwork?.[key],gradient,image:image?{href:image,width,height}:undefined,transform:'scale('+scale+') translate('+(-width/2)+' '+(-height/2)+')',
+   libraryAliasOf:family.hidden?key:undefined,colors,fields,artwork,renderArtwork:family.renderArtwork?.[key],gradient,image:image?{href:image,width,height}:undefined,transform:'scale('+scale+') translate('+(-width/2)+' '+(-height/2)+')',
    previewBounds:[-width*scale/2-2,-height*scale/2-2,width*scale+4,height*scale+4].join(' ')
  };
  parts[id]=[name,label??'','',pinPoints];
