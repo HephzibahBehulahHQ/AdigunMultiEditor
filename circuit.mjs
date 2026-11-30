@@ -35,6 +35,28 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD grid dual-channel monitoring relay.
+{
+ const key='electrocad:safety.dual-relay',name='Safety relay (dual channel)';
+ const settings={channelAClosed:true,channelBClosed:true,reset:false};
+ const terminals=[
+   {id:'in-a',label:'IN A',kind:'control',direction:'input'},
+   {id:'in-b',label:'IN B',kind:'control',direction:'input'},
+   {id:'out',label:'OUT',kind:'control',direction:'output'},
+   {id:'common',label:'COM',kind:'control',direction:'bidirectional'},
+   {id:'reset',label:'RESET',kind:'control',direction:'input'}
+ ];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Safety & Monitoring Devices',family:'Safety relays',
+   model:name,short:'Dual relay',prefix:'SR',modelId:'safety-dual-relay',terminals,pins:terminals.map(t=>t.label),
+   fields:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,{type:'choice',default:String(value),choices:{false:'No',true:'Yes'}}])),
+   specifications:settings,evidence:['IEC 62061'],
+   labels:[['2 CH',0,-5],['IN A',-49,-26],['IN B',-49,-6],['RESET',-49,14],['OUT',47,-7],['COM',0,54]],
+   previewBounds:'-79 -44 157 106',
+   documentation:'The simulation uses the configured channel and reset controls. The OUT terminal provides a Boolean status signal.'
+ };
+ parts[key]=[name,'','M -28 -36 H 28 Q 32 -36 32 -32 V 24 Q 32 28 28 28 H -28 Q -32 28 -32 24 V -32 Q -32 -36 -28 -36 Z M -60 -20 H -32 M -60 0 H -32 M -60 20 H -32 M 32 0 H 60 M 0 40 V 28',[[-60,-20],[-60,0],[60,0],[0,40],[-60,20]]];
+}
 // ElectroCAD grid monitoring symbols and functional catalog.
 for(const [id,name,short,prefix,settings,art,standard] of [
  ['light-curtain','Light curtain','Curtain','LC',{interrupted:false},
