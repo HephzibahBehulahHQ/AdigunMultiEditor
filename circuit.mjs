@@ -2292,10 +2292,11 @@ for(const entry of siemensG2Controllers){
    source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
    category:'PLC & I/O',family:'S7-1200 G2 PLC CPUs',manufacturer:entry.manufacturer,
    model:entry.name,short:entry.partNumber,prefix:entry.prefix,pins:terminals.map(pin=>pin.label),terminals,
+   modelId:'sps-siemens-g2-cpu',plcChannels:entry.channels,controllerSupply:entry.controllerSupply,
    artwork:[['rect',{x:-150,y:-halfHeight-62,width:300,height:halfHeight*2+82,rx:5}],...glyph,...terminalArtwork],
    fields:{marking:{type:'string',default:'',maximumLength:40}},
    specifications:entry.terminalNotes,evidence:entry.source,
-   documentation:'Verified schematic and terminal map. Powered I/O and tag execution from AdigunSPs require a separate simulation integration.',
+   documentation:'Run shows CPU supply status and wired digital input levels. Output actuation and tag execution are pending.',
    previewBounds:`-195 ${-halfHeight-72} 390 ${halfHeight*2+102}`
  };
  parts[key]=[entry.name,entry.partNumber,'',points];
