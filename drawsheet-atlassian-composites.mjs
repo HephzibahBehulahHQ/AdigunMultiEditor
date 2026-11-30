@@ -61,9 +61,16 @@ export function makeAtlassianRow(name,width,height,parts,id=key(name)){
     if(shape==='radioButton2'&&layout.checked)artwork.push(['circle',{cx:x+w/2,cy:y+h/2,r:Math.min(w,h)/4,fill:lineField}]);
    }else if(shape==='triangle')artwork.push(['path',{d:'M'+x+' '+y+'H'+(x+w)+'L'+(x+w/2)+' '+(y+h)+'Z',...paint}]);
    else if(shape==='x')artwork.push(['path',{d:'M'+x+' '+y+'L'+(x+w)+' '+(y+h)+'M'+(x+w)+' '+y+'L'+x+' '+(y+h),stroke:stroke==='none'?fillField:lineField,fill:'none'}]);
+   else if(shape==='inline-edit-path'&&layout.path)artwork.push(['path',{d:layout.path,transform:'translate('+x+' '+y+')',...paint}]);
+   else if(shape==='rhombus')artwork.push(['path',{d:'M'+(x+w/2)+' '+y+'L'+(x+w)+' '+(y+h/2)+'L'+(x+w/2)+' '+(y+h)+'L'+x+' '+(y+h/2)+'Z',...paint}]);
+   else if(shape==='settings')artwork.push(['path',{d:"M12.62 56.77A38 38 0 0 1 12.62 43.17L1.62 38.47A3 3 0 0 1 0.12 35.57L4.62 24.97A3 3 0 0 1 8.12 24.17L18.72 28.37A38 38 0 0 1 28.32 18.87L24.12 8.07A3 3 0 0 1 25.52 4.27L35.32 0.27A3 3 0 0 1 38.52 1.67L43.12 12.67A38 38 0 0 1 56.72 12.67L61.32 1.97A3 3 0 0 1 64.52 0.27L74.92 4.67A3 3 0 0 1 76.12 7.37L71.52 18.67A38 38 0 0 1 81.12 28.37L91.92 23.97A3 3 0 0 1 95.52 25.57L99.32 34.57A3 3 0 0 1 98.32 38.47L87.32 42.87A38 38 0 0 1 87.32 56.87L98.12 61.37A3 3 0 0 1 99.72 64.57L95.32 74.77A3 3 0 0 1 91.92 75.87L81.22 71.57A38 38 0 0 1 71.52 81.37L75.82 91.77A3 3 0 0 1 74.92 95.27L63.92 99.77A3 3 0 0 1 61.32 98.17L56.92 87.37A38 38 0 0 1 43.22 87.37L38.52 97.97A3 3 0 0 1 35.22 99.47L24.72 95.27A3 3 0 0 1 23.72 92.57L28.32 81.37A38 38 0 0 1 18.62 71.57L8.32 75.77A3 3 0 0 1 4.42 74.77L0.52 64.77A3 3 0 0 1 1.92 61.27ZZM23.42 49.97A26.5 26.5 0 0 0 49.92 76.47A26.5 26.5 0 0 0 76.42 49.97A26.5 26.5 0 0 0 49.92 23.47A26.5 26.5 0 0 0 23.42 49.97Z",transform:'translate('+x+' '+y+') scale('+w/100+' '+h/100+')',...paint}]);
+   else if(shape==='checkbox2'){
+    artwork.push(['rect',{...box,rx:2,...paint,fill:layout.checked?layout.checkedFill??'#0057d8':fillField}]);
+    if(layout.checked)artwork.push(['path',{d:glyphs['atlassian-checkbox'],fill:'#ffffff',transform:'translate('+x+' '+y+') scale('+w/100+' '+h/100+')'}]);
+   }
    else if(shape==='line')artwork.push(['path',{d:'M'+x+' '+(y+h/2)+'H'+(x+w),fill:'none',stroke:lineField,'stroke-width':paint['stroke-width']}]);
    else if(shape==='atlassian-location')artwork.push(['path',{d:"M39.97 100.87L9.97 58.87A36 36 0 1 1 69.97 58.87Z",transform:'translate('+x+' '+(y+h)+') scale('+w/79.94+' '+(-h/100.87)+')',...paint}]);
-   else if(shape==='mxgraph.ios7.icons.looking_glass'){
+   else if((shape==='mxgraph.ios7.icons.looking_glass'||shape==='looking_glass')){
     artwork.push(['circle',{cx:x+w*.4,cy:y+h*.4,r:Math.min(w,h)*.27,fill:'none',stroke:fillField}]);
     artwork.push(['path',{d:'M'+(x+w*.61)+' '+(y+h*.61)+'L'+(x+w*.9)+' '+(y+h*.9),stroke:fillField}]);
    }else if(shape==='mxgraph.ios7.icons.user'||shape==='user'){
