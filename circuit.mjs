@@ -188,6 +188,7 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {siemensG2Controllers} from './sps-siemens-g2.mjs?v=1';
 import {siemensG2Modules} from './sps-siemens-g2-modules.mjs?v=1';
 import {hmiPanels} from './sps-hmi-panels.mjs?v=1';
+import {throughWagoTerminals} from './eplan-wago-through-terminals.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
@@ -2963,7 +2964,12 @@ for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,
  };
  parts[id]=[name,'','',pinPoints];
 }
-for(const entry of mappedWagoTerminals){
+const wagoRailTerminals=[...mappedWagoTerminals,...throughWagoTerminals.map(row=>({
+ ...row,topology:row.positions.length===1?'common':'isolated-levels',through:true,
+ levelCount:row.positions.length,clampCount:row.positions.reduce((total,count)=>total+count,0),
+ mounting:row.mounting??'DIN rail',connectionTechnology:row.connectionTechnology??'Push-in CAGE CLAMP'
+}))];
+for(const entry of wagoRailTerminals){
  const orderCode=entry.orderCode.replaceAll('/','_'),id='eplan:wago-'+orderCode;
  const common=entry.topology==='common';
  const levels=entry.positions??Array(entry.levelCount).fill(entry.clampCount/entry.levelCount);
@@ -2993,18 +2999,18 @@ for(const entry of mappedWagoTerminals){
    }
    groups.push(group);
  });
- const name='WAGO '+entry.orderCode+' · '+(common?'Commoned terminal block':'Isolated terminal block');
+ const name='WAGO '+entry.orderCode+' · '+(entry.through?'Through terminal block':common?'Commoned terminal block':'Isolated terminal block');
  sourceParts[id]={
    source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'Electrical',
-   category:'Terminal Blocks',family:common?'Commoned rail terminals':'Isolated rail terminals',
+   category:'Terminal Blocks',family:entry.through?'Through rail terminals':common?'Commoned rail terminals':'Isolated rail terminals',
    manufacturer:'WAGO',model:name,short:entry.orderCode,prefix:'X',modelId:'ideal-terminal-block',
    pins:terminals.map(pin=>pin.id),terminals,wiring:common?[groups.flat()]:groups,
    fields:{marking:{type:'string',default:'',maximumLength:40}},
    specifications:{'Clamp connections':entry.clampCount,Levels:entry.levelCount,Mounting:entry.mounting,
      Technology:entry.connectionTechnology,Finish:entry.finish,'Width (mm)':entry.widthMm,
      'Height (mm)':entry.heightMm,'Depth (mm)':entry.depthMm,'Cross section (mm²)':entry.nominalCrossSectionMm2,
-     ...(entry.ratingPage?{'Rated voltage (V)':entry.nominalVoltage,'Rated current (A)':entry.ratedCurrent,Standard:entry.ratingStandard}:{}),
-     'Datasheet revision':entry.revision,'Datasheet':'https://wago.priintcloud.com/datasheets/'+orderCode+'/en'},
+     ...(entry.ratingPage||entry.through?{'Rated voltage (V)':entry.nominalVoltage,'Rated current (A)':entry.ratedCurrent,...(entry.ratingStandard?{Standard:entry.ratingStandard}:{})}:{}),
+     'Datasheet revision':entry.revision,'Datasheet':entry.datasheet??'https://wago.priintcloud.com/datasheets/'+orderCode+'/en'},
    labels,previewBounds:'-77 '+(top-52)+' 154 '+(bottom-top+104),
    documentation:common?'All clamping positions share one potential.':'Each level is a separate electrical potential.'
  };
