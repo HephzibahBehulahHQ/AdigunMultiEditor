@@ -9,6 +9,7 @@ export const parts = {
  IC:['Integrated circuit','IC','M-40-40H40V40H-40ZM-60-20H-40M-60 0H-40M-60 20H-40M40-20H60M40 0H60M40 20H60',[[-60,-20],[-60,0],[-60,20],[60,-20],[60,0],[60,20]]],
  G:['Ground','','M0-20V14M-20 14H20M-14 21H14M-7 28H7',[[0,-20]]]
 };
+import {simulatorOmronSwitches} from './simulator-omron-switches.mjs';
 import {simulatorSamtecHeaders} from './simulator-samtec-headers.mjs';
 import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
 import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals,disconnectTerminals} from './autocad-terminals.mjs?v=29';
@@ -1766,6 +1767,28 @@ for(const terminal of spsTerminals){
 }
 parts[sm1223.id]=['Siemens SM 1223 · 8 DI / 8 DQ',sm1223.package,sm1223.path,sm1223.pinPoints];
 export {sourceParts};
+for(const entry of simulatorOmronSwitches){
+ const id='simulator:'+entry.id,order=entry.manufacturerPartNumber;
+ const pins=['1','2','3','4'],points=[[60,20],[-60,20],[60,-20],[-60,-20]];
+ const path='M -60 -20 H 60 M -60 20 H 60 M 0 -20 V -9 M 0 20 V 7 M 20 -8 V 8 M 20 0 H 30';
+ const name='Omron '+order+' · Tactile switch';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',discipline:'Electronics',
+   category:'Switches & Pushbuttons',family:'Omron B3F tactile switches',manufacturer:entry.manufacturer,
+   model:name,short:order,prefix:'SW',modelId:'ideal-terminal-block',pins,
+   terminals:pins.map(id=>({id,label:id,name:'Terminal '+id})),package:entry.package,
+   normallyClosed:false,contactStateProperty:'pressed',
+   switchedContacts:{released:[[0,1],[2,3]],energized:[[0,1],[2,3],[0,2]]},
+   contactPaths:{released:'M 0 7 L 11 -4',energized:'M 0 7 V -9'},
+   fields:{pressed:{type:'choice',label:'Button position',default:'false',choices:{false:'Released',true:'Pressed'}},
+     marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...Object.fromEntries(entry.ratings.map(r=>[r.name,{value:r.value,unit:r.unit}])),
+     'Package drawing':entry.packageEvidence.drawing,Datasheet:entry.packageEvidence.sourceUrl},
+   labels:points.map(([x,y],i)=>[pins[i],x*.86,y-7]),previewBounds:'-74 -39 148 77',
+   documentation:'Terminals 1–2 and 3–4 are permanently paired. Pressing the spring-return actuator closes the circuit between the two pairs. The editor models ideal settled continuity.'
+ };
+ parts[id]=[name,order,path,points];
+}
 for(const asset of simulatorSamtecHeaders){
  const order=asset.partId.slice('samtec.'.length).toUpperCase(),id='simulator:'+asset.partId;
  const name='Samtec '+order+' · Single-row header';
