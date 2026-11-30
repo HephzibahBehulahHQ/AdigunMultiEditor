@@ -55,29 +55,36 @@ for(const [type,mark,inverted] of [['and','&',false],['or','≥1',false],['not',
  parts[key]=[name,'','M -24 -27 H 24 V 27 H -24 Z M -60 -20 H -24 M -60 20 H -24 M '+(inverted?32:24)+' 0 H 60 M 0 27 V 40',[[-60,-20],[-60,20],[60,0],[0,40]]];
 }
 // ElectroCAD grid logic controls and functional catalog.
-for(const [id,name,short,prefix,modelId] of [
+for(const [id,name,short,prefix,modelId,mark,previous] of [
  ['output-coil','Output coil','Coil','Q','logic-output-coil'],
  ['no-contact','Normally Open contact','NO','K','logic-no'],
- ['nc-contact','Normally Closed contact','NC','K','logic-nc']
+ ['nc-contact','Normally Closed contact','NC','K','logic-nc'],
+ ['set-coil','Set latch coil','Set','S','logic-set-coil','S',false],
+ ['reset-coil','Reset latch coil','Reset','R','logic-reset-coil','R',true],
+ ['edge-positive','Positive edge trigger','Rising','P','logic-edge-positive','P',false],
+ ['edge-negative','Negative edge trigger','Falling','N','logic-edge-negative','N',true]
 ]){
  const key='electrocad:logic.'+id;
- const coil=id==='output-coil';
+ const coil=id.endsWith('coil'),edge=id.startsWith('edge-');
+ const choice=value=>({type:'choice',default:String(value),choices:{false:'Off',true:'On'}});
  const terminals=[
    {id:'in',label:'IN',kind:'control',direction:'input'},
    {id:'out',label:'OUT',kind:'control',direction:'output'},
    {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
  ];
  sourceParts[key]={
-   source:'AdigunElectroCAD',discipline:'PLC',category:'Logic & Control',family:coil?'Coils':'Contacts',
+   source:'AdigunElectroCAD',discipline:'PLC',category:'Logic & Control',family:coil?'Coils':edge?'Edge triggers':'Contacts',
    model:name,short,prefix,modelId,
    terminals,pins:terminals.map(t=>t.label),evidence:['IEC 61131-3'],
-   fields:{input:{type:'choice',default:'false',choices:{false:'Off',true:'On'}}},
-   labels:[['IN',-46,-7],['OUT',46,-7],['COM',0,54]],previewBounds:'-74 -26 148 86',
+   fields:{input:choice(false),...(mark?{previous:choice(previous)}:{})},
+   labels:[...(mark?[[mark,0,4]]:[]),['IN',-46,-7],['OUT',46,-7],['COM',0,54]],previewBounds:'-74 -26 148 86',
    documentation:'Use a compatible wired Boolean output or the configured input.',
-   ...(coil?{}:{contactPaths:{released:'M -16 0 L 16 -13',energized:'M -16 0 H 16'}})
+   ...(!coil&&!edge?{contactPaths:{released:'M -16 0 L 16 -13',energized:'M -16 0 H 16'}}:{})
  };
- const leads='M -60 0 H -16 M 16 0 H 60 M 0 40 V 18 M -5 18 H 5';
- parts[key]=[name,'',leads+(coil?' M -23 -12 Q -9 0 -23 12 M 23 -12 Q 9 0 23 12':''),[[-60,0],[60,0],[0,40]]];
+ const leads='M -60 0 H -16 M 16 0 H 60 M 0 40 V 18';
+ const symbol=coil?' M -23 -12 Q -9 0 -23 12 M 23 -12 Q 9 0 23 12 M -5 18 H 5':
+   edge?' M -16 -18 H 16 V 18 H -16 Z':' M -5 18 H 5';
+ parts[key]=[name,'',leads+symbol,[[-60,0],[60,0],[0,40]]];
 }
 // ElectroCAD grid logic symbols and functional catalog.
 for(const [kind,caption,mark,math] of [
