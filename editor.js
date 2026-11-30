@@ -887,7 +887,7 @@ form.addEventListener('submit',e=>{
  if(p)edit(()=>{p.designator=form.elements.designator.value.trim()||p.designator;p.value=form.elements.value.value.trim();displayedPart=null});
  form.hidden=true;
 });
-function setZoom(k,x=innerWidth/2,y=innerHeight/2){const prev=view.k;view.k=Math.min(4,Math.max(.12,k));view.x=x-(x-view.x)*view.k/prev;view.y=y-(y-view.y)*view.k/prev;draw()}
+function setZoom(k,x=innerWidth/2,y=innerHeight/2){const prev=view.k;view.k=Math.min(4,Math.max(Math.min(.12,prev),k));view.x=x-(x-view.x)*view.k/prev;view.y=y-(y-view.y)*view.k/prev;draw()}
 canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(view.k*Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
 function fit(){
  if(!doc.parts.length&&!doc.wires.length){view={x:innerWidth/2,y:innerHeight/2,k:1};draw();return}
@@ -896,8 +896,13 @@ function fit(){
  const controlsTop=Math.min(...['dock','simulation','pages'].map(name=>document.getElementById(name).getBoundingClientRect().top));
  const top=toolbarBottom+18,bottom=controlsTop-18;
  const availableHeight=Math.max(1,bottom-top);
- const k=Math.max(.12,Math.min(2,(innerWidth-90)/Math.max(1,content.width),availableHeight/Math.max(1,content.height)));
- view={k,x:innerWidth/2-(content.x+content.width/2)*k,y:(top+bottom)/2-(content.y+content.height/2)*k};draw();
+ const library=componentPanel.getBoundingClientRect(),properties=propertyPanel.getBoundingClientRect();
+ let left=componentPanel.hidden?45:Math.max(45,library.right+18);
+ let right=propertyPanel.hidden?innerWidth-45:Math.min(innerWidth-45,properties.left-18);
+ if(right-left<80){left=18;right=innerWidth-18}
+ const availableWidth=Math.max(1,right-left);
+ const k=Math.min(2,availableWidth/Math.max(1,content.width),availableHeight/Math.max(1,content.height));
+ view={k,x:(left+right)/2-(content.x+content.width/2)*k,y:(top+bottom)/2-(content.y+content.height/2)*k};draw();
 }
 function duplicate(offset={x:40,y:40}){
  if(!clipboard?.parts.length&&!clipboard?.wires.length)return;
