@@ -2821,6 +2821,25 @@ for(const entry of spsCurrentSignals){
  };
  parts[id]=[entry.name,'',path,points];
 }
+const spsResistanceSensors=[{"id":"rtdTemperatureSource","name":"RTD temperature source · °C","category":"Sensors","prefix":"B","terminals":["SIG+","SIG−","I+","I−"],"sensorPairs":[["SIG+","I+"],["SIG−","I−"]],"kind":"analog-signal-source","analogSignalUnit":"°C","signalModel":"Ideal RTD temperature (°C)"},{"id":"resistanceSource","name":"Resistance source · ohms","category":"Sensors","prefix":"B","terminals":["SIG+","SIG−","I+","I−"],"sensorPairs":[["SIG+","I+"],["SIG−","I−"]],"kind":"analog-signal-source","analogSignalUnit":"Ω","signalModel":"Ideal resistance (Ω)"}];
+for(const entry of spsResistanceSensors){
+ const id='sps:'+entry.id,rtd=entry.id==='rtdTemperatureSource';
+ const points=[[-60,-20],[60,-20],[-60,20],[60,20]];
+ const path='M -60 -20 H -33 V 20 H -60 M 60 -20 H 33 V 20 H 60 M -33 0 H -22 M 22 0 H 33 M -22 -11 H 22 V 11 H -22 Z'+
+   (rtd?' M -15 18 L 15 -17 H 23':'');
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:entry.category,family:rtd?'Temperature sources':'Resistance sources',model:entry.name,short:rtd?'RTD':'Resistance',
+   prefix:entry.prefix,modelId:'sps-scalar-source',signalUnit:entry.analogSignalUnit,pins:entry.terminals,
+   terminals:entry.terminals.map((id,i)=>({id,label:id,kind:'signal',direction:i<2?'output':'input'})),
+   wiring:entry.sensorPairs.map(pair=>pair.map(id=>entry.terminals.indexOf(id))),
+   fields:{signalValue:{type:'number',default:rtd?20:100,min:rtd?-273.15:0,label:rtd?'Temperature (°C)':'Resistance (Ω)'}},
+   circles:[[-33,0,2.5,'currentColor'],[33,0,2.5,'currentColor']],
+   labels:points.map(([x,y],i)=>[entry.terminals[i],x*.8,y-7]),previewBounds:'-72 -40 144 76',
+   documentation:entry.signalModel+'. Sense and excitation terminals on each side share a node. Excitation electronics are outside this model.'
+ };
+ parts[id]=[entry.name,'',path,points];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
