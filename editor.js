@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=127';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=128';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=121';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=122';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -640,7 +640,9 @@ function updatePropertyPanel(){
    tolerance.textContent='Tolerance (%)';input.name='tolerance';input.type='number';input.min=0;input.max=100;input.step='any';input.value=part.tolerance??source.tolerance;tolerance.append(input);propertyFields.append(tolerance);}
    for(const [key,schema] of Object.entries(source.fields||{})){
      if(!['string','choice','number'].includes(schema.type))continue;
-     const label=document.createElement('label'),field=document.createElement(schema.type==='choice'?'select':'input');
+     const label=document.createElement('label');
+     const field=document.createElement(schema.type==='choice'?'select':schema.multiline?'textarea':'input');
+     if(schema.multiline){field.rows=5;field.spellcheck=false}
      const caption=key.replace(/[A-Z]/g,char=>' '+char.toLowerCase());
      label.textContent=schema.label??(caption[0].toUpperCase()+caption.slice(1));field.name='source:'+key;
      if(schema.type==='number'){field.type='number';field.step='any'}
