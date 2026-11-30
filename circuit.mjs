@@ -35,6 +35,31 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD modeledCatalog.ts PLC I/O family.
+{
+ const pins=['I0','I1','Q0','Q1','COM','AI0 raw','AI1 raw'];
+ const ids=['in-0','in-1','out-0','out-1','common','ai-0','ai-1'];
+ const points=[[-60,-40],[-60,-20],[60,-20],[60,0],[0,60],[-60,20],[-60,40]];
+ const terminals=ids.map((id,i)=>({id,label:pins[i],kind:'control',direction:i===4?'bidirectional':i===2||i===3?'output':'input'}));
+ const path='M -25 -49 H 25 V 49 H -25 Z M 0 -49 V 49 M -25 0 H 0 M -60 -40 H -25 M -60 -20 H -25 M -60 20 H -25 M -60 40 H -25 M 25 -20 H 60 M 25 0 H 60 M 0 49 V 60';
+ for(let variant=1;variant<=35;variant++){
+   const index=String(variant).padStart(2,'0'),key='electrocad:iec.plc-digital-io.'+index;
+   const nominalVoltageV=[24,48,110,230,400,480][(variant-1)%6],ratedCurrentA=Number((1.6+variant*2.5).toFixed(1));
+   const channelCount=4+((variant-1)%8)*2;
+   const name=`PLC digital I/O module · ${nominalVoltageV}V/${Math.round(ratedCurrentA)}A`;
+   const choice={type:'choice',default:'false',choices:{false:'Off',true:'On'}};
+   sourceParts[key]={
+     source:'AdigunElectroCAD',discipline:'PLC',category:'PLC & I/O',family:'Modeled I/O modules',
+     model:name,short:'I/O '+index,prefix:'PLC',modelId:'catalog-plc-digital-io',pins,terminals,
+     fields:{nominalVoltageV:{type:'number',default:nominalVoltageV},ratedCurrentA:{type:'number',default:ratedCurrentA},
+       inputA:{...choice,label:'I0'},inputB:{...choice,label:'I1'},output:{...choice,label:'Q0'},output1:{...choice,label:'Q1'}},
+     specifications:{nominalVoltageV,ratedCurrentA,channelCount},evidence:['IEC 61131-2'],
+     labels:[['I',-12,-11],['AI',-12,18],['Q',12,4],...points.map(([x,y],i)=>[pins[i],x,y+(i===4?14:-6)])],
+     previewBounds:'-88 -60 166 142',documentation:'Q0 and Q1 use their configured states. I0 and I1 accept Boolean signals. AI0 and AI1 accept raw ADC values.'
+   };
+   parts[key]=[name,'',path,points];
+ }
+}
 // ElectroCAD modeledCatalog.ts circuit breaker family.
 for(let variant=1;variant<=40;variant++){
  const index=String(variant).padStart(2,'0'),key='electrocad:iec.circuit-breaker.'+index;

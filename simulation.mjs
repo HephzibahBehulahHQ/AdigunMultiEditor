@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=120';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=121';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -309,14 +309,15 @@ const mathOperations={
 };
 const isPneumaticControl=part=>/^pneumatic-(?:valve|cylinder)-/.test(sourceParts[part.type]?.modelId??'');
 const isPanelMeter=part=>sourceParts[part.type]?.modelId==='catalog-panel-meter';
-const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||isPanelMeter(p)||isPneumaticControl(p)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId)||
+const isModeledIO=part=>sourceParts[part.type]?.modelId==='catalog-plc-digital-io';
+const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||isModeledIO(p)||isPanelMeter(p)||isPneumaticControl(p)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId)||
  Object.hasOwn(mathOperations,sourceParts[p.type]?.modelId)||isBooleanControl(p);
 const dacMilliamp=raw=>4+clamp(raw/27648,0,1)*16;
 export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
  const terminalNets=new Map();
  if(doc.parts.some(part=>{
    const model=sourceParts[part.type]?.modelId;
-   return model==='signal-adc'||model==='catalog-panel-meter'||model==='catalog-variable-frequency-drive'||model==='hvac-damper'||model==='safety-phase-failure'||model==='safety-dual-relay'||isBooleanControl(part)||isPneumaticControl(part)||Object.hasOwn(transmitterRanges,model)||
+   return model==='signal-adc'||isModeledIO(part)||model==='catalog-panel-meter'||model==='catalog-variable-frequency-drive'||model==='hvac-damper'||model==='safety-phase-failure'||model==='safety-dual-relay'||isBooleanControl(part)||isPneumaticControl(part)||Object.hasOwn(transmitterRanges,model)||
      Object.hasOwn(comparisons,model)||Object.hasOwn(mathOperations,model);
  })){
    const wireNets=nets(doc,relayStates);
@@ -507,7 +508,8 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
      if(!Number.isFinite(current)||(String(part.properties?.faultOnOutOfRange)==='true'&&(current<4||current>20))){
        return result('Invalid · current outside 4–20 mA range');
      }
-     return result(String(Math.round(clamp((current-4)/16,0,1)*27648))+' raw');
+     const raw=Math.round(clamp((current-4)/16,0,1)*27648);
+     return {...result(raw+' raw'),measurement:{kind:'PLC raw',value:raw,pin:1}};
    }
    const configuredModel=poweredSensorModels[source.modelId]??configuredEquipmentModels[source.modelId];
    if(configuredModel){
@@ -637,6 +639,11 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    readings.push({id:part.id,designator:part.designator,active,valid,state:!valid?'Invalid · comparator input':active?'True':'False'});
  }
  const booleanOutputs=new Map();
+ const ioModules=doc.parts.filter(isModeledIO);
+ const ioOutput=(part,pin)=>String(part.properties?.[pin===2?'output':'output1'])==='true';
+ for(const part of ioModules)for(const pin of [2,3]){
+   registerOutput(booleanOutputs,part,pin,()=>({active:ioOutput(part,pin)}));
+ }
  for(const reading of readings){
    const part=partsById.get(reading.id);
    const model=sourceParts[part.type]?.modelId;
@@ -690,6 +697,23 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
  };
  for(const part of controls)registerOutput(booleanOutputs,part,dualRelay(part)||Object.hasOwn(gates,sourceParts[part.type].modelId)?2:1,()=>evaluateBoolean(part));
  for(const part of controls)readings.push(evaluateBoolean(part));
+ for(const part of ioModules){
+   const digital=['inputA','inputB'].map((key,pin)=>{
+     const drivers=booleanOutputs.get(terminalNets.get(part.id+':'+pin))??[];
+     if(!drivers.length)return String(part.properties?.[key])==='true'?'On':'Off';
+     const reading=drivers.length===1?drivers[0]():undefined;
+     return !reading||reading.valid===false?'Invalid':reading.active?'On':'Off';
+   });
+   const analog=[5,6].map(pin=>{
+     const net=terminalNets.get(part.id+':'+pin);
+     if(net===undefined)return '—';
+     const drivers=measurementOutputs.get(net)??[];
+     const signal=drivers.length===1?drivers[0]():undefined;
+     return signal?.kind==='PLC raw'&&Number.isFinite(signal.value)?signal.value:'Invalid';
+   });
+   readings.push({id:part.id,designator:part.designator,
+     state:`I0 ${digital[0]} · I1 ${digital[1]} · Q0 ${ioOutput(part,2)?'On':'Off'} · Q1 ${ioOutput(part,3)?'On':'Off'} · AI0 ${analog[0]} · AI1 ${analog[1]}`});
+ }
  const pneumatic=doc.parts.filter(isPneumaticControl),motionOutputs=new Map();
  const driversAt=(outputs,part,pin)=>outputs.get(terminalNets.get(part.id+':'+pin))??[];
  const readCommand=(part,pin,key)=>{
