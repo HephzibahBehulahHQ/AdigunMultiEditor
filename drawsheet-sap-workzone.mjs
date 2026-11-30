@@ -3,6 +3,9 @@ import {sapWorkzoneArtwork} from './drawsheet-sap-workzone-data.mjs';
 const artworkBase='https://raw.githubusercontent.com/jgraph/drawio/v31.4.2/src/main/webapp/img/lib/sap/';
 const color=(value,fallback)=>/^#[\da-f]{6}$/i.test(value)||value==='none'?value:fallback;
 const key=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
+const assemblies=new Map();
+const cellRows=[];
+export const workzoneConnectors={};
 function makeRow(template){
  const cells=new Map(template.vertices.map(cell=>[cell.id,cell]));
  const bounds=new Map();
@@ -13,10 +16,13 @@ function makeRow(template){
   bounds.set(cell.id,result);
   return result;
  }
- const fields=[],artwork=[];
+ const fields=[],artwork=[],placedCells=[],placedEdges=[];
+ const templateKey=key(template.name);
+ assemblies.set('drawsheet:sap-workzone:'+templateKey,{width:template.width,height:template.height,cells:placedCells,edges:placedEdges});
  for(const cell of template.vertices){
   const box=locate(cell),{x,y,width,height}=box,{style,label}=cell;
   if(style.group)continue;
+  const begin=artwork.length,fieldStart=fields.length;
   const transform=style.rotation?'rotate('+style.rotation+' '+(x+width/2)+' '+(y+height/2)+')':undefined;
   const image=style.image==='img/lib/sap/SAP_Logo.svg'?artworkBase+'SAP_Logo.svg':style.image||(style.SAPIcon?artworkBase+encodeURIComponent(style.SAPIcon)+'.svg':undefined);
   if(image)artwork.push(['image',{...box,href:image,transform}]);
@@ -36,6 +42,11 @@ function makeRow(template){
     'font-size':size,'font-weight':Number(style.fontStyle)&1?'bold':'normal',
     'font-family':style.fontFamily||'Arial',fill:color(style.fontColor,'#1a2733')},{field,wrap:32}]);
   }
+  const cellKey=templateKey+'-'+cell.id;
+  const cellArt=artwork.slice(begin).map(([tag,attrs,content])=>[tag,{...attrs,transform:'translate('+(-x)+' '+(-y)+') '+(attrs.transform??'')},content]);
+  const positions=[[.5,0],[1,.5],[.5,1],[0,.5]];
+  cellRows.push([cellKey,label?.trim()||template.name+' frame',template.name,null,null,Math.max(40,width),Math.max(40,height),positions,fields.slice(fieldStart),cellArt]);
+  placedCells.push({cell:cell.id,type:'drawsheet:sap-workzone-cells:'+cellKey,x:x+Math.max(40,width)/2,y:y+Math.max(40,height)/2});
  }
  for(const edge of template.edges){
   const parent=bounds.get(edge.parent)??{x:0,y:0};
@@ -55,6 +66,18 @@ function makeRow(template){
   }
   const points=[start,...turns,end],weight=Number(style.strokeWidth??1);
   const stroke=color(style.strokeColor,'#000000');
+  const relationship='sap-workzone:'+templateKey+'-'+edge.id;
+  const dash=style.dashed==='1'?(style.dashPattern??'3 3').split(' ').map(n=>Number(n)*weight).join(' '):undefined;
+  workzoneConnectors[relationship]={name:template.name+' / '+edge.id,category:'SAP Work Zone',color:stroke,width:weight,style:{
+   dashed:dash?'1':'0',dashPattern:dash,startArrow:style.startArrow&&style.startArrow!=='none'?'blockThin':undefined,
+   endArrow:style.endArrow!=='none'?'blockThin':undefined,startSize:4,endSize:4,startFill:'1',endFill:'1'}};
+  const anchor=(reference,box,pt)=>{
+   if(typeof reference!=='string'||!placedCells.some(cell=>cell.cell===reference))return {x:pt[0],y:pt[1]};
+   const sides=[[box.x+box.width/2,box.y],[box.x+box.width,box.y+box.height/2],[box.x+box.width/2,box.y+box.height],[box.x,box.y+box.height/2]];
+   const distances=sides.map(([x,y])=>Math.hypot(x-pt[0],y-pt[1]));
+   return {cell:reference,pin:distances.indexOf(Math.min(...distances))};
+  };
+  placedEdges.push({a:anchor(edge.from,a,start),b:anchor(edge.to,b,end),via:turns.map(([x,y])=>({x,y})),relationship});
   artwork.push(['path',{d:'M'+points.map(pt=>pt.join(' ')).join('L'),fill:'none',stroke,
    'stroke-width':weight,'stroke-dasharray':style.dashed==='1'?(style.dashPattern??'3 3').split(' ').map(n=>Number(n)*weight).join(' '):'none'}]);
   if(style.startArrow&&style.startArrow!=='none')arrow(start,points[1],stroke,artwork);
@@ -75,3 +98,5 @@ export const sapWorkzoneFamily={
  fieldOptions:Object.fromEntries(sapWorkzoneArtwork.flatMap(t=>t.vertices.filter(c=>c.label).map(c=>['Label '+c.id,{multiline:true,maximumLength:240}]))),
  rows:sapWorkzoneArtwork.map(makeRow)
 };
+export const sapWorkzoneCellFamily={...sapWorkzoneFamily,slug:'workzone-cells',hidden:true,rows:cellRows};
+export const workzoneAssemblies=assemblies;

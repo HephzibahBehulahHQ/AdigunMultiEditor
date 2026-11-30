@@ -6,10 +6,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=362';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=363';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=354';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=355';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -237,7 +237,8 @@ const gridLayer=()=>canvas.querySelector(':scope > rect');
 const colorValue=(value,fallback='')=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
 import {entityConnectors} from "./drawsheet-entity-connectors.mjs";
 import {sapConnectors} from './drawsheet-sap-connectors.mjs';
-const wireRelationships={...entityConnectors,...sapConnectors,...archimateRelationships,...bpmnConnectors,...googleCloudPaths,...veeamConnectors,...ibmConnectors,...cumulusConnectors,...sysmlNoteConnectors};
+import {workzoneAssemblies,workzoneConnectors} from './drawsheet-sap-workzone.mjs';
+const wireRelationships={...workzoneConnectors,...entityConnectors,...sapConnectors,...archimateRelationships,...bpmnConnectors,...googleCloudPaths,...veeamConnectors,...ibmConnectors,...cumulusConnectors,...sysmlNoteConnectors};
 const relationshipShapes={open:'M 2 2 L 10 6 L 2 10',openAsync:'M 2 2 L 10 6',block:'M 2 2 L 10 6 L 2 10 Z',
  openThin:'M 2 3 L 10 6 L 2 9',blockThin:'M 2 3 L 10 6 L 2 9 Z',dash:'M 4 2 L 8 10',
  diamond:'M 0 6 L 5 1 L 10 6 L 5 11 Z',diamondThin:'M 0 6 L 5 3 L 10 6 L 5 9 Z',oval:'M 3 6 A 3.5 3.5 0 1 0 10 6 A 3.5 3.5 0 1 0 3 6 Z'};
@@ -371,7 +372,7 @@ function draw(){
  updatePropertyPanel();
  world.replaceChildren();applyView();applyDiagramFormat();
  if(doc.graphics?.length)drawGraphics(doc.graphics,element('g',{'pointer-events':'none'}));
- const junctions=new Map(),relationshipDefs=element('defs',{});
+ const junctions=new Map(),relationshipDefs=element('defs',{}),workzoneLines=[];
  for(const w of doc.wires){
    const d=pathData(geometry(doc,w));
    const line=element('path',{d,class:'wire'+(selection.has(w.id)?' selected':''),'vector-effect':'non-scaling-stroke'});
@@ -386,7 +387,8 @@ function draw(){
        'stroke-dasharray':strokeDasharray,'vector-effect':'non-scaling-stroke','pointer-events':'none'});
    }
    drawMessageDecorator(line,decorator);
-   element('path',{d,class:'wire-hit','data-wire':w.id,'vector-effect':'non-scaling-stroke'});
+   const hit=element('path',{d,class:'wire-hit','data-wire':w.id,'vector-effect':'non-scaling-stroke'});
+   if(w.style?.relationship?.startsWith('sap-workzone:'))workzoneLines.push(line,hit);
    for(const a of [w.a,w.b,...(w.via||[])])if(a.j){const junction=junctions.get(a.j)||{point:a,wires:new Set()};junction.wires.add(w.id);junctions.set(a.j,junction);}
  }
  for(const {point:a,wires} of junctions.values())if(wires.size>1)element('circle',{cx:a.x,cy:a.y,r:4.5,class:'junction'});
@@ -403,7 +405,7 @@ function draw(){
      symbol(shape,p.type,p.properties,active,simulationResult);
      shape.firstChild.setAttribute('class','part-symbol');
    }
-   if(p.type!=='G'){
+   if(p.type!=='G'&&!p.type.startsWith('drawsheet:sap-workzone-cells:')){
      const vertical=(p.r||0)%180!==0;
      const label=element('text',{x:vertical?43:0,y:vertical?-8:-54,'text-anchor':vertical?'start':'middle'},group);
      const style=componentLabelStyle(p.labelStyle??{});
@@ -417,6 +419,7 @@ function draw(){
      if(p.type==='electrocad:user.drawn-symbol')element('text',{x:a.x-p.x,y:a.y-p.y-7,'text-anchor':'middle'},group).textContent=p.customTerminals[i].label;
    }
  }
+ world.append(...workzoneLines);
  if(pending&&cursor){
    const target=hover?.part?null:wireTarget(cursor);
    const end=hover?.part?endpoint(doc,hover):target?.hit.target||snapped(cursor);
@@ -490,6 +493,26 @@ function join(w,hit){
  return junction;
 }
 function place(type,a){
+ const assembly=workzoneAssemblies.get(type);
+ if(assembly){
+   const {width,height,cells,edges}=assembly;
+   const position=p=>snapped({x:a.x-width/2+p.x,y:a.y-height/2+p.y});
+   edit(()=>{
+     const ids=new Map(),names=new Set(doc.parts.map(p=>p.designator));
+     let number=1;
+     for(const cell of cells){
+       const component=id();
+       while(names.has('SAP'+number))number++;
+       doc.parts.push({id:component,type:cell.type,...position(cell),designator:'SAP'+number++,value:''});
+       ids.set(cell.cell,component);
+     }
+     const anchor=p=>p.cell?{part:ids.get(p.cell),pin:p.pin}:position(p);
+     const wires=edges.map(edge=>({id:id(),a:anchor(edge.a),b:anchor(edge.b),via:edge.via.map(position),style:{relationship:edge.relationship}}));
+     doc.wires.push(...wires);
+     selection=new Set([...ids.values(),...wires.map(w=>w.id)]);
+   });
+   return;
+ }
  const names=new Set(doc.parts.map(p=>p.designator));let n=1;const prefix=sourceParts[type]?.prefix||type;while(names.has(prefix+n))n++;
  edit(()=>{const p={id:id(),type,...snapped(a),designator:prefix+n,value:parts[type][1]};doc.parts.push(p);selection=new Set([p.id])});
 }
