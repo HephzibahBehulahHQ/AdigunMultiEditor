@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=175';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=176';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=168';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=169';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -95,6 +95,7 @@ function symbol(parent,type,properties,active,simulationResult){
  const panel=source?.panelSymbol?panelDrawing(source.panelSymbol,source.specifications,properties):undefined;
  let symbolPath=panel?.path??(source?.switchedPath&&String(properties?.switchingStep)==='2'?source.switchedPath:parts[type][2]);
  symbolPath=source?.switchingPaths?.[Number(properties?.switchingStep??1)-1]??symbolPath;
+ if(active&&source?.energizedPath)symbolPath=source.energizedPath;
  if(source?.modelId==='indicator-lamp-v1'){
    element('circle',{cx:0,cy:0,r:12,stroke:'currentColor',fill:colorValue(properties?.color,source.fields.color?.default??'#64748b'),'fill-opacity':active?1:.32},group);
    for(const [index,x] of [[1,-43],[2,43]]){

@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=168';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=169';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -990,6 +990,11 @@ function evaluateWiredControl(doc,devices,relayStates){
    const indicator=isIndicator(part);
    const solenoid=isSolenoid(part);
    const interfaceRelay=definition.modelId==='catalog-interface-relay';
+   if(definition.modelId==='sps-wired-contactor'){
+     const [positive,negative]=definition.coilTerminals;
+     const active=hasSupply(part,positive,negative,definition.coilSupply,true);
+     return {id:part.id,designator:part.designator,active,relay:true,state:active?'Energized · main and auxiliary contacts closed':'Released · contacts open'};
+   }
    if(valve||isRelay(part)||indicator||solenoid){
      const [a1,a2]=indicator?(definition.indicatorTerminals??['t1','t2']):valve?.coil??['a1','a2'];
      const relay=isRelay(part);
