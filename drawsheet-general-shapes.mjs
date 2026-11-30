@@ -54,17 +54,38 @@ export const generalStencilFamily={
 const labels=[
  ['text','Text',60,30,'Text',30,15,'middle'],
  ['textbox','Textbox',180,120,'Heading\nLorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',6,6,'start',24],
- ['list-item','List Item',80,30,'List Item',6,15,'start']
+ ['list-item','List Item',80,30,'List Item',6,15,'start'],
+ ['advanced-list-item','Advanced List Item',60,26,'List Item',4,8,'start']
 ];
+const listRows=[
+ ['list','List',120,30,true],
+ ['advanced-list','Advanced List',110,26,false]
+].map(([id,name,height,headerHeight,filled])=>{
+ const width=140;
+ const caption=(field,x,y,align='start')=>['text',{
+  x,y,fill:'Text color','font-size':12,'font-family':'Arial, sans-serif',
+  'text-anchor':align,'dominant-baseline':'central'
+ },{field}];
+ const fields=[['Caption','List'],['Text color','#dceaff'],[stroke,'#dceaff']];
+ if(filled)fields.push([fill,'#18314a']);
+ const artwork=[['rect',{width,height,fill:filled?fill:'transparent',stroke,'pointer-events':'all'}],
+  detail('M0 '+headerHeight+'H'+width),caption('Caption',width/2,headerHeight/2,'middle')];
+ for(let i=0;i<3;i++){
+  const field='Item '+(i+1);
+  fields.push([field,field]);
+  artwork.push(caption(field,8,headerHeight+(height-headerHeight)*(i+.5)/3));
+ }
+ return [id,name,name,null,null,width,height,cardinal,fields,artwork];
+});
 export const generalTextFamily={
  ...generalStencilFamily,slug:'general-text',name:'Text and list items',
  fieldOptions:{Caption:{multiline:true,maximumLength:2000}},
- rows:labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
+ rows:[...listRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
   id,name,name,null,null,width,height,[[0,.5],[1,.5]],
   [['Caption',caption],['Text color','#dceaff']],
   [['rect',{width,height,fill:'transparent','pointer-events':'all'}],
    ['text',{x,y,fill:'Text color','font-size':12,'font-family':'Arial, sans-serif',
     'text-anchor':alignment,'dominant-baseline':wrap?'hanging':'central'},
     {field:'Caption',...(wrap?{wrap,leading:16}:{}),maxLines:7}]]
- ])
+ ])]
 };
