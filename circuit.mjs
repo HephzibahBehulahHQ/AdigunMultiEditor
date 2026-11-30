@@ -28,6 +28,11 @@ import {relays as finderSeries62Part2} from './autocad-finder-series62-part-2.mj
 import {relays as finderSeries66} from './autocad-finder-series66.mjs?v=1';
 import {interfaceRelays} from './autocad-interface-relays.mjs?v=1';
 import {capacitorVariants} from './autocad-eti-lpc-capacitors.mjs?v=1';
+import {surgeVariants as legacySurge1} from './autocad-eti-spd-legacy-1.mjs?v=1';
+import {surgeVariants as modularSurge1} from './autocad-eti-spd-modular-1.mjs?v=1';
+import {surgeVariants as overheadSurge1} from './autocad-eti-spd-overhead-1.mjs?v=1';
+import {surgeVariants as overheadSurge2} from './autocad-eti-spd-overhead-2.mjs?v=1';
+import {surgeVariants as overheadSurge3} from './autocad-eti-spd-overhead-3.mjs?v=1';
 import {breakerVariants as residualKzs4m3pN} from './autocad-eti-kzs4m-3p-n.mjs?v=1';
 import {breakerVariants as residualKzs4m2p} from './autocad-eti-kzs4m-2p.mjs?v=1';
 import {breakerVariants as residualKzs4m3p} from './autocad-eti-kzs4m-3p.mjs?v=1';
@@ -2090,6 +2095,33 @@ for(const {artwork,capacitors} of capacitorVariants){
      labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y+Math.sign(y)*11]),
      previewBounds:'-105 -100 210 205',
      documentation:'Delta branches and discharge resistors are impedance paths. Static connectivity keeps the three phases and case earth on separate nets.'
+   };
+   parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
+ }
+}
+for(const {artwork,devices} of [...legacySurge1, ...modularSurge1, ...overheadSurge1, ...overheadSurge2, ...overheadSurge3]){
+ const {pins,segments,circles}=artwork;
+ const factor=pins.length===2?120/Math.abs(pins[1].y-pins[0].y):5/3;
+ const scale=value=>Number((value*factor).toFixed(3));
+ const points=pins.map(({x,y})=>[Math.round(scale(x)/20)*20,Math.round(scale(y)/20)*20]);
+ const coordinate=(x,y)=>{
+   const index=pins.findIndex(pin=>pin.x===x&&pin.y===y);
+   return index<0?[scale(x),scale(y)]:points[index];
+ };
+ const path=segments.map(([x,y,a,b])=>`M ${coordinate(x,y).join(' ')} L ${coordinate(a,b).join(' ')}`).join(' ');
+ const wiring=artwork.wiring.map(group=>group.map(id=>pins.findIndex(pin=>pin.id===id)));
+ const extent=Math.max(60,...points.flat().map(Math.abs))+18;
+ for(const entry of devices){
+   const id='autocad:'+entry.id;
+   sourceParts[id]={
+     source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
+     category:'Protection Devices',family:'Surge protective devices',manufacturer:'ETI',model:entry.model,
+     short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
+     schematic:artwork.symbol,numberingNote:artwork.note,wiring,fields:entry.instanceProperties,
+     specifications:entry.specifications,evidence:entry.sources,documentation:entry.note,
+     circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
+     labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y+(y<0?-9:12)]),
+     previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`
    };
    parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
  }
