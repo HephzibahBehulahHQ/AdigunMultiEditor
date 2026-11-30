@@ -213,6 +213,7 @@ import {powerLabAltivarDrives} from './powerlab-altivar-drives.mjs';
 import {powerLabEvlink} from './powerlab-evlink.mjs';
 import {powerLabApcUps} from './powerlab-apc-ups.mjs';
 import {powerLabLinergy} from './powerlab-linergy.mjs';
+import {powerLabPeTerminals} from './powerlab-pe-terminals.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3615,6 +3616,27 @@ for(const entry of powerLabLinergy){
    documentation:'Terminals in each documented group share one potential. Different groups remain isolated.'
  };
  parts[id]=[name,entry.orderCode,paths.join(' '),points];
+}
+for(const entry of powerLabPeTerminals){
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.model+' · PE terminal';
+ const points=entry.terminals.map((pin,i)=>pin.id==='rail-foot'?[0,60]:[i%2?60:-60,i<2?-20:20]);
+ const paths=['M -33 -36 H 33 V 36 H -33 Z M 0 -20 V 60 M -17 36 H 17 M -11 42 H 11 M -5 48 H 5'];
+ for(const [x,y] of points)if(x)paths.push('M '+x+' '+y+' H 0');
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:powerLabRevision,discipline:'Electrical',category:'Terminal Blocks',
+   family:'Protective-earth terminals',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,prefix:'XPE',
+   modelId:'ideal-terminal-block',pins:entry.terminals.map(pin=>pin.id),
+   terminals:entry.terminals.map(pin=>({...pin,label:pin.id==='rail-foot'?'PE rail':pin.id.replace('clamp-',''),name:pin.connector})),
+   wiring:[points.map((_,i)=>i)],fields:{marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
+   labels:points.map(([x,y],i)=>[entry.terminals[i].id==='rail-foot'?'PE rail':entry.terminals[i].id.replace('clamp-',''),x||20,y-7]),
+   previewBounds:'-77 -45 154 119',
+   documentation:'All verified clamps share one potential with the conductive rail foot. Connect separate rail sections explicitly.'
+ };
+ parts[id]=[name,entry.orderCode,paths.join(' '),points];
+ for(const existing of ['autocad:phoenix-contact-'+entry.orderCode,'sps:phoenix-contact:'+entry.orderCode]){
+   if(sourceParts[existing])sourceParts[existing].libraryAliasOf=id;
+ }
 }
 for(const record of powerLabFeedThrough){
  const id='autocad:phoenix-contact-'+record.orderCode;
