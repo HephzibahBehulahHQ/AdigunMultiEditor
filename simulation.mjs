@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=102';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=103';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -202,6 +202,7 @@ const renewableModels={
  'renewable-inverter':read=>`${Math.min(Math.max(0,read('ratedPowerW')),Math.max(0,read('dcPowerW'))*clamp(read('efficiency'),0,1)).toFixed(1)} W AC`
 };
 const poweredSensorModels={
+ 'sensor-encoder':read=>`${Math.round(read('revolutions')*Math.max(1,read('pulsesPerRevolution')))} pulses`,
  'sensor-flow':read=>`${(Math.max(0,read('flowLpm'))*Math.max(0,read('pulsesPerLitre'))/60).toFixed(2)} Hz`,
  'sensor-level-4-20':(read,properties)=>String(properties?.simulateOpenLoop)==='true'
    ?'Signal fault · 4–20 mA loop open'
