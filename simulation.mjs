@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=91';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=92';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -228,7 +228,18 @@ const comparisons={
  'logic-comparator-less-than':(left,right)=>left<right,
  'logic-comparator-equal-to':(left,right)=>Math.abs(left-right)<=0.000001
 };
-const isBooleanControl=part=>['logic-output-coil','logic-no','logic-nc'].includes(sourceParts[part.type]?.modelId);
+const gates={
+ 'logic-gate-and':(a,b)=>a&&b,
+ 'logic-gate-or':(a,b)=>a||b,
+ 'logic-gate-not':a=>!a,
+ 'logic-gate-nand':(a,b)=>!(a&&b),
+ 'logic-gate-nor':(a,b)=>!(a||b),
+ 'logic-gate-xor':(a,b)=>a!==b
+};
+const isBooleanControl=part=>{
+ const model=sourceParts[part.type]?.modelId;
+ return Object.hasOwn(gates,model)||['logic-output-coil','logic-no','logic-nc'].includes(model);
+};
 const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId)||isBooleanControl(p);
 const dacMilliamp=raw=>4+clamp(raw/27648,0,1)*16;
 export function evaluateSensors(doc,relayStates,damperRun){
@@ -446,18 +457,24 @@ export function evaluateSensors(doc,relayStates,damperRun){
    if(resolved.has(part.id))return resolved.get(part.id);
    if(resolving.has(part.id))return {valid:false};
    resolving.add(part.id);
-   const inputs=booleanOutputs.get(terminalNets.get(part.id+':0'))??[];
-   const input=inputs.length===1?inputs[0]():undefined;
-   const valid=inputs.length<=1&&input?.valid!==false;
    const model=sourceParts[part.type].modelId;
-   const active=valid&&((model==='logic-nc')!==(input?.active??String(part.properties?.input)==='true'));
-   const state=!valid?'Invalid · Boolean input':model==='logic-output-coil'?(active?'On':'Off'):(active?'Contact closed':'Contact open');
+   const gate=gates[model];
+   const keys=gate?(model==='logic-gate-not'?['inputA']:['inputA','inputB']):['input'];
+   const inputs=keys.map((key,pin)=>{
+     const drivers=booleanOutputs.get(terminalNets.get(part.id+':'+pin))??[];
+     if(drivers.length>1)return {valid:false};
+     return drivers.length?drivers[0]():{active:String(part.properties?.[key])==='true'};
+   });
+   const valid=inputs.every(input=>input.valid!==false);
+   const active=valid&&(gate?gate(...inputs.map(input=>input.active)):(model==='logic-nc')!==inputs[0].active);
+   const state=!valid?'Invalid · Boolean input':gate?(active?'True':'False'):
+     model==='logic-output-coil'?(active?'On':'Off'):(active?'Contact closed':'Contact open');
    const reading={id:part.id,designator:part.designator,active,valid,state};
    resolved.set(part.id,reading);
    resolving.delete(part.id);
    return reading;
  };
- for(const part of controls)registerOutput(part,1,()=>evaluateBoolean(part));
+ for(const part of controls)registerOutput(part,Object.hasOwn(gates,sourceParts[part.type].modelId)?2:1,()=>evaluateBoolean(part));
  for(const part of controls)readings.push(evaluateBoolean(part));
  return readings;
 }

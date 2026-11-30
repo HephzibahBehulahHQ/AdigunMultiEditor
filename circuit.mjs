@@ -35,6 +35,25 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD grid logic blocks and functional catalog.
+for(const [type,mark,inverted] of [['and','&',false],['or','≥1',false],['not','1',true],['nand','&',true],['nor','≥1',true],['xor','=1',false]]){
+ const key='electrocad:logic.gate-'+type,short=type.toUpperCase(),name=short+' logic gate';
+ const terminals=[
+   {id:'in-a',label:'IN A',kind:'control',direction:'input'},
+   {id:'in-b',label:'IN B',kind:'control',direction:'input'},
+   {id:'out',label:'OUT',kind:'control',direction:'output'},
+   {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
+ ];
+ const field={type:'choice',default:'false',choices:{false:'Off',true:'On'}};
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'PLC',category:'Logic & Control',family:'Logic gates',
+   model:name,short,prefix:'LG',modelId:'logic-gate-'+type,terminals,pins:terminals.map(t=>t.label),
+   fields:type==='not'?{inputA:field}:{inputA:field,inputB:field},evidence:['IEC 61131-3'],
+   circles:inverted?[[28,0,4]]:[],labels:[[mark,0,4],['IN A',-44,-26],['IN B',-44,14],['OUT',46,-7],['COM',0,54]],
+   previewBounds:'-74 -39 148 101',documentation:type==='not'?'The NOT gate evaluates IN A.':'Unwired inputs use their configured Boolean values.'
+ };
+ parts[key]=[name,'','M -24 -27 H 24 V 27 H -24 Z M -60 -20 H -24 M -60 20 H -24 M '+(inverted?32:24)+' 0 H 60 M 0 27 V 40',[[-60,-20],[-60,20],[60,0],[0,40]]];
+}
 // ElectroCAD grid logic controls and functional catalog.
 for(const [id,name,short,prefix,modelId] of [
  ['output-coil','Output coil','Coil','Q','logic-output-coil'],
