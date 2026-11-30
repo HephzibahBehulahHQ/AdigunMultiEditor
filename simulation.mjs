@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=97';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=98';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -214,6 +214,7 @@ const cablePowerResult=read=>{
  return `${(Math.sqrt(3)*current*resistance).toFixed(2)} V / ${(3*current**2*resistance).toFixed(1)} W`;
 };
 const configuredEquipmentModels={
+ 'cable-tray':read=>`${clamp(Math.max(0,read('usedAreaMm2'))/Math.max(1,read('availableAreaMm2'))*100,0,100).toFixed(1)}%`,
  'cable-multicore':cablePowerResult,
  'cable-armored':cablePowerResult,
  'cable-shielded':(read,properties)=>String(properties?.shieldBonded??true)==='true'?'0.10':'1.00',

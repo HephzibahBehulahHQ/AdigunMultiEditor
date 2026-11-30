@@ -35,6 +35,24 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD cable tray route and functional catalog.
+{
+ const key='electrocad:cable.tray',name='Cable tray / trunking';
+ const terminals=[
+   {id:'in',label:'IN',kind:'control',direction:'input'},
+   {id:'out',label:'OUT',kind:'control',direction:'output'},
+   {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
+ ];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Wiring & Cables',family:'Cable routes',
+   model:name,short:'Tray',prefix:'CT',modelId:'cable-tray',terminals,pins:terminals.map(t=>t.label),
+   fields:{usedAreaMm2:{type:'number',default:40,label:'Used area (mm²)'},
+     availableAreaMm2:{type:'number',default:100,label:'Available area (mm²)'}},
+   evidence:['IEC 61537'],labels:[['IN',-50,-11],['OUT',50,-11],['COM',0,54]],
+   previewBounds:'-74 -32 148 94',documentation:'Tray fill uses the configured used and available cross-sectional areas.'
+ };
+ parts[key]=[name,'','M -60 0 H 60 M -36 -14 H 36 M -36 14 H 36 M -24 -14 V 14 M -8 -14 V 14 M 8 -14 V 14 M 24 -14 V 14 M -47 12 H -36 M 0 14 V 40',[[-60,0],[60,0],[0,40]]];
+}
 // ElectroCAD cable model grid symbols.
 for(const [id,name,short,art,standard] of [
  ['multicore','Multi-core cable','Multi-core','M -28 -8 H 28 M -28 0 H 28 M -28 8 H 28','IEC 60228'],
