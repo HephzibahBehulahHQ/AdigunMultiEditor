@@ -2759,6 +2759,18 @@ for(const entry of spsWiringTerminals){
  };
  parts[type]=[entry.name,'',path,points];
 }
+{
+ const id='sps:analogSignalSource',entry={"name":"analog signal source · scalar simulation","category":"Sensors","prefix":"B","terminals":["SIG+","SIG−"],"kind":"analog-signal-source","signalModel":"tag-scaled scalar; no voltage physics"};
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:entry.category,family:'Analog signal sources',model:entry.name,short:'Scalar source',prefix:entry.prefix,
+   modelId:'sps-scalar-source',pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id,kind:'signal',direction:'output'})),
+   fields:{signalValue:{type:'number',default:0,label:'Signal value'},signalUnit:{type:'string',default:'',label:'Engineering unit',maximumLength:16}},
+   circles:[[0,0,20]],labels:[['SIG+',-49,-10],['SIG−',49,-10]],previewBounds:'-72 -32 144 64',
+   documentation:'Ideal scalar output on the signal pair. The engineering value and unit are transmitted without voltage or current modeling.'
+ };
+ parts[id]=[entry.name,'','M -60 0 H -20 M 20 0 H 60 M -14 0 H -6 L -1 -10 L 5 10 L 10 0 H 14',[[-60,0],[60,0]]];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
