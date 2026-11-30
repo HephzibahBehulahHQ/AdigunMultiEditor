@@ -200,6 +200,7 @@ import {eplanWagoSupplies} from './eplan-wago-supplies.mjs';
 import {eplanWagoDigitalIo} from './eplan-wago-digital-io.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
+import {powerLabEatonPvFuses} from './powerlab-eaton-pv-fuses.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3305,6 +3306,24 @@ for(const entry of eplanParts){
    previewBounds:[-symbol.width*scale/2-12,-symbol.height*scale/2-12,symbol.width*scale+24,symbol.height*scale+24].join(' ')
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.name,entry.model,paths.join(' '),pinPoints];
+}
+for(const entry of powerLabEatonPvFuses){
+ const id='powerlab:'+entry.id, name=entry.manufacturer+' '+entry.orderCode+' · PV fuse';
+ const pins=entry.terminals.map(terminal=>terminal.id);
+ const path='M -60 0 H -24 M 24 0 H 60 M -24 -12 H 24 V 12 H -24 Z';
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
+   category:'Protection Devices',family:'Eaton Bussmann PV fuses',manufacturer:entry.manufacturer,
+   model:name,short:entry.orderCode,prefix:'FU',modelId:'ideal-terminal-block',pins,
+   terminals:entry.terminals.map((terminal,i)=>({...terminal,label:String(i+1),name:terminal.connector??terminal.interface})),
+   wiring:[[0,1]],knife:{closed:'M -23 0 H 23',open:'M -23 0 H -8 M 8 0 H 23'},
+   fields:{knifePosition:{type:'choice',label:'Fuse state',default:'closed',choices:{closed:'Intact / replaced',open:'Open'}},
+     marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
+   labels:[['1',-48,15],['2',48,15]],previewBounds:'-72 -30 144 62',
+   documentation:'Ideal intact or open continuity. The listed ratings come from the PowerLab record. Automatic fuse timing and breaking behavior are outside this model.'
+ };
+ parts[id]=[name,entry.orderCode,path,[[-60,0],[60,0]]];
 }
 for(const record of powerLabFeedThrough){
  const id='autocad:phoenix-contact-'+record.orderCode;
