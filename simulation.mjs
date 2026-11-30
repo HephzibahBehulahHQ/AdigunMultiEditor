@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=229';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=230';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -59,7 +59,7 @@ const isDrive=p=>['catalog-variable-frequency-drive','powerlab-altivar-drive'].i
 const driveFrequency=(command,maximum)=>Number.isFinite(command)&&Number.isFinite(maximum)&&maximum>=0
  ?Math.max(0,Math.min(command,maximum)):undefined;
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
-const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter','eplan-wired-supply','powerlab-abl6-transformer','powerlab-apc-ups','powerlab-vedirect-inverter','powerlab-as480'].includes(sourceParts[p.type]?.modelId);
+const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter','eplan-wired-supply','powerlab-abl6-transformer','powerlab-apc-ups','powerlab-vedirect-inverter','powerlab-as480','simulator-st-l78'].includes(sourceParts[p.type]?.modelId);
 const isEvlink=p=>sourceParts[p.type]?.modelId==='powerlab-evlink';
 const isPowerLabMeter=p=>sourceParts[p.type]?.modelId==='powerlab-energy-meter';
 const isPowerLabDownlight=p=>sourceParts[p.type]?.modelId==='powerlab-downlight';
@@ -950,6 +950,20 @@ function evaluateWiredControl(doc,devices,relayStates){
  for(const part of doc.parts.filter(isControlDC)){
    const definition=sourceParts[part.type],sps=definition.modelId==='sps-sitop-converter';
    const read=key=>part.properties?.[key]??definition.fields[key]?.default;
+   if(definition.modelId==='simulator-st-l78'){
+     const net=index=>terminals.get(part.id+':'+index);
+     const input=net(0),ground=net(1),output=net(2);
+     const headroom=Number(read('headroom')),volts=definition.outputVoltage;
+     const validOutput=output===undefined||(output!==ground&&output!==input);
+     const powered=input!==undefined&&ground!==undefined&&input!==ground&&
+       Number.isFinite(headroom)&&headroom>=0&&headroom<=10&&
+       inputSources.some(s=>s.dc&&s.positive===input&&s.negative===ground&&s.value>=volts+headroom);
+     const active=validOutput&&powered;
+     converters.set(part.id,{id:part.id,designator:part.designator,active,
+       state:active?volts+' V DC regulated':!validOutput?'Output shorted':'Insufficient DC input'});
+     if(active&&output!==undefined)supplies.push({value:volts,dc:true,positive:output,negative:ground});
+     continue;
+   }
    if(definition.modelId==='powerlab-vedirect-inverter'){
      const profile=definition.inverterProfile,net=index=>terminals.get(part.id+':'+index);
      const positive=net(0),negative=net(1),frequency=Number(read('frequencyHz'));
