@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=237';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=238';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -69,6 +69,7 @@ const isPowerLabHeater=p=>sourceParts[p.type]?.modelId==='powerlab-ac-heater';
 const isSimulatorBipolar=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-bipolar';
 const isSimulatorMosfet=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-mosfet';
 const isSimulatorTriac=p=>sourceParts[p.type]?.modelId==='simulator-st-triac';
+const isSimulatorNexperiaDiode=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-diode';
 const isSimulatorSmbj=p=>sourceParts[p.type]?.modelId==='simulator-smbj';
 const isSimulatorEeprom=p=>sourceParts[p.type]?.modelId==='simulator-i2c-eeprom';
 const isSimulatorRs485=p=>sourceParts[p.type]?.modelId==='simulator-hvd-rs485';
@@ -896,7 +897,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorSmbj(p)||isSimulatorTriac(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
    (!['L','G'].includes(p.type)&&!isResistor(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
@@ -934,7 +935,7 @@ export function solveDC(doc,relayStates){
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorSmbj(part)||isSimulatorTriac(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -1255,6 +1256,19 @@ function evaluateWiredControl(doc,devices,relayStates){
      const milliamps=1000*Math.max(0,volts-drop)/ohms,limit=definition.triggerCurrent;
      const active=milliamps>=limit;
      return {...result,active,state:milliamps.toFixed(2)+' mA estimated · '+(active?'meets ':'below ')+limit+' mA trigger rating'};
+   }
+   if(isSimulatorNexperiaDiode(part)){
+     const netFor=role=>terminal(definition.pins[definition.roles.indexOf(role)]);
+     const a=netFor('A'),k=netFor('K');
+     const result={id:part.id,designator:part.designator,active:false};
+     if(definition.roles.includes('NC')&&netFor('NC')!==undefined)return {...result,state:'Disconnect NC terminal'};
+     if(a===undefined||k===undefined)return {...result,state:'Wire A and K to a DC source'};
+     if(a===k)return {...result,state:'0 V · same net'};
+     const biases=supplies.filter(s=>s.dc&&Number.isFinite(s.value)&&
+       ((s.positive===a&&s.negative===k)||(s.positive===k&&s.negative===a)));
+     if(biases.length!==1)return {...result,state:biases.length?'Multiple DC sources':'No direct DC bias'};
+     const source=biases[0],volts=source.positive===a?source.value:-source.value;
+     return {...result,state:volts+' V A−K · '+(volts>0?'forward bias':volts<0?'reverse bias':'zero bias')};
    }
    if(isSimulatorSmbj(part)){
      const a=terminal('1'),b=terminal('2');

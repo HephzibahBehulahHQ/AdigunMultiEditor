@@ -13,6 +13,7 @@ import {simulatorOmronSwitches} from './simulator-omron-switches.mjs';
 import {simulatorKingbrightDisplays} from './simulator-kingbright-displays.mjs';
 import {simulatorRs485} from './simulator-rs485.mjs';
 import {simulatorSmbj} from './simulator-smbj.mjs';
+import * as simulatorNexperiaDiodes from './simulator-nexperia-diodes.mjs';
 import * as simulatorVishayCrcw from './simulator-vishay-crcw.mjs';
 import * as simulatorKemetC0g from './simulator-kemet-c0g.mjs';
 import {simulatorCoilcraftInductors} from './simulator-coilcraft-inductors.mjs';
@@ -1847,6 +1848,27 @@ for(const entry of simulatorRs485){
    documentation:'Reports supply and driver/receiver enable state from wired logic levels. Bus signaling and timing are outside the model.'
  };
  parts[id]=[sourceParts[id].model,order,path,points];
+}
+for(const [sourceId,order,pack,zener,names,datasheetIndex] of simulatorNexperiaDiodes.rows){
+ const id='simulator:'+sourceId,pins=names.map((_,i)=>String(i+1));
+ const roles=names.map(name=>name==='Anode'||name==='A'?'A':name==='Cathode'||name==='K'?'K':'NC');
+ const positions={A:[-60,0],K:[60,0],NC:[0,40]};
+ const points=roles.map(role=>positions[role]);
+ const name='Nexperia '+order+' · '+(zener?'Zener diode':'High-speed switching diode');
+ const bar=zener?'M 31 -15 H 24 V 15 H 17':'M 24 -15 V 15';
+ const nc=roles.includes('NC')?' M 0 40 V 24 M -4 20 L 4 28 M -4 28 L 4 20':'';
+ const family=zener?order.split('-')[0].replace(/\dV.*$/,'')+' Zener diodes':'Switching diodes';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Diodes',family,manufacturer:'Nexperia',model:name,short:order,
+   prefix:'D',modelId:'simulator-nexperia-diode',pins,roles,package:pack,
+   terminals:pins.map((id,i)=>({id,label:roles[i],name:names[i]})),
+   specifications:{Datasheet:simulatorNexperiaDiodes.datasheets[datasheetIndex]},
+   labels:points.map(([x,y],i)=>[roles[i]+' ('+pins[i]+')',x*.8+(x===0?19:0),y-6]),
+   previewBounds:'-72 -26 144 78',
+   documentation:'Run identifies forward or reverse bias from a DC source wired directly across A and K. Current and reverse breakdown are outside this model.'
+ };
+ parts[id]=[name,order,'M -60 0 H -24 M -24 -15 L 24 0 L -24 15 Z M 24 0 H 60 '+bar+nc,points];
 }
 for(const entry of simulatorSmbj){
  const id='simulator:'+entry.id;
