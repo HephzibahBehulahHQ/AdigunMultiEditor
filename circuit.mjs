@@ -35,6 +35,34 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD modeledCatalog.ts panel meter family.
+{
+ const kinds=['Voltage','Current','Power','Frequency'];
+ const points=[[-60,-20],[60,0],[-60,20]];
+ const terminals=[
+   {id:'supply',label:'+24V',kind:'control',direction:'input'},
+   {id:'signal',label:'MEAS',kind:'control',direction:'input'},
+   {id:'common',label:'0V',kind:'control',direction:'bidirectional'}
+ ];
+ for(let variant=1;variant<=25;variant++){
+   const index=String(variant).padStart(2,'0'),key='electrocad:iec.panel-meter.'+index;
+   const nominalVoltageV=[24,48,110,230,400,480][(variant-1)%6],ratedCurrentA=Number((1.6+variant*2.5).toFixed(1));
+   const measurementKind=kinds[(variant-1)%4],scaleMaximum=10*variant;
+   const name=`Panel meter · ${nominalVoltageV}V/${Math.round(ratedCurrentA)}A`;
+   sourceParts[key]={
+     source:'AdigunElectroCAD',discipline:'Electrical',category:'Measuring & Indication',family:'Panel meters',
+     model:name,short:measurementKind+' '+index,prefix:'P',modelId:'catalog-panel-meter',
+     terminals,pins:terminals.map(t=>t.label),specifications:{nominalVoltageV,ratedCurrentA,measurementKind,scaleMaximum},
+     fields:{nominalVoltageV:{type:'number',default:nominalVoltageV},ratedCurrentA:{type:'number',default:ratedCurrentA},
+       measuredValue:{type:'number',default:0},scaleMaximum:{type:'number',default:scaleMaximum},
+       measurementKind:{type:'choice',default:measurementKind,choices:Object.fromEntries(kinds.map(k=>[k,k]))},
+       requireWiredInput:{type:'choice',default:'false',choices:{false:'No',true:'Yes'}}},
+     evidence:['IEC 61557'],circles:[[0,0,22],[0,5,2]],
+     labels:[['+24V',-45,-28],['MEAS',44,-8],['0V',-46,33]],previewBounds:'-74 -40 148 83'
+   };
+   parts[key]=[name,'','M -60 -20 H -9.165 M 60 0 H 22 M -60 20 H -9.165 M -13 9 A 16 16 0 0 1 13 9',points];
+ }
+}
 // ElectroCAD modeledCatalog.ts feed-through terminal family.
 for(let variant=1;variant<=35;variant++){
  const index=String(variant).padStart(2,'0'),key='electrocad:iec.feed-through-terminal.'+index;
