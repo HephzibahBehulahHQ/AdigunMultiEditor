@@ -6,10 +6,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=347';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=348';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=339';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=340';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -778,7 +778,7 @@ function updatePropertyPanel(){
      if(schema.multiline){field.rows=5;field.spellcheck=false}
      const caption=key.replace(/[A-Z]/g,char=>' '+char.toLowerCase());
      label.textContent=schema.label??(caption[0].toUpperCase()+caption.slice(1));field.name='source:'+key;
-     if(schema.type==='number'){field.type='number';field.step='any'}
+     if(schema.type==='number'){field.type='number';field.step='any';if(schema.min!==undefined)field.min=schema.min;if(schema.max!==undefined)field.max=schema.max}
      if(schema.type==='choice')for(const [value,text] of Object.entries(schema.choices))field.add(new Option(text,value));
      if(cpuSelection){
        field.add(new Option('Select compatible CPU',''));
