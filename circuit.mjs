@@ -210,6 +210,7 @@ import {powerLabHeaters} from './powerlab-heaters.mjs';
 import {powerLabMeters} from './powerlab-energy-meters.mjs';
 import {powerLabAltivarDrives} from './powerlab-altivar-drives.mjs';
 import {powerLabEvlink} from './powerlab-evlink.mjs';
+import {powerLabApcUps} from './powerlab-apc-ups.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3538,6 +3539,39 @@ for(const entry of powerLabEvlink){
    specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
    labels:points.map(([x,y],i)=>[entry.terminals[i].group,x===0?17:x*.83,y-6]),previewBounds:'-109 -57 218 130',
    documentation:'Detects the single-phase supply or three-phase input and checks that separate neutral and PE wires exist. Vehicle charging, signaling and protection are outside the simulation.'
+ };
+ parts[id]=[name,entry.orderCode,path,points];
+}
+for(const entry of powerLabApcUps){
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.orderCode+' · UPS';
+ const terminals=entry.terminals.flatMap(port=>/^IEC C/.test(port.connector)?
+   ['L','N','PE'].map(contact=>({...port,id:port.id+'-'+contact,label:(port.id==='ac-input'?'IN':port.id.replace('outlet-','OUT '))+' '+contact,
+     name:port.connector+' · '+contact})):
+   [{...port,label:port.id==='ac-input'?'AC input':'AC output',name:port.connector}]);
+ const input=terminals.filter(pin=>pin.interface==='ups-ac-input').length;
+ const points=terminals.map((_,i)=>i<input?[-100,(i-Math.floor(input/2))*20]:
+   [100,(i-input-Math.floor((terminals.length-input)/2))*20]);
+ const top=Math.min(-40,...points.map(p=>p[1]-16)),bottom=Math.max(40,...points.map(p=>p[1]+16));
+ const path='M -48 '+top+' H 48 V '+bottom+' H -48 Z M -25 0 H -13 M -13 -11 V 11 M -6 -6 V 6 M -6 0 H 5 M 12 0 q 6 -11 12 0 t 12 0 '+
+   points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*48).join(' ');
+ const iec=input===3;
+ const outputGroups=['L','N'].map(contact=>terminals.flatMap((pin,i)=>pin.interface==='ups-ac-output'&&pin.id.endsWith('-'+contact)?[i]:[]));
+ const outputOptions=entry.conditions.selectableOutputV??[entry.ratings.outputNominalV];
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
+   category:'Power Supplies',family:entry.orderCode.startsWith('SMV')?'APC Easy UPS SMV':'APC Easy UPS SRV',manufacturer:entry.manufacturer,
+   model:name,short:entry.orderCode,prefix:'UPS',modelId:iec?'powerlab-apc-ups':undefined,pins:terminals.map(pin=>pin.id),terminals,
+   wiring:iec?outputGroups:[],upsProfile:iec?{inputVoltage:entry.ratings.inputNominalV,frequencies:entry.conditions.inputFrequencyHz,
+     outputVoltage:entry.ratings.outputNominalV,outputOptions,outputGroups}:undefined,
+   fields:{marking:{type:'string',default:'',maximumLength:40},...(iec?{
+     outputEnabled:{type:'choice',label:'Output',default:'true',choices:{true:'On',false:'Off'}},
+     batteryAvailable:{type:'choice',label:'Simulated battery',default:'false',choices:{false:'Unavailable',true:'Available'}},
+     outputVoltage:{type:'choice',label:'Output voltage',default:String(entry.ratings.outputNominalV),choices:Object.fromEntries(outputOptions.map(v=>[v,v+' V']))}
+   }:{})},
+   specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
+   labels:points.map(([x,y],i)=>[terminals[i].label,x*.77,y-5]),previewBounds:'-119 '+(top-4)+' 238 '+(bottom-top+8),
+   documentation:iec?'Ideal AC output from nominal mains or an enabled simulated battery. Battery duration and transfer dynamics are outside the model.':
+     'The source specifies hardwired inlet and outlet interfaces. Individual terminal positions and output simulation are outside this model.'
  };
  parts[id]=[name,entry.orderCode,path,points];
 }

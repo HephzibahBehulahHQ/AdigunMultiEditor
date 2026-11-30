@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=213';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=214';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -59,7 +59,7 @@ const isDrive=p=>['catalog-variable-frequency-drive','powerlab-altivar-drive'].i
 const driveFrequency=(command,maximum)=>Number.isFinite(command)&&Number.isFinite(maximum)&&maximum>=0
  ?Math.max(0,Math.min(command,maximum)):undefined;
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
-const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter','eplan-wired-supply','powerlab-abl6-transformer'].includes(sourceParts[p.type]?.modelId);
+const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter','eplan-wired-supply','powerlab-abl6-transformer','powerlab-apc-ups'].includes(sourceParts[p.type]?.modelId);
 const isEvlink=p=>sourceParts[p.type]?.modelId==='powerlab-evlink';
 const isPowerLabMeter=p=>sourceParts[p.type]?.modelId==='powerlab-energy-meter';
 const isPowerLabHeater=p=>sourceParts[p.type]?.modelId==='powerlab-ac-heater';
@@ -927,6 +927,20 @@ function evaluateWiredControl(doc,devices,relayStates){
  for(const part of doc.parts.filter(isControlDC)){
    const definition=sourceParts[part.type],sps=definition.modelId==='sps-sitop-converter';
    const read=key=>part.properties?.[key]??definition.fields[key]?.default;
+   if(definition.modelId==='powerlab-apc-ups'){
+     const profile=definition.upsProfile,net=index=>terminals.get(part.id+':'+index);
+     const line=net(0),neutral=net(1);
+     const mains=line!==undefined&&neutral!==undefined&&line!==neutral&&inputSources.find(s=>!s.dc&&s.value===profile.inputVoltage&&
+       profile.frequencies.includes(s.frequency)&&s.positive===line&&s.negative===neutral);
+     const battery=String(read('batteryAvailable'))==='true',enabled=String(read('outputEnabled'))==='true';
+     const voltage=Number(read('outputVoltage')),active=Boolean(enabled&&(mains||battery)&&profile.outputOptions.includes(voltage));
+     converters.set(part.id,{id:part.id,designator:part.designator,active,state:active?(mains?'Mains':'Battery')+' · '+voltage+' V AC':
+       enabled?'AC output unavailable':'Output disabled'});
+     if(active)supplies.push({value:voltage,dc:false,frequency:mains?.frequency??profile.frequencies[0],
+       positive:profile.outputGroups[0].map(net).find(value=>value!==undefined),
+       negative:profile.outputGroups[1].map(net).find(value=>value!==undefined)});
+     continue;
+   }
    if(definition.modelId==='powerlab-abl6-transformer'){
      const profile=definition.transformerProfile, net=index=>terminals.get(part.id+':'+index);
      const common=net(3);
