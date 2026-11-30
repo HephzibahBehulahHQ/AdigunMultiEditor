@@ -1,13 +1,13 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=217';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=218';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
-export const isDcSource=part=>part.type==='V'||sourceParts[part.type]?.modelId==='sps-dc-supply';
+export const isDcSource=part=>part.type==='V'||['sps-dc-supply','powerlab-dc-source'].includes(sourceParts[part.type]?.modelId);
 function valueOf(part){
- const match=String(part.value).trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*([pnuµμmkKMG]?)\s*(?:Ω|ohms?|V|F|H)?$/i);
+ const match=String(part.value??sourceParts[part.type]?.dcNominalVoltage).trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*([pnuµμmkKMG]?)\s*(?:Ω|ohms?|V|F|H)?$/i);
  if(!match||(match[2]&&!Object.hasOwn(multipliers,match[2])))throw Error('Invalid value for '+part.designator);
  const value=Number(match[1])*(multipliers[match[2]]??1);
  if(!Number.isFinite(value)||(part.type==='R'&&value<=0))throw Error('Invalid value for '+part.designator);
