@@ -222,7 +222,7 @@ import {mockupTableFamily} from './drawsheet-mockup-tables.mjs';
 import {mockupPinFamily,mobilePinFamily} from './drawsheet-mockup-pins.mjs?v=2';
 import {mockupChoiceFamily} from './drawsheet-mockup-choice.mjs';
 import {mockupWidgetFamily} from './drawsheet-mockup-widgets.mjs';
-import {sapProtocolLayoutFamily} from './drawsheet-sap-protocol-layouts.mjs';
+import {sapProtocolLayoutFamily} from './drawsheet-sap-protocol-layouts.mjs?v=2';
 import {sapProtocolBadgeFamily} from './drawsheet-sap-protocol-badges.mjs';
 import {sapClientFamily} from './drawsheet-sap-clients.mjs';
 import {sapBrandMarkFamily} from './drawsheet-sap-brand-marks.mjs';
