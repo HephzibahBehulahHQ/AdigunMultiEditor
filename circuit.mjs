@@ -12,6 +12,7 @@ export const parts = {
 import {simulatorOmronSwitches} from './simulator-omron-switches.mjs';
 import {simulatorKingbrightDisplays} from './simulator-kingbright-displays.mjs';
 import {simulatorRs485} from './simulator-rs485.mjs';
+import {simulatorStL78} from './simulator-st-l78.mjs';
 import {simulatorEeprom} from './simulator-eeprom.mjs';
 import {simulatorSamtecHeaders} from './simulator-samtec-headers.mjs';
 import {coilcraftAcModels} from './simulator-coilcraft-ac.mjs';
@@ -1838,6 +1839,27 @@ for(const entry of simulatorRs485){
    documentation:'Reports supply and driver/receiver enable state from wired logic levels. Bus signaling and timing are outside the model.'
  };
  parts[id]=[sourceParts[id].model,order,path,points];
+}
+for(const entry of simulatorStL78){
+ const id='simulator:'+entry.id;
+ const name='ST '+entry.order+' · Fixed positive voltage regulator';
+ const pins=['1','2','3'],names=['IN','GND','OUT'];
+ const points=[[-80,0],[0,60],[80,0]];
+ const path='M -46 -20 H 46 V 30 H -46 Z M -80 0 H -46 M 46 0 H 80 M 0 30 V 60';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Power-management ICs',family:'ST L78 positive regulators',
+   manufacturer:'STMicroelectronics',model:name,short:entry.order,prefix:'U',modelId:'simulator-st-l78',
+   pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),
+   package:entry.package,outputVoltage:entry.voltage,
+   fields:{headroom:{type:'number',default:3,min:0,max:10,label:'Model input headroom (V)'}},
+   specifications:{'Nominal output voltage':{value:entry.voltage,unit:'V'},
+     Datasheet:'https://www.st.com/resource/en/datasheet/l78.pdf'},
+   labels:[['1 IN',-63,-6],['2 GND',16,45],['3 OUT',63,-6]],
+   previewBounds:'-90 -30 180 100',
+   documentation:'Ideal DC model produces the fixed nominal output when input exceeds it by the configured headroom. It omits current limits, thermal effects and transient response.'
+ };
+ parts[id]=[name,entry.order,path,points];
 }
 for(const entry of simulatorEeprom){
  const {order,capacity,footprint}=entry,id='simulator:'+footprint.partId;
