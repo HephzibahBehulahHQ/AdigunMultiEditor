@@ -1811,7 +1811,7 @@ export function demo(){
 export function importCircuit(input){
  if(Array.isArray(input?.parts))return normalizeCircuit(input);
  if(!Array.isArray(input?.components)||!Array.isArray(input.wires))throw Error('Invalid circuit');
- if(input.graphics?.length||input.wires.some(wire=>wire.branchOfWireId))throw Error('ElectroCAD sheet graphics and wire branches require a separate import');
+ if(input.wires.some(wire=>wire.branchOfWireId))throw Error('ElectroCAD wire branches require a separate import');
  const terminalIndices=new Map();
  const imported=input.components.map(component=>{
    const type='electrocad:'+component.definitionId;
@@ -1836,11 +1836,20 @@ export function importCircuit(input){
    return {part:componentId,pin};
  };
  const wires=input.wires.map(wire=>({id:wire.id,a:anchor(wire.from),b:anchor(wire.to),via:wire.points?.slice(1,-1)??[]}));
- return normalizeCircuit({parts:imported,wires});
+ return normalizeCircuit({parts:imported,wires,...(input.graphics===undefined?{}:{graphics:input.graphics})});
+}
+
+function checkedGraphics(graphics){
+ if(!Array.isArray(graphics))throw Error('Invalid drawing graphics');
+ for(const graphic of graphics){
+   if(!['line','rectangle','ellipse','polyline','polygon'].includes(graphic?.kind)||![graphic.x1,graphic.y1,graphic.x2,graphic.y2].every(Number.isFinite))throw Error('Invalid drawing graphic');
+   if(graphic.points!==undefined&&(!Array.isArray(graphic.points)||graphic.points.some(point=>!Number.isFinite(point?.x)||!Number.isFinite(point?.y))))throw Error('Invalid drawing vertices');
+ }
 }
 
 export function normalizeCircuit(input){
  if(!Array.isArray(input?.parts)||!Array.isArray(input?.wires))throw Error('Invalid circuit');
+ if(input.graphics!==undefined)checkedGraphics(input.graphics);
  const ids=new Set(),components=new Map(),junctions=new Map();
  function checkedId(item){
    if(typeof item?.id!=='string'||!item.id||ids.has(item.id))throw Error('Invalid or duplicate circuit ID');
@@ -1864,10 +1873,7 @@ export function normalizeCircuit(input){
        terminalIds.add(terminal.id);terminalPositions.add(position);
        return {id:terminal.id,label:String(terminal.label??terminal.id),...point};
      });
-     for(const graphic of part.customSymbolGraphics){
-       if(!['line','rectangle','ellipse','polyline','polygon'].includes(graphic?.kind)||![graphic.x1,graphic.y1,graphic.x2,graphic.y2].every(Number.isFinite))throw Error('Invalid custom symbol graphic');
-       if(graphic.points!==undefined&&(!Array.isArray(graphic.points)||graphic.points.some(point=>!Number.isFinite(point?.x)||!Number.isFinite(point?.y))))throw Error('Invalid custom symbol vertices');
-     }
+     checkedGraphics(part.customSymbolGraphics);
    }
    components.set(part.id,normalized);
    return normalized;
