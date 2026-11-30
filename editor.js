@@ -1,3 +1,4 @@
+import {assignContainer,containerMembers,isContainer,orderedContainers} from './drawsheet-containers.mjs';
 import {linkRailPath} from './drawsheet-link-connector.mjs';
 import {taperedArrowPath} from './drawsheet-tapered-arrow.mjs';
 import {drawsheetElbows} from './drawsheet-elbows.mjs';
@@ -382,6 +383,7 @@ function draw(){
  updatePropertyPanel();
  world.replaceChildren();applyView();applyDiagramFormat();
  if(doc.graphics?.length)drawGraphics(doc.graphics,element('g',{'pointer-events':'none'}));
+ const containerLayer=element('g',{});
  const junctions=new Map(),relationshipDefs=element('defs',{}),workzoneLines=[];
  for(const w of doc.wires){
    const points=geometry(doc,w),d=pathData(points);
@@ -410,8 +412,8 @@ function draw(){
    for(const a of [w.a,w.b,...(w.via||[])])if(a.j){const junction=junctions.get(a.j)||{point:a,wires:new Set()};junction.wires.add(w.id);junctions.set(a.j,junction);}
  }
  for(const {point:a,wires} of junctions.values())if(wires.size>1)element('circle',{cx:a.x,cy:a.y,r:4.5,class:'junction'});
- for(const p of doc.parts){
-   const group=element('g',{transform:'translate('+p.x+' '+p.y+')',class:'part'+(selection.has(p.id)?' selected':''),'data-part':p.id});
+ for(const p of [...orderedContainers(doc.parts),...doc.parts.filter(p=>!isContainer(p))]){
+   const group=element('g',{transform:'translate('+p.x+' '+p.y+')',class:'part'+(selection.has(p.id)?' selected':''),'data-part':p.id},isContainer(p)?containerLayer:world);
    const shape=element('g',{transform:'rotate('+(p.r||0)+') scale('+(p.fx||1)+' '+(p.fy||1)+')'},group);
    Object.assign(shape.style,componentSymbolStyle(p.symbolStyle??{}));
    const simulationResult=run?dcResults.find(result=>result.id===p.id):undefined;
@@ -532,7 +534,7 @@ function place(type,a){
    return;
  }
  const names=new Set(doc.parts.map(p=>p.designator));let n=1;const prefix=sourceParts[type]?.prefix||type;while(names.has(prefix+n))n++;
- edit(()=>{const p={id:id(),type,...snapped(a),designator:prefix+n,value:parts[type][1]};doc.parts.push(p);selection=new Set([p.id])});
+ edit(()=>{const p={id:id(),type,...snapped(a),designator:prefix+n,value:parts[type][1]};assignContainer(doc.parts,p);doc.parts.push(p);selection=new Set([p.id])});
 }
 function notice(value){const n=$('notice');n.textContent=value;n.hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>n.hidden=true,4200)}
 function choose(type){placement=type;pending=null;selectMode('Select');document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('active',b.dataset.partType===type));draw()}
@@ -1040,7 +1042,7 @@ canvas.addEventListener('pointerdown',e=>{
  else if(partId){ const now=performance.now(); if(lastPartClick?.id===partId&&now-lastPartClick.time<420){lastPartClick=null;openInspector(doc.parts.find(p=>p.id===partId),e.clientX,e.clientY);return} lastPartClick={id:partId,time:now};
    if(!selection.has(partId)){if(!e.shiftKey)selection.clear();selection.add(partId)}
    if(propertyPanel.hidden)toggleProperties(true);
-   draw();drag={kind:'move',a,before:clone(doc),partId};
+   draw();drag={kind:'move',a,before:clone(doc),partId,members:containerMembers(doc.parts,selection)};
  }
  else if(wireId){if(!e.shiftKey)selection.clear();selection.add(wireId);if(propertyPanel.hidden)toggleProperties(true);draw();return}
  else{if(!e.shiftKey)selection.clear();drag={kind:'box',a,x:e.clientX,y:e.clientY};draw()}
@@ -1053,7 +1055,7 @@ canvas.addEventListener('pointermove',e=>{
  if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();applyDiagramFormat();return}
  if(drag?.kind==='move'){
    const delta=snapped({x:cursor.x-drag.a.x,y:cursor.y-drag.a.y});
-   for(const p of doc.parts)if(selection.has(p.id)){
+   for(const p of doc.parts)if(drag.members.has(p.id)){
      const old=drag.before.parts.find(a=>a.id===p.id);p.x=old.x+delta.x;p.y=old.y+delta.y;
    }
    drag.moved=Boolean(delta.x||delta.y);draw();return;
@@ -1067,7 +1069,11 @@ canvas.addEventListener('pointermove',e=>{
 });
 function finish(e){
  if(!drag||e.pointerId!==drag.pointerId)return;
- if(drag?.kind==='move'&&drag.moved){lastPartClick=null;record(drag.before)}
+ if(drag?.kind==='move'&&drag.moved){
+   lastPartClick=null;
+   for(const p of doc.parts)if(drag.members.has(p.id)&&!drag.members.has(p.containerId))assignContainer(doc.parts,p);
+   record(drag.before);
+ }
  if(drag?.kind==='box'){
   const a=drag.a,b=point(e),inside=p=>p.x>=Math.min(a.x,b.x)&&p.x<=Math.max(a.x,b.x)&&p.y>=Math.min(a.y,b.y)&&p.y<=Math.max(a.y,b.y);
    for(const p of doc.parts)if(inside(p)||pinOffsets(p).some((_,i)=>inside(pin(p,i))))selection.add(p.id);
@@ -1126,9 +1132,11 @@ function duplicate(offset={x:40,y:40}){
    const names=new Set(doc.parts.map(p=>p.designator));selection.clear();
    for(const p of clipboard.parts){const next=id();remap.set(p.id,next);let n=1;const prefix=sourceParts[p.type]?.prefix||p.type;while(names.has(prefix+n))n++;const designator=prefix+n;names.add(designator);doc.parts.push({...p,id:next,x:p.x+offset.x,y:p.y+offset.y,designator});selection.add(next)}
    for(const p of clipboard.parts){
+     const copy=doc.parts.find(part=>part.id===remap.get(p.id));
+     if(remap.has(p.containerId))copy.containerId=remap.get(p.containerId);
+     else delete copy.containerId;
      if(!p.properties?.backplaneCpu)continue;
      const cpu=resolveBackplaneCpu(doc,p);
-     const copy=doc.parts.find(part=>part.id===remap.get(p.id));
      if(cpu&&remap.has(cpu.id))copy.properties={...copy.properties,backplaneCpu:'id:'+remap.get(cpu.id)};
    }
    const shift=a=>a.part?{...a,part:remap.get(a.part)}:{x:a.x+offset.x,y:a.y+offset.y,...(a.j?{j:key(a.j)}:{})};
@@ -1138,8 +1146,9 @@ function duplicate(offset={x:40,y:40}){
  });
 }
 function copy(){
- const selectedParts=doc.parts.filter(p=>selection.has(p.id));
- const canCopy=a=>!a.part||selection.has(a.part);
+ const members=containerMembers(doc.parts,selection);
+ const selectedParts=doc.parts.filter(p=>members.has(p.id));
+ const canCopy=a=>!a.part||members.has(a.part);
  const detach=a=>canCopy(a)?a:endpoint(doc,a);
  const selectedWires=doc.wires.filter(w=>selection.has(w.id)||(w.a.part&&w.b.part&&canCopy(w.a)&&canCopy(w.b))).map(w=>({...w,a:detach(w.a),b:detach(w.b)}));
  clipboard=clone({parts:selectedParts,wires:selectedWires});
@@ -1148,6 +1157,7 @@ function remove(){
  if(!selection.size)return;
  edit(()=>{
   doc.parts=doc.parts.filter(p=>!selection.has(p.id));
+  for(const p of doc.parts)if(selection.has(p.containerId))delete p.containerId;
   doc.wires=doc.wires.filter(w=>![w.id,w.a.part,w.b.part].some(k=>selection.has(k)));
   selection.clear();pending=null;hover=null;
  });
