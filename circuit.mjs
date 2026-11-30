@@ -13,6 +13,12 @@ import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
 import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals,disconnectTerminals} from './autocad-terminals.mjs?v=29';
 import {cylindricalCh10x38} from './autocad-eti-ch10x38.mjs?v=1';
 import {longBodyNhLinks} from './autocad-eti-nh-xl.mjs?v=1';
+import {fuseVariants as mediumVoltageFuses1} from './autocad-eti-medium-voltage-1.mjs?v=1';
+import {fuseVariants as mediumVoltageFuses2} from './autocad-eti-medium-voltage-2.mjs?v=1';
+import {fuseVariants as mediumVoltageFuses3} from './autocad-eti-medium-voltage-3.mjs?v=1';
+import {fuseVariants as mediumVoltageFuses4} from './autocad-eti-medium-voltage-4.mjs?v=1';
+import {fuseVariants as mediumVoltageFuses5} from './autocad-eti-medium-voltage-5.mjs?v=1';
+import {fuseVariants as bottleFuses} from './autocad-eti-bottle.mjs?v=1';
 import * as semiconductorCh10x38 from './autocad-eti-semiconductor-ch10x38.mjs?v=1';
 import * as semiconductorCh14x51 from './autocad-eti-semiconductor-ch14x51.mjs?v=1';
 import * as semiconductorCh14x51P from './autocad-eti-semiconductor-ch14x51-p.mjs?v=1';
@@ -1749,6 +1755,12 @@ const semiconductorFuses=[
 ];
 for(const {links,artwork} of semiconductorFuses)for(const entry of links){
  addEtiFuse(entry,artwork,'Semiconductor fuse links');
+}
+for(const {links,artwork} of [...mediumVoltageFuses1,...mediumVoltageFuses2,...mediumVoltageFuses3,...mediumVoltageFuses4,...mediumVoltageFuses5]){
+ for(const entry of links)addEtiFuse(entry,artwork,'Medium-voltage fuse links');
+}
+for(const {links,artwork} of bottleFuses)for(const entry of links){
+ addEtiFuse(entry,artwork,'Bottle fuse links');
 }
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
