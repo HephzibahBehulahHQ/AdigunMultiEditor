@@ -367,7 +367,7 @@ function notice(value){const n=$('notice');n.textContent=value;n.hidden=false;cl
 function choose(type){placement=type;pending=null;selectMode('Select');document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('active',b.dataset.partType===type));draw()}
 const componentPanel=$('componentPanel'), propertyPanel=$('propertyPanel');
 const componentSearch=$('componentSearch'), componentDetails=$('componentDetails'), propertyFields=$('propertyFields');
-let displayedPart,displayedFormat,displayedWire;
+let displayedPart=null,displayedFormat,displayedWire;
 const libraryGroups=createLibraryGroups(sourceParts);
 const librarySearchIndex=new Map();
 function renderLibrary(){
