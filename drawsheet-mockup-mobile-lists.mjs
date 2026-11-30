@@ -35,3 +35,29 @@ export const mobileListFamily={
       renderer(variant)(),gradient];
   })
 };
+
+const groupWidth=165,groupHeight=12.5,segment=groupWidth/4;
+const groupPaint={fill:'Fill color',stroke:'Line color'};
+function buttonGroup(properties){
+  const selected=Math.max(0,Math.min(4,Number.parseInt(properties?.['Selected button']??'2',10)||0));
+  return [
+    ['rect',{width:groupWidth,height:groupHeight,rx:3,...groupPaint}],
+    ...(selected?[['rect',{x:segment*(selected-1),y:0,width:segment,height:groupHeight,
+      rx:selected===1||selected===4?3:0,fill:'Selection top',stroke:'Line color'}]]:[]),
+    ...items.flatMap((field,i)=>[
+      ...(i?[['path',{d:'M'+segment*i+' 0V'+groupHeight,fill:'none',stroke:'Line color'}]]:[]),
+      ['text',{x:segment*(i+.5),y:groupHeight/2,'font-size':8,'text-anchor':'middle',
+        'dominant-baseline':'central',fill:i+1===selected?'Selected text color':'Text color'},{field}]
+    ])
+  ];
+}
+export const mobileButtonGroupFamily={
+  slug:'ios6',name:'Mobile forms',fitLongSide:true,minScale:1,
+  fieldOptions:{'Selected button':mobileListFamily.fieldOptions['Selected row']},
+  renderArtwork:{'horizontal-button-group':buttonGroup},
+  rows:[['horizontal-button-group','Button group, horizontal','mobile wireframe horizontal button group',null,null,
+    groupWidth,groupHeight,[[0,.5],[1,.5]],
+    [...items.map(field=>[field,field]),['Selected button','2'],['Fill color','#ffffff'],['Line color','#444444'],
+      ['Text color','#999999'],['Selected text color','#ffffff'],['Selection top','#5d7585'],['Selection bottom','#008cff']],
+    buttonGroup(),gradient]]
+};
