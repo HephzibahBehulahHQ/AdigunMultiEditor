@@ -12,6 +12,7 @@ export const parts = {
 import {simulatorOmronSwitches} from './simulator-omron-switches.mjs';
 import {simulatorKingbrightDisplays} from './simulator-kingbright-displays.mjs';
 import {simulatorRs485} from './simulator-rs485.mjs';
+import {simulatorSmbj} from './simulator-smbj.mjs';
 import {simulatorStL78} from './simulator-st-l78.mjs';
 import {simulatorEeprom} from './simulator-eeprom.mjs';
 import {simulatorSamtecHeaders} from './simulator-samtec-headers.mjs';
@@ -1839,6 +1840,25 @@ for(const entry of simulatorRs485){
    documentation:'Reports supply and driver/receiver enable state from wired logic levels. Bus signaling and timing are outside the model.'
  };
  parts[id]=[sourceParts[id].model,order,path,points];
+}
+for(const entry of simulatorSmbj){
+ const id='simulator:'+entry.id;
+ const names=entry.bidirectional?['Terminal 1','Terminal 2']:['Cathode','Anode'];
+ const pins=['1','2'],points=entry.bidirectional?[[-60,0],[60,0]]:[[60,0],[-60,0]];
+ const shape=entry.bidirectional?'M -25 -14 L 0 0 L -25 14 Z M 25 -14 L 0 0 L 25 14 Z M -8 -14 H 0 V 14 H 8':
+   'M -25 -14 L 25 0 L -25 14 Z M 33 -14 H 25 V 14 H 17';
+ const name='Littelfuse '+entry.order+' · '+(entry.bidirectional?'Bidirectional':'Unidirectional')+' TVS diode';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Protection',family:'Littelfuse SMBJ TVS diodes',
+   manufacturer:'Littelfuse',model:name,short:entry.order,prefix:'D',modelId:'simulator-smbj',
+   pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),package:entry.package,
+   bidirectional:entry.bidirectional,standOffVoltage:entry.ratings.find(r=>r.name==='Reverse stand-off voltage').value,
+   specifications:{...Object.fromEntries(entry.ratings.map(({name,value,unit})=>[name,{value,unit}])),Datasheet:entry.datasheet},
+   labels:entry.bidirectional?[['1',-45,-8],['2',45,-8]]:[['A',-45,-8],['K',45,-8]],
+   documentation:'Run compares a wired DC source with the catalog reverse stand-off rating. This readout does not solve surge clamping or diode current.'
+ };
+ parts[id]=[name,entry.order,'M -60 0 H -25 M 25 0 H 60 '+shape,points];
 }
 for(const entry of simulatorStL78){
  const id='simulator:'+entry.id;
