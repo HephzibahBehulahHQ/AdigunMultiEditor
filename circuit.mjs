@@ -35,6 +35,24 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD userSymbolCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
+{
+ const key='electrocad:user.indicator-lamp',pins=['T1','T2'];
+ const path='M -60 0 H -12 M 12 0 H 60 M -6 -6 L 6 6 M -6 6 L 6 -6';
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'User Symbols',family:'Pilot indicators',
+   model:'Indicator lamp',short:'Pilot lamp',prefix:'H',modelId:'indicator-lamp-v1',pins,
+   terminals:pins.map(label=>({id:label.toLowerCase(),label,kind:'control',direction:'bidirectional'})),
+   fields:{
+     ratedVoltageV:{type:'number',default:0},dc:{type:'choice',default:'true',choices:{true:'DC',false:'AC'}},
+     color:{type:'string',default:'#64748b'},indication:{type:'string',default:'Unassigned'},
+     terminalLabel1:{type:'string',default:'T1',maximumLength:8},terminalLabel2:{type:'string',default:'T2',maximumLength:8}
+   },
+   evidence:['IEC 60073', 'https://webstore.iec.ch/en/publication/587'],
+   documentation:'The pilot illuminates across a complete control circuit of the configured voltage and supply type. T1 is positive for DC.'
+ };
+ parts[key]=['Indicator lamp','',path,[[-60,0],[60,0]]];
+}
 // ElectroCAD dolCatalog.ts and FunctionalSymbol, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
 {
  const key='electrocad:overload.thermal';

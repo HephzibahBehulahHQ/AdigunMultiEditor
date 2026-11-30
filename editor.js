@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun} from './simulation.mjs?v=74';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun} from './simulation.mjs?v=75';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=74';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=75';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -89,6 +89,17 @@ function symbol(parent,type,properties,active){
  if(source?.valveTopology)element('rect',{x:active?-34:2,y:-20,width:36,height:40,fill:'#93c5fd','fill-opacity':0.28},group);
  const panel=source?.panelSymbol?panelDrawing(source.panelSymbol,source.specifications,properties):undefined;
  let symbolPath=panel?.path??parts[type][2];
+ if(source?.modelId==='indicator-lamp-v1'){
+   element('circle',{cx:0,cy:0,r:12,stroke:'currentColor',fill:colorValue(properties?.color,'#64748b'),'fill-opacity':active?1:.32},group);
+   for(const [index,x] of [[1,-43],[2,43]]){
+     const label=String(properties?.['terminalLabel'+index]??'T'+index).slice(0,8);
+     element('text',{x,y:14,'text-anchor':'middle',class:'source-pin-label'},group).textContent=label;
+   }
+   const indication=String(properties?.indication??'').trim();
+   if(indication&&indication!=='Unassigned'){
+     element('text',{x:0,y:29,'text-anchor':'middle',class:'source-pin-label'},group).textContent=indication;
+   }
+ }
  if(source?.knife)symbolPath+=' '+source.knife[contactsClosed(source,properties,active)?'closed':'open'];
  if(source?.changeover)symbolPath+=` M 20 -2 L ${(active??relayEnergized(properties))?35:5} 17`;
  if(source?.contactPaths){
