@@ -217,6 +217,7 @@ import {powerLabPeTerminals} from './powerlab-pe-terminals.mjs';
 import {powerLabDcSources} from './powerlab-dc-sources.mjs';
 import {powerLabInverters} from './powerlab-inverters.mjs';
 import {powerLabDownlights} from './powerlab-downlights.mjs';
+import {powerLabPhaseRelays} from './powerlab-phase-relays.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3700,6 +3701,33 @@ for(const entry of powerLabDownlights){
    specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
    circles:[[0,0,29,'none']],labels:points.map(([x,y],i)=>[entry.terminals[i].group,x*.86,y-6]),previewBounds:'-80 -38 160 76',
    documentation:'Ideal light state with a compatible AC supply. On DALI models, Properties sets a simulated light command. DALI communication is outside the model.'
+ };
+ parts[id]=[name,entry.orderCode,path,points];
+}
+for(const entry of powerLabPhaseRelays){
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.orderCode+' · Phase monitor';
+ const count=entry.ratings.changeoverContacts;
+ const points=entry.terminals.map((_,i)=>i<3?[-80,(i-1)*20]:[80,(i-3-1)*20]);
+ const bottom=count===2?90:36;
+ const path='M -46 -38 H 46 V '+bottom+' H -46 Z M -29 -13 q 5 -9 10 0 t 10 0 '+points.map(([x,y])=>
+   'M '+x+' '+y+' H '+Math.sign(x)*46).join(' ');
+ const released=[],energized=[],contactPaths={released:'',energized:''};
+ for(let i=0;i<count;i++){
+   const j=3+i*3,y=points[j][1];
+   released.push([j,j+1]);energized.push([j,j+2]);
+   contactPaths.released+=' M 46 '+y+' H 6 L 46 '+points[j+1][1];
+   contactPaths.energized+=' M 46 '+y+' H 6 L 46 '+points[j+2][1];
+ }
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',category:'Protection Devices',
+   family:'Schneider RM17 phase monitors',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
+   prefix:'K',modelId:'powerlab-phase-relay',pins:entry.terminals.map(pin=>pin.id),
+   terminals:entry.terminals.map(pin=>({...pin,label:pin.id.toUpperCase(),name:pin.group})),
+   phaseRating:{min:entry.ratings.voltageMinV,max:entry.ratings.voltageMaxV},
+   switchedContacts:{released,energized},contactPaths,fields:{marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
+   labels:points.map(([x,y],i)=>[entry.terminals[i].id.toUpperCase(),x*.85,y-6]),previewBounds:'-96 -48 192 '+(bottom+57),
+   documentation:'Ideal changeover switching with all three phases present, correct phase sequence and catalog-range line voltage. Timing, asymmetry and regeneration are outside the model.'
  };
  parts[id]=[name,entry.orderCode,path,points];
 }
