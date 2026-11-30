@@ -9,6 +9,7 @@ export const parts = {
  IC:['Integrated circuit','IC','M-40-40H40V40H-40ZM-60-20H-40M-60 0H-40M-60 20H-40M40-20H60M40 0H60M40 20H60',[[-60,-20],[-60,0],[-60,20],[60,-20],[60,0],[60,20]]],
  G:['Ground','','M0-20V14M-20 14H20M-14 21H14M-7 28H7',[[0,-20]]]
 };
+import {simulatorSamtecHeaders} from './simulator-samtec-headers.mjs';
 import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
 import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals,disconnectTerminals} from './autocad-terminals.mjs?v=29';
 import {cylindricalCh10x38} from './autocad-eti-ch10x38.mjs?v=1';
@@ -1765,6 +1766,31 @@ for(const terminal of spsTerminals){
 }
 parts[sm1223.id]=['Siemens SM 1223 · 8 DI / 8 DQ',sm1223.package,sm1223.path,sm1223.pinPoints];
 export {sourceParts};
+for(const asset of simulatorSamtecHeaders){
+ const order=asset.partId.slice('samtec.'.length).toUpperCase(),id='simulator:'+asset.partId;
+ const name='Samtec '+order+' · Single-row header';
+ const pitch=asset.pads.length===2?120:asset.pads.length<5?40:20;
+ const top=-Math.floor(asset.pads.length/2)*pitch,bottom=top+(asset.pads.length-1)*pitch;
+ const points=asset.pads.map((_,i)=>[-60,top+i*pitch]);
+ const path='M -35 '+(top-14)+' H 29 V '+(bottom+14)+' H -35 Z '+points.map(([,y])=>'M -60 '+y+' H -11').join(' ');
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Connectors',family:'Samtec TSW headers',
+   manufacturer:'Samtec',model:name,short:order,prefix:'J',modelId:'ideal-terminal-block',
+   pins:asset.pads.map(pad=>pad.number),terminals:asset.pads.map(pad=>({id:pad.number,label:pad.number,name:'Header pin '+pad.number})),
+   wiring:[],fields:{marking:{type:'string',default:'',maximumLength:40}},
+   package:asset.package,
+   specifications:{Positions:asset.pads.length,'Pin pitch':{value:2.54,unit:'mm'},
+     'Educational pad diameter':{value:asset.padPattern.diameterMm,unit:'mm'},
+     'Educational drill diameter':{value:asset.padPattern.drillMm,unit:'mm'},
+     'Product drawing':asset.packageOutline.sourceUrl,'Footprint reference':asset.padPattern.drillSourceUrl},
+   circles:points.map(([,y])=>[-7,y,4,'none']),
+   labels:points.map(([,y],i)=>[asset.pads[i].number,14,y+4]),
+   previewBounds:'-69 '+(top-20)+' 106 '+(bottom-top+40),
+   documentation:'All numbered header contacts are electrically independent.'
+ };
+ parts[id]=[name,order,path,points];
+}
 for(const [id,source] of Object.entries(coilcraftParts)){
  parts[id]=[
    source.manufacturer+' '+source.model+' shielded power inductor',
