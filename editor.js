@@ -6,10 +6,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=289';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=290';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=281';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=282';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -95,7 +95,7 @@ function symbol(parent,type,properties,active,simulationResult){
      }
      gradientFill='url(#'+gradientId+')';
    }
-   const artwork=source.switchingArtwork?.[Number(properties?.switchingStep??1)-1]??source.artwork;
+   const artwork=source.renderArtwork?.(properties)??source.switchingArtwork?.[Number(properties?.switchingStep??1)-1]??source.artwork;
    for(const [tag,shape,content] of artwork){
      const attrs={...shape};
      if(!source.logical&&tag!=='text'){
@@ -788,7 +788,7 @@ function updatePropertyPanel(){
        field.value=linked?'id:'+linked.id:stored??'';
      }else field.value=part.properties?.[key]??schema.default??'';
      if(Number.isInteger(schema.maximumLength))field.maxLength=schema.maximumLength;
-     if(source.logical)field.pattern='(?:#[0-9a-fA-F]{3,8}|none|currentColor)';
+     if(source.logical&&/^(?:#[0-9a-f]{3,8}|none|currentColor)$/i.test(schema.default))field.pattern='(?:#[0-9a-fA-F]{3,8}|none|currentColor)';
      label.append(field);propertyFields.append(label);
    }
  }
