@@ -13,6 +13,27 @@ import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
 import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals,disconnectTerminals} from './autocad-terminals.mjs?v=29';
 import {cylindricalCh10x38} from './autocad-eti-ch10x38.mjs?v=1';
 import {longBodyNhLinks} from './autocad-eti-nh-xl.mjs?v=1';
+import * as nh000 from './autocad-eti-nh000.mjs?v=1';
+import * as nh00 from './autocad-eti-nh00.mjs?v=1';
+import * as nh1c from './autocad-eti-nh1c.mjs?v=1';
+import * as nh1 from './autocad-eti-nh1.mjs?v=1';
+import * as nh2c from './autocad-eti-nh2c.mjs?v=1';
+import * as nh2 from './autocad-eti-nh2.mjs?v=1';
+import * as nh3 from './autocad-eti-nh3.mjs?v=1';
+import * as nh4a from './autocad-eti-nh4a.mjs?v=1';
+import * as nh0 from './autocad-eti-nh0.mjs?v=1';
+import * as nh3c from './autocad-eti-nh3c.mjs?v=1';
+import * as nhs1110 from './autocad-eti-nhs1-110.mjs?v=1';
+import * as nh1K from './autocad-eti-nh1-k.mjs?v=1';
+import * as nhs2110 from './autocad-eti-nhs2-110.mjs?v=1';
+import * as nh2K from './autocad-eti-nh2-k.mjs?v=1';
+import * as nhs3110 from './autocad-eti-nhs3-110.mjs?v=1';
+import * as nh3K from './autocad-eti-nh3-k.mjs?v=1';
+import * as nh4 from './autocad-eti-nh4.mjs?v=1';
+import * as greenProtectNh from './autocad-eti-green-protect-nh.mjs?v=1';
+import * as greenProtectNhG from './autocad-eti-green-protect-nh-g.mjs?v=1';
+import * as greenProtectNhS from './autocad-eti-green-protect-nh-s.mjs?v=1';
+import * as greenProtectNhU from './autocad-eti-green-protect-nh-u.mjs?v=1';
 import * as cylindricalFuse1 from './autocad-eti-ch10x85.mjs?v=1';
 import * as cylindricalFuse2 from './autocad-eti-ch14x51.mjs?v=1';
 import * as cylindricalFuse3 from './autocad-eti-ch8x32.mjs?v=1';
@@ -1685,6 +1706,14 @@ for(const entry of longBodyNhLinks){
    x:index?36:-36,y:0,electricalType:'passive',connectionType:slotted?'slotted-blade':'knife-blade'
  }));
  addEtiFuse(entry,{...cylindricalFuses[0].artwork,pins,symbol:entry.schematic},'Knife-blade fuse links');
+}
+const knifeBladeFuses=[
+ nh000, nh00, nh1c, nh1, nh2c, nh2, nh3, nh4a, nh0, nh3c,
+ nhs1110, nh1K, nhs2110, nh2K, nhs3110, nh3K, nh4,
+ greenProtectNh, greenProtectNhG, greenProtectNhS, greenProtectNhU
+];
+for(const {links,artwork} of knifeBladeFuses)for(const entry of links){
+ addEtiFuse(entry,artwork,'Knife-blade fuse links');
 }
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
