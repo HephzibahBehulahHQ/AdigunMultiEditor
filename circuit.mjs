@@ -2914,6 +2914,25 @@ for(const entry of spsDigitalControls){
  };
  parts[id]=[entry.name,'24 V DC',path,points];
 }
+const spsAnalogModules=[{"id":"analogInputModule2","name":"analog input module · 2 channels","category":"PLC I/O modules","prefix":"AI","terminals":["MANA","AI1+","AI1−","AI2+","AI2−"],"kind":"analog-input-module","channels":{"analogInputs":["AI1","AI2"]}},{"id":"analogOutputModule2","name":"analog output module · 2 channels","category":"PLC I/O modules","prefix":"AO","terminals":["MANA","AQ1+","AQ1−","AQ2+","AQ2−"],"kind":"analog-output-module","channels":{"analogOutputs":["AQ1","AQ2"]}}];
+for(const entry of spsAnalogModules){
+ const id='sps:'+entry.id,output=entry.kind==='analog-output-module';
+ const channels=entry.channels.analogOutputs??entry.channels.analogInputs;
+ const side=output?1:-1;
+ const points=[[0,-80],...channels.flatMap((_,i)=>[[side*80,(i*2-1)*20],[side*80,i*40]])];
+ const path='M -48 -53 H 48 V 55 H -48 Z M 0 -80 V -53 '+points.slice(1).map(([x,y])=>
+   'M '+x+' '+y+' H '+side*48).join(' ');
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'PLC',
+   category:entry.category,family:'Analog I/O',model:entry.name,short:output?'2 AO':'2 AI',prefix:entry.prefix,
+   modelId:output?'sps-analog-output-module':'sps-analog-input-module',analogChannels:channels,pins:entry.terminals,
+   terminals:entry.terminals.map((id,i)=>({id,label:id,kind:'signal',direction:i===0?'bidirectional':output?'output':'input'})),
+   fields:output?Object.fromEntries(channels.map(channel=>[channel,{type:'number',default:0,label:channel+' voltage (V)'}])):{},
+   labels:[...[output?'AO':'AI'].map(label=>[label,0,0]),...points.map(([x,y],i)=>[entry.terminals[i],x*.85+(x===0?22:0),y-5])],
+   previewBounds:'-94 -95 188 162',documentation:'Ideal differential voltage channels. MANA is available as a separate analog reference terminal.'
+ };
+ parts[id]=[entry.name,'',path,points];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
