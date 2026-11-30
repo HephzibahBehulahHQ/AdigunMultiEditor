@@ -207,6 +207,7 @@ import {powerLabResidualAndSwitches} from './powerlab-residual-and-switches.mjs'
 import {powerLabMiniatureBreakers} from './powerlab-miniature-breakers.mjs';
 import {powerLabContactors} from './powerlab-contactors.mjs';
 import {powerLabHeaters} from './powerlab-heaters.mjs';
+import {powerLabMeters} from './powerlab-energy-meters.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3465,6 +3466,35 @@ for(const entry of powerLabHeaters){
    documentation:'Reports catalog wattage at the rated AC voltage. Heating dynamics and off-nominal power are outside the model.'
  };
  parts[id]=[name,entry.orderCode,path,[[-60,0],[60,0]]];
+}
+for(const entry of powerLabMeters){
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.orderCode+' · Energy meter';
+ const pairs=['ac-line','ac-neutral'].map(role=>entry.terminals.flatMap((pin,i)=>pin.interface===role?[i]:[]));
+ if(pairs.some(pair=>pair.length!==2))throw Error('PowerLab meter terminal mapping: '+id);
+ const points=[],paths=['M -45 -44 H 45 V 44 H -45 Z M -28 -11 H 28 V 11 H -28 Z'];
+ pairs.forEach(([a,b],i)=>{const x=i===0?-20:20;points[a]=[x,-60];points[b]=[x,60];
+   paths.push('M '+x+' -60 V -44 M '+x+' 44 V 60')});
+ const signals=entry.terminals.flatMap((_,i)=>points[i]?[]:[i]);
+ signals.forEach((i,j)=>{
+   const side=j%2?1:-1,y=(Math.floor(j/2)-Math.floor(Math.ceil(signals.length/2)/2))*20;
+   points[i]=[side*80,y];paths.push('M '+side*45+' '+y+' H '+side*80);
+ });
+ const {voltageV,voltageTolerancePercent=0}=entry.ratings,tolerance=voltageV*voltageTolerancePercent/100;
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
+   category:'Measuring & Indication',family:'Schneider iEM meters',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
+   prefix:'EM',modelId:'powerlab-energy-meter',pins:entry.terminals.map(pin=>pin.id),
+   terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.id})),wiring:pairs,
+   meterSupply:{line:entry.terminals[pairs[0][0]].id,neutral:entry.terminals[pairs[1][0]].id,
+     minimumVoltageV:voltageV-tolerance,maximumVoltageV:voltageV+tolerance},
+   fields:{marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...Object.fromEntries(Object.entries(entry.ratings).filter(([,value])=>value!==null)),...entry.conditions,
+     Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
+   labels:[['kWh',0,4],...points.map(([x,y],i)=>[entry.terminals[i].group,x,y>45?y+13:y-7])],
+   previewBounds:'-107 -78 214 161',
+   documentation:'Line and neutral pass through on separate paths. The model detects rated AC supply. Energy integration and communications are outside the model.'
+ };
+ parts[id]=[name,entry.orderCode,paths.join(' '),points];
 }
 for(const record of powerLabFeedThrough){
  const id='autocad:phoenix-contact-'+record.orderCode;
