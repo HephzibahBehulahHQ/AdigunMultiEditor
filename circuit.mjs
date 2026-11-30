@@ -35,6 +35,29 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD modeledCatalog.ts three-pole fuse switch family.
+{
+ const xs=[-40,0,40],points=[...xs.map(x=>[x,-60]),...xs.map(x=>[x,60])];
+ const pins=['L1','L2','L3','T1','T2','T3'];
+ const terminals=pins.map((label,i)=>({id:'l'+(i%3+1)+(i<3?'-in':'-out'),label,kind:'power',direction:i<3?'input':'output'}));
+ const art=xs.map(x=>`M ${x} -60 V -10 M ${x} 10 V 60 M ${x-5} -10 H ${x+5} V 10 H ${x-5} Z`).join(' ');
+ for(let variant=1;variant<=35;variant++){
+   const index=String(variant).padStart(2,'0'),key='electrocad:iec.fuse-switch.'+index;
+   const nominalVoltageV=[24,48,110,230,400,480][(variant-1)%6],ratedCurrentA=Number((1.6+variant*2.5).toFixed(1));
+   const settings={nominalVoltageV,ratedCurrentA,loadCurrentA:0,fuseHealthy:true,fuseL1Open:false,fuseL2Open:false,fuseL3Open:false};
+   const name=`Fuse switch · ${nominalVoltageV}V/${Math.round(ratedCurrentA)}A`;
+   sourceParts[key]={
+     source:'AdigunElectroCAD',discipline:'Electrical',category:'Protection Devices',family:'Fuse switches',
+     model:name,short:'Fuse '+index,prefix:'F',modelId:'catalog-fuse-switch',pins,terminals,
+     specifications:settings,evidence:['IEC 60269'],
+     fields:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,typeof value==='boolean'
+       ?{type:'choice',default:String(value),choices:{false:'No',true:'Yes'}}:{type:'number',default:value}])),
+     labels:points.map(([x,y],i)=>[pins[i],x,y+(i<3?-8:14)]),previewBounds:'-60 -78 120 160',
+     documentation:'Open poles interrupt continuity independently. The configured load is compared with the rated current.'
+   };
+   parts[key]=[name,'',art,points];
+ }
+}
 // ElectroCAD modeledCatalog.ts variable-frequency drive family.
 {
  const points=[[-60,-20],[-60,0],[-60,20],[60,-20],[60,0],[60,20],[0,40]];
@@ -1497,8 +1520,12 @@ export function switchedContactState(source,properties,runtime){
  if(source.contactStateProperty)return runtime===true||String(properties?.[source.contactStateProperty])==='true';
  return runtime??relayEnergized(properties);
 }
+export function fusePoleClosed(properties,pole){
+ return String(properties?.fuseHealthy??true)==='true'&&String(properties?.['fuseL'+pole+'Open'])!=='true';
+}
 export function conductiveGroups(part,relayStates){
  const definition=sourceParts[part.type];
+ if(definition?.modelId==='catalog-fuse-switch')return [1,2,3].filter(pole=>fusePoleClosed(part.properties,pole)).map(pole=>[pole-1,pole+2]);
  if(!definition||(definition.knife&&!contactsClosed(definition,part.properties,relayStates?.get(part.id))))return [];
  const relay=definition.changeover;
  const active=switchedContactState(definition,part.properties,relayStates?.get(part.id));
