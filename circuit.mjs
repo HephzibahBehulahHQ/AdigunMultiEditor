@@ -35,6 +35,28 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD grid panel control symbols.
+for(const [id,name,short,prefix,settings,standard] of [
+ ['door-interlock','Door interlock switch','Interlock','DS',{doorClosed:true,keyReleased:false},'IEC 60947-5-1'],
+ ['stack-light','Indicator tower stack light','Stack light','HL',{red:false,yellow:true,green:false},'IEC 60204-1']
+]){
+ const key='electrocad:panel.'+id,interlock=id==='door-interlock';
+ const terminals=[
+   {id:'in',label:'IN',kind:'control',direction:'input'},
+   {id:'out',label:'OUT',kind:'control',direction:'output'},
+   {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
+ ];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Distribution & Panel Hardware',family:'Panel controls',
+   model:name,short,prefix,modelId:'panel-'+id,terminals,pins:terminals.map(t=>t.label),specifications:settings,
+   fields:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,{type:'choice',default:String(value),choices:{false:'No',true:'Yes'}}])),
+   evidence:[standard],labels:[['IN',-46,-7],['OUT',46,-7],['COM',0,54]],previewBounds:'-74 -33 148 95',
+   circles:interlock?[[0,9,2]]:[]
+ };
+ const width=interlock?22:12,edge=width-3;
+ const housing=`M ${-edge} -24 H ${edge} Q ${width} -24 ${width} -21 V 21 Q ${width} 24 ${edge} 24 H ${-edge} Q ${-width} 24 ${-width} 21 V -21 Q ${-width} -24 ${-edge} -24 Z M -60 0 H ${-width} M ${width} 0 H 60 M 0 40 V 24`;
+ parts[key]=[name,'',housing+(interlock?' M -11 0 H 11':' M -12 -8 H 12 M -12 8 H 12'),[[-60,0],[60,0],[0,40]]];
+}
 // ElectroCAD cable tray route and functional catalog.
 {
  const key='electrocad:cable.tray',name='Cable tray / trunking';

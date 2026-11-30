@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=98';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=99';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -228,6 +228,7 @@ const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','senso
 sensorModels.add('signal-adc');
 sensorModels.add('signal-dac');
 for(const model of Object.keys(configuredEquipmentModels))sensorModels.add(model);
+for(const model of ['panel-door-interlock','panel-stack-light'])sensorModels.add(model);
 for(const model of ['hvac-thermostat','hvac-humidistat','hvac-damper'])sensorModels.add(model);
 const transmitterRanges={
  'signal-resistance-transmitter':['resistanceOhm','lowerOhm','upperOhm','sensor-pt100'],
@@ -325,6 +326,14 @@ export function evaluateSensors(doc,relayStates,damperRun){
    const source=sourceParts[part.type];
    const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='panel-door-interlock'){
+     const active=String(part.properties?.doorClosed??true)==='true'&&String(part.properties?.keyReleased??false)!=='true';
+     return {id:part.id,designator:part.designator,active,state:active?'Closed':'Open'};
+   }
+   if(source.modelId==='panel-stack-light'){
+     const channels=['red','yellow','green'].filter(key=>String(part.properties?.[key]??source.fields[key].default)==='true');
+     return {id:part.id,designator:part.designator,state:channels.map(key=>key[0].toUpperCase()).join('')||'OFF'};
+   }
    if(source.modelId==='hvac-thermostat'||source.modelId==='hvac-humidistat'){
      const active=climateContact(part);
      return {id:part.id,designator:part.designator,active,state:active?'Contact closed':'Contact open'};
@@ -493,7 +502,7 @@ export function evaluateSensors(doc,relayStates,damperRun){
  for(const reading of readings){
    const part=partsById.get(reading.id);
    const model=sourceParts[part.type]?.modelId;
-   const pin=Object.hasOwn(comparisons,model)?2:model==='hvac-thermostat'||model==='hvac-humidistat'?1:undefined;
+   const pin=Object.hasOwn(comparisons,model)?2:['hvac-thermostat','hvac-humidistat','panel-door-interlock'].includes(model)?1:undefined;
    if(pin!==undefined)registerOutput(booleanOutputs,part,pin,()=>reading);
  }
  const controls=doc.parts.filter(isBooleanControl), resolved=new Map(), resolving=new Set();
