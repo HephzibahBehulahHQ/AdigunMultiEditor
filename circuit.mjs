@@ -1987,6 +1987,25 @@ for(const entry of [...simulatorNexperiaMosfet,{
  };
  parts[id]=[name,entry.order,paths.join(' '),points];
 }
+// TI LM555 source pin map and supply rating from the Simulator ledger.
+{
+ const id='simulator:ti.lm555p',name='Texas Instruments LM555 · 555 timer';
+ const names=['GND','TRIG','OUT','RESET','CONT','THRES','DISCH','VCC'],pins=names.map((_,i)=>String(i+1));
+ const points=[[0,60],[-80,-20],[80,0],[-80,-40],[-80,20],[-80,0],[80,20],[0,-60]];
+ const path='M -48 -47 H 48 V 42 H -48 Z M 0 -60 V -47 M 0 42 V 60 '+
+   points.filter(([x])=>x!==0).map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*48).join(' ');
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Active components',family:'Timer ICs',manufacturer:'Texas Instruments',
+   model:name,short:'LM555',prefix:'U',modelId:'simulator-lm555',pins,package:'PDIP-8',
+   terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),
+   specifications:{'Operating supply':'4.5–16 V',Datasheet:'https://www.ti.com/lit/ds/symlink/lm555.pdf'},
+   labels:points.map(([x,y],i)=>[pins[i]+' '+names[i],x<0?-43:x>0?43:10,y+(x===0?-4:4),x>0?'end':'start']),
+   previewBounds:'-92 -73 184 146',
+   documentation:'Run calculates ideal astable frequency and duty cycle from two wired resistors and a timing capacitor. Transient waveform and other timer modes are outside this model.'
+ };
+ parts[id]=[name,'LM555',path,points];
+}
 // Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
 for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
  ['st.lm358dt','STMicroelectronics','LM358DT','SO-8',['OUT1','IN1-','IN1+','VCC-','IN2+','IN2-','OUT2','VCC+'],3,30,
