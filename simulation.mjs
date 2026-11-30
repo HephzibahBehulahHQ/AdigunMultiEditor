@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=250';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=251';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -68,6 +68,7 @@ const isPowerLabDownlight=p=>sourceParts[p.type]?.modelId==='powerlab-downlight'
 const isPowerLabHeater=p=>sourceParts[p.type]?.modelId==='powerlab-ac-heater';
 const isSimulatorBipolar=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-bipolar';
 const isSimulatorMosfet=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-mosfet';
+const isSimulatorStm32=p=>sourceParts[p.type]?.modelId==='simulator-stm32g031';
 const isSimulatorAvr=p=>sourceParts[p.type]?.modelId==='simulator-atmega328p';
 const isSimulatorIr=p=>sourceParts[p.type]?.modelId==='simulator-vishay-ir';
 const isSimulator555=p=>sourceParts[p.type]?.modelId==='simulator-lm555';
@@ -903,7 +904,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
    (!['L','G'].includes(p.type)&&!isResistor(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
@@ -941,7 +942,7 @@ export function solveDC(doc,relayStates){
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorTiHc(part)||isSimulatorAnalogTemperature(part)||isSimulatorOpamp(part)||isSimulator555(part)||isSimulatorIr(part)||isSimulatorAvr(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorTiHc(part)||isSimulatorAnalogTemperature(part)||isSimulatorOpamp(part)||isSimulator555(part)||isSimulatorIr(part)||isSimulatorAvr(part)||isSimulatorStm32(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -1318,6 +1319,20 @@ function evaluateWiredControl(doc,devices,relayStates){
      });
      return {id:part.id,designator:part.designator,active:readings.some(row=>row.match),
        state:readings.map((row,i)=>readings.length===1?row.text:'Q'+(i+1)+': '+row.text).join(' / ')};
+   }
+   if(isSimulatorStm32(part)){
+     const result={id:part.id,designator:part.designator,active:false};
+     if(!hasSupply(part,'4','5',{minimumVoltageV:1.7,maximumVoltageV:3.6},true))return {...result,state:'Wire VDD and VSS to a 1.7–3.6 V DC source'};
+     if(terminal('6')===terminal('5'))return {...result,state:'Reset held low'};
+     const settings=Object.entries(definition.fields).map(([key,schema])=>{
+       const raw=part.properties?.[key]??schema.default;
+       const value=String(raw).trim()===''?NaN:Number(raw);
+       return Number.isInteger(value)&&value>=schema.min&&value<=schema.max?value:NaN;
+     });
+     if(!settings.every(Number.isFinite))return {...result,state:'Invalid timer settings'};
+     const [clock,prescaler,reload,compare]=settings;
+     const frequency=clock/((prescaler+1)*(reload+1)),dutyCycle=Math.min(compare/(reload+1),1);
+     return {...result,active:true,frequency,dutyCycle,state:'PA0 TIM2 · '+Number(frequency.toPrecision(6))+' Hz · '+(100*dutyCycle).toFixed(1)+'%'};
    }
    if(isSimulatorAvr(part)){
      const result={id:part.id,designator:part.designator,active:false};
