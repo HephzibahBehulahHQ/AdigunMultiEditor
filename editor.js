@@ -1,3 +1,4 @@
+import {ibmConnectors} from './drawsheet-ibm-connectors.mjs';
 import {veeamConnectors} from './drawsheet-veeam-connectors.mjs';
 import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
@@ -230,10 +231,10 @@ function applyView(){
 }
 const gridLayer=()=>canvas.querySelector(':scope > rect');
 const colorValue=(value,fallback='')=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
-const wireRelationships={...archimateRelationships,...bpmnConnectors,...googleCloudPaths,...veeamConnectors};
+const wireRelationships={...archimateRelationships,...bpmnConnectors,...googleCloudPaths,...veeamConnectors,...ibmConnectors};
 const relationshipShapes={open:'M 2 2 L 10 6 L 2 10',openAsync:'M 2 2 L 10 6',block:'M 2 2 L 10 6 L 2 10 Z',
  openThin:'M 2 3 L 10 6 L 2 9',blockThin:'M 2 3 L 10 6 L 2 9 Z',dash:'M 4 2 L 8 10',
- diamondThin:'M 0 6 L 5 3 L 10 6 L 5 9 Z',oval:'M 3 6 A 3.5 3.5 0 1 0 10 6 A 3.5 3.5 0 1 0 3 6 Z'};
+ diamond:'M 0 6 L 5 1 L 10 6 L 5 11 Z',diamondThin:'M 0 6 L 5 3 L 10 6 L 5 9 Z',oval:'M 3 6 A 3.5 3.5 0 1 0 10 6 A 3.5 3.5 0 1 0 3 6 Z'};
 const wirePatterns={Solid:'',Dashed:'8 5',Dotted:'2 5'};
 function wireAppearance(style={}){
  const preset=Object.hasOwn(wireRelationships,style.relationship)?wireRelationships[style.relationship]:null;
@@ -257,7 +258,7 @@ function applyRelationshipMarkers(line,style,defs){
    if(!defs.querySelector('#'+markerId)){
      const marker=element('marker',{id:markerId,viewBox:'0 0 12 12',refX:10,refY:6,
        markerWidth:size,markerHeight:size,markerUnits:'userSpaceOnUse',orient:'auto-start-reverse'},defs);
-     const closed=['block','blockThin','diamondThin','oval'].includes(type);
+     const closed=['block','blockThin','diamond','diamondThin','oval'].includes(type);
      const shape=element('path',{d:relationshipShapes[type],stroke:'context-stroke','stroke-width':1.25,
        fill:closed?(filled?'context-stroke':'var(--canvas)'):'none'},marker);
      shape.style.strokeLinejoin='round';
