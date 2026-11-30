@@ -35,6 +35,43 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD grid pneumatic control symbols.
+for(const [id,name,short,settings,art] of [
+ ['valve-5-2','5/2 double-solenoid valve (bistable)','5/2',{extendCoil:false,retractCoil:false,initialPosition:'retract'},
+   'M -26 -15 H 26 V 15 H -26 Z M 0 -15 V 15 M -22 8 L -4 -8 M 4 -8 L 22 8'],
+ ['valve-3-2','3/2 solenoid valve (spring return)','3/2',{energized:false},
+   'M -18 -15 H 18 V 15 H -18 Z M -13 8 L 13 -8 M 0 -15 V 15'],
+ ['cylinder-single','Single-acting pneumatic cylinder','Single cyl.',{positionPercent:50,direction:'retract',elapsedSeconds:0,travelSeconds:4},
+   'M -24 -12 H 10 V 12 H -24 Z M 10 0 H 28 M -18 -8 L -10 8 -2 -8 6 8'],
+ ['cylinder-double','Double-acting pneumatic cylinder','Double cyl.',{positionPercent:50,direction:'hold',elapsedSeconds:0,travelSeconds:4},
+   'M -24 -12 H 10 V 12 H -24 Z M -24 0 H 28']
+]){
+ const valve=id.startsWith('valve'),dual=id.endsWith('5-2')||id.endsWith('double');
+ const inputs=dual?[['in-a','EXT',-20],['in-b','RET',valve?20:0]]:[['in','EN',valve?0:-20]];
+ if(!valve)inputs.push(['motion','CMD',20]);
+ const terminals=[
+   ...inputs.map(([id,label])=>({id,label,kind:'control',direction:'input'})),
+   {id:'out',label:valve?'CMD':'POS %',kind:'control',direction:'output'},
+   {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
+ ];
+ const key='electrocad:pneumatic.'+id;
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Pneumatics',category:'Pneumatics & Hydraulics',family:valve?'Directional valves':'Cylinders',
+   model:name,short,prefix:valve?'YV':'CY',modelId:'pneumatic-'+id,terminals,pins:terminals.map(t=>t.label),
+   specifications:settings,evidence:[valve?'ISO 1219-1':'ISO 4414'],
+   fields:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,
+     typeof value==='number'?{type:'number',default:value}:{
+       type:'choice',default:String(value),choices:typeof value==='boolean'?{false:'Off',true:'On'}:
+         {extend:'Extend',retract:'Retract',...(valve?{}:{hold:'Hold'})}
+     }])),
+   circles:valve?[[-32,0,4],[32,0,4]]:[],
+   labels:[...inputs.map(([,label,y])=>[label,-50,y-6]),[terminals.at(-2).label,49,-8],['COM',0,54]],
+   previewBounds:'-74 -36 148 98'
+ };
+ const housing='M -36 -26 H 36 Q 39 -26 39 -23 V 23 Q 39 26 36 26 H -36 Q -39 26 -39 23 V -23 Q -39 -26 -36 -26 Z';
+ const leads=inputs.map(([, ,y])=>'M -60 '+y+' H -39').join(' ');
+ parts[key]=[name,'',housing+' '+art+' '+leads+' M 60 0 H 39 M 0 40 V 26',[...inputs.map(([, ,y])=>[-60,y]),[60,0],[0,40]]];
+}
 // ElectroCAD grid compressor and pneumatic-control symbols.
 for(const [id,name,short,prefix,settings,standard] of [
  ['compressor','Air compressor','Compressor','CP',{ratedLpm:120,running:false,loadFactor:1},'ISO 1217'],
