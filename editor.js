@@ -1506,4 +1506,4 @@ function layoutHud(){
  }
 }
 addEventListener('resize',layoutHud);
-setPage(0,false);selectMode('Select');layoutHud();
+setPage(0,false);selectMode('Select');toggleProperties(true);layoutHud();
