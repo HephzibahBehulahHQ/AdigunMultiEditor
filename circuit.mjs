@@ -2025,6 +2025,7 @@ const finderRelaySeries=[
  [56,[...finderSeries56,...finderSeries56Part2]],[62,[...finderSeries62,...finderSeries62Part2]],[66,finderSeries66]
 ];
 const relayCatalogGroups=[...finderRelaySeries.map(([series,relays])=>['Finder Series '+series,relays]),['Interface relay modules',interfaceRelays]];
+const spsPhoenixRelay={"source":{"title":"Phoenix Contact PLC-RSC-24DC/21 product data","url":"https://www.phoenixcontact.com/en-de/products/relay-module-plc-rsc-24dc-21-2966171?type=pdf","terminalMapSection":"Circuit diagram"},"coilSupply":{"kind":"dc","minimumVoltageV":18.5,"maximumVoltageV":33.6},"simulationLimitations":"Ideal polarized DC control and instantaneous changeover. Coil current, diode dynamics, switching delay, contact ratings, and load protection are outside the simulation."};
 for(const [family,relays] of relayCatalogGroups){
  for(const entry of relays){
    const {pins}=entry.symbol;
@@ -2032,6 +2033,8 @@ for(const [family,relays] of relayCatalogGroups){
    const point=id=>points[pins.findIndex(pin=>pin.id===id)];
    const scale=value=>Number((value*4/3).toFixed(3));
    const contacts=Array.isArray(entry.contact)?entry.contact:[entry.contact];
+   const powered=entry.id==='phoenix-contact-2966171';
+   let changeoverBlade;
    const paths=[`M ${scale(-42)} -24 H ${scale(-14)} V 24 H ${scale(-42)} Z`],circles=[];
    const labels=[['K',scale(-28),5]];
    const voltage=entry.specifications.nominalCoilVoltage;
@@ -2064,6 +2067,7 @@ for(const [family,relays] of relayCatalogGroups){
        circles.push([x,y,3.5],[scale(innerX),y,3.5]);
      }
      const targetY=point(contact.normallyClosed??contact.normallyOpen)[1];
+     if(powered)changeoverBlade=paths.length;
      paths.push(`M ${scale(28)} ${commonY} L ${scale(contact.normallyClosed?50:46)} ${targetY-(contact.normallyClosed?0:11)}`);
     }
    }
@@ -2085,6 +2089,17 @@ for(const [family,relays] of relayCatalogGroups){
      documentation:['The schematic shows the resting contact positions. Static connectivity preserves separately wired terminals.',entry.coil?.suppression].filter(Boolean).join(' ')
    };
    parts[id]=[manufacturer+' '+entry.model+' · '+entry.order,entry.order,paths.join(' '),points];
+   if(powered){
+     const {common,normallyClosed,normallyOpen}=contacts[0];
+     const indices=ids=>ids.map(id=>pins.findIndex(pin=>pin.id===id));
+     paths[changeoverBlade]=`M ${scale(28)} ${point(common)[1]} L ${scale(50)} ${point(normallyOpen)[1]}`;
+     Object.assign(sourceParts[id],{
+       modelId:'sps-wired-contactor',coilTerminals:['coil-a1','coil-a2'],coilSupply:spsPhoenixRelay.coilSupply,
+       switchedContacts:{released:[indices([common,normallyClosed])],energized:[indices([common,normallyOpen])]},
+       energizedPath:paths.join(' '),changeoverReadout:true,documentation:spsPhoenixRelay.simulationLimitations,
+       secondarySource:{name:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',source:spsPhoenixRelay.source}
+     });
+   }
  }
 }
 for(const {artwork,capacitors} of capacitorVariants){
