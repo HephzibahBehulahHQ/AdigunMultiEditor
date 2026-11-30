@@ -2840,6 +2840,21 @@ for(const entry of spsResistanceSensors){
  };
  parts[id]=[entry.name,'',path,points];
 }
+const spsDirectMotors=[{"id":"singlePhaseMotor","name":"single-phase motor · on/off model","category":"Motors","prefix":"M","terminals":["U1","U2","PE"],"kind":"motor","phasePairs":[["U1","U2"]]},{"id":"threePhaseMotor","name":"three-phase motor · on/off model","category":"Motors","prefix":"M","terminals":["U1","V1","W1","PE"],"kind":"motor","phasePairs":[["U1","V1"],["V1","W1"],["W1","U1"]]}];
+for(const entry of spsDirectMotors){
+ const id='sps:'+entry.id,three=entry.phasePairs.length===3;
+ const points=three?[[-60,-20],[-60,0],[-60,20],[0,60]]:[[-60,-20],[-60,20],[0,60]];
+ const path='M -60 -20 H -24 M -60 20 H -24 M 0 32 V 60'+(three?' M -60 0 H -32':'');
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:entry.category,family:three?'Three-phase motors':'Single-phase motors',model:entry.name,short:three?'Motor 3~':'Motor 1~',
+   prefix:entry.prefix,modelId:'sps-direct-motor',phaseCount:three?3:2,pins:entry.terminals,
+   terminals:entry.terminals.map(id=>({id,label:id,kind:'power',direction:'input'})),
+   circles:[[0,0,32]],labels:[['M',0,-3],[three?'3~':'1~',0,15],...points.map(([x,y],i)=>[entry.terminals[i],x===0?17:x+12,y-6])],
+   previewBounds:'-74 -46 122 115',documentation:'Ideal motor energized state with a complete AC supply. PE is a separate bonding terminal.'
+ };
+ parts[id]=[entry.name,'',path,points];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
