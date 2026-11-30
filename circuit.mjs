@@ -185,6 +185,7 @@ import * as cylindricalFuse8 from './autocad-eti-green-protect-ch-su.mjs?v=1';
 import * as cylindricalFuse9 from './autocad-eti-green-protect-ch-in.mjs?v=1';
 import {securityIcons} from './drawsheet-security.mjs?v=21';
 import {ciscoSafeFamilies} from './drawsheet-cisco-safe.mjs?v=22';
+import {alliedTelesisFamilies} from './drawsheet-allied-telesis.mjs';
 import {ciscoNetworkingFamilies} from './drawsheet-cisco-networking.mjs?v=30';
 import {alibabaCloudRows} from './drawsheet-alibaba-cloud.mjs?v=31';
 import {aws17Families} from './drawsheet-aws17-services.mjs?v=32';
@@ -3571,12 +3572,15 @@ for(const entry of spsAnalogModules){
  parts[id]=[entry.name,'',path,points];
 }
 const diagramFamilies=[
+ ...alliedTelesisFamilies.map(f=>({...f,namespace:'allied-telesis',discipline:'Networking',category:'Allied Telesis',
+   manufacturer:'Allied Telesis',prefix:'NET',rows:f.rows.map(([key,name,keywords,width,height,anchors,image])=>
+     [key,name,keywords,null,null,width,height,anchors,[],null,null,image])})),
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
  {slug:'cloud',name:'Services',namespace:'alibaba',discipline:'Cloud',category:'Alibaba Cloud',manufacturer:'Alibaba Cloud',prefix:'CLD',rows:alibabaCloudRows},
  ...[...aws17Families,...aws17Infrastructure,...aws17Tools,...aws17Operations,...aws17Platform].map(f=>({...f,namespace:'aws17',discipline:'Cloud',category:'AWS17',manufacturer:'Amazon Web Services',prefix:'AWS'}))
 ];
-for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,anchors,palette,artwork,gradient] of family.rows){
+for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,anchors,palette,artwork,gradient,image] of family.rows){
  const id='drawsheet:'+family.namespace+'-'+family.slug+':'+key;
  if(new Set(anchors.map(anchor=>anchor.join(','))).size!==anchors.length)throw Error('Repeated logical anchors: '+id);
  let scale=120/Math.min(width,height);
@@ -3594,7 +3598,7 @@ for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,
    model:name,short:name.length<=14?name:name.split(/\s+/).map(word=>word[0]).join(''),
    manufacturer:family.manufacturer||'Cisco',prefix:family.prefix||(family.discipline==='Networking'?'NET':'SEC'),package:family.discipline==='Cloud'?'Cloud diagram':'Network diagram',
    pins:anchors.map((_,index)=>'Connection '+(index+1)),logical:true,keywords,
-   colors,fields,artwork,gradient,transform:'scale('+scale+') translate('+(-width/2)+' '+(-height/2)+')',
+   colors,fields,artwork,gradient,image:image?{href:image,width,height}:undefined,transform:'scale('+scale+') translate('+(-width/2)+' '+(-height/2)+')',
    previewBounds:[-width*scale/2-2,-height*scale/2-2,width*scale+4,height*scale+4].join(' ')
  };
  parts[id]=[name,'','',pinPoints];
