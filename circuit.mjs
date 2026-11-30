@@ -2894,6 +2894,26 @@ for(const entry of spsDirectMotors){
  };
  parts[id]=[entry.name,'',switchingPaths[0],[[-60,0],[60,0]]];
 }
+const spsDigitalControls=[{"id":"genericPlc24v4di4do","name":"24 V DC PLC · 4 DI / 4 DO","category":"PLC controllers","prefix":"PLC","terminals":["L+","M","PE","I1","I2","I3","I4","Q1","Q2","Q3","Q4"],"kind":"plc","channels":{"inputs":["I1","I2","I3","I4"],"outputs":["Q1","Q2","Q3","Q4"]}},{"id":"digitalInputModule4","name":"digital input module · 4 channels","category":"PLC I/O modules","prefix":"DI","terminals":["M","I1","I2","I3","I4"],"kind":"digital-input-module","channels":{"inputs":["I1","I2","I3","I4"]}},{"id":"digitalOutputModule4","name":"digital output module · 4 channels","category":"PLC I/O modules","prefix":"DO","terminals":["L+","M","Q1","Q2","Q3","Q4"],"kind":"digital-output-module","channels":{"outputs":["Q1","Q2","Q3","Q4"]}}];
+for(const entry of spsDigitalControls){
+ const id='sps:'+entry.id,inputs=entry.channels.inputs??[],outputs=entry.channels.outputs??[];
+ const power=entry.terminals.filter(pin=>!inputs.includes(pin)&&!outputs.includes(pin));
+ const points=entry.terminals.map(pin=>inputs.includes(pin)?[-80,20*inputs.indexOf(pin)-20]:
+   outputs.includes(pin)?[80,20*outputs.indexOf(pin)-20]:[(power.indexOf(pin)-1)*20,-80]);
+ const path='M -54 -55 H 54 V 59 H -54 Z '+points.map(([x,y])=>
+   y===-80?'M '+x+' '+y+' V -55':'M '+x+' '+y+' H '+Math.sign(x)*54).join(' ');
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'PLC',
+   category:entry.category,family:'24 V digital control',model:entry.name,short:entry.kind==='plc'?'PLC 4DI/4DO':inputs.length?'4 DI':'4 DO',
+   prefix:entry.prefix,modelId:'sps-digital-control',pins:entry.terminals,
+   terminals:entry.terminals.map(id=>({id,label:id,kind:power.includes(id)?'power':'signal',direction:outputs.includes(id)?'output':'input'})),
+   digitalInputs:inputs,digitalOutputs:outputs,
+   fields:Object.fromEntries(outputs.map(pin=>['force'+pin,{type:'choice',default:'false',label:'Force '+pin,choices:{false:'Off',true:'On'}}])),
+   labels:points.map(([x,y],i)=>[entry.terminals[i],y===-80?x:x*.86,y===-80?y-8:y-4]),
+   previewBounds:'-92 -99 184 169',documentation:'Reads 24 V inputs relative to M. Forced outputs connect to L+ through ideal contacts. PLC program execution is outside this component model.'
+ };
+ parts[id]=[entry.name,'24 V DC',path,points];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
@@ -3005,6 +3025,11 @@ export function fusePoleClosed(properties,pole){
 }
 export function conductiveGroups(part,relayStates){
  const definition=sourceParts[part.type];
+ if(definition?.modelId==='sps-digital-control'&&relayStates?.get(part.id)===true){
+   const positive=definition.pins.indexOf('L+');
+   return definition.digitalOutputs.filter(pin=>String(part.properties?.['force'+pin])==='true')
+     .map(pin=>[positive,definition.pins.indexOf(pin)]);
+ }
  const indicator=definition?.fuseIndicator;
  if(indicator)return [[indicator.common,String(part.properties?.switchingStep)==='2'?indicator.normallyOpen:indicator.normallyClosed]];
  if(definition?.switchingSequence){
