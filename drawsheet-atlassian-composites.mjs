@@ -60,7 +60,14 @@ export function makeAtlassianRow(name,width,height,parts,id=key(name)){
    if(marked||shape==='ellipse'||shape==='radioButton2'){
     artwork.push(['ellipse',{cx:x+w/2,cy:y+h/2,rx:w/2,ry:h/2,...paint}]);
     if(shape==='radioButton2'&&layout.checked)artwork.push(['circle',{cx:x+w/2,cy:y+h/2,r:Math.min(w,h)/4,fill:lineField}]);
-   }else if(shape==='triangle')artwork.push(['path',{d:'M'+x+' '+y+'H'+(x+w)+'L'+(x+w/2)+' '+(y+h)+'Z',...paint}]);
+   }else if(shape==='triangle'){
+    const points=({north:[[0,1],[1,1],[.5,0]],east:[[0,0],[0,1],[1,.5]],
+     west:[[1,0],[1,1],[0,.5]]})[layout.direction]??[[0,0],[1,0],[.5,1]];
+    artwork.push(['path',{d:'M'+points.map(([px,py])=>[x+px*w,y+py*h].join(' ')).join('L')+'Z',...paint}]);
+   }else if(shape==='more'){
+    const radius=Math.min(w/10,h/3);
+    for(const fraction of [.2,.5,.8])artwork.push(['circle',{cx:x+w*fraction,cy:y+h/2,r:radius,...paint}]);
+   }
    else if(shape==='x')artwork.push(['path',{d:'M'+x+' '+y+'L'+(x+w)+' '+(y+h)+'M'+(x+w)+' '+y+'L'+x+' '+(y+h),stroke:stroke==='none'?fillField:lineField,fill:'none'}]);
    else if(shape==='atlassian-table-glyph'){
     const glyph=tableGlyphs[layout.glyph];
