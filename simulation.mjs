@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=76';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=77';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -42,6 +42,7 @@ const isRelay=p=>{
 const isMotor=p=>sourceParts[p.type]?.modelId==='six-terminal-windings';
 const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1';
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
+const isControlDC=p=>sourceParts[p.type]?.modelId==='catalog-dc-control-supply';
 const isIndicator=p=>sourceParts[p.type]?.modelId==='indicator-lamp-v1';
 const isOverload=part=>sourceParts[part.type]?.contactStateProperty==='tripped';
 export function createThermalRun(doc){
@@ -233,7 +234,7 @@ export function evaluateSensors(doc){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p)||isControlAC(p)||isIndicator(p);
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p);
  const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!outsideDC(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
@@ -270,7 +271,7 @@ export function solveDC(doc,relayStates){
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isValve(part)||isRelay(part)||isIndicator(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isValve(part)||isRelay(part)||isIndicator(part)||isControlDC(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -295,7 +296,25 @@ function evaluateWiredControl(doc,devices,relayStates){
    value:p.type==='V'?valueOf(p):Number(p.properties?.voltageV??sourceParts[p.type].fields.voltageV.default),
    dc:p.type==='V',positive:terminals.get(p.id+':0'),negative:terminals.get(p.id+':1')
  }));
+ const converters=new Map();
+ const inputSources=supplies.slice();
+ for(const part of doc.parts.filter(isControlDC)){
+   const read=key=>part.properties?.[key]??sourceParts[part.type].fields[key].default;
+   const line=terminals.get(part.id+':0'),neutral=terminals.get(part.id+':1');
+   const attached=inputSources.filter(s=>[line,neutral].some(net=>net!==undefined&&(net===s.positive||net===s.negative)));
+   const supply=attached.length===1?attached[0]:null;
+   const input=Number(read('inputVoltageV')),output=Number(read('nominalVoltageV'));
+   const validInput=supply&&!supply.dc&&line!==undefined&&neutral!==undefined&&line!==neutral&&
+     ((line===supply.positive&&neutral===supply.negative)||(line===supply.negative&&neutral===supply.positive))&&
+     input>=120&&input<=230&&Math.abs(supply.value-input)<=input*1e-6;
+   const enabled=String(read('outputEnabled'))==='true';
+   const active=Boolean(enabled&&validInput&&Number.isFinite(output)&&output>0);
+   converters.set(part.id,{id:part.id,designator:part.designator,active,state:!enabled?'Output disabled':active?`${output} V DC available`:'AC input incomplete or mismatched'});
+   supplies.push({value:active?output:NaN,dc:true,positive:terminals.get(part.id+':3'),
+     negative:terminals.get(part.id+':4')??terminals.get(part.id+':5')});
+ }
  return devices.map(part=>{
+   if(converters.has(part.id))return converters.get(part.id);
    const definition=sourceParts[part.type];
    const terminal=id=>terminals.get(part.id+':'+definition.terminals.findIndex(p=>p.id===id));
    const valve=definition.valveTopology;
