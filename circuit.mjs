@@ -191,6 +191,7 @@ import {bpmnContainerFamilies} from './drawsheet-bpmn-containers.mjs';
 import {bpmnTaskFamilies} from './drawsheet-bpmn-tasks.mjs';
 import {bpmnCoreFamilies} from './drawsheet-bpmn-core.mjs';
 import {archimateFamilies} from './drawsheet-archimate.mjs';
+import {googleCloudFamilies} from './drawsheet-google-cloud.mjs';
 import {citrixFamilies} from './drawsheet-citrix.mjs';
 import {alliedTelesisFamilies} from './drawsheet-allied-telesis.mjs';
 import {ciscoNetworkingFamilies} from './drawsheet-cisco-networking.mjs?v=30';
@@ -3579,6 +3580,7 @@ for(const entry of spsAnalogModules){
  parts[id]=[entry.name,'',path,points];
 }
 const diagramFamilies=[
+ ...googleCloudFamilies.map(f=>({...f,discipline:'Cloud',category:f.namespace==='gcp2'?'Google Cloud 2':'Google Cloud',manufacturer:'Google',prefix:'GCP'})),
  ...citrixFamilies.map(f=>({...f,namespace:'citrix',discipline:'Networking',category:'Citrix',manufacturer:'Citrix',prefix:'NET'})),
  ...[...bpmnCoreFamilies,...bpmnTaskFamilies,...bpmnContainerFamilies,...bpmnChoreographyFamilies,...bpmnPoolFamilies].map(f=>({...f,namespace:'bpmn',discipline:'Business process modeling',category:'BPMN',
    manufacturer:'Object Management Group',prefix:'BPMN',package:'Business process diagram'})),
