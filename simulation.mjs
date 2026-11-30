@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=87';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=88';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -217,6 +217,7 @@ const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','senso
 sensorModels.add('signal-adc');
 sensorModels.add('signal-dac');
 for(const model of Object.keys(climateModels))sensorModels.add(model);
+for(const model of ['hvac-thermostat','hvac-humidistat','hvac-damper'])sensorModels.add(model);
 const transmitterRanges={
  'signal-resistance-transmitter':['resistanceOhm','lowerOhm','upperOhm','sensor-pt100'],
  'signal-current-transmitter':['inputAmps','lowerAmps','upperAmps','sensor-current-transformer']
@@ -270,6 +271,32 @@ export function evaluateSensors(doc,relayStates){
    const source=sourceParts[part.type];
    const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='hvac-thermostat'||source.modelId==='hvac-humidistat'){
+     const thermostat=source.modelId==='hvac-thermostat';
+     const measured=read(thermostat?'temperatureC':'humidityPercent');
+     const setpoint=read(thermostat?'setpointC':'setpointPercent');
+     const hysteresis=read(thermostat?'hysteresisC':'hysteresisPercent');
+     if(![measured,setpoint,hysteresis].every(Number.isFinite))fail('Enter finite climate contact settings');
+     const error=thermostat?setpoint-measured:measured-setpoint;
+     const half=Math.max(0,hysteresis)/2;
+     const active=String(part.properties?.enabled??true)==='true'&&
+       (error>=half||(error>-half&&String(part.properties?.previous)==='true'));
+     return {id:part.id,designator:part.designator,active,state:active?'Contact closed':'Contact open'};
+   }
+   if(source.modelId==='hvac-damper'){
+     const position=read('positionPercent'),command=read('commandPercent'),elapsed=read('elapsedSeconds'),travel=read('travelSeconds');
+     let state;
+     if(![position,command,elapsed,travel].every(Number.isFinite)||position<0||position>100||travel<=0){
+       state='Invalid · damper position or travel settings';
+     }else if(String(part.properties?.requireWiredCommand)==='true'){
+       state='Invalid · wired damper command unavailable';
+     }else{
+       const delta=clamp(command,0,100)-position;
+       const movement=Math.min(Math.abs(delta),Math.max(0,elapsed)/Math.max(0.001,travel)*100);
+       state=(position+Math.sign(delta)*movement).toFixed(1)+'%';
+     }
+     return {id:part.id,designator:part.designator,state};
+   }
    if(Object.hasOwn(transmitterRanges,source.modelId)){
      const {fault,current}=transmit(part);
      return {id:part.id,designator:part.designator,state:fault??current.toFixed(2)+' mA'};

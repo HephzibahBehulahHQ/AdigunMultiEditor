@@ -35,6 +35,31 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD grid HVAC control symbols and functional catalog.
+for(const [id,name,short,prefix,mark,settings,standard] of [
+ ['thermostat','Thermostat','Thermostat','TH','T',{temperatureC:20,setpointC:21,hysteresisC:2,previous:false,enabled:true},'IEC 60730-2-9'],
+ ['humidistat','Humidistat','Humidistat','HU','H',{humidityPercent:65,setpointPercent:60,hysteresisPercent:4,previous:false,enabled:true},'IEC 60730-2-13'],
+ ['damper','Damper actuator','Damper','DA','',{positionPercent:30,commandPercent:80,elapsedSeconds:1,travelSeconds:10,requireWiredCommand:false},'IEC 60730-2-14']
+]){
+ const key='electrocad:hvac.'+id;
+ const terminals=[
+   {id:'in',label:'IN',kind:'control',direction:'input'},
+   {id:'out',label:'OUT',kind:'control',direction:'output'},
+   {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
+ ];
+ const labels=[['IN',-46,-7],['OUT',46,-7],['COM',0,54]];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Engineering',category:'HVAC',family:'Climate controls',
+   model:name,short,prefix,modelId:'hvac-'+id,terminals,pins:terminals.map(({label})=>label),
+   fields:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,typeof value==='boolean'
+     ?{type:'choice',default:String(value),choices:{false:'No',true:'Yes'}}
+     :{type:'number',default:value}])),
+   specifications:settings,evidence:[standard],previewBounds:'-74 -28 148 90',
+   labels:mark?[[mark,0,5],...labels]:labels,
+   ...(mark?{circles:[[0,0,14]],contactPaths:{released:'M -12 22 L 5 16 M 9 22 H 12',energized:'M -12 22 H 12'}}:{damperBlades:true})
+ };
+ parts[key]=[name,'','M -22 -19 H 22 Q 24 -19 24 -17 V 30 Q 24 32 22 32 H -22 Q -24 32 -24 30 V -17 Q -24 -19 -22 -19 Z M -60 0 H -24 M 60 0 H 24 M 0 40 V 32',[[-60,0],[60,0],[0,40]]];
+}
 // ElectroCAD grid climate-power symbols and functional catalog.
 {
  const points=[[-40,-40],[0,-40],[40,-40],[60,0]];
