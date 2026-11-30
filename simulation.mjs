@@ -500,7 +500,8 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
      const rtd=source.modelId==='sensor-pt100';
      try{
        const value=rtd?nominalPt100ResistanceOhm(temperature):typeKThermocoupleMillivolt(temperature,read('referenceJunctionC'));
-       return {id:part.id,designator:part.designator,state:value.toPrecision(5)+(rtd?' Ω':' mV')};
+       return {id:part.id,designator:part.designator,state:value.toPrecision(5)+(rtd?' Ω':' mV'),
+         measurement:rtd?undefined:{kind:'Voltage',value:value/1000,pin:source.terminals.findIndex(t=>t.id==='signal')}};
      }catch(error){fail(error.message)}
    }
    if(source.modelId==='sensor-current-transformer'){
@@ -520,7 +521,9 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    const capacity=read('capacityN'),force=read('forceN'),sensitivity=read('sensitivityMvPerV'),excitation=read('excitationV');
    if(!Number.isFinite(capacity)||capacity<=0||!Number.isFinite(force)||force<0||force>capacity)fail('Load-cell force or capacity is outside the model range');
    if(!Number.isFinite(sensitivity)||sensitivity<=0||!Number.isFinite(excitation)||excitation<0.5||excitation>12)fail('Check load-cell sensitivity and excitation (0.5–12 V)');
-   return {id:part.id,designator:part.designator,state:`SIG+ ${(force/capacity*sensitivity*excitation).toPrecision(4)} mV`};
+   const value=force/capacity*sensitivity*excitation;
+   return {id:part.id,designator:part.designator,state:`SIG+ ${value.toPrecision(4)} mV`,
+     measurement:{kind:'Voltage',value:value/1000,pin:source.terminals.findIndex(t=>t.id==='signal')}};
  });
  const numericOutputs=new Map();
  const measurementOutputs=new Map();
@@ -536,16 +539,6 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    const part=partsById.get(reading.id);
    if(sourceParts[part.type]?.modelId==='hvac-damper')registerOutput(numericOutputs,part,1,()=>reading.positionPercent);
    if(reading.measurement)registerOutput(measurementOutputs,part,reading.measurement.pin,()=>reading.measurement);
- }
- for(const part of doc.parts.filter(isPanelMeter)){
-   const source=sourceParts[part.type],kind=part.properties?.measurementKind??source.fields.measurementKind.default;
-   const drivers=measurementOutputs.get(terminalNets.get(part.id+':1'))??[];
-   const signal=drivers.length===1?drivers[0]():undefined;
-   const value=signal?.kind===kind?signal.value:drivers.length||String(part.properties?.requireWiredInput)==='true'?undefined:readNumber(part,'measuredValue');
-   const maximum=readNumber(part,'scaleMaximum');
-   const valid=Number.isFinite(value)&&Number.isFinite(maximum)&&maximum>0;
-   readings.push({id:part.id,designator:part.designator,meterValue:value,valid,
-     state:valid?`${value} / ${maximum} ${({Voltage:'V',Current:'A',Power:'W',Frequency:'Hz'})[kind]??''}`:'Invalid · meter input or scale'});
  }
  const numericInputs=part=>['left','right'].map((key,pin)=>{
    const drivers=numericOutputs.get(terminalNets.get(part.id+':'+pin))??[];
@@ -570,6 +563,19 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
  };
  for(const part of mathParts)registerOutput(numericOutputs,part,2,()=>evaluateMath(part).value);
  for(const part of mathParts)readings.push(evaluateMath(part));
+ for(const part of doc.parts.filter(isPanelMeter)){
+   const source=sourceParts[part.type],kind=part.properties?.measurementKind??source.fields.measurementKind.default;
+   const net=terminalNets.get(part.id+':1');
+   const typed=measurementOutputs.get(net)??[],scalar=numericOutputs.get(net)??[];
+   const drivers=[...typed,...scalar.map(read=>()=>({kind:'Scalar',value:read()}))];
+   const signal=drivers.length===1?drivers[0]():undefined;
+   const value=signal&&(signal.kind===kind||signal.kind==='Scalar')?signal.value:
+     drivers.length||String(part.properties?.requireWiredInput)==='true'?undefined:readNumber(part,'measuredValue');
+   const maximum=readNumber(part,'scaleMaximum');
+   const valid=Number.isFinite(value)&&Number.isFinite(maximum)&&maximum>0;
+   readings.push({id:part.id,designator:part.designator,meterValue:value,valid,
+     state:valid?`${Number(value.toPrecision(10))} / ${maximum} ${({Voltage:'V',Current:'A',Power:'W',Frequency:'Hz'})[kind]??''}`:'Invalid · meter input or scale'});
+ }
  for(const part of doc.parts){
    const compare=comparisons[sourceParts[part.type]?.modelId];
    if(!compare)continue;
