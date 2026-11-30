@@ -35,6 +35,22 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD grid distribution-board symbol and functional catalog.
+{
+ const key='electrocad:panel.distribution-board',name='Distribution board / consumer unit';
+ const terminals=['L1','L2','L3','PE'].map(label=>({
+   id:label.toLowerCase(),label,kind:label==='PE'?'protective-earth':'power',direction:'bidirectional'
+ }));
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Distribution & Panel Hardware',family:'Distribution boards',
+   model:name,short:'Dist. board',prefix:'DB',modelId:'panel-distribution-board',terminals,pins:terminals.map(t=>t.label),
+   fields:{energizedWays:{type:'number',default:6},totalWays:{type:'number',default:12}},
+   specifications:{energizedWays:6,totalWays:12},evidence:['IEC 61439-3'],
+   labels:[['L1',-40,-48],['L2',0,-48],['L3',40,-48],['PE',58,15]],previewBounds:'-65 -60 136 84',
+   documentation:'Board utilization uses the configured energized and total ways.'
+ };
+ parts[key]=[name,'','M -45 -15 H 45 Q 48 -15 48 -12 V 12 Q 48 15 45 15 H -45 Q -48 15 -48 12 V -12 Q -48 -15 -45 -15 Z M -40 -40 V -15 M 0 -40 V -15 M 40 -40 V -15 M 60 0 H 48 M -17 -9 H 17 M -17 0 H 17 M -17 9 H 17',[[-40,-40],[0,-40],[40,-40],[60,0]]];
+}
 // ElectroCAD grid panel control symbols.
 for(const [id,name,short,prefix,settings,standard] of [
  ['door-interlock','Door interlock switch','Interlock','DS',{doorClosed:true,keyReleased:false},'IEC 60947-5-1'],
