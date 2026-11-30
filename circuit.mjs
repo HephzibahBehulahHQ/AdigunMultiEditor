@@ -35,6 +35,37 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD grid-powered sensor symbols and functional catalog.
+{
+ const points=[[-60,-20],[60,0],[-60,20]];
+ const terminals=[
+   {id:'supply',label:'+24 V',kind:'control',direction:'input'},
+   {id:'signal',label:'SIG',kind:'control',direction:'output'},
+   {id:'common',label:'0 V',kind:'control',direction:'bidirectional'}
+ ];
+ const housing='M -27 -26 H 27 Q 30 -26 30 -23 V 23 Q 30 26 27 26 H -27 Q -30 26 -30 23 V -23 Q -30 -26 -27 -26 Z M -60 -20 H -30 M 60 0 H 30 M -60 20 H -30';
+ const sensors=[
+   ['flow-pulse','sensor-flow','Flow sensor (pulse output)','Flow',{flowLpm:10,pulsesPerLitre:100},
+     'M -18 0 H 18 m -7 -6 l 7 6 -7 6',[[0,0,13]],'IEC 61131-2'],
+   ['level-4-20','sensor-level-4-20','Level sensor (4–20 mA)','Level',{levelPercent:50,simulateOpenLoop:false},
+     'M -15 -13 V 13 H 15 V -13 M -14 5 H 14',[],'IEC 61131-2'],
+   ['vibration','sensor-vibration','Vibration sensor','Vibration',{acceleration:2},
+     'M -21 0 h 6 l 7 -10 8 20 8 -20 8 20 5 -10',[],'IEC 60068-2-6']
+ ];
+ for(const [id,modelId,name,short,specifications,path,circles,standard] of sensors){
+   const key='electrocad:sensor.'+id;
+   sourceParts[key]={
+     source:'AdigunElectroCAD',discipline:'Electrical',category:'Advanced Sensors & Instrumentation',family:'Powered sensors',
+     model:name,short,prefix:'B',modelId,terminals,pins:terminals.map(({label})=>label),specifications,circles,
+     fields:Object.fromEntries(Object.entries(specifications).map(([key,value])=>[key,typeof value==='boolean'
+       ?{type:'choice',default:String(value),choices:{false:'Closed',true:'Open'}}
+       :{type:'number',default:value}])),
+     labels:[['+24 V',-46,-30],['SIG',47,-8],['0 V',-46,32]],previewBounds:'-75 -42 150 84',
+     documentation:'The signal readout is calculated from the configured sensor input.'
+   };
+   parts[key]=[name,'',housing+' '+path,points];
+ }
+}
 // ElectroCAD functionalCatalog.ts and FunctionalSymbol, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
 {
  const dcPins=[['dc-positive','+'],['dc-negative','−'],['pe','PE']];
