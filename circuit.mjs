@@ -229,7 +229,7 @@ import {sapBrandMarkFamily} from './drawsheet-sap-brand-marks.mjs';
 import {sapEssentialsFamily} from './drawsheet-sap-essentials.mjs';
 import {sapSolutionFamily} from './drawsheet-sap-solution-panels.mjs';
 import {sapComponentFrameFamily} from './drawsheet-sap-frames.mjs';
-import {sapLegendFamily} from './drawsheet-sap-legends.mjs';
+import {sapLegendFamily} from './drawsheet-sap-legends.mjs?v=2';
 import {sapTextFamily} from './drawsheet-sap-text.mjs';
 import {sapWorkzoneFamily,sapWorkzoneCellFamily} from './drawsheet-sap-workzone.mjs';
 import {sapLabelFamilies} from './drawsheet-sap-labels.mjs';
