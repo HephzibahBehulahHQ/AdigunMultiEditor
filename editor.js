@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=133';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=134';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=126';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=127';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -273,7 +273,22 @@ function draw(){
    Object.assign(shape.style,componentSymbolStyle(p.symbolStyle??{}));
    const simulationResult=run?dcResults.find(result=>result.id===p.id):undefined;
    const active=run?(relayStates.get(p.id)??simulationResult?.active):undefined;
-   symbol(shape,p.type,p.properties,active,simulationResult);shape.firstChild.setAttribute('class','part-symbol');
+   if(p.type==='electrocad:user.drawn-symbol'){
+     const artwork=element('g',{class:'part-symbol'},shape);
+     for(const graphic of p.customSymbolGraphics){
+       const {kind,x1,y1,x2,y2}=graphic;
+       const width=Math.abs(x2-x1),height=Math.abs(y2-y1);
+       const style={stroke:colorValue(graphic.color,'currentColor'),fill:colorValue(graphic.fillColor,'none'),
+         'stroke-width':Number.isFinite(graphic.strokeWidth)&&graphic.strokeWidth>0?graphic.strokeWidth:2};
+       if(kind==='line')element('line',{...style,x1,y1,x2,y2},artwork);
+       else if(kind==='rectangle')element('rect',{...style,x:Math.min(x1,x2),y:Math.min(y1,y2),width,height},artwork);
+       else if(kind==='ellipse')element('ellipse',{...style,cx:(x1+x2)/2,cy:(y1+y2)/2,rx:width/2,ry:height/2},artwork);
+       else element(kind,{...style,points:(graphic.points??[{x:x1,y:y1},{x:x2,y:y2}]).map(({x,y})=>x+','+y).join(' ')},artwork);
+     }
+   }else{
+     symbol(shape,p.type,p.properties,active,simulationResult);
+     shape.firstChild.setAttribute('class','part-symbol');
+   }
    if(p.type!=='G'){
      const vertical=(p.r||0)%180!==0;
      const label=element('text',{x:vertical?43:0,y:vertical?-8:-54,'text-anchor':vertical?'start':'middle'},group);
@@ -282,9 +297,10 @@ function draw(){
      label.textContent=p.designator;
      if(p.value)element('tspan',{x:vertical?43:0,dy:style.fontSize?`${parseFloat(style.fontSize)*1.125}px`:27},label).textContent=p.value;
    }
-   for(let i=0;i<(parts[p.type][3]?.length??2);i++){
+   for(let i=0;i<pinOffsets(p).length;i++){
      const a=pin(p,i);
      element('circle',{cx:a.x-p.x,cy:a.y-p.y,r:2.5,fill:'currentColor',class:'pin-mark','pointer-events':'none'},group);
+     if(p.type==='electrocad:user.drawn-symbol')element('text',{x:a.x-p.x,y:a.y-p.y-7,'text-anchor':'middle'},group).textContent=p.customTerminals[i].label;
    }
  }
  if(pending&&cursor){
@@ -311,7 +327,7 @@ function draw(){
 function point(e){return {x:(e.clientX-view.x)/view.k,y:(e.clientY-view.y)/view.k}}
 function atPin(a){
  let best=14/view.k,result;
- for(const p of doc.parts)for(let i=0;i<(parts[p.type][3]?.length??2);i++){
+ for(const p of doc.parts)for(let i=0;i<pinOffsets(p).length;i++){
    const b=pin(p,i),distance=Math.hypot(a.x-b.x,a.y-b.y);
    if(distance<=best){best=distance;result={part:p.id,pin:i}}
  }
@@ -708,6 +724,13 @@ function updatePropertyPanel(){
    input.type='checkbox';input.name=key;input.checked=part[key]===-1;
    label.append(caption,input);arrange.append(label);
  }
+ if(part.type==='electrocad:user.drawn-symbol'){
+   part.customTerminals.forEach((terminal,index)=>{
+     const label=document.createElement('label'),input=document.createElement('input');
+     input.name='terminal:'+index;input.value=terminal.label;
+     label.append('Terminal '+terminal.id,input);propertyFields.insertBefore(label,submit);
+   });
+ }
  if(source?.pins?.length){
    const terminals=Object.fromEntries(source.pins.map((pin,index)=>{
      const terminal=source.terminals?.[index];
@@ -793,6 +816,9 @@ propertyPanel.addEventListener('submit',e=>{
      r:((Number(values.get('r'))%360)+360)%360,fx:values.has('fx')?-1:1,fy:values.has('fy')?-1:1
    });
    if(values.has('tolerance'))displayedPart.tolerance=Number(values.get('tolerance'));
+   if(displayedPart.type==='electrocad:user.drawn-symbol')displayedPart.customTerminals.forEach((terminal,index)=>{
+     terminal.label=String(values.get('terminal:'+index)).trim()||terminal.id;
+   });
    const properties=Object.fromEntries([...values].filter(([key])=>key.startsWith('source:')).map(([key,value])=>[key.slice(7),value]));
    if(Object.keys(properties).length)displayedPart.properties={...displayedPart.properties,...properties};
    displayedPart=null;
@@ -858,7 +884,7 @@ function finish(e){
  if(drag?.kind==='move'&&drag.moved){lastPartClick=null;record(drag.before)}
  if(drag?.kind==='box'){
   const a=drag.a,b=point(e),inside=p=>p.x>=Math.min(a.x,b.x)&&p.x<=Math.max(a.x,b.x)&&p.y>=Math.min(a.y,b.y)&&p.y<=Math.max(a.y,b.y);
-  for(const p of doc.parts)if(inside(p)||Array.from({length:parts[p.type][3]?.length??2},(_,i)=>pin(p,i)).some(inside))selection.add(p.id);
+   for(const p of doc.parts)if(inside(p)||pinOffsets(p).some((_,i)=>inside(pin(p,i))))selection.add(p.id);
   for(const w of doc.wires){const points=geometry(doc,w);if(points.some((p,i)=>i&&Math.max(p.x,points[i-1].x)>=Math.min(a.x,b.x)&&Math.min(p.x,points[i-1].x)<=Math.max(a.x,b.x)&&Math.max(p.y,points[i-1].y)>=Math.min(a.y,b.y)&&Math.min(p.y,points[i-1].y)<=Math.max(a.y,b.y)))selection.add(w.id);}
   $('marquee').setAttribute('hidden','');draw();
  }

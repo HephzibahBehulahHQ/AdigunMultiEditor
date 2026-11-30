@@ -1724,8 +1724,12 @@ for(const record of powerLabFeedThrough){
 }
 export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
+const customSymbolType='electrocad:user.drawn-symbol';
+parts[customSymbolType]=['User-drawn symbol','','',[]];
+export const pinOffsets=p=>p.type===customSymbolType?
+ (p.customTerminals??[]).map(({x,y})=>[x,y]):parts[p.type][3]??[[-60,0],[60,0]];
 export const pin = (p,i) => {
- let [x,y]=(parts[p.type][3] || [[-60,0],[60,0]])[i];
+ let [x,y]=pinOffsets(p)[i];
  x*=p.fx||1; y*=p.fy||1;
  const angle=(p.r||0)*Math.PI/180;
  return {x:p.x+Math.round(x*Math.cos(angle)-y*Math.sin(angle)),y:p.y+Math.round(x*Math.sin(angle)+y*Math.cos(angle))};
@@ -1820,13 +1824,27 @@ export function normalizeCircuit(input){
    if(!Object.hasOwn(parts,part.type))throw Error('Unknown component');
    const rotation=Number.isFinite(part.r)?Math.round(part.r/90)*90:0;
    const normalized={...part,...checkedPoint(part),r:((rotation%360)+360)%360,fx:part.fx<0?-1:1,fy:part.fy<0?-1:1};
+   if(part.type===customSymbolType){
+     if(!Array.isArray(part.customSymbolGraphics)||!part.customSymbolGraphics.length||!Array.isArray(part.customTerminals))throw Error('Missing custom symbol geometry or terminals');
+     const terminalIds=new Set(),terminalPositions=new Set();
+     normalized.customTerminals=part.customTerminals.map(terminal=>{
+       const point=checkedPoint(terminal),position=point.x+','+point.y;
+       if(typeof terminal.id!=='string'||!terminal.id||terminalIds.has(terminal.id)||terminalPositions.has(position))throw Error('Invalid custom symbol terminal');
+       terminalIds.add(terminal.id);terminalPositions.add(position);
+       return {id:terminal.id,label:String(terminal.label??terminal.id),...point};
+     });
+     for(const graphic of part.customSymbolGraphics){
+       if(!['line','rectangle','ellipse','polyline','polygon'].includes(graphic?.kind)||![graphic.x1,graphic.y1,graphic.x2,graphic.y2].every(Number.isFinite))throw Error('Invalid custom symbol graphic');
+       if(graphic.points!==undefined&&(!Array.isArray(graphic.points)||graphic.points.some(point=>!Number.isFinite(point?.x)||!Number.isFinite(point?.y))))throw Error('Invalid custom symbol vertices');
+     }
+   }
    components.set(part.id,normalized);
    return normalized;
  });
  function anchor(value,allowPin){
    if(value?.part!==undefined){
      const component=components.get(value.part);
-     const count=component&&(parts[component.type][3]?.length??2);
+     const count=component&&pinOffsets(component).length;
      if(!allowPin||!count||!Number.isInteger(value.pin)||value.pin<0||value.pin>=count)throw Error('Invalid wire terminal');
      return {part:value.part,pin:value.pin};
    }
