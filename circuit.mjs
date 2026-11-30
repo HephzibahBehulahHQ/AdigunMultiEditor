@@ -213,7 +213,7 @@ import {sysmlNoteRows} from './drawsheet-sysml.mjs';
 import {dynamics365Families} from './drawsheet-dynamics365.mjs';
 import {mockupArtworkFamilies} from './drawsheet-mockup-artwork.mjs';
 import {mockupNavigationFamily} from './drawsheet-mockup-navigation.mjs';
-import {mockupFormFamily} from './drawsheet-mockup-forms.mjs';
+import {mockupFormFamily} from './drawsheet-mockup-forms.mjs?v=2';
 import {ciscoNetworkingFamilies} from './drawsheet-cisco-networking.mjs?v=30';
 import {alibabaCloudRows} from './drawsheet-alibaba-cloud.mjs?v=31';
 import {aws17Families} from './drawsheet-aws17-services.mjs?v=32';
@@ -3653,7 +3653,7 @@ for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,
    model:name,short:name.length<=14?name:name.split(/\s+/).map(word=>word[0]).join(''),
    manufacturer:family.manufacturer??'Cisco',prefix:family.prefix||(family.discipline==='Networking'?'NET':'SEC'),package:family.package??(family.discipline==='Cloud'?'Cloud diagram':'Network diagram'),
    pins:anchors.map((_,index)=>'Connection '+(index+1)),logical:true,keywords,
-   colors,fields,artwork,gradient,image:image?{href:image,width,height}:undefined,transform:'scale('+scale+') translate('+(-width/2)+' '+(-height/2)+')',
+   colors,fields,artwork,renderArtwork:family.renderArtwork?.[key],gradient,image:image?{href:image,width,height}:undefined,transform:'scale('+scale+') translate('+(-width/2)+' '+(-height/2)+')',
    previewBounds:[-width*scale/2-2,-height*scale/2-2,width*scale+4,height*scale+4].join(' ')
  };
  parts[id]=[name,label??'','',pinPoints];
