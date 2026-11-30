@@ -113,11 +113,25 @@ function variableArtwork(properties={}){
 const variableRow=['variable','Variable','Variable text',null,null,80,20,[[0,.5],[1,.5]],
  [...Object.entries(variableDefaults),['Text color','#dceaff']],variableArtwork()
 ];
+const timestampToken='%date{ddd mmm dd yyyy HH:MM:ss}%';
+const timestampFormat=new Intl.DateTimeFormat('en-GB',{weekday:'short',month:'short',day:'2-digit',
+ year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+function timestampArtwork({Caption=timestampToken}={},now=new Date()){
+ const {weekday,month,day,year,hour,minute,second}=Object.fromEntries(
+  timestampFormat.formatToParts(now).map(({type,value})=>[type,value]));
+ const caption=String(Caption).replaceAll(timestampToken,`${weekday} ${month} ${day} ${year} ${hour}:${minute}:${second}`);
+ return [['rect',{width:160,height:20,fill:'transparent','pointer-events':'all'}],
+  ['text',{x:80,y:10,fill:'Text color','font-size':12,'font-family':'Arial, sans-serif',
+   'text-anchor':'middle','dominant-baseline':'central'},caption]];
+}
+const timestampRow=['timestamp','Timestamp','Timestamp date time',null,null,160,20,[[0,.5],[1,.5]],
+ [['Caption',timestampToken],['Text color','#dceaff']],timestampArtwork()
+];
 export const generalTextFamily={
  ...generalStencilFamily,slug:'general-text',name:'Text and list items',
  fieldOptions:{Caption:{multiline:true,maximumLength:2000}},
- renderArtwork:{variable:variableArtwork},
- rows:[variableRow,advancedContainer,...listRows,...annotationRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
+ renderArtwork:{variable:variableArtwork,timestamp:timestampArtwork},
+ rows:[timestampRow,variableRow,advancedContainer,...listRows,...annotationRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
   id,name,name,null,null,width,height,[[0,.5],[1,.5]],
   [['Caption',caption],['Text color','#dceaff']],
   [['rect',{width,height,fill:'transparent','pointer-events':'all'}],
