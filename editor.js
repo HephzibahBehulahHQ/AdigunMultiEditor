@@ -1,3 +1,4 @@
+import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=261';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
@@ -210,14 +211,37 @@ function applyView(){
 }
 const gridLayer=()=>canvas.querySelector(':scope > rect');
 const colorValue=(value,fallback='')=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
+const relationshipShapes={open:'M 2 2 L 10 6 L 2 10',openAsync:'M 2 2 L 10 6',block:'M 2 2 L 10 6 L 2 10 Z',
+ diamondThin:'M 0 6 L 5 3 L 10 6 L 5 9 Z',oval:'M 3 6 A 3.5 3.5 0 1 0 10 6 A 3.5 3.5 0 1 0 3 6 Z'};
 const wirePatterns={Solid:'',Dashed:'8 5',Dotted:'2 5'};
 function wireAppearance(style={}){
  const width=style.width;
+ const relationship=Object.hasOwn(archimateRelationships,style.relationship)?archimateRelationships[style.relationship].style:null;
+ const pattern=Object.hasOwn(wirePatterns,style.pattern)?style.pattern:relationship?.dashed==='1'?'Dashed':'Solid';
  return {
    stroke:colorValue(style.color),
    strokeWidth:Number.isFinite(width)&&width>=1&&width<=12?String(width):'',
-   strokeDasharray:Object.hasOwn(wirePatterns,style.pattern)?wirePatterns[style.pattern]:''
+   strokeDasharray:wirePatterns[pattern],relationship
  };
+}
+function applyRelationshipMarkers(line,style,defs){
+ if(!style)return;
+ for(const [end,position] of [['start','start'],['end','end']]){
+   const type=style[end+'Arrow'];
+   if(!Object.hasOwn(relationshipShapes,type))continue;
+   const filled=style[end+'Fill']==='1';
+   const size=Math.max(8,Math.min(18,Number(style[end+'Size'])||12));
+   const markerId='relation-'+type+'-'+Number(filled)+'-'+size;
+   if(!defs.querySelector('#'+markerId)){
+     const marker=element('marker',{id:markerId,viewBox:'0 0 12 12',refX:10,refY:6,
+       markerWidth:size,markerHeight:size,markerUnits:'userSpaceOnUse',orient:'auto-start-reverse'},defs);
+     const closed=type!=='open'&&type!=='openAsync';
+     const shape=element('path',{d:relationshipShapes[type],stroke:'context-stroke','stroke-width':1.25,
+       fill:closed?(filled?'context-stroke':'var(--canvas)'):'none'},marker);
+     shape.style.strokeLinejoin='round';
+   }
+   line.setAttribute('marker-'+position,'url(#'+markerId+')');
+ }
 }
 const labelFonts={System:'system-ui',Arial:'Arial, sans-serif',Georgia:'Georgia, serif',Monospace:'monospace'};
 function componentLabelStyle(style={}){
@@ -293,11 +317,12 @@ function draw(){
  updatePropertyPanel();
  world.replaceChildren();applyView();applyDiagramFormat();
  if(doc.graphics?.length)drawGraphics(doc.graphics,element('g',{'pointer-events':'none'}));
- const junctions=new Map();
+ const junctions=new Map(),relationshipDefs=element('defs',{});
  for(const w of doc.wires){
    const d=pathData(geometry(doc,w));
    const line=element('path',{d,class:'wire'+(selection.has(w.id)?' selected':''),'vector-effect':'non-scaling-stroke'});
-   const {stroke,strokeWidth,strokeDasharray}=wireAppearance(w.style??{});
+   const {stroke,strokeWidth,strokeDasharray,relationship}=wireAppearance(w.style??{});
+   applyRelationshipMarkers(line,relationship,relationshipDefs);
    line.style.setProperty('--wire-color',stroke);
    Object.assign(line.style,{strokeWidth,strokeDasharray});
    element('path',{d,class:'wire-hit','data-wire':w.id,'vector-effect':'non-scaling-stroke'});
@@ -537,17 +562,28 @@ function updatePropertyPanel(){
  displayedPart=part;displayedWire=wire;displayedFormat=doc.format;propertyFields.replaceChildren();
  if(wire){
    const heading=document.createElement('strong');heading.textContent='Wire style';propertyFields.append(heading);
-   const width=document.createElement('input'),pattern=document.createElement('select');
+   const width=document.createElement('input'),pattern=document.createElement('select'),relation=document.createElement('select');
    const custom=document.createElement('input'),color=document.createElement('input');
    width.type='number';width.min=1;width.max=12;width.step='any';width.placeholder='Default';width.name='wireWidth';
    width.value=wireAppearance(wire.style??{}).strokeWidth;
    pattern.name='wirePattern';
+   pattern.add(new Option('Relationship default',''));
    for(const option of Object.keys(wirePatterns))pattern.add(new Option(option,option));
-   pattern.value=Object.hasOwn(wirePatterns,wire.style?.pattern)?wire.style.pattern:'Solid';
+   pattern.value=Object.hasOwn(wirePatterns,wire.style?.pattern)?wire.style.pattern:'';
+   relation.name='wireRelationship';
+   relation.add(new Option('None',''));
+   const duplicates=new Map();
+   for(const [key,{name,version}] of Object.entries(archimateRelationships)){
+     const caption='ArchiMate '+version+' · '+name;
+     const count=(duplicates.get(caption)??0)+1;
+     duplicates.set(caption,count);
+     relation.add(new Option(caption+(count>1?' ('+count+')':''),key));
+   }
+   relation.value=wire.style?.relationship??'';
    color.type='color';color.name='wireColor';color.value=colorValue(wire.style?.color,'#09ed43');
    custom.type='checkbox';custom.name='wireCustomColor';custom.checked=Boolean(colorValue(wire.style?.color));
    color.oninput=()=>{custom.checked=true};
-   for(const [caption,input] of [['Line width (px)',width],['Line pattern',pattern],['Custom color',custom],['Line color',color]]){
+   for(const [caption,input] of [['Relationship',relation],['Line width (px)',width],['Line pattern',pattern],['Custom color',custom],['Line color',color]]){
      const label=document.createElement('label');label.append(caption,input);propertyFields.append(label);
    }
    const apply=document.createElement('button');apply.textContent='Apply';propertyFields.append(apply);
@@ -826,7 +862,8 @@ propertyPanel.addEventListener('submit',e=>{
    edit(()=>{
      const style={};
      if(values.get('wireWidth'))style.width=Number(values.get('wireWidth'));
-     if(values.get('wirePattern')!=='Solid')style.pattern=values.get('wirePattern');
+     if(Object.hasOwn(archimateRelationships,values.get('wireRelationship')))style.relationship=values.get('wireRelationship');
+     if(values.get('wirePattern'))style.pattern=values.get('wirePattern');
      if(values.has('wireCustomColor'))style.color=colorValue(values.get('wireColor'));
      if(Object.keys(style).length)wire.style=style;
      else delete wire.style;
