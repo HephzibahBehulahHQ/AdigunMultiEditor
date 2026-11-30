@@ -18,6 +18,7 @@ import * as simulatorVishayCrcw from './simulator-vishay-crcw.mjs';
 import * as simulatorKemetC0g from './simulator-kemet-c0g.mjs';
 import * as simulatorCoilcraftTransformers from './simulator-coilcraft-transformers.mjs';
 import {simulatorCoilcraftInductors} from './simulator-coilcraft-inductors.mjs';
+import {rows as simulatorAdditionalBipolar} from './simulator-nexperia-bjt-additional.mjs';
 import {simulatorNexperiaBipolar} from './simulator-nexperia-bipolar.mjs';
 import {simulatorNexperiaMosfet} from './simulator-nexperia-mosfet.mjs';
 import {simulatorStTriac} from './simulator-st-triac.mjs';
@@ -1890,6 +1891,30 @@ for(const entry of simulatorSmbj){
  };
  parts[id]=[name,entry.order,'M -60 0 H -25 M 25 0 H 60 '+shape,points];
 }
+for(const entry of simulatorAdditionalBipolar){
+ const id='simulator:'+entry.id,scale=1.35,cx=entry.width/2,cy=entry.height/2;
+ const pins=entry.pins.map(([id])=>id);
+ const native=entry.pins.map(([,,x,y])=>[(x-cx)*scale,(y-cy)*scale]);
+ const points=native.map(([x,y])=>[(x<0?Math.floor(x/20):Math.ceil(x/20))*20,Math.round(y/20)*20]);
+ const leads=points.map(([x,y],i)=>'M '+x+' '+y+' V '+native[i][1]+' H '+native[i][0]).join(' ');
+ const collectors=entry.pins.flatMap(([,name],i)=>name.startsWith('Collector')?[i]:[]);
+ const name='Nexperia '+entry.order+' · '+entry.type;
+ const labels=entry.pins.map(([id,role],i)=>[role[0]+' ('+id+')',points[i][0],points[i][1]-6]);
+ labels.push(...entry.marks.map(([text,x,y])=>[text,(x-cx)*scale,(y-cy)*scale,'start']));
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Transistors',
+   family:entry.type.includes('resistor-equipped')?'Nexperia resistor-equipped transistors':'Nexperia BC84x / BC85x bipolar transistors',
+   manufacturer:'Nexperia',model:name,short:entry.order,prefix:'Q',modelId:'simulator-nexperia-bipolar',
+   pins,terminals:entry.pins.map(([id,name])=>({id,label:name,name})),package:entry.package,
+   wiring:collectors.length>1?[collectors]:[],voltageLimit:entry.voltageLimit,
+   specifications:{Datasheet:entry.datasheet},labels,
+   nativeSchematicArt:{path:entry.paths,shapes:entry.dots,transform:'scale('+scale+') translate('+(-cx)+' '+(-cy)+')'},
+   previewBounds:[-cx*scale-30,-cy*scale-22,entry.width*scale+60,entry.height*scale+44].join(' '),
+   documentation:'Run reports a directly applied collector-emitter DC bias. Base current and collector current are outside this model.'
+ };
+ parts[id]=[name,entry.order,leads,points];
+}
 for(const entry of simulatorNexperiaBipolar){
  const id='simulator:'+entry.id,names=entry.labels,pins=names.map((_,i)=>String(i+1));
  const tab=pins.length===4,polarity=/^BC(?:P5[56]|X56)/.test(entry.order)?'NPN':'PNP';
@@ -2111,7 +2136,7 @@ for(const [sourceId,order,type,pack,datasheet,terminals,layoutIndex] of simulato
    manufacturer:'Coilcraft',model:name,short:order,prefix:'T',modelId:'ideal-terminal-block',
    pins,terminals:terminals.map(([id,name])=>({id,label:id,name})),package:pack,wiring,
    specifications:{Datasheet:datasheet},labels:points.map(([x,y],i)=>[pins[i],x,y-6]),
-   nativeWindingArt:{path:layout.paths,shapes:layout.shapes,transform:'scale('+scale+') translate('+(-cx)+' '+(-cy)+')'},
+   nativeSchematicArt:{path:layout.paths,shapes:layout.shapes,transform:'scale('+scale+') translate('+(-cx)+' '+(-cy)+')'},
    previewBounds:[-viewWidth/2,-viewHeight/2,viewWidth,viewHeight].join(' '),
    documentation:'Schematic continuity follows the source winding and tap map. Separate windings remain isolated. Induced voltage and current are outside this model.'
  };
