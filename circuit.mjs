@@ -185,6 +185,7 @@ import * as cylindricalFuse8 from './autocad-eti-green-protect-ch-su.mjs?v=1';
 import * as cylindricalFuse9 from './autocad-eti-green-protect-ch-in.mjs?v=1';
 import {securityIcons} from './drawsheet-security.mjs?v=21';
 import {ciscoSafeFamilies} from './drawsheet-cisco-safe.mjs?v=22';
+import {bpmnTaskFamilies} from './drawsheet-bpmn-tasks.mjs';
 import {bpmnCoreFamilies} from './drawsheet-bpmn-core.mjs';
 import {archimateFamilies} from './drawsheet-archimate.mjs';
 import {alliedTelesisFamilies} from './drawsheet-allied-telesis.mjs';
@@ -3574,7 +3575,7 @@ for(const entry of spsAnalogModules){
  parts[id]=[entry.name,'',path,points];
 }
 const diagramFamilies=[
- ...bpmnCoreFamilies.map(f=>({...f,namespace:'bpmn',discipline:'Business process modeling',category:'BPMN',
+ ...[...bpmnCoreFamilies,...bpmnTaskFamilies].map(f=>({...f,namespace:'bpmn',discipline:'Business process modeling',category:'BPMN',
    manufacturer:'Object Management Group',prefix:'BPMN',package:'Business process diagram'})),
  ...archimateFamilies.map(({version,layer,rows})=>({
    namespace:'archimate'+version,slug:layer,name:layer[0].toUpperCase()+layer.slice(1),
