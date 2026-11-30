@@ -189,6 +189,7 @@ import {siemensG2Controllers} from './sps-siemens-g2.mjs?v=1';
 import {siemensG2Modules} from './sps-siemens-g2-modules.mjs?v=1';
 import {hmiPanels} from './sps-hmi-panels.mjs?v=1';
 import {throughWagoTerminals} from './eplan-wago-through-terminals.mjs';
+import {stackableWagoPcbTerminals} from './eplan-wago-pcb-stackable.mjs';
 import {wagoPcbTerminals} from './eplan-wago-pcb-terminals.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
@@ -3017,12 +3018,13 @@ for(const entry of wagoRailTerminals){
  };
  parts[id]=[name,entry.orderCode,paths.join(' '),points];
 }
-for(const entry of wagoPcbTerminals){
+for(const entry of [...wagoPcbTerminals,...stackableWagoPcbTerminals]){
  const orderCode=entry.orderCode.replaceAll('/','_'),id='eplan:wago-'+orderCode;
  const series=entry.orderCode.split('-')[0],padCount=entry.solderPinsPerPole??1;
- const pitch=padCount>1?80:40;
+ const pitch=40*padCount;
  const first=-Math.floor(entry.poles/2)*pitch,last=first+(entry.poles-1)*pitch;
- const left=first-(padCount>1?35:20),right=last+(padCount>1?35:20);
+ const margin=padCount>1?20*(padCount-1)+15:20;
+ const left=first-margin,right=last+margin;
  const terminals=[],points=[],groups=[],labels=[],paths=['M '+left+' -29 H '+right+' V 29 H '+left+' Z'];
  for(let pole=0;pole<entry.poles;pole++){
    const number=pole+1,x=first+pole*pitch,group=[];
@@ -3034,7 +3036,7 @@ for(const entry of wagoPcbTerminals){
    paths.push('M '+x+' -60 V 13');
    for(let pad=0;pad<padCount;pad++){
      const position=padCount>1?number+'.'+(pad+1):String(number);
-     const padX=x+(padCount>1?(pad===0?-20:20):0);
+     const padX=x+(2*pad-padCount+1)*20;
      pin('P'+position,'PCB solder terminal '+position,padX,60);
      paths.push('M '+x+' 13 H '+padX+' V 60');
    }
@@ -3043,7 +3045,7 @@ for(const entry of wagoPcbTerminals){
  const name='WAGO '+entry.orderCode+' · '+(entry.mounting==='SMD'?'SMD':'Through-hole')+' PCB terminal';
  const dimensions=[['Body width',entry.bodyWidthMm],['Body depth',entry.bodyDepthMm],['Height above board',entry.bodyHeightAboveBoardMm],
    ['Pad pitch',entry.padPitchMm],['Pad row spacing',entry.padRowSpacingMm],['Drilled hole diameter',entry.drilledHoleDiameterMm],
-   ['Pad width',entry.padWidthMm],['Pad length',entry.padLengthMm],['Solder pin length',entry.solderPinLengthMm]];
+   ['Alternate pad pitch',entry.alternatePadPitchMm],['Pad width',entry.padWidthMm],['Pad length',entry.padLengthMm],['Solder pin length',entry.solderPinLengthMm]];
  sourceParts[id]={
    source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'Electrical',category:'Terminal Blocks',
    family:'WAGO '+series+' PCB terminals',manufacturer:'WAGO',model:name,short:entry.orderCode,prefix:'X',modelId:'ideal-terminal-block',
@@ -3052,6 +3054,7 @@ for(const entry of wagoPcbTerminals){
      'Rated voltage':{value:entry.nominalVoltage,unit:'V'},'Rated current':{value:entry.ratedCurrent,unit:'A'},
      'Nominal conductor area':{value:entry.nominalCrossSectionMm2,unit:'mm²'},
      ...Object.fromEntries(dimensions.filter(([,value])=>value!==undefined).map(([key,value])=>[key,{value,unit:'mm'}])),
+     ...(entry.pcbPadOffsetsMm?{'PCB pad offsets (mm)':entry.pcbPadOffsetsMm.map(([x,y])=>x+', '+y).join(' · ')}:{}),
      Finish:entry.finish,'Datasheet revision':entry.revision,Datasheet:entry.datasheet??'https://wago.priintcloud.com/datasheets/'+orderCode+'/en'},
    labels,previewBounds:(left-12)+' -80 '+(right-left+24)+' 160',
    documentation:'Each wire clamp shares continuity with its corresponding solder terminals. Different poles are isolated.'
