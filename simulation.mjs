@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=172';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=173';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -50,7 +50,7 @@ export function scanSafetyReset(state,channelA,channelB,reset){
  return {armed:state.armed||accepted,resetReady:!reset,previousReset:reset};
 }
 const isDolMotor=p=>sourceParts[p.type]?.modelId==='induction-motor-educational-v1';
-const isMotor=p=>isDolMotor(p)||['six-terminal-windings','catalog-induction-motor'].includes(sourceParts[p.type]?.modelId);
+const isMotor=p=>isDolMotor(p)||['six-terminal-windings','catalog-induction-motor','sps-weg-motor'].includes(sourceParts[p.type]?.modelId);
 const isCatalogAC=p=>sourceParts[p.type]?.modelId==='catalog-ac-supply';
 const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1'||isCatalogAC(p);
 const phaseSupplyEnabled=p=>isThreePhase(p)&&(!isCatalogAC(p)||String(p.properties?.outputEnabled??true)==='true');
@@ -194,6 +194,7 @@ export function evaluateMotors(doc,relayStates,previous=[]){
    if(!Number.isFinite(voltage)||voltage<=0||!Number.isFinite(frequencyHz)||frequencyHz<=0){
      throw Error(supply.part.designator+': enter positive line voltage and frequency');
    }
+   if(sourceParts[part.type].modelId==='sps-weg-motor')return {id,designator,active:true,state:connection+' · Energized'};
    if(fixedDelta){
      const nominalVoltage=read(part,'nominalVoltageV'),nominalFrequency=read(part,'frequencyHz');
      const currentA=read(part,'ratedCurrentA'),speed=read(part,'nominalSpeedRpm'),power=read(part,'ratedPowerKw');

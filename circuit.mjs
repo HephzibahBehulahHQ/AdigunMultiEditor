@@ -2587,6 +2587,24 @@ for(const entry of phoenixTerminalSwitches){
    documentation:profile.simulationLimitations
  });
 }
+// AdigunSPs electrical.js and electrical-ui.js · WEG terminal-board profiles.
+const wegMotorProfiles=[{"id":"wegW22XBCMotor","name":"WEG W22XB-C hazardous-area motor family · 6-lead terminal board","category":"Motors","prefix":"M","terminals":["U1","V1","W1","U2","V2","W2"],"kind":"motor","windingPairs":[["U1","U2"],["V1","V2"],["W1","W2"]],"manufacturer":"WEG","partNumber":"W22XB-C · frame 315–500 family reference","source":{"title":"WEG W22XB-C motor instruction manual · connection diagrams","url":"https://static.weg.net/medias/downloadcenter/h4f/hcf/WEG-hazardous-area-motors-instructions-manual-w22xb-c-315-500-110.11-manual-english-dcpreview_130Wx180.pdf"},"terminalNotes":{"U1":"Stator winding U start","V1":"Stator winding V start","W1":"Stator winding W start","U2":"Stator winding U finish","V2":"Stator winding V finish","W2":"Stator winding W finish"},"simulationLimitations":"Manufacturer documentation shows the W22XB-C six-lead U/V/W terminal board and star/delta connection diagrams. This is a motor-family reference, not an order-specific model; ratings, star/delta links, motor physics and hazardous-area compliance are not simulated."},{"id":"wegW22IE2Motor","name":"WEG W22 IE2 three-phase motor · 1.5 kW · 4-pole · 90L · 220–240/380–415/460 V","category":"Motors","prefix":"M","terminals":["U1","V1","W1","U2","V2","W2","PE"],"kind":"motor","windingPairs":[["U1","U2"],["V1","V2"],["W1","W2"]],"manufacturer":"WEG","partNumber":"11673230","source":{"title":"WEG W22 IE2 1.5 kW 4P 90L product 11673230","url":"https://www.weg.net/catalog/weg/FR/fr/Electric-Motors/Low-Voltage-IEC-Motors/Three-Phase/W22-/W22-IE2-1-5-kW-4P-90L-3Ph-220-230-240-380-400-415-460-V-50-Hz-IC411---TEFC---B14T/p/11673230"},"sources":[{"title":"WEG safe-area motor installation manual · connections and grounding","url":"https://static.weg.net/medias/downloadcenter/ha6/h39/WEG-WMO-safe-area-50033244-manual-pt-en-es.pdf"}],"terminalNotes":{"U1":"Stator winding U start","V1":"Stator winding V start","W1":"Stator winding W start","U2":"Stator winding U finish","V2":"Stator winding V finish","W2":"Stator winding W finish","PE":"Protective earth to the motor housing"},"simulationLimitations":"WEG product data identifies this 1.5 kW, 4-pole, 90L, 50 Hz, IP55 motor and its 220–240/380–415/460 V range. The educational motor reports energized only with three distinct supply phases wired into a valid star or delta arrangement across U1/V1/W1 and U2/V2/W2. Wire PE to the housing terminal. AC waveforms, current, torque/speed, efficiency, protection, startup transients and physical grounding are not simulated; verify nameplate connections before real installation."}];
+for(const entry of wegMotorProfiles){
+ const id='sps:'+entry.id,earth=entry.terminals.includes('PE');
+ const points=[[-40,-60],[0,-60],[40,-60],[-40,60],[0,60],[40,60],...(earth?[[60,0]]:[])];
+ const path='M -40 -60 V -37 L -15 -21 M 0 -60 V -23 M 40 -60 V -37 L 15 -21 '+
+   'M -40 60 V 37 L -15 21 M 0 60 V 23 M 40 60 V 37 L 15 21'+(earth?' M 60 0 H 23':'');
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'Motors',family:'WEG W22 induction motors',manufacturer:entry.manufacturer,
+   model:entry.name,short:earth?entry.partNumber:'W22XB-C',prefix:entry.prefix,
+   modelId:earth?'sps-weg-motor':undefined,pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id,name:entry.terminalNotes[id]})),
+   circles:[[0,0,23]],labels:[['M',0,4],...points.map(([x,y],index)=>[entry.terminals[index],x,y-8])],
+   fields:{marking:{type:'string',default:'',maximumLength:40}},specifications:entry.terminalNotes,
+   evidence:[entry.source,...(entry.sources??[])],documentation:entry.simulationLimitations,previewBounds:'-75 -82 150 158'
+ };
+ parts[id]=[entry.name,entry.partNumber,path,points];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
@@ -2740,6 +2758,8 @@ export function windingConnection(doc,motorId,relayStates){
  if(new Set(inputs).size!==3)return 'invalid';
  if(u2===v2&&v2===w2)return inputs.includes(u2)?'invalid':'star';
  if(u2===w1&&v2===u1&&w2===v1)return 'delta';
+ if(sourceParts[doc.parts.find(part=>part.id===motorId)?.type]?.modelId==='sps-weg-motor'&&
+    u2===v1&&v2===w1&&w2===u1)return 'delta';
  return new Set([...inputs,u2,v2,w2]).size===6?'open':'invalid';
 }
 export function demo(){
