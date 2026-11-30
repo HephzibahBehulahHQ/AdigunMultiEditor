@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=185';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=186';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -940,7 +940,7 @@ function evaluateWiredControl(doc,devices,relayStates){
      const raw=part.properties?.signalValue??definition.fields.signalValue.default;
      const value=String(raw).trim()===''?NaN:Number(raw);
      const unit=definition.signalUnit??String(part.properties?.signalUnit??'').trim().slice(0,16);
-     const active=Number.isFinite(value)&&signal!==undefined&&common!==undefined&&signal!==common;
+     const active=Number.isFinite(value)&&value>=(definition.fields.signalValue.min??-Infinity)&&signal!==undefined&&common!==undefined&&signal!==common;
      scalarSignals.set(part.id,{id:part.id,designator:part.designator,active,signal,common,value,unit,kind:definition.signalKind,
        state:active?[value,unit].filter(item=>item!=='').join(' '):'Scalar output unavailable'});
      continue;
