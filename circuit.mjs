@@ -68,6 +68,26 @@ const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
    parts[key]=[name,'',path,points];
  }
 }
+// ElectroCAD functionalCatalog.ts and grid charge controller symbol.
+{
+ const key='electrocad:renewable.charge-controller';
+ const specifications={solarInputW:480,batteryVoltageV:48,maximumCurrentA:8};
+ const points=[[-60,0],[60,0],[0,40]];
+ const terminals=[
+   {id:'in',label:'IN',kind:'control',direction:'input'},
+   {id:'out',label:'OUT',kind:'control',direction:'output'},
+   {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
+ ];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Solar & Renewable Energy',family:'Renewable power',
+   short:'Charge Ctrl',model:'Charge controller',prefix:'CC',modelId:'renewable-charge-controller',
+   terminals,pins:terminals.map(({label})=>label),specifications,evidence:['IEC 62509'],
+   fields:Object.fromEntries(Object.entries(specifications).map(([name,value])=>[name,{type:'number',default:value}])),
+   labels:[['CC',0,5],['IN',-46,-7],['OUT',46,-7],['COM',0,54]],previewBounds:'-74 -26 148 86',
+   documentation:'Charge current uses the configured solar input, battery voltage and current limit.'
+ };
+ parts[key]=['Charge controller','','M -18 -14 H 18 Q 21 -14 21 -11 V 11 Q 21 14 18 14 H -18 Q -21 14 -21 11 V -11 Q -21 -14 -18 -14 Z M -60 0 H -21 M 60 0 H 21 M 0 40 V 14',points];
+}
 // ElectroCAD functionalCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
 {
  const key='electrocad:panel.busbar-3p-n',name='Three-phase and neutral busbar';
