@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=235';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=236';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -348,6 +348,7 @@ sensorModels.add('catalog-feed-through-terminal');
 sensorModels.add('catalog-circuit-breaker');
 sensorModels.add('catalog-variable-frequency-drive');
 sensorModels.add('simulator-xgl-impedance');
+sensorModels.add('simulator-coilcraft-ideal-inductor');
 sensorModels.add('catalog-fuse-switch');
 for(const model of ['hvac-thermostat','hvac-humidistat','hvac-damper'])sensorModels.add(model);
 const transmitterRanges={
@@ -454,6 +455,14 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
    const source=sourceParts[part.type];
    const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='simulator-coilcraft-ideal-inductor'){
+     const frequency=read('analysisFrequencyHz'),inductance=read('inductanceMicrohenries');
+     if(!Number.isFinite(frequency)||frequency<1||frequency>1e8||!Number.isFinite(inductance)||inductance<1e-6||inductance>1e6)
+       return {id:part.id,designator:part.designator,state:'Invalid ideal inductor settings'};
+     const impedanceOhm=2*Math.PI*frequency*inductance*1e-6;
+     return {id:part.id,designator:part.designator,active:true,impedanceOhm,phaseDeg:90,
+       state:'Ideal Xₗ '+impedanceOhm.toPrecision(4)+' Ω · +90°'};
+   }
    if(source.modelId==='simulator-xgl-impedance'){
      const model=source.acModel,frequency=read('analysisFrequencyHz');
      if(!Number.isFinite(frequency)||frequency<100000||frequency>model.maxMHz*1e6)
@@ -886,7 +895,7 @@ export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorSmbj(p)||isSimulatorTriac(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
- const unsupported=doc.parts.find(p=>sourceParts[p.type]?.modelId==='simulator-xgl-impedance'||
+ const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
    (!['R','C','L','G'].includes(p.type)&&!isDcSource(p)&&!outsideDC(p)));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
