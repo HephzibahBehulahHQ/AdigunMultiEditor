@@ -35,6 +35,33 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD modeledCatalog.ts inductive proximity sensor family.
+{
+ const points=[[-60,-20],[60,0],[-60,20]];
+ const terminals=[
+   {id:'supply',label:'+24V',kind:'control',direction:'input'},
+   {id:'signal',label:'SIG',kind:'control',direction:'output'},
+   {id:'common',label:'0V',kind:'control',direction:'bidirectional'}
+ ];
+ const path='M -21 -26 H 21 Q 24 -26 24 -23 V 23 Q 24 26 21 26 H -21 Q -24 26 -24 23 V -23 Q -24 -26 -21 -26 Z M -60 -20 H -24 M 60 0 H 24 M -60 20 H -24 M -4 -6 Q 5 0 -4 6 M 3 -10 Q 17 0 3 10';
+ for(let variant=1;variant<=35;variant++){
+   const index=String(variant).padStart(2,'0'),key='electrocad:iec.proximity-sensor.'+index;
+   const nominalVoltageV=[24,48,110,230,400,480][(variant-1)%6],ratedCurrentA=Number((1.6+variant*2.5).toFixed(1));
+   const outputType=variant%2?'PNP':'NPN',sensingDistanceMm=2+variant*2;
+   const name=`Proximity sensor · ${nominalVoltageV}V/${Math.round(ratedCurrentA)}A`;
+   sourceParts[key]={
+     source:'AdigunElectroCAD',discipline:'Electrical',category:'Sensors',family:'Proximity sensors',
+     model:name,short:outputType+' '+index,prefix:'B',modelId:'catalog-proximity-sensor',
+     terminals,pins:terminals.map(t=>t.label),specifications:{nominalVoltageV,ratedCurrentA,sensingDistanceMm,outputType},
+     fields:{nominalVoltageV:{type:'number',default:nominalVoltageV},ratedCurrentA:{type:'number',default:ratedCurrentA},
+       sensingDistanceMm:{type:'number',default:sensingDistanceMm},outputType:{type:'choice',default:outputType,choices:{PNP:'PNP',NPN:'NPN'}},
+       detected:{type:'choice',default:'false',choices:{false:'No',true:'Yes'}}},
+     evidence:['IEC 60947-5-2'],circles:[[-13,0,3]],labels:[['+24V',-46,-29],['SIG',47,-8],['0V',-46,33]],previewBounds:'-75 -39 150 82',
+     documentation:'The configured detection state drives a simulated Boolean output at SIG.'
+   };
+   parts[key]=[name,'',path,points];
+ }
+}
 // ElectroCAD modeledCatalog.ts three-phase AC supply family.
 {
  const points=[[-40,40],[0,40],[40,40],[60,0]],pins=['L1','L2','L3','PE'];
