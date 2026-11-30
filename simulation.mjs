@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState} from './circuit.mjs?v=110';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState} from './circuit.mjs?v=111';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -283,14 +283,15 @@ const mathOperations={
  'logic-math-divide':(a,b)=>a/b
 };
 const isPneumaticControl=part=>/^pneumatic-(?:valve|cylinder)-/.test(sourceParts[part.type]?.modelId??'');
-const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||isPneumaticControl(p)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId)||
+const isPanelMeter=part=>sourceParts[part.type]?.modelId==='catalog-panel-meter';
+const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||isPanelMeter(p)||isPneumaticControl(p)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId)||
  Object.hasOwn(mathOperations,sourceParts[p.type]?.modelId)||isBooleanControl(p);
 const dacMilliamp=raw=>4+clamp(raw/27648,0,1)*16;
 export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
  const terminalNets=new Map();
  if(doc.parts.some(part=>{
    const model=sourceParts[part.type]?.modelId;
-   return model==='signal-adc'||model==='hvac-damper'||model==='safety-phase-failure'||model==='safety-dual-relay'||isBooleanControl(part)||isPneumaticControl(part)||Object.hasOwn(transmitterRanges,model)||
+   return model==='signal-adc'||model==='catalog-panel-meter'||model==='hvac-damper'||model==='safety-phase-failure'||model==='safety-dual-relay'||isBooleanControl(part)||isPneumaticControl(part)||Object.hasOwn(transmitterRanges,model)||
      Object.hasOwn(comparisons,model)||Object.hasOwn(mathOperations,model);
  })){
    const wireNets=nets(doc,relayStates);
@@ -424,13 +425,16 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    }
    if(Object.hasOwn(transmitterRanges,source.modelId)){
      const {fault,current}=transmit(part);
-     return {id:part.id,designator:part.designator,state:fault??current.toFixed(2)+' mA'};
+     return {id:part.id,designator:part.designator,state:fault??current.toFixed(2)+' mA',
+       measurement:{kind:'Current',value:current===undefined?undefined:current/1000,pin:1}};
    }
    if(source.modelId==='signal-adc'||source.modelId==='signal-dac'){
      const result=state=>({id:part.id,designator:part.designator,state});
      if(source.modelId==='signal-dac'){
        const raw=read('raw');
-       return result(Number.isFinite(raw)?dacMilliamp(raw).toFixed(2)+' mA':'Invalid PLC raw value');
+       const current=Number.isFinite(raw)?dacMilliamp(raw):undefined;
+       return {...result(current===undefined?'Invalid PLC raw value':current.toFixed(2)+' mA'),
+         measurement:{kind:'Current',value:current===undefined?undefined:current/1000,pin:1}};
      }
      const inputNet=terminalNets.get(part.id+':0');
      const suppliers=inputNet===undefined?[]:doc.parts.filter(p=>{
@@ -502,14 +506,16 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    if(source.modelId==='sensor-current-transformer'){
      const primary=read('primaryA'),rating=read('ratedPrimaryA');
      if(!Number.isFinite(primary)||primary<0||!Number.isFinite(rating)||rating<=0)fail('CT current must be nonnegative and the primary rating positive');
-     return {id:part.id,designator:part.designator,state:'S1 '+(primary/rating*5).toPrecision(5)+' A'};
+     const value=primary/rating*5;
+     return {id:part.id,designator:part.designator,state:'S1 '+value.toPrecision(5)+' A',measurement:{kind:'Current',value,pin:0}};
    }
    if(source.modelId==='sensor-encoder-frequency'){
      const rpm=Math.abs(read('shaftSpeedRpm')),resolution=read('pulsesPerRevolution'),limit=read('maxResponseHz');
      if(!Number.isFinite(rpm)||rpm>6000||!Number.isInteger(resolution)||resolution<1)fail('Encoder shaft speed or resolution is outside the model range');
      const index=rpm/60,phase=index*resolution;
      if(!Number.isFinite(limit)||limit<=0||phase>limit)fail('Encoder channel frequency exceeds its response limit');
-     return {id:part.id,designator:part.designator,state:`A/B ${phase.toPrecision(4)} Hz · Z ${index.toPrecision(4)} Hz`};
+     return {id:part.id,designator:part.designator,state:`A/B ${phase.toPrecision(4)} Hz · Z ${index.toPrecision(4)} Hz`,
+       measurement:{kind:'Frequency',value:phase,pin:source.terminals.findIndex(t=>t.id==='phase-a')}};
    }
    const capacity=read('capacityN'),force=read('forceN'),sensitivity=read('sensitivityMvPerV'),excitation=read('excitationV');
    if(!Number.isFinite(capacity)||capacity<=0||!Number.isFinite(force)||force<0||force>capacity)fail('Load-cell force or capacity is outside the model range');
@@ -517,6 +523,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    return {id:part.id,designator:part.designator,state:`SIG+ ${(force/capacity*sensitivity*excitation).toPrecision(4)} mV`};
  });
  const numericOutputs=new Map();
+ const measurementOutputs=new Map();
  const partsById=new Map(doc.parts.map(part=>[part.id,part]));
  const registerOutput=(outputs,part,pin,read)=>{
    const net=terminalNets.get(part.id+':'+pin);
@@ -528,6 +535,17 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
  for(const reading of readings){
    const part=partsById.get(reading.id);
    if(sourceParts[part.type]?.modelId==='hvac-damper')registerOutput(numericOutputs,part,1,()=>reading.positionPercent);
+   if(reading.measurement)registerOutput(measurementOutputs,part,reading.measurement.pin,()=>reading.measurement);
+ }
+ for(const part of doc.parts.filter(isPanelMeter)){
+   const source=sourceParts[part.type],kind=part.properties?.measurementKind??source.fields.measurementKind.default;
+   const drivers=measurementOutputs.get(terminalNets.get(part.id+':1'))??[];
+   const signal=drivers.length===1?drivers[0]():undefined;
+   const value=signal?.kind===kind?signal.value:drivers.length||String(part.properties?.requireWiredInput)==='true'?undefined:readNumber(part,'measuredValue');
+   const maximum=readNumber(part,'scaleMaximum');
+   const valid=Number.isFinite(value)&&Number.isFinite(maximum)&&maximum>0;
+   readings.push({id:part.id,designator:part.designator,meterValue:value,valid,
+     state:valid?`${value} / ${maximum} ${({Voltage:'V',Current:'A',Power:'W',Frequency:'Hz'})[kind]??''}`:'Invalid · meter input or scale'});
  }
  const numericInputs=part=>['left','right'].map((key,pin)=>{
    const drivers=numericOutputs.get(terminalNets.get(part.id+':'+pin))??[];
