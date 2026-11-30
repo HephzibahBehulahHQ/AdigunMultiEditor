@@ -1,5 +1,7 @@
+import {processBarType,processBarBounds} from './drawsheet-process-bar.mjs';
+
 const containerTypes=new Set(['container','vertical-container','horizontal-container']
- .map(name=>'drawsheet:stencil-general:'+name));
+ .map(name=>'drawsheet:stencil-general:'+name).concat(processBarType));
 export const isContainer=part=>containerTypes.has(part?.type);
 
 export function containerMembers(parts,selected){
@@ -17,8 +19,12 @@ export function containerMembers(parts,selected){
 
 export function assignContainer(parts,part){
  const excluded=containerMembers(parts,[part.id]);
- const parent=orderedContainers(parts).findLast(candidate=>!excluded.has(candidate.id)&&
-  Math.abs(part.x-candidate.x)<=100&&Math.abs(part.y-candidate.y)<=100);
+ const parent=orderedContainers(parts).findLast(candidate=>{
+  if(excluded.has(candidate.id))return false;
+  const {width,height}=candidate.type===processBarType?processBarBounds:{width:200,height:200};
+  const rotated=(candidate.r??0)%180!==0;
+  return Math.abs(part.x-candidate.x)<=(rotated?height:width)/2&&Math.abs(part.y-candidate.y)<=(rotated?width:height)/2;
+ });
  if(parent)part.containerId=parent.id;
  else delete part.containerId;
 }
