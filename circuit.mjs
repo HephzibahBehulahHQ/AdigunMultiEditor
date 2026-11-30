@@ -12,6 +12,7 @@ export const parts = {
 import {simulatorOmronSwitches} from './simulator-omron-switches.mjs';
 import {simulatorKingbrightDisplays} from './simulator-kingbright-displays.mjs';
 import {simulatorRs485} from './simulator-rs485.mjs';
+import {simulatorEeprom} from './simulator-eeprom.mjs';
 import {simulatorSamtecHeaders} from './simulator-samtec-headers.mjs';
 import {coilcraftAcModels} from './simulator-coilcraft-ac.mjs';
 import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
@@ -1837,6 +1838,30 @@ for(const entry of simulatorRs485){
    documentation:'Reports supply and driver/receiver enable state from wired logic levels. Bus signaling and timing are outside the model.'
  };
  parts[id]=[sourceParts[id].model,order,path,points];
+}
+for(const entry of simulatorEeprom){
+ const {order,capacity,footprint}=entry,id='simulator:'+footprint.partId;
+ const strapped=capacity!==256;
+ const names=[...(strapped?['A0','A1','A2']:['NC','NC','NC']),'VSS','SDA','SCL','WP','VCC'];
+ const points=names.map((_,i)=>[i<4?-80:80,((i<4?i:7-i)-2)*20]);
+ const pins=names.map((_,i)=>String(i+1));
+ const path='M -48 -54 H -12 Q 0 -37 12 -54 H 48 V 39 H -48 Z '+points.map(([x,y])=>
+   'M '+x+' '+y+' H '+Math.sign(x)*48).join(' ');
+ const name='Microchip '+order+' · I²C EEPROM';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',discipline:'Electronics',
+   category:'Memory ICs',family:'Microchip serial EEPROM',manufacturer:'Microchip Technology',model:name,short:order,prefix:'U',
+   modelId:'simulator-i2c-eeprom',pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),
+   capacityBytes:capacity,package:footprint.package,
+   fields:{wordAddress:{type:'number',default:16,min:0,max:capacity-1,label:'Word address'},
+     initialByte:{type:'number',default:0,min:0,max:255,label:'Initial byte'},
+     writeByte:{type:'number',default:90,min:0,max:255,label:'Write byte'}},
+   specifications:{Capacity:{value:capacity,unit:'bytes'},'Word address bytes':strapped?2:1,
+     Footprint:footprint.source.url},
+   labels:points.map(([x,y],i)=>[pins[i]+' '+names[i],x*.79,y-6]),previewBounds:'-103 -63 206 112',
+   documentation:'Run performs an ideal one-byte write and immediate readback with a powered EEPROM and wired I²C pull-ups. Each run starts from Initial byte.'
+ };
+ parts[id]=[name,order,path,points];
 }
 for(const asset of simulatorSamtecHeaders){
  const order=asset.partId.slice('samtec.'.length).toUpperCase(),id='simulator:'+asset.partId;
