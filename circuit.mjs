@@ -21,6 +21,26 @@ import {breakerVariants as etimat6SinglePoleNeutral} from './autocad-eti-etimat6
 import {breakerVariants as etimat6DoublePole} from './autocad-eti-etimat6-2p.mjs?v=1';
 import {breakerVariants as etimat6ThreePole} from './autocad-eti-etimat6-3p.mjs?v=1';
 import {breakerVariants as etimat6ThreePoleNeutral} from './autocad-eti-etimat6-3p-n.mjs?v=1';
+import {breakerVariants as etimatp10Qc3pN} from './autocad-eti-etimatp10-qc-3p-n.mjs?v=1';
+import {breakerVariants as etimatp10Dc1p} from './autocad-eti-etimatp10-dc-1p.mjs?v=1';
+import {breakerVariants as etimatp10Dc2p} from './autocad-eti-etimatp10-dc-2p.mjs?v=1';
+import {breakerVariants as etimatp61p} from './autocad-eti-etimatp6-1p.mjs?v=1';
+import {breakerVariants as etimatp61pN} from './autocad-eti-etimatp6-1p-n.mjs?v=1';
+import {breakerVariants as etimatp62p} from './autocad-eti-etimatp6-2p.mjs?v=1';
+import {breakerVariants as etimatp63pN} from './autocad-eti-etimatp6-3p-n.mjs?v=1';
+import {breakerVariants as etimatp101p} from './autocad-eti-etimatp10-1p.mjs?v=1';
+import {breakerVariants as etimatp101pN} from './autocad-eti-etimatp10-1p-n.mjs?v=1';
+import {breakerVariants as etimatp102p} from './autocad-eti-etimatp10-2p.mjs?v=1';
+import {breakerVariants as etimatp103p} from './autocad-eti-etimatp10-3p.mjs?v=1';
+import {breakerVariants as etimatp103pN} from './autocad-eti-etimatp10-3p-n.mjs?v=1';
+import {breakerVariants as etimat101p} from './autocad-eti-etimat10-1p.mjs?v=1';
+import {breakerVariants as etimat102p} from './autocad-eti-etimat10-2p.mjs?v=1';
+import {breakerVariants as etimat103p} from './autocad-eti-etimat10-3p.mjs?v=1';
+import {breakerVariants as etimat103pN} from './autocad-eti-etimat10-3p-n.mjs?v=1';
+import {breakerVariants as etimat104p} from './autocad-eti-etimat10-4p.mjs?v=1';
+import {breakerVariants as etimat101pN} from './autocad-eti-etimat10-1p-n.mjs?v=1';
+import {breakerVariants as etimatp63p} from './autocad-eti-etimatp6-3p.mjs?v=1';
+import {breakerVariants as etimat1n1pN} from './autocad-eti-etimat1n-1p-n.mjs?v=1';
 import {fuseVariants as mediumVoltageFuses1} from './autocad-eti-medium-voltage-1.mjs?v=1';
 import {fuseVariants as mediumVoltageFuses2} from './autocad-eti-medium-voltage-2.mjs?v=1';
 import {fuseVariants as mediumVoltageFuses3} from './autocad-eti-medium-voltage-3.mjs?v=1';
@@ -1818,8 +1838,13 @@ for(const entry of fuseHolders){
  };
  parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,paths.join(' '),points];
 }
-const etimat6=[...etimat6SinglePole,...etimat6SinglePoleNeutral,...etimat6DoublePole,...etimat6ThreePole,...etimat6ThreePoleNeutral];
-for(const {artwork,breakers} of etimat6){
+const miniatureBreakerVariants=[
+ ...etimat6SinglePole,...etimat6SinglePoleNeutral,...etimat6DoublePole,...etimat6ThreePole,...etimat6ThreePoleNeutral,
+ ...etimatp10Qc3pN, ...etimatp10Dc1p, ...etimatp10Dc2p, ...etimatp61p, ...etimatp61pN, ...etimatp62p, ...etimatp63pN,
+ ...etimatp101p, ...etimatp101pN, ...etimatp102p, ...etimatp103p, ...etimatp103pN, ...etimat101p, ...etimat102p,
+ ...etimat103p, ...etimat103pN, ...etimat104p, ...etimat101pN, ...etimatp63p, ...etimat1n1pN
+];
+for(const {artwork,breakers} of miniatureBreakerVariants){
  const {pins,segments,circles,groups,sequence}=artwork;
  const scale=value=>Number((value*10/7).toFixed(3));
  const points=pins.map(({x,y})=>[Math.round(scale(x)/20)*20,Math.round(scale(y)/20)*20]);
@@ -1831,7 +1856,7 @@ for(const {artwork,breakers} of etimat6){
  const terminalIndex=id=>pins.findIndex(pin=>pin.id===id);
  const wiring=groups.map(group=>group.map(terminalIndex));
  const switchingSequence=sequence?.map(step=>step.map(group=>group.map(terminalIndex)));
- const closed=segments.map(([x,y,a,b],i)=>i%3===2?[x,y,x,-12]:[x,y,a,b]);
+ const closed=artwork.closedSegments??segments.map(([x,y,a,b],i)=>i%3===2?[x,y,x,-12]:[x,y,a,b]);
  const extent=Math.max(60,...points.flat().map(Math.abs))+14;
  for(const entry of breakers){
    const id='autocad:'+entry.id;
