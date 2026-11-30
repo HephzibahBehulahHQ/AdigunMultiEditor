@@ -28,6 +28,18 @@ import {relays as finderSeries62Part2} from './autocad-finder-series62-part-2.mj
 import {relays as finderSeries66} from './autocad-finder-series66.mjs?v=1';
 import {interfaceRelays} from './autocad-interface-relays.mjs?v=1';
 import {capacitorVariants} from './autocad-eti-lpc-capacitors.mjs?v=1';
+import {breakerVariants as residualKzs4m3pN} from './autocad-eti-kzs4m-3p-n.mjs?v=1';
+import {breakerVariants as residualKzs4m2p} from './autocad-eti-kzs4m-2p.mjs?v=1';
+import {breakerVariants as residualKzs4m3p} from './autocad-eti-kzs4m-3p.mjs?v=1';
+import {breakerVariants as residualKzs2m1pN} from './autocad-eti-kzs2m-1p-n.mjs?v=1';
+import {breakerVariants as residualKzs2m2p2p} from './autocad-eti-kzs2m2p-2p.mjs?v=1';
+import {breakerVariants as residualKzs1mUni1pN} from './autocad-eti-kzs1m-uni-1p-n.mjs?v=1';
+import {breakerVariants as residualKzs1mFn1pN} from './autocad-eti-kzs1m-fn-1p-n.mjs?v=1';
+import {breakerVariants as residualKzsafdd2p} from './autocad-eti-kzsafdd-2p.mjs?v=1';
+import {breakerVariants as residualEfi2NeutralRight} from './autocad-eti-efi-2-neutral-right.mjs?v=1';
+import {breakerVariants as residualEfi2NeutralLeft} from './autocad-eti-efi-2-neutral-left.mjs?v=1';
+import {breakerVariants as residualEfi4NeutralRight} from './autocad-eti-efi-4-neutral-right.mjs?v=1';
+import {breakerVariants as residualEfi4NeutralLeft} from './autocad-eti-efi-4-neutral-left.mjs?v=1';
 import {relays as finderSeries40} from './autocad-finder-series40.mjs?v=1';
 import {relays as finderSeries40Part2} from './autocad-finder-series40-part-2.mjs?v=1';
 import {relays as finderSeries40Part3} from './autocad-finder-series40-part-3.mjs?v=1';
@@ -1880,7 +1892,11 @@ const miniatureBreakerVariants=[
  ...etimat103p, ...etimat103pN, ...etimat104p, ...etimat101pN, ...etimatp63p, ...etimat1n1pN
 ];
 const moldedCaseBreakerVariants=[...eb23p, ...eb24p, ...eb2s3p, ...eb2s4p];
-for(const {artwork,breakers} of [...miniatureBreakerVariants,...moldedCaseBreakerVariants]){
+const residualBreakerVariants=[
+ ...residualKzs4m3pN, ...residualKzs4m2p, ...residualKzs4m3p, ...residualKzs2m1pN, ...residualKzs2m2p2p, ...residualKzs1mUni1pN,
+ ...residualKzs1mFn1pN, ...residualKzsafdd2p, ...residualEfi2NeutralRight, ...residualEfi2NeutralLeft, ...residualEfi4NeutralRight, ...residualEfi4NeutralLeft
+];
+for(const {artwork,breakers} of [...miniatureBreakerVariants,...moldedCaseBreakerVariants,...residualBreakerVariants]){
  const {pins,segments,circles,groups,sequence}=artwork;
  const scale=value=>Number((value*10/7).toFixed(3));
  const points=pins.map(({x,y})=>[Math.round(scale(x)/20)*20,Math.round(scale(y)/20)*20]);
@@ -1893,10 +1909,21 @@ for(const {artwork,breakers} of [...miniatureBreakerVariants,...moldedCaseBreake
  const wiring=groups.map(group=>group.map(terminalIndex));
  const switchingSequence=sequence?.map(step=>step.map(group=>group.map(terminalIndex)));
  const closed=switchingSequence?(artwork.closedSegments??segments.map(([x,y,a,b],i)=>i%3===2?[x,y,x,-12]:[x,y,a,b])):null;
- const family=artwork.symbol.startsWith('breaker.eti.eb2')?'Molded-case circuit breakers':'Miniature circuit breakers';
+ const residual=artwork.symbol.match(/^(rccb|breaker\.eti\.kzs)/)?.[1];
+ const family=residual?(residual==='rccb'?'Residual-current switches':'Residual-current circuit breakers'):
+   artwork.symbol.startsWith('breaker.eti.eb2')?'Molded-case circuit breakers':'Miniature circuit breakers';
  const extent=Math.max(60,...points.flat().map(Math.abs))+14;
  for(const entry of breakers){
    const id='autocad:'+entry.id;
+   const labels=points.map(([x,y],index)=>{
+     const pin=pins[index];
+     return [(pin.manufacturerMarking??pin.localNumber)+(pin.polarity??''),x,y+Math.sign(y)*10];
+   });
+   if(residual){
+     const rating=entry.specifications;
+     labels.push([rating.tripCurve?rating.tripCurve.value+rating.nominalCurrent.value:rating.nominalCurrent.value+' A',0,-92]);
+     labels.push([rating.residualCurrentType.value+' · '+rating.ratedResidualCurrent.value+' mA'+(rating.arcFaultDetection?.value?' · AFDD':''),0,92]);
+   }
    sourceParts[id]={
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:'Protection Devices',family,manufacturer:'ETI',model:entry.model,
@@ -1905,8 +1932,8 @@ for(const {artwork,breakers} of [...miniatureBreakerVariants,...moldedCaseBreake
      switchedPath:switchingSequence?drawSegments(closed):undefined,
      fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
      circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
-     labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y+Math.sign(y)*10]),
-     previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`
+     labels,
+     previewBounds:residual?`${-extent} -108 ${2*extent} 216`:`${-extent} ${-extent} ${2*extent} ${2*extent}`
    };
    parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,drawSegments(segments),points];
  }
