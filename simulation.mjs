@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=220';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=221';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1185,6 +1185,16 @@ function evaluateWiredControl(doc,devices,relayStates){
      const active=(mode!=='AC'&&hasSupply(part,a1,a2,definition.coilSupply,true))||
        (mode!=='DC'&&hasSupply(part,a1,a2,definition.coilSupply,false,true,definition.coilFrequencyHz));
      return {id:part.id,designator:part.designator,active,relay:true,state:active?'Energized':'Released'};
+   }
+   if(definition.modelId==='powerlab-phase-relay'){
+     const phases=['l1','l2','l3'].map(terminal);
+     const active=phases.every(net=>net!==undefined)&&new Set(phases).size===3&&doc.parts.filter(phaseSupplyEnabled).some(source=>{
+       const incoming=[0,1,2].map(i=>terminals.get(source.id+':'+i));
+       const phaseOrder=phases.map(net=>incoming.indexOf(net)),[a,b,c]=phaseOrder;
+       const key=phaseVoltageKey(source),v=Number(source.properties?.[key]??sourceParts[source.type].fields[key].default);
+       return a>=0&&b===(a+1)%3&&c===(a+2)%3&&v>=definition.phaseRating.min&&v<=definition.phaseRating.max;
+     });
+     return {id:part.id,designator:part.designator,active,relay:true,state:active?'Phase sequence accepted':'Phase sequence, supply or voltage invalid'};
    }
    if(definition.modelId==='sps-wired-contactor'){
      const [positive,negative]=definition.coilTerminals;
