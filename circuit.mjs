@@ -21,6 +21,10 @@ import {breakerVariants as etimat6SinglePoleNeutral} from './autocad-eti-etimat6
 import {breakerVariants as etimat6DoublePole} from './autocad-eti-etimat6-2p.mjs?v=1';
 import {breakerVariants as etimat6ThreePole} from './autocad-eti-etimat6-3p.mjs?v=1';
 import {breakerVariants as etimat6ThreePoleNeutral} from './autocad-eti-etimat6-3p-n.mjs?v=1';
+import {breakerVariants as eb23p} from './autocad-eti-eb2-3p.mjs?v=1';
+import {breakerVariants as eb24p} from './autocad-eti-eb2-4p.mjs?v=1';
+import {breakerVariants as eb2s3p} from './autocad-eti-eb2s-3p.mjs?v=1';
+import {breakerVariants as eb2s4p} from './autocad-eti-eb2s-4p.mjs?v=1';
 import {breakerVariants as etimatp10Qc3pN} from './autocad-eti-etimatp10-qc-3p-n.mjs?v=1';
 import {breakerVariants as etimatp10Dc1p} from './autocad-eti-etimatp10-dc-1p.mjs?v=1';
 import {breakerVariants as etimatp10Dc2p} from './autocad-eti-etimatp10-dc-2p.mjs?v=1';
@@ -1844,7 +1848,8 @@ const miniatureBreakerVariants=[
  ...etimatp101p, ...etimatp101pN, ...etimatp102p, ...etimatp103p, ...etimatp103pN, ...etimat101p, ...etimat102p,
  ...etimat103p, ...etimat103pN, ...etimat104p, ...etimat101pN, ...etimatp63p, ...etimat1n1pN
 ];
-for(const {artwork,breakers} of miniatureBreakerVariants){
+const moldedCaseBreakerVariants=[...eb23p, ...eb24p, ...eb2s3p, ...eb2s4p];
+for(const {artwork,breakers} of [...miniatureBreakerVariants,...moldedCaseBreakerVariants]){
  const {pins,segments,circles,groups,sequence}=artwork;
  const scale=value=>Number((value*10/7).toFixed(3));
  const points=pins.map(({x,y})=>[Math.round(scale(x)/20)*20,Math.round(scale(y)/20)*20]);
@@ -1856,13 +1861,14 @@ for(const {artwork,breakers} of miniatureBreakerVariants){
  const terminalIndex=id=>pins.findIndex(pin=>pin.id===id);
  const wiring=groups.map(group=>group.map(terminalIndex));
  const switchingSequence=sequence?.map(step=>step.map(group=>group.map(terminalIndex)));
- const closed=artwork.closedSegments??segments.map(([x,y,a,b],i)=>i%3===2?[x,y,x,-12]:[x,y,a,b]);
+ const closed=switchingSequence?(artwork.closedSegments??segments.map(([x,y,a,b],i)=>i%3===2?[x,y,x,-12]:[x,y,a,b])):null;
+ const family=artwork.symbol.startsWith('breaker.eti.eb2')?'Molded-case circuit breakers':'Miniature circuit breakers';
  const extent=Math.max(60,...points.flat().map(Math.abs))+14;
  for(const entry of breakers){
    const id='autocad:'+entry.id;
    sourceParts[id]={
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
-     category:'Protection Devices',family:'Miniature circuit breakers',manufacturer:'ETI',model:entry.model,
+     category:'Protection Devices',family,manufacturer:'ETI',model:entry.model,
      short:entry.manufacturerPartNumber,prefix:'Q',pins:pins.map(pin=>pin.localNumber),terminals:pins,
      schematic:artwork.symbol,numberingNote:artwork.numberingNote,wiring,switchingSequence,
      switchedPath:switchingSequence?drawSegments(closed):undefined,
