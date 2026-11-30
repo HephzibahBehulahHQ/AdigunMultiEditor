@@ -13,6 +13,7 @@ import {simulatorOmronSwitches} from './simulator-omron-switches.mjs';
 import {simulatorKingbrightDisplays} from './simulator-kingbright-displays.mjs';
 import {simulatorRs485} from './simulator-rs485.mjs';
 import {simulatorSmbj} from './simulator-smbj.mjs';
+import {simulatorNexperiaBipolar} from './simulator-nexperia-bipolar.mjs';
 import {simulatorNexperiaMosfet} from './simulator-nexperia-mosfet.mjs';
 import {simulatorStTriac} from './simulator-st-triac.mjs';
 import {simulatorStLm317} from './simulator-st-lm317.mjs';
@@ -1862,6 +1863,30 @@ for(const entry of simulatorSmbj){
    documentation:'Run compares a wired DC source with the catalog reverse stand-off rating. This readout does not solve surge clamping or diode current.'
  };
  parts[id]=[name,entry.order,'M -60 0 H -25 M 25 0 H 60 '+shape,points];
+}
+for(const entry of simulatorNexperiaBipolar){
+ const id='simulator:'+entry.id,names=entry.labels,pins=names.map((_,i)=>String(i+1));
+ const tab=pins.length===4,polarity=/^BC(?:P5[56]|X56)/.test(entry.order)?'NPN':'PNP';
+ const positions={B:[-60,0],C:[60,-40],E:[60,40]};
+ const points=names.map((name,i)=>i===3?[60,-20]:positions[name]);
+ const collectors=names.flatMap((name,i)=>name.startsWith('C')?[i]:[]);
+ const name='Nexperia '+entry.order+' · '+polarity+' bipolar transistor';
+ const path='M -60 0 H -14 M -14 -25 V 25 M -14 -14 L 35 -40 H 60 M -14 14 L 35 40 H 60'+
+   (tab?' M 43 -40 V -20 H 60':'')+
+   (polarity==='NPN'?' M 22 23 L 35 40 L 15 36 Z':' M 5 24 L 25 25 L 17 38 Z');
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Transistors',family:'Nexperia BCP / BCX bipolar transistors',
+   manufacturer:'Nexperia',model:name,short:entry.order,prefix:'Q',modelId:'simulator-nexperia-bipolar',
+   pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),package:entry.package,
+   wiring:tab?[collectors]:[],polarity,
+   voltageLimit:entry.ratings.find(r=>r.name==='Collector-emitter voltage magnitude limit')?.maximum,
+   specifications:{...Object.fromEntries(entry.ratings.flatMap(r=>[['minimum',r.minimum],['maximum',r.maximum]].filter(([,value])=>value!==undefined).map(([bound,value])=>[r.name+' · '+bound,{value,unit:r.unit}]))),Datasheet:entry.datasheet},
+   labels:points.map(([x,y],i)=>[names[i]+' ('+pins[i]+')',x*.8,y-6]),
+   previewBounds:'-73 -56 146 110',
+   documentation:'Run compares a directly wired collector-emitter DC voltage against the published magnitude limit. It does not solve base drive or collector current.'
+ };
+ parts[id]=[name,entry.order,path,points];
 }
 for(const entry of simulatorNexperiaMosfet){
  const id='simulator:'+entry.id,dual=entry.package==='SOT363';
