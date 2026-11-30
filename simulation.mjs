@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState} from './circuit.mjs?v=112';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState} from './circuit.mjs?v=113';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -50,6 +50,7 @@ const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1';
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
 const isControlDC=p=>sourceParts[p.type]?.modelId==='catalog-dc-control-supply';
 const isIndicator=p=>sourceParts[p.type]?.modelId==='indicator-lamp-v1';
+const isSolenoid=p=>sourceParts[p.type]?.modelId==='catalog-solenoid-actuator';
 const isOverload=part=>sourceParts[part.type]?.contactStateProperty==='tripped';
 export function createThermalRun(doc){
  const devices=doc.parts.filter(part=>isOverload(part)&&String(part.properties?.thermalEnabled)==='true').map(part=>{
@@ -217,13 +218,6 @@ const cablePowerResult=read=>{
 const heaterOutput=read=>`${(read('temperatureC')<read('setpointC')?Math.max(0,read('ratedPowerW')):0).toFixed(0)} W`;
 const fanCooling=read=>`${(Math.max(0,read('airflowM3PerHour'))/3*Math.max(0,read('temperatureRiseC'))).toFixed(1)} W`;
 const configuredEquipmentModels={
- 'catalog-solenoid-actuator':(read,properties,source)=>{
-   if(String(properties?.energized)==='true'){
-     const stroke=read('strokeMm');
-     return stroke>0?`Extended · ${stroke} mm`:'Extended · stroke unset';
-   }
-   return String(properties?.returnSpring??source.fields.returnSpring.default)==='true'?'Retracted':'Hold';
- },
  'panel-din-rail':read=>`${clamp(Math.max(0,read('occupiedMm'))/Math.max(1,read('railLengthMm'))*100,0,100).toFixed(1)}%`,
  'panel-distribution-board':read=>`${clamp(Math.max(0,read('energizedWays'))/Math.max(1,read('totalWays'))*100,0,100).toFixed(1)}%`,
  'cable-tray':read=>`${clamp(Math.max(0,read('usedAreaMm2'))/Math.max(1,read('availableAreaMm2'))*100,0,100).toFixed(1)}%`,
@@ -687,7 +681,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSafetyRelay(p);
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!outsideDC(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
@@ -724,7 +718,7 @@ export function solveDC(doc,relayStates){
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isValve(part)||isRelay(part)||isIndicator(part)||isControlDC(part)||isSafetyRelay(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isValve(part)||isRelay(part)||isIndicator(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -776,18 +770,27 @@ function evaluateWiredControl(doc,devices,relayStates){
    const terminal=id=>terminals.get(part.id+':'+definition.terminals.findIndex(p=>p.id===id));
    const valve=definition.valveTopology;
    const indicator=isIndicator(part);
-   if(valve||isRelay(part)||indicator){
+   const solenoid=isSolenoid(part);
+   if(valve||isRelay(part)||indicator||solenoid){
      const [a1,a2]=indicator?['t1','t2']:valve?.coil??['a1','a2'];
      const relay=isRelay(part);
      const a=terminal(a1),b=terminal(a2);
-     const ratingKey=indicator?'ratedVoltageV':'coilVoltageV',dcKey=indicator?'dc':'coilDc';
+     const ratingKey=solenoid?'nominalVoltageV':indicator?'ratedVoltageV':'coilVoltageV',dcKey=indicator?'dc':'coilDc';
      const rating=Number(part.properties?.[ratingKey]??definition.fields[ratingKey].default);
      const dc=String(part.properties?.[dcKey]??definition.fields[dcKey]?.default)==='true';
      const attached=supplies.filter(s=>[a,b].some(net=>net!==undefined&&(net===s.positive||net===s.negative)));
      const supply=attached.length===1?attached[0]:null;
      const acrossCoil=supply&&a!==undefined&&b!==undefined&&a!==b&&
        ((a===supply.positive&&b===supply.negative)||(a===supply.negative&&b===supply.positive));
-     const coilPowered=Boolean(acrossCoil&&dc===supply.dc&&Number.isFinite(rating)&&rating>0&&Math.abs(Math.abs(supply.value)-rating)<=rating*1e-6);
+     const coilPowered=Boolean(acrossCoil&&(solenoid||dc===supply.dc)&&Number.isFinite(rating)&&rating>0&&Math.abs(Math.abs(supply.value)-rating)<=rating*1e-6);
+     if(solenoid){
+       const wired=a!==undefined||b!==undefined;
+       const active=wired?coilPowered:relayEnergized(part.properties);
+       const stroke=Number(part.properties?.strokeMm??definition.fields.strokeMm.default);
+       const spring=String(part.properties?.returnSpring??definition.fields.returnSpring.default)==='true';
+       const state=active?(Number.isFinite(stroke)&&stroke>0?`Extended · ${stroke} mm`:'Extended · stroke unset'):spring?'Retracted':'Hold';
+       return {id:part.id,designator:part.designator,active,state};
+     }
      if(indicator){
        const active=coilPowered&&(!dc||(supply.value>0?a===supply.positive:a===supply.negative));
        return {id:part.id,designator:part.designator,active,state:active?'Lit':rating>0?'Off':'Set rated voltage'};
