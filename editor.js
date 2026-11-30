@@ -236,7 +236,8 @@ function applyView(){
 const gridLayer=()=>canvas.querySelector(':scope > rect');
 const colorValue=(value,fallback='')=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
 import {entityConnectors} from "./drawsheet-entity-connectors.mjs";
-const wireRelationships={...entityConnectors,...archimateRelationships,...bpmnConnectors,...googleCloudPaths,...veeamConnectors,...ibmConnectors,...cumulusConnectors,...sysmlNoteConnectors};
+import {sapConnectors} from './drawsheet-sap-connectors.mjs';
+const wireRelationships={...entityConnectors,...sapConnectors,...archimateRelationships,...bpmnConnectors,...googleCloudPaths,...veeamConnectors,...ibmConnectors,...cumulusConnectors,...sysmlNoteConnectors};
 const relationshipShapes={open:'M 2 2 L 10 6 L 2 10',openAsync:'M 2 2 L 10 6',block:'M 2 2 L 10 6 L 2 10 Z',
  openThin:'M 2 3 L 10 6 L 2 9',blockThin:'M 2 3 L 10 6 L 2 9 Z',dash:'M 4 2 L 8 10',
  diamond:'M 0 6 L 5 1 L 10 6 L 5 11 Z',diamondThin:'M 0 6 L 5 3 L 10 6 L 5 9 Z',oval:'M 3 6 A 3.5 3.5 0 1 0 10 6 A 3.5 3.5 0 1 0 3 6 Z'};
