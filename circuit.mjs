@@ -128,7 +128,7 @@ for(const [model,contactType,pins] of [['START','NO',['13','14']],['STOP','NC',[
    fields:{pressed:{type:'choice',label:'Button position',default:'false',choices:{false:'Released',true:'Pressed'}}},
    specifications:{contactType,momentary:true,pressed:false},evidence:['IEC 60947-5-1'],
    labels:[[pins[0],-52,-6],[pins[1],52,-6]],
-   documentation:'Set Button position to model the contact in its released or pressed position.'
+   documentation:'While Run is active, hold the momentary button in Properties to operate the contact. Button position sets its initial state.'
  };
  parts[key]=[name,contactType,path,pinPoints];
 }
@@ -481,8 +481,8 @@ for(const record of switchgear){
  parts[key]=[name,orderCode,path,pinPoints];
 }
 
-export function contactsClosed(source,properties){
- if(source.normallyClosed!==undefined)return source.normallyClosed!==(String(properties?.pressed)==='true');
+export function contactsClosed(source,properties,runtime){
+ if(source.normallyClosed!==undefined)return source.normallyClosed!==(runtime??(String(properties?.pressed)==='true'));
  return (properties?.knifePosition??source.fields?.knifePosition?.default)==='closed';
 }
 
@@ -692,7 +692,7 @@ export function switchedContactState(source,properties,runtime){
 }
 export function conductiveGroups(part,relayStates){
  const definition=sourceParts[part.type];
- if(!definition||(definition.knife&&!contactsClosed(definition,part.properties)))return [];
+ if(!definition||(definition.knife&&!contactsClosed(definition,part.properties,relayStates?.get(part.id))))return [];
  const relay=definition.changeover;
  const active=switchedContactState(definition,part.properties,relayStates?.get(part.id));
  return relay?[[relay.common,active?relay.normallyOpen:relay.normallyClosed]]:
