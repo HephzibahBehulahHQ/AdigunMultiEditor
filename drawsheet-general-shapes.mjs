@@ -82,10 +82,31 @@ const advancedContainer=['advanced-container','Advanced Container','Advanced Con
  [rect(200,200),detail('M0 40H200'),['text',{x:100,y:20,fill:'Text color','font-size':14,
   'font-family':'Arial, sans-serif','text-anchor':'middle','dominant-baseline':'central'},{field:'Caption'}]]
 ];
+const annotationRows=[
+ ...[['left','skewY(30)'],['right','skewY(-30)'],['top','matrix(.866 -.5 .866 .5 0 0)']].map(([side,transform])=>{
+  const name='Slanted Text '+side[0].toUpperCase()+side.slice(1);
+  return ['slanted-text-'+side,name,name,null,null,100,60,[[0,.5],[1,.5]],
+   [['Caption','Text'],['Text color','#dceaff']],
+   [['rect',{width:100,height:60,fill:'transparent','pointer-events':'all'}],
+    ['text',{x:0,y:0,transform:'translate(50 30) '+transform,fill:'Text color','font-size':14,
+     'font-family':'Arial, sans-serif','text-anchor':'middle','dominant-baseline':'central'},{field:'Caption'}]]];
+ }),
+ ...[['unordered','Unordered List'],['ordered','Ordered List']].map(([kind,name])=>{
+  const fields=[['Text color','#dceaff']];
+  const artwork=[['rect',{width:100,height:80,fill:'transparent','pointer-events':'all'}]];
+  for(let i=1;i<=3;i++){
+   const field='Item '+i,y=20+(i-1)*20;
+   const attrs={y,fill:'Text color','font-size':13,'font-family':'Arial, sans-serif','dominant-baseline':'central'};
+   fields.push([field,'Value '+i]);
+   artwork.push(['text',{x:6,...attrs},kind==='ordered'?i+'.':'•'],['text',{x:23,...attrs},{field}]);
+  }
+  return [kind+'-list',name,name,null,null,100,80,[[0,.5],[1,.5]],fields,artwork];
+ })
+];
 export const generalTextFamily={
  ...generalStencilFamily,slug:'general-text',name:'Text and list items',
  fieldOptions:{Caption:{multiline:true,maximumLength:2000}},
- rows:[advancedContainer,...listRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
+ rows:[advancedContainer,...listRows,...annotationRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
   id,name,name,null,null,width,height,[[0,.5],[1,.5]],
   [['Caption',caption],['Text color','#dceaff']],
   [['rect',{width,height,fill:'transparent','pointer-events':'all'}],
