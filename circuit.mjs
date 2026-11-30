@@ -1143,6 +1143,18 @@ const sixLeadMotor='electrocad:motor.six-terminal';
    documentation:'Nominal fixed-delta mode reports the nameplate operating point when connected to a matching three-phase source.'
  };
  parts[fixedDelta]=[name+' · fixed delta','7.5 kW',path,points];
+ const dolMotor='electrocad:motor.three-phase';
+ const dolRatings={ratedPowerKw:7.5,ratedVoltageV:400,ratedCurrentA:12.5,frequencyHz:50,nominalSpeedRpm:1440};
+ sourceParts[dolMotor]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Motors',family:'DOL motors',
+   model:'Three-phase induction motor',short:'DOL · 7.5 kW',prefix:'M',modelId:'induction-motor-educational-v1',
+   terminals,pins:terminals.map(t=>t.label),specifications:dolRatings,evidence:['IEC 60034-1'],
+   fields:Object.fromEntries(Object.entries(dolRatings).map(([key,value])=>[key,{type:'number',default:value}])),
+   circles:[[0,0,20]],labels:[['M',0,-1],['3~',0,13],...points.map(([x,y],i)=>[terminals[i].label,x,y-7])],
+   previewBounds:'-65 -59 138 88',
+   documentation:'ElectroCAD DOL educational model with acceleration, coast-down, and starting current.'
+ };
+ parts[dolMotor]=['Three-phase induction motor','7.5 kW',path,points];
  // ElectroCAD modeledCatalog.ts nominal motor variants.
  for(let variant=2;variant<=40;variant++){
    const index=String(variant).padStart(2,'0'),key='electrocad:iec.induction-motor.'+index;
