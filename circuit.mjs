@@ -1204,13 +1204,14 @@ for(const variant of ['basic','interlocked','siemens']){
  parts[key]=['230 V control supply','',path,pinPoints];
 }
 // ElectroCAD dolCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
-for(const [model,contactType,pins] of [['START','NO',['13','14']],['STOP','NC',['21','22']]]){
+for(const [model,contactType,pins,spsType] of [['START','NO',['13','14'],'pushbuttonNO'],['STOP','NC',['21','22'],'pushbuttonNC']]){
  const key=`electrocad:pushbutton.${model.toLowerCase()}-${contactType.toLowerCase()}`;
  const name=`${model} pushbutton (${contactType})`;
  const path='M 0 -23 V -15 M -8 -23 H 8';
  const pinPoints=[[-60,0],[60,0]];
  sourceParts[key]={
    source:'AdigunElectroCAD',discipline:'Electrical',category:'Switches & Pushbuttons',family:'Pushbuttons',
+   secondarySource:{name:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',model:spsType},
    short:model,prefix:'S',model:name,pins,terminals:pins.map(id=>({id,label:id,kind:'control',direction:'bidirectional'})),
    modelId:'ideal-terminal-block',normallyClosed:contactType==='NC',wiring:[[0,1]],
    knife:{open:'M -60 0 H -11 L 11 -13 M 11 0 H 60',closed:'M -60 0 H 60'},
