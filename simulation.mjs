@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=243';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=244';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -999,10 +999,11 @@ function evaluateWiredControl(doc,devices,relayStates){
      const validOutput=output===undefined||(output!==ground&&output!==input);
      const powered=input!==undefined&&ground!==undefined&&input!==ground&&
        Number.isFinite(headroom)&&headroom>=0&&headroom<=10&&
-       inputSources.some(s=>s.dc&&s.positive===input&&s.negative===ground&&s.value>=volts+headroom);
+       inputSources.some(s=>s.dc&&s.positive===input&&s.negative===ground&&s.value>=Math.max(volts+headroom,definition.minimumInputVoltage??0)&&
+         s.value<=(definition.maximumInputVoltage??Infinity));
      const active=validOutput&&powered;
      converters.set(part.id,{id:part.id,designator:part.designator,active,
-       state:active?volts+' V DC regulated':!validOutput?'Output shorted':'Insufficient DC input'});
+       state:active?volts+' V DC regulated':!validOutput?'Output shorted':definition.maximumInputVoltage?'DC input outside model range':'Insufficient DC input'});
      if(active&&output!==undefined)supplies.push({value:volts,dc:true,positive:output,negative:ground});
      continue;
    }
