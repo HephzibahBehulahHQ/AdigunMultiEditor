@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=96';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=97';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -208,7 +208,15 @@ const poweredSensorModels={
    :`${(4+clamp(read('levelPercent'),0,100)*0.16).toFixed(2)} mA`,
  'sensor-vibration':read=>`${Math.abs(read('acceleration')).toFixed(3)} m/s²`
 };
+const cablePowerResult=read=>{
+ const current=Math.max(0,read('currentA'));
+ const resistance=Math.max(0,read('lengthM'))/1000*Math.max(0,read('resistanceOhmPerKm'));
+ return `${(Math.sqrt(3)*current*resistance).toFixed(2)} V / ${(3*current**2*resistance).toFixed(1)} W`;
+};
 const configuredEquipmentModels={
+ 'cable-multicore':cablePowerResult,
+ 'cable-armored':cablePowerResult,
+ 'cable-shielded':(read,properties)=>String(properties?.shieldBonded??true)==='true'?'0.10':'1.00',
  'pneumatic-compressor':(read,properties)=>`${(String(properties?.running)==='true'?Math.max(0,read('ratedLpm'))*clamp(read('loadFactor'),0,1):0).toFixed(1)} L/min`,
  'pneumatic-frl':read=>`${Math.max(0,Math.min(read('supplyBar'),read('regulatorBar'))-Math.max(0,read('dropBar'))).toFixed(2)} bar`,
  'hvac-heater':read=>`${(read('temperatureC')<read('setpointC')?Math.max(0,read('ratedPowerW')):0).toFixed(0)} W`,
