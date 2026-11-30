@@ -1,3 +1,4 @@
+import {linkRailPath} from './drawsheet-link-connector.mjs';
 import {taperedArrowPath} from './drawsheet-tapered-arrow.mjs';
 import {drawsheetElbows} from './drawsheet-elbows.mjs';
 import {aws18Arrows} from './drawsheet-aws18-arrows.mjs';
@@ -242,6 +243,7 @@ import {entityConnectors} from "./drawsheet-entity-connectors.mjs";
 import {sapConnectors} from './drawsheet-sap-connectors.mjs';
 import {workzoneAssemblies,workzoneConnectors} from './drawsheet-sap-workzone.mjs?v=3';
 const drawsheetLineStyles={
+ 'drawsheet-link-connector':{name:'Link Connector',category:'DrawSheet',width:1,style:{linkRails:true}},
  'drawsheet-tapered-arrow':{name:'Tapered Arrow',category:'DrawSheet',width:1,style:{tapered:true}},
  'drawsheet-manual-line':{name:'Manual Line',category:'DrawSheet',style:{endArrow:'manualLine',endFill:'1'}},
  'drawsheet-filled-edge':{name:'Filled Edge',category:'DrawSheet',width:10,style:{double:true,insetColor:'#ffffff',insetRatio:.8}}
@@ -392,6 +394,7 @@ function draw(){
        line.style.fill='var(--surface)';
      }
    }
+   if(relationship?.linkRails)line.setAttribute('d',linkRailPath(points)||d);
    applyRelationshipMarkers(line,relationship,relationshipDefs);
    line.style.setProperty('--wire-color',stroke);
    Object.assign(line.style,{strokeWidth,strokeDasharray});
