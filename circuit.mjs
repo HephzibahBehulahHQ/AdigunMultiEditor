@@ -13,6 +13,7 @@ import {simulatorOmronSwitches} from './simulator-omron-switches.mjs';
 import {simulatorKingbrightDisplays} from './simulator-kingbright-displays.mjs';
 import {simulatorRs485} from './simulator-rs485.mjs';
 import {simulatorSmbj} from './simulator-smbj.mjs';
+import {simulatorNexperiaMosfet} from './simulator-nexperia-mosfet.mjs';
 import {simulatorStTriac} from './simulator-st-triac.mjs';
 import {simulatorStLm317} from './simulator-st-lm317.mjs';
 import {simulatorStL78} from './simulator-st-l78.mjs';
@@ -1861,6 +1862,40 @@ for(const entry of simulatorSmbj){
    documentation:'Run compares a wired DC source with the catalog reverse stand-off rating. This readout does not solve surge clamping or diode current.'
  };
  parts[id]=[name,entry.order,'M -60 0 H -25 M 25 0 H 60 '+shape,points];
+}
+for(const entry of simulatorNexperiaMosfet){
+ const id='simulator:'+entry.id,dual=entry.package==='SOT363';
+ const channels=dual?[[2,6,1],[5,3,4]]:[[1,3,2]];
+ const pins=Array.from({length:channels.length*3},(_,i)=>String(i+1));
+ const points=[],names=[],labels=[];
+ const paths=channels.map((channel,i)=>{
+   const y=dual?(i*120-60):0;
+   channel.forEach((pin,j)=>{
+     const x=j===0?-60:60,offset=j===0?0:j===1?-40:40;
+     const name='GDS'[j]+(dual?String(i+1):'');
+     points[pin-1]=[x,y+offset];names[pin-1]=name;
+     labels.push([name+' ('+pin+')',j===0?-46:48,y+offset-5]);
+   });
+   return 'M -60 '+y+' H -23 M -23 '+(y-22)+' V '+(y+22)+
+     ' M 60 '+(y-40)+' H 10 V '+(y-20)+' H -13 M 60 '+(y+40)+' H 10 V '+(y+20)+' H -13'+
+     ' M -13 '+(y-27)+' V '+(y-13)+' M -13 '+(y-7)+' V '+(y+7)+' M -13 '+(y+13)+' V '+(y+27)+
+     ' M -13 '+y+' H 10 V '+(y+20)+' M -10 '+y+' L -2 '+(y-5)+' V '+(y+5)+' Z'+
+     ' M 38 '+(y-40)+' V '+(y-11)+' M 30 '+(y-11)+' H 46 M 38 '+(y-10)+' L 30 '+(y+9)+' H 46 Z M 38 '+(y+9)+' V '+(y+40);
+ });
+ const name='Nexperia '+entry.order+' · '+(dual?'Dual ':'')+'N-channel MOSFET';
+ const references=entry.ratings.filter(r=>r.name.includes('25 °C')).map(r=>({
+   volts:Number(r.name.match(/VGS = ([\d.]+) V/)[1]),maxOhms:r.maximum
+ })).sort((a,b)=>a.volts-b.volts);
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Transistors',family:'Nexperia N-channel MOSFETs',
+   manufacturer:'Nexperia',model:name,short:entry.order,prefix:'Q',modelId:'simulator-nexperia-mosfet',
+   pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),package:entry.package,channels,references,
+   specifications:{...Object.fromEntries(entry.ratings.map(r=>[r.name+' · maximum',{value:r.maximum,unit:r.unit}])),Datasheet:entry.datasheet},
+   labels,previewBounds:dual?'-75 -115 150 230':'-75 -55 150 110',
+   documentation:'Run reads direct DC bias between gate and source independently for each channel and reports a catalog RDS(on) reference only at a matching published gate voltage. It does not solve drain current.'
+ };
+ parts[id]=[name,entry.order,paths.join(' '),points];
 }
 for(const entry of simulatorStTriac){
  const id='simulator:'+entry.id,pins=['1','2','3'],names=['A1','A2','G'];
