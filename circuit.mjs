@@ -211,6 +211,7 @@ import {powerLabMeters} from './powerlab-energy-meters.mjs';
 import {powerLabAltivarDrives} from './powerlab-altivar-drives.mjs';
 import {powerLabEvlink} from './powerlab-evlink.mjs';
 import {powerLabApcUps} from './powerlab-apc-ups.mjs';
+import {powerLabLinergy} from './powerlab-linergy.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3574,6 +3575,42 @@ for(const entry of powerLabApcUps){
      'The source specifies hardwired inlet and outlet interfaces. Individual terminal positions and output simulation are outside this model.'
  };
  parts[id]=[name,entry.orderCode,path,points];
+}
+for(const entry of powerLabLinergy){
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.orderCode+' · Linergy';
+ const groups=new Map();
+ entry.terminals.forEach((pin,i)=>{
+   if(!groups.has(pin.group))groups.set(pin.group,[]);
+   groups.get(pin.group).push(i);
+ });
+ const points=[],labels=[],paths=[],dots=[];
+ const wiring=[...groups.values()];
+ for(const [index,[group,pins]] of [...groups.entries()].entries()){
+   const x=(index-Math.floor(groups.size/2))*160;
+   const count=Math.ceil(pins.length/2),top=-Math.floor(count/2)*20;
+   paths.push('M '+x+' '+top+' V '+(top+(count-1)*20));
+   labels.push([group,x,top-14]);
+   pins.forEach((pin,i)=>{
+     const y=top+Math.floor(i/2)*20,side=i%2?1:-1,px=x+side*60;
+     points[pin]=[px,y];
+     paths.push('M '+x+' '+y+' H '+px);
+     labels.push([String(i+1),px,y-4]);
+     if(i%2===0)dots.push([x,y,2.5,'currentColor']);
+   });
+ }
+ const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+ const left=Math.min(...xs)-16,right=Math.max(...xs)+16,top=Math.min(...ys)-24,bottom=Math.max(...ys)+15;
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
+   category:'Wiring & Cables',family:'Schneider Linergy '+(entry.function==='protective-earth-bar'?'PE bars':entry.function==='neutral-terminal-strip'?'neutral bars':'distribution blocks'),
+   manufacturer:entry.manufacturer,model:name,short:entry.orderCode,prefix:'X',modelId:'ideal-terminal-block',
+   pins:entry.terminals.map(pin=>pin.id),terminals:entry.terminals.map(pin=>({...pin,label:pin.id,name:pin.connector})),
+   wiring,labels,circles:dots,fields:{marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
+   previewBounds:[left,top,right-left,bottom-top].join(' '),
+   documentation:'Terminals in each documented group share one potential. Different groups remain isolated.'
+ };
+ parts[id]=[name,entry.orderCode,paths.join(' '),points];
 }
 for(const record of powerLabFeedThrough){
  const id='autocad:phoenix-contact-'+record.orderCode;
