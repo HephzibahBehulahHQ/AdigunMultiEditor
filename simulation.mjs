@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=89';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=90';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -228,13 +228,14 @@ const comparisons={
  'logic-comparator-less-than':(left,right)=>left<right,
  'logic-comparator-equal-to':(left,right)=>Math.abs(left-right)<=0.000001
 };
-const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId);
+const isOutputCoil=part=>sourceParts[part.type]?.modelId==='logic-output-coil';
+const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId)||isOutputCoil(p);
 const dacMilliamp=raw=>4+clamp(raw/27648,0,1)*16;
 export function evaluateSensors(doc,relayStates,damperRun){
  const terminalNets=new Map();
  if(doc.parts.some(part=>{
    const model=sourceParts[part.type]?.modelId;
-   return model==='signal-adc'||model==='hvac-damper'||Object.hasOwn(transmitterRanges,model)||Object.hasOwn(comparisons,model);
+   return model==='signal-adc'||model==='hvac-damper'||isOutputCoil(part)||Object.hasOwn(transmitterRanges,model)||Object.hasOwn(comparisons,model);
  })){
    const wireNets=nets(doc,relayStates);
    for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
@@ -424,7 +425,25 @@ export function evaluateSensors(doc,relayStates,damperRun){
    const inputs=['left','right'].map((key,pin)=>damperSignals.get(terminalNets.get(part.id+':'+pin))??[readNumber(part,key)]);
    const valid=inputs.every(values=>values.length===1&&Number.isFinite(values[0]));
    const active=valid&&compare(inputs[0][0],inputs[1][0]);
-   readings.push({id:part.id,designator:part.designator,active,state:!valid?'Invalid · comparator input':active?'True':'False'});
+   readings.push({id:part.id,designator:part.designator,active,valid,state:!valid?'Invalid · comparator input':active?'True':'False'});
+ }
+ const booleanOutputs=new Map();
+ for(const reading of readings){
+   const part=partsById.get(reading.id);
+   const model=sourceParts[part.type]?.modelId;
+   const pin=Object.hasOwn(comparisons,model)?2:model==='hvac-thermostat'||model==='hvac-humidistat'?1:undefined;
+   if(pin===undefined)continue;
+   const net=terminalNets.get(part.id+':'+pin);
+   if(net===undefined)continue;
+   const outputs=booleanOutputs.get(net)??[];
+   outputs.push(reading);
+   booleanOutputs.set(net,outputs);
+ }
+ for(const part of doc.parts.filter(isOutputCoil)){
+   const inputs=booleanOutputs.get(terminalNets.get(part.id+':0'))??[];
+   const valid=inputs.length<=1&&inputs[0]?.valid!==false;
+   const active=valid&&(inputs[0]?.active??String(part.properties?.input)==='true');
+   readings.push({id:part.id,designator:part.designator,active,state:!valid?'Invalid · output coil input':active?'On':'Off'});
  }
  return readings;
 }
