@@ -36,27 +36,34 @@ import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD grid signal converter symbols and functional catalog.
-for(const [id,name,mark,settings] of [
+for(const [id,name,mark,settings,inputLabel] of [
  ['adc','Analog to digital converter','A/D',{milliamp:12,requireWiredInput:false,faultOnOutOfRange:false}],
- ['dac','Digital to analog converter','D/A',{raw:13824}]
+ ['dac','Digital to analog converter','D/A',{raw:13824}],
+ ['resistance-transmitter','Resistance to 4–20 mA transmitter','Ω → mA',{resistanceOhm:120,lowerOhm:100,upperOhm:140,requireWiredInput:false},'Ω IN'],
+ ['current-transmitter','Current to 4–20 mA transmitter','A → mA',{inputAmps:2.5,lowerAmps:0,upperAmps:5,requireWiredInput:false},'A IN']
 ]){
  const key='electrocad:signal.'+id;
+ const halfWidth=inputLabel?33:24;
+ const prefix=inputLabel?'TX':id.toUpperCase();
  const terminals=[
-   {id:'in',label:'IN',kind:'control',direction:'input'},
-   {id:'out',label:'OUT',kind:'control',direction:'output'},
+   {id:'in',label:inputLabel??'IN',kind:'control',direction:'input'},
+   {id:'out',label:inputLabel?'mA OUT':'OUT',kind:'control',direction:'output'},
    {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
  ];
  sourceParts[key]={
    source:'AdigunElectroCAD',discipline:'Electrical',category:'Advanced Sensors & Instrumentation',
-   family:'Signal converters',model:name,short:id.toUpperCase(),prefix:id.toUpperCase(),modelId:'signal-'+id,
-   terminals,pins:terminals.map(t=>t.label),specifications:settings,evidence:['IEC 61131-2'],
+   family:'Signal converters',model:name,short:inputLabel?mark:prefix,prefix,modelId:'signal-'+id,
+   terminals,pins:terminals.map(t=>t.label),specifications:settings,evidence:[inputLabel?'IEC 60381-1':'IEC 61131-2'],
    fields:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,typeof value==='boolean'
      ?{type:'choice',default:String(value),choices:{false:'No',true:'Yes'}}
      :{type:'number',default:value}])),
-   labels:[[mark,0,5],['IN',-46,-7],['OUT',46,-7],['COM',0,54]],previewBounds:'-74 -26 148 86',
-   documentation:id==='adc'?'Wired input accepts a level sensor or DAC current output.':'Output current uses the configured PLC raw value.'
+   labels:[[mark,0,5],[terminals[0].label,-46,-7],[terminals[1].label,46,-7],['COM',0,54]],previewBounds:'-74 -26 148 86',
+   documentation:inputLabel?'The calibrated output carries a 4–20 mA signal.':id==='adc'
+     ?'Wired input accepts a level sensor, transmitter or DAC current output.':'Output current uses the configured PLC raw value.'
  };
- parts[key]=[name,'','M -21 -16 H 21 Q 24 -16 24 -13 V 13 Q 24 16 21 16 H -21 Q -24 16 -24 13 V -13 Q -24 -16 -21 -16 Z M -60 0 H -24 M 24 0 H 60 M 0 16 V 40',[[-60,0],[60,0],[0,40]]];
+ const corner=halfWidth-3;
+ const path=`M ${-corner} -16 H ${corner} Q ${halfWidth} -16 ${halfWidth} -13 V 13 Q ${halfWidth} 16 ${corner} 16 H ${-corner} Q ${-halfWidth} 16 ${-halfWidth} 13 V -13 Q ${-halfWidth} -16 ${-corner} -16 Z M -60 0 H ${-halfWidth} M ${halfWidth} 0 H 60 M 0 16 V 40`;
+ parts[key]=[name,'',path,[[-60,0],[60,0],[0,40]]];
 }
 // ElectroCAD grid-powered sensor symbols and functional catalog.
 {
