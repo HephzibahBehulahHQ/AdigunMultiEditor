@@ -41,7 +41,9 @@ for(const [id,name,short,prefix,settings,art,standard] of [
    'M -18 -16 V 16 M 18 -16 V 16 M -13 -8 H 13 M -13 0 H 13 M -13 8 H 13','IEC 61496-1'],
  ['pull-cord','Pull cord switch','Pull cord','PS',{pulled:false},
    'M -28 -8 H 18 M 8 -8 V 12 M 0 12 H 16','ISO 13850'],
- ['zero-speed','Zero speed switch','Zero speed','ZS',{rpm:0,thresholdRpm:5},'','IEC 61800-5-2']
+ ['zero-speed','Zero speed switch','Zero speed','ZS',{rpm:0,thresholdRpm:5},'','IEC 61800-5-2'],
+ ['earth-leakage','Earth leakage relay','Earth leakage','EL',{residualMilliamp:12,settingMilliamp:30},
+   'M 0 8 V 16 M -9 16 H 9 M -5 20 H 5','IEC 60947-2']
 ]){
  const key='electrocad:safety.'+id,zeroSpeed=id==='zero-speed';
  const terminals=[
@@ -54,11 +56,26 @@ for(const [id,name,short,prefix,settings,art,standard] of [
    model:name,short,prefix,modelId:'safety-'+id,terminals,pins:terminals.map(t=>t.label),
    fields:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,typeof value==='number'
      ?{type:'number',default:value}:{type:'choice',default:String(value),choices:{false:'No',true:'Yes'}}])),
-   specifications:settings,evidence:[standard],circles:zeroSpeed?[[0,0,15]]:[],
+   specifications:settings,evidence:[standard],circles:zeroSpeed?[[0,0,15]]:id==='earth-leakage'?[[0,-3,11]]:[],
    labels:[...(zeroSpeed?[['0',0,5]]:[]),['IN',-46,-7],['OUT',46,-7],['COM',0,54]],previewBounds:'-74 -31 148 93'
  };
  const housing='M -29 -20 H 29 Q 31 -20 31 -18 V 22 Q 31 24 29 24 H -29 Q -31 24 -31 22 V -18 Q -31 -20 -29 -20 Z M -60 0 H -31 M 31 0 H 60 M 0 40 V 24';
  parts[key]=[name,'',housing+' '+art,[[-60,0],[60,0],[0,40]]];
+}
+{
+ const key='electrocad:safety.phase-failure',name='Phase failure relay';
+ const settings={l1:true,l2:true,l3:true,requireWiredPhases:false};
+ const terminals=['L1','L2','L3','PE'].map(label=>({
+   id:label.toLowerCase(),label,kind:label==='PE'?'protective-earth':'power',direction:'bidirectional'
+ }));
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Safety & Monitoring Devices',family:'Monitoring switches',
+   model:name,short:'Phase relay',prefix:'PF',modelId:'safety-phase-failure',terminals,pins:terminals.map(t=>t.label),
+   fields:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,{type:'choice',default:String(value),choices:{false:'No',true:'Yes'}}])),
+   specifications:settings,evidence:['IEC 60255-1'],circles:[[-40,0,5],[0,0,5],[40,0,5]],
+   labels:[['L1',-40,-48],['L2',0,-48],['L3',40,-48],['PE',58,15]],previewBounds:'-66 -60 138 86'
+ };
+ parts[key]=[name,'','M -46 -8 H 46 Q 48 -8 48 -6 V 18 Q 48 20 46 20 H -46 Q -48 20 -48 18 V -6 Q -48 -8 -46 -8 Z M -40 -40 V -5 M 0 -40 V -5 M 40 -40 V -5 M 60 0 H 48',[[-40,-40],[0,-40],[40,-40],[60,0]]];
 }
 // ElectroCAD functional DIN rail. Manufacturer rails are cataloged separately.
 {
