@@ -103,10 +103,21 @@ const annotationRows=[
   return [kind+'-list',name,name,null,null,100,80,[[0,.5],[1,.5]],fields,artwork];
  })
 ];
+const variableDefaults={Caption:'%name% Text',Name:'Variable'};
+function variableArtwork(properties={}){
+ const {Caption,Name}={...variableDefaults,...properties};
+ return [['rect',{width:80,height:20,fill:'transparent','pointer-events':'all'}],
+  ['text',{x:40,y:10,fill:'Text color','font-size':12,'font-family':'Arial, sans-serif',
+   'text-anchor':'middle','dominant-baseline':'central'},String(Caption).replaceAll('%name%',()=>String(Name))]];
+}
+const variableRow=['variable','Variable','Variable text',null,null,80,20,[[0,.5],[1,.5]],
+ [...Object.entries(variableDefaults),['Text color','#dceaff']],variableArtwork()
+];
 export const generalTextFamily={
  ...generalStencilFamily,slug:'general-text',name:'Text and list items',
  fieldOptions:{Caption:{multiline:true,maximumLength:2000}},
- rows:[advancedContainer,...listRows,...annotationRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
+ renderArtwork:{variable:variableArtwork},
+ rows:[variableRow,advancedContainer,...listRows,...annotationRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
   id,name,name,null,null,width,height,[[0,.5],[1,.5]],
   [['Caption',caption],['Text color','#dceaff']],
   [['rect',{width,height,fill:'transparent','pointer-events':'all'}],
