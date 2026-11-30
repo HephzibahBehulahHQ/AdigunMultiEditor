@@ -2280,6 +2280,7 @@ const g2Families={
 for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
  const layout=entry.terminalLayout??entry.terminals,sideCount=Math.ceil(layout.length/2),halfHeight=sideCount*10;
  const cpu=entry.kind==='plc';
+ const digitalInputs=!cpu&&entry.channels?.inputs?.length>0;
  const points=[],terminals=[],terminalArtwork=[];
  for(const [index,id] of layout.entries()){
    const left=index<sideCount,side=left?-1:1,slot=left?index:index-sideCount;
@@ -2300,10 +2301,16 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
    category:'PLC & I/O',family:g2Families[entry.kind],manufacturer:entry.manufacturer,
    model:entry.name,short:entry.partNumber,prefix:entry.prefix,pins:terminals.map(pin=>pin.label),terminals,
    ...(cpu?{modelId:'sps-siemens-g2-cpu',plcChannels:entry.channels,controllerSupply:entry.controllerSupply}:{}),
+   ...(digitalInputs?{modelId:'sps-siemens-g2-digital-input',inputModule:entry}:{}),
    artwork:[['rect',{x:-150,y:-halfHeight-62,width:300,height:halfHeight*2+82,rx:5}],...glyph,...terminalArtwork],
-   fields:{marking:{type:'string',default:'',maximumLength:40}},
+   fields:{marking:{type:'string',default:'',maximumLength:40},...(digitalInputs?{
+     backplaneCpu:{type:'string',default:'',label:'Backplane CPU designator'},
+     ...(entry.selectableInputCommon?{inputCommonRail:{type:'choice',default:'negative',label:'Input common rail',
+       choices:{negative:'Negative',positive:'Positive'}}}:{})
+   }:{})},
    specifications:entry.terminalNotes,evidence:entry.source,
    documentation:cpu?'Run shows CPU supply status and wired digital input levels. Output actuation and tag execution are pending.':
+     digitalInputs?'Run reads wired digital inputs when the selected compatible backplane CPU is powered. Output and analog simulation are pending.':
      'Verified schematic and terminal map. Backplane and channel simulation are pending.',
    previewBounds:`-195 ${-halfHeight-72} 390 ${halfHeight*2+102}`
  };

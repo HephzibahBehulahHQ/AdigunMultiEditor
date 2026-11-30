@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=157';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=158';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -34,7 +34,7 @@ function solve(matrix){
  return values;
 }
 
-const isPlc=p=>['siemens-sm1223-terminal-map','sps-siemens-g2-cpu'].includes(sourceParts[p.type]?.modelId);
+const isPlc=p=>['siemens-sm1223-terminal-map','sps-siemens-g2-cpu','sps-siemens-g2-digital-input'].includes(sourceParts[p.type]?.modelId);
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
 const isRelay=p=>{
  const source=sourceParts[p.type];
@@ -911,6 +911,20 @@ function evaluateWiredControl(doc,devices,relayStates){
    supplies.push({value:active?output:NaN,dc:true,positive:terminals.get(part.id+':3'),
      negative:terminals.get(part.id+':4')??terminals.get(part.id+':5')});
  }
+ const terminalOf=(part,id)=>terminals.get(part.id+':'+sourceParts[part.type].terminals.findIndex(pin=>pin.id===id));
+ const g2DcRange={minimumVoltageV:20.4,maximumVoltageV:28.8};
+ const hasSupply=(part,first,second,range,dc,reverse=false)=>{
+   const a=terminalOf(part,first),b=terminalOf(part,second);
+   return a!==undefined&&b!==undefined&&a!==b&&supplies.some(s=>s.dc===dc&&
+     s.value>=range.minimumVoltageV&&s.value<=range.maximumVoltageV&&
+     ((a===s.positive&&b===s.negative)||(reverse&&a===s.negative&&b===s.positive)));
+ };
+ const cpuPowered=part=>{
+   const definition=sourceParts[part.type],{powerPositivePin,powerNegativePin}=definition.plcChannels;
+   const rating=definition.controllerSupply??g2DcRange,ac=rating.kind==='single-phase-source';
+   return hasSupply(part,powerPositivePin,powerNegativePin,rating,!ac,ac);
+ };
+ const inputState=(active,inputs,inactive)=>active?'Powered · '+Object.entries(inputs).map(([name,on])=>name+'='+Number(on)).join(' '):inactive;
  return devices.map(part=>{
    if(converters.has(part.id))return converters.get(part.id);
    if(isSafetyRelay(part)){
@@ -920,21 +934,30 @@ function evaluateWiredControl(doc,devices,relayStates){
    const definition=sourceParts[part.type];
    const terminal=id=>terminals.get(part.id+':'+definition.terminals.findIndex(p=>p.id===id));
    if(definition.modelId==='sps-siemens-g2-cpu'){
-     const {powerPositivePin,powerNegativePin,inputPins,inputCommonPins,inputPolarity}=definition.plcChannels;
-     const dcRange={minimumVoltageV:20.4,maximumVoltageV:28.8};
-     const rating=definition.controllerSupply??dcRange;
-     const ac=rating.kind==='single-phase-source';
-     const hasSupply=(first,second,range,dc,reverse=false)=>{
-       const a=terminal(first),b=terminal(second);
-       return a!==undefined&&b!==undefined&&a!==b&&supplies.some(s=>s.dc===dc&&
-         s.value>=range.minimumVoltageV&&s.value<=range.maximumVoltageV&&
-         ((a===s.positive&&b===s.negative)||(reverse&&a===s.negative&&b===s.positive)));
-     };
-     const active=hasSupply(powerPositivePin,powerNegativePin,rating,!ac,ac);
+     const {inputPins,inputCommonPins,inputPolarity}=definition.plcChannels;
+     const active=cpuPowered(part);
      const inputs=Object.fromEntries(Object.entries(inputPins).map(([channel,pin])=>[
-       channel,active&&inputCommonPins.some(common=>hasSupply(pin,common,dcRange,true,inputPolarity==='sink-source'))
+       channel,active&&inputCommonPins.some(common=>hasSupply(part,pin,common,g2DcRange,true,inputPolarity==='sink-source'))
      ]));
-     const state=active?'Powered · '+Object.entries(inputs).map(([name,on])=>name+'='+Number(on)).join(' '):'CPU supply incomplete or out of range';
+     const state=inputState(active,inputs,'CPU supply incomplete or out of range');
+     return {id:part.id,designator:part.designator,active,inputs,state};
+   }
+   if(definition.modelId==='sps-siemens-g2-digital-input'){
+     const spec=definition.inputModule;
+     const requested=String(part.properties?.backplaneCpu??'').trim();
+     const matches=requested?doc.parts.filter(cpu=>cpu.designator===requested):[];
+     const cpu=matches.length===1?matches[0]:null;
+     const linked=cpu&&spec.backplaneCpuTypes?.some(type=>cpu.type==='sps:'+type)&&cpuPowered(cpu);
+     const board=spec.pushPullOutputSupply;
+     const active=Boolean(linked&&(!board||hasSupply(part,board.positive,board.negative,spec.fieldSupply,true)));
+     const positive=(spec.fixedInputCommonRail??part.properties?.inputCommonRail)==='positive';
+     const inputs=Object.fromEntries(Object.entries(spec.channels.inputPins).map(([channel,pin])=>{
+       const group=spec.inputGroups?.find(group=>group.inputs.includes(pin));
+       const on=active&&(board?hasSupply(part,positive?board.positive:pin,positive?pin:board.negative,spec.inputSignalVoltage,true):
+         !!group&&[group.common,...(group.commonAliases??[])].some(common=>hasSupply(part,pin,common,spec.inputSignalVoltage,true,true)));
+       return [channel,on];
+     }));
+     const state=inputState(active,inputs,linked?'Field supply incomplete or out of range':'Select a powered compatible backplane CPU');
      return {id:part.id,designator:part.designator,active,inputs,state};
    }
    const valve=definition.valveTopology;
