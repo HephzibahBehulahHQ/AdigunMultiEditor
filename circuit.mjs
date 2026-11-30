@@ -13,6 +13,8 @@ import {simulatorOmronSwitches} from './simulator-omron-switches.mjs';
 import {simulatorKingbrightDisplays} from './simulator-kingbright-displays.mjs';
 import {simulatorRs485} from './simulator-rs485.mjs';
 import {simulatorSmbj} from './simulator-smbj.mjs';
+import * as simulatorVishayCrcw from './simulator-vishay-crcw.mjs';
+import * as simulatorKemetC0g from './simulator-kemet-c0g.mjs';
 import {simulatorCoilcraftInductors} from './simulator-coilcraft-inductors.mjs';
 import {simulatorNexperiaBipolar} from './simulator-nexperia-bipolar.mjs';
 import {simulatorNexperiaMosfet} from './simulator-nexperia-mosfet.mjs';
@@ -2035,6 +2037,26 @@ for(const asset of simulatorSamtecHeaders){
    documentation:'All numbered header contacts are electrically independent.'
  };
  parts[id]=[name,order,path,points];
+}
+for(const [catalog,manufacturer,description,symbol,unit,rating,ratingUnit] of [
+ [simulatorVishayCrcw,'Vishay','Thick-film chip resistor','R','Ω','Temperature coefficient','ppm/K'],
+ [simulatorKemetC0g,'KEMET','C0G multilayer ceramic capacitor','C','pF','Rated DC voltage','V']
+]){
+ const resistor=symbol==='R';
+ for(const [sourceId,order,pack,nominal,tolerance,secondary,datasheetIndex] of catalog.rows){
+   const id='simulator:'+sourceId,pins=['1','2'];
+   const name=manufacturer+' '+order+' · '+description;
+   sourceParts[id]={
+     source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+     discipline:'Electronics',category:'Passive components',family:manufacturer+' '+pack,
+     manufacturer,model:name,short:order,prefix:symbol,modelId:resistor?'simulator-vishay-resistor':'simulator-kemet-capacitor',
+     pins,terminals:pins.map(id=>({id,label:id,name:'Terminal '+id})),package:pack,tolerance,
+     specifications:{[resistor?'Nominal resistance':'Nominal capacitance']:{value:nominal,unit},
+       Tolerance:{value:tolerance,unit:'%'},[rating]:{value:secondary,unit:ratingUnit},Datasheet:catalog.datasheets[datasheetIndex]},
+     documentation:resistor?'The DC solver uses the editable resistance.':'The DC solver treats this capacitor as an open circuit at steady state.'
+   };
+   parts[id]=[name,String(nominal)+unit,parts[symbol][2],[[-60,0],[60,0]]];
+ }
 }
 for(const entry of simulatorCoilcraftInductors){
  const id='simulator:'+entry.id,pins=Object.keys(entry.pins);
