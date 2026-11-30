@@ -2631,6 +2631,28 @@ for(const entry of spsDistribution){
  };
  parts[id]=[entry.name,'',path,points];
 }
+const spsMultiConductorTerminals=[{"id":"junction","name":"electrical junction","category":"Terminals and wiring","prefix":"J","terminals":["1","2","3","4"],"kind":"junction"},{"id":"phoenixPT25Twin","name":"Phoenix Contact PT 2,5-TWIN · 3209549","category":"Terminals and wiring","prefix":"X","terminals":["1","2","3"],"kind":"junction","manufacturer":"Phoenix Contact","partNumber":"3209549","ratedVoltageV":800,"ratedCurrentA":24,"commonGroups":[{"terminals":["1","2","3"],"relationship":"one potential"}],"source":{"title":"Phoenix Contact PT 2,5-TWIN data sheet","url":"https://www.phoenixcontact.com/en-us/products/multi-conductor-terminal-block-pt-25-twin-3209549?type=pdf","terminalMapPages":[2,7]},"terminalNotes":{"1":"Twin-side conductor connection · editor port 1","2":"Twin-side conductor connection · editor port 2","3":"Single-side conductor connection · editor port 3"},"simulationLimitations":"Three push-in connections form one ideal node. The editor numbers are positional labels. Resistance, heating, conductor fit, mounting, and rating enforcement are outside the model."},{"id":"phoenixPT25Quattro","name":"Phoenix Contact PT 2,5-QUATTRO · 3209578","category":"Terminals and wiring","prefix":"X","terminals":["1","2","3","4"],"kind":"junction","manufacturer":"Phoenix Contact","partNumber":"3209578","ratedVoltageV":800,"ratedCurrentA":24,"commonGroups":[{"terminals":["1","2","3","4"],"relationship":"one potential"}],"source":{"title":"Phoenix Contact PT 2,5-QUATTRO data sheet","url":"https://www.phoenixcontact.com/en-us/products/multi-conductor-terminal-block-pt-25-quattro-3209578?type=pdf","terminalMapSection":"Product properties · 4 connections, 1 potential"},"simulationLimitations":"Four push-in connections share one ideal node. Numbers 1–4 are editor labels. The model omits resistance, heating, wire fit and rating enforcement."}];
+const spsTerminalSymbols={
+ junction:{points:[[-60,0],[0,-60],[60,0],[0,60]],path:'M -60 0 H 60 M 0 -60 V 60',circles:[[0,0,5,'currentColor']],bounds:'-72 -72 144 144'},
+ phoenixPT25Twin:{points:[[-60,-20],[-60,20],[60,0]],path:'M -40 -36 H 40 V 36 H -40 Z M -60 -20 H 0 V 20 H -60 M 0 0 H 60',circles:[[-25,-20,3,'currentColor'],[-25,20,3,'currentColor'],[25,0,3,'currentColor']],bounds:'-72 -48 144 96'},
+ phoenixPT25Quattro:{points:[[-40,40],[-20,40],[0,40],[20,40]],path:'M -56 -28 H 36 V 28 H -56 Z M -40 4 H 20 M -40 4 V 40 M -20 4 V 40 M 0 4 V 40 M 20 4 V 40',circles:[-40,-20,0,20].map(x=>[x,16,3,'currentColor']),bounds:'-66 -40 112 92'}
+};
+for(const entry of spsMultiConductorTerminals){
+ const id='sps:'+entry.id, symbol=spsTerminalSymbols[entry.id];
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'Wiring & Cables',family:'Multi-conductor terminals',model:entry.name,
+   short:entry.id==='junction'?'Junction':entry.terminals.length===3?'PT Twin':'PT Quattro',
+   prefix:entry.prefix,manufacturer:entry.manufacturer,partNumber:entry.partNumber,
+   modelId:'ideal-terminal-block',pins:entry.terminals,
+   terminals:entry.terminals.map(id=>({id,label:id,kind:'power',direction:'bidirectional'})),
+   wiring:[symbol.points.map((_,index)=>index)],fields:{marking:{type:'string',default:'',maximumLength:40}},
+   circles:symbol.circles,previewBounds:symbol.bounds,
+   specifications:entry.source?{'Rated voltage':entry.ratedVoltageV+' V','Rated current':entry.ratedCurrentA+' A','Source document':entry.source.url,...entry.terminalNotes}:undefined,
+   documentation:entry.simulationLimitations??'Four grid-aligned branches share one electrical node.'
+ };
+ parts[id]=[entry.name,entry.partNumber??'',symbol.path,symbol.points];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
