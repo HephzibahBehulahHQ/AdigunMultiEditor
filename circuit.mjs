@@ -1143,6 +1143,26 @@ const sixLeadMotor='electrocad:motor.six-terminal';
    documentation:'Nominal fixed-delta mode reports the nameplate operating point when connected to a matching three-phase source.'
  };
  parts[fixedDelta]=[name+' · fixed delta','7.5 kW',path,points];
+ // ElectroCAD modeledCatalog.ts nominal motor variants.
+ for(let variant=2;variant<=40;variant++){
+   const index=String(variant).padStart(2,'0'),key='electrocad:iec.induction-motor.'+index;
+   const nominalVoltageV=[24,48,110,230,400,480][(variant-1)%6],ratedCurrentA=Number((1.6+variant*2.5).toFixed(1));
+   const ratedPowerKw=Number((0.37+variant*0.75).toFixed(2)),nominalSpeedRpm=[750,960,1440,2880][(variant-1)%4];
+   const settings={nominalVoltageV,ratedCurrentA,ratedPowerKw,nominalSpeedRpm};
+   const model=`Induction motor · ${nominalVoltageV}V/${Math.round(ratedCurrentA)}A`;
+   sourceParts[key]={
+     source:'AdigunElectroCAD',discipline:'Electrical',category:'Motors',family:'Modeled induction motors',
+     model,short:ratedPowerKw+' kW · '+index,prefix:'M',modelId:'catalog-induction-motor',nominalMotorVariant:true,
+     terminals,pins:terminals.map(t=>t.label),specifications:settings,evidence:['IEC 60034-1'],
+     fields:{...Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,{type:'number',default:value}])),
+       frequencyHz:{type:'number',default:50,label:'Rated frequency (Hz)'},
+       energized:{type:'choice',default:'false',choices:{false:'Disabled',true:'Enabled'}}},
+     circles:[[0,0,20]],labels:[['M',0,-1],['3~',0,13],...points.map(([x,y],i)=>[terminals[i].label,x,y-7])],
+     previewBounds:'-65 -59 138 88',
+     documentation:'Uses rated current and scales nominal speed by supply frequency and phase order.'
+   };
+   parts[key]=[model,ratedPowerKw+' kW',path,points];
+ }
 }
 parts[powerJunction]=['Power conductor junction','','',[[0,0]]];
 sourceParts[powerJunction]={
