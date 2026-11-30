@@ -2460,6 +2460,27 @@ for(const entry of siriusContactModules){
  };
  parts[id]=[entry.name,entry.partNumber,switchingPaths[0],points];
 }
+// AdigunSPs electrical.js and electrical-ui.js · Phoenix Contact terminal switches.
+const phoenixTerminalSwitches=[{"id":"phoenixPT4HesiFuse","name":"Phoenix Contact PT 4-HESI (5X20) fuse terminal · 3211861","category":"Terminals and wiring","prefix":"FU","terminals":["1","2"],"kind":"manual-switch","initialClosed":true,"replaceAfterTrip":true,"manufacturer":"Phoenix Contact","partNumber":"3211861","ratedVoltageV":500,"ratedCurrentA":6.3,"source":{"title":"Phoenix Contact PT 4-HESI (5X20) data sheet","url":"https://www.phoenixcontact.com/en-us/products/fuse-terminal-block-pt-4-hesi-5x20-3211861?type=pdf","terminalMapSection":"Product properties and connection data · two connections and 5 × 20 mm fuse"},"simulationLimitations":"The two editor ports conduct through an ideal intact fuse. Manually blowing the fuse opens the circuit until replacement. The actual current rating depends on the installed fuse. Current-based tripping, breaking capacity, heating, and rating enforcement are outside the model."},{"id":"phoenixPT25KnifeDisconnect","name":"Phoenix Contact PT 2,5-MT OG knife-disconnect terminal · 3212316","category":"Terminals and wiring","prefix":"X","terminals":["1","2"],"kind":"manual-switch","initialClosed":true,"manufacturer":"Phoenix Contact","partNumber":"3212316","ratedVoltageV":400,"ratedCurrentA":20,"source":{"title":"Phoenix Contact PT 2,5-MT OG product data","url":"https://www.phoenixcontact.com/en-us/products/disconnect-terminal-block-pt-25-mt-og-3212316"},"terminalNotes":{"1":"Push-in conductor connection · editor port 1","2":"Push-in conductor connection · editor port 2"},"simulationLimitations":"The knife opens or closes ideal continuity between the two documented conductor connections. The editor port labels identify connection positions. Resistance, load-breaking capability, ratings enforcement, and DIN-rail fit are outside the model."}];
+for(const entry of phoenixTerminalSwitches){
+ const id='sps:'+entry.id,fuse=entry.replaceAfterTrip===true;
+ const path=fuse?'M -60 0 H -22 M 22 0 H 60 M -22 -10 H 22 V 10 H -22 Z':
+   'M -60 0 H -23 M 23 0 H 60 M -23 -9 V 9 M 23 -9 V 9';
+ const knife=fuse?{closed:'M -17 5 L 17 -5',open:'M -17 5 L -7 -1 M 7 -5 L 17 -9'}:
+   {closed:'M -23 0 H 23',open:'M -23 0 L 15 -11'};
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'Terminal Blocks',family:fuse?'Fuse terminals':'Knife-disconnect terminals',
+   manufacturer:entry.manufacturer,model:entry.name,short:entry.partNumber,prefix:entry.prefix,
+   modelId:'ideal-terminal-block',pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id,name:entry.terminalNotes?.[id]??'Connection '+id})),
+   knife,wiring:[[0,1]],fields:{knifePosition:{type:'choice',label:fuse?'Fuse state':'Knife position',
+     default:'closed',choices:fuse?{closed:'Intact / replaced',open:'Blown'}:{closed:'Closed',open:'Open'}}},
+   specifications:{'Rated voltage':{value:entry.ratedVoltageV,unit:'V'},'Rated current':{value:entry.ratedCurrentA,unit:'A'}},
+   evidence:entry.source,documentation:entry.simulationLimitations,
+   labels:[[entry.prefix,0,-18],['1',-60,-8],['2',60,-8]],previewBounds:'-70 -36 140 72'
+ };
+ parts[id]=[entry.name,entry.partNumber,path,[[-60,0],[60,0]]];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
