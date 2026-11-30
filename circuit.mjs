@@ -216,6 +216,7 @@ import {powerLabLinergy} from './powerlab-linergy.mjs';
 import {powerLabPeTerminals} from './powerlab-pe-terminals.mjs';
 import {powerLabDcSources} from './powerlab-dc-sources.mjs';
 import {powerLabInverters} from './powerlab-inverters.mjs';
+import {powerLabDownlights} from './powerlab-downlights.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3682,6 +3683,25 @@ for(const entry of powerLabInverters){
    documentation:'Ideal AC output from correctly polarized DC input within the documented range. A/B identify AC conductors without implying receptacle orientation or bonding. PE remains separate.'
  };
  parts[id]=[name,entry.ratings.outputNominalV+' V AC',path,points];
+}
+for(const entry of powerLabDownlights){
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.model;
+ const points=entry.terminals.length===2?[[-60,0],[60,0]]:entry.terminals.map((_,i)=>[i<2?-60:60,i%2?20:-20]);
+ const path=(points.length===2?'M -60 0 H -29 M 29 0 H 60':'M -60 -20 H -21 M -60 20 H -21')+' M -14 -14 L 14 14 M -14 14 L 14 -14'+
+   (points.length===4?' M 21 -20 H 60 M 21 20 H 60':'');
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
+   category:'Lighting',family:entry.conditions.control==='DALI-2'?'Philips DALI downlights':'Philips switched downlights',
+   manufacturer:entry.manufacturer,model:name,short:entry.orderCode,prefix:'EL',modelId:'powerlab-downlight',
+   pins:entry.terminals.map(pin=>pin.id),terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.connector})),
+   lightingSupply:{minimumVoltageV:entry.ratings.inputMinV,maximumVoltageV:entry.ratings.inputMaxV,frequencies:entry.conditions.frequencyHz},
+   fields:{marking:{type:'string',default:'',maximumLength:40},
+     ...(points.length===4?{lightCommand:{type:'choice',label:'Simulated light command',default:'true',choices:{true:'On',false:'Off'}}}:{})},
+   specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
+   circles:[[0,0,29,'none']],labels:points.map(([x,y],i)=>[entry.terminals[i].group,x*.86,y-6]),previewBounds:'-80 -38 160 76',
+   documentation:'Ideal light state with a compatible AC supply. On DALI models, Properties sets a simulated light command. DALI communication is outside the model.'
+ };
+ parts[id]=[name,entry.orderCode,path,points];
 }
 for(const record of powerLabFeedThrough){
  const id='autocad:phoenix-contact-'+record.orderCode;
