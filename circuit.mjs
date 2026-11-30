@@ -206,6 +206,7 @@ import {powerLabTransformers} from './powerlab-transformers.mjs';
 import {powerLabResidualAndSwitches} from './powerlab-residual-and-switches.mjs';
 import {powerLabMiniatureBreakers} from './powerlab-miniature-breakers.mjs';
 import {powerLabContactors} from './powerlab-contactors.mjs';
+import {powerLabHeaters} from './powerlab-heaters.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3448,6 +3449,22 @@ for(const entry of powerLabContactors){
    documentation:'The AC coil closes all normally open poles within the listed voltage and frequency range. Manual selector action is outside the model.'
  };
  parts[id]=[name,coilMinV+'–'+coilMaxV+' V AC',paths.join(' '),points];
+}
+for(const entry of powerLabHeaters){
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.model+' · Strip heater';
+ const pins=entry.terminals.map(pin=>pin.id);
+ const path='M -60 0 H -31 M 31 0 H 60 M -31 -17 H 31 V 17 H -31 Z M -25 7 Q -19 -13 -13 7 T -1 7 T 11 7 T 23 7';
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
+   category:'Industrial Loads',family:'Chromalox strip heaters',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
+   prefix:'EH',modelId:'powerlab-ac-heater',pins,terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.connector})),
+   fields:{enabled:{type:'choice',label:'Simulation',default:'true',choices:{true:'Enabled',false:'Disabled'}},marking:{type:'string',default:'',maximumLength:40}},
+   heaterRating:{voltage:entry.ratings.ratedVoltageV,power:entry.ratings.powerW},
+   specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.page},
+   labels:[['1',-47,-9],['2',47,-9]],previewBounds:'-72 -32 144 64',
+   documentation:'Reports catalog wattage at the rated AC voltage. Heating dynamics and off-nominal power are outside the model.'
+ };
+ parts[id]=[name,entry.orderCode,path,[[-60,0],[60,0]]];
 }
 for(const record of powerLabFeedThrough){
  const id='autocad:phoenix-contact-'+record.orderCode;
