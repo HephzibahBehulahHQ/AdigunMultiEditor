@@ -150,12 +150,21 @@ const dividedEllipses=[
 ].map(([name,divider])=>[
  name,80,80,cardinal,[[1,1,null,null,'ellipse',0,0,80,80],[0,1,null,null,'path',divider]]
 ]);
+const flowOutlines=[
+ ['Manual Input',80,80,[[.5,.1875],[1,.5],[.5,1],[0,.5]],[[1,1,null,null,'path','M0 80V30L80 0V80Z']]],
+ ['Loop Limit',100,80,cardinal,[[1,1,null,null,'path','M20 0H80L100 16V80H0V16Z']]],
+ ['Off Page Connector',80,80,[[.5,0],[1,.375],[.5,1],[0,.375]],[[1,1,null,null,'path','M0 0H80V50L40 80L0 50Z']]],
+ ['Delay',80,40,cardinal,[[1,1,null,null,'path','M0 0H60Q80 0 80 20Q80 40 60 40H0Z']]],
+ ['Display',80,40,[[.5,0],[1,.5],[.5,1],[0,.5]],[[1,1,null,null,'path','M0 20L20 0H60Q80 0 80 20Q80 40 60 40H20Z']]],
+ ['Tape Data',80,80,cardinal,[[1,1,null,null,'ellipse',0,0,80,80],[0,1,null,null,'path','M40 80H80']]]
+];
 export const stencilFamilies=[
  {slug:'basic',name:'Basic',rows:[...basic,...partialRectangles]},
  {slug:'arrows',name:'Arrows',rows:arrows},
  {slug:'flowchart',name:'Flowchart',rows:flowchart},
  {slug:'advanced',name:'Advanced outlines',rows:doubleOutlines},
- {slug:'advanced-profiles',name:'Advanced diagram shapes',rows:[...paths,...dividedEllipses]}
+ {slug:'advanced-profiles',name:'Advanced diagram shapes',rows:[...paths,...dividedEllipses]},
+ {slug:'advanced-flow',name:'Advanced flow outlines',rows:flowOutlines}
 ].map(({slug,name,rows})=>({
  namespace:'stencil',slug,name,discipline:'Design',category:'Diagram shapes',
  manufacturer:'',prefix:'SH',package:'Diagram stencil',minScale:1,fitLongSide:true,
