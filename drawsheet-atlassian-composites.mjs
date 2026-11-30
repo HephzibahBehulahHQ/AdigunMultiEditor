@@ -102,7 +102,17 @@ export function makeAtlassianRow(name,width,height,parts,id=key(name)){
      'V'+(bottom-br)+'Q'+right+' '+bottom+' '+(right-br)+' '+bottom+'H'+(x+bl)+'Q'+x+' '+bottom+' '+x+' '+(bottom-bl)+
      'V'+(y+tl)+'Q'+x+' '+y+' '+(x+tl)+' '+y+'Z',...paint}]);
    }
-   else if(shape==='line')artwork.push(['path',{d:'M'+x+' '+(y+h/2)+'H'+(x+w),fill:'none',stroke:lineField,'stroke-width':paint['stroke-width']}]);
+   else if(shape==='logo'){
+    const field='Logo text '+n;
+    fields.push([field,'B']);
+    artwork.push(['rect',{...box,rx:Math.min(w,h)*.17,...paint}],
+     ['text',{x:x+w/2,y:y+h*.74,fill:'#ffffff','font-family':'system-ui','font-size':h*.72,
+      'font-weight':'700','text-anchor':'middle'},{field}]);
+   }
+   else if(shape==='line'){
+    const d=layout.verticalLine?'M'+(x+w/2)+' '+y+'V'+(y+h):'M'+x+' '+(y+h/2)+'H'+(x+w);
+    artwork.push(['path',{d,fill:'none',stroke:lineField,'stroke-width':paint['stroke-width']}]);
+   }
    else if(shape==='atlassian-location')artwork.push(['path',{d:"M39.97 100.87L9.97 58.87A36 36 0 1 1 69.97 58.87Z",transform:'translate('+x+' '+(y+h)+') scale('+w/79.94+' '+(-h/100.87)+')',...paint}]);
    else if((shape==='mxgraph.ios7.icons.looking_glass'||shape==='looking_glass')){
     artwork.push(['circle',{cx:x+w*.4,cy:y+h*.4,r:Math.min(w,h)*.27,fill:'none',stroke:fillField}]);
