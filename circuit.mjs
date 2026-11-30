@@ -13,6 +13,7 @@ import {simulatorOmronSwitches} from './simulator-omron-switches.mjs';
 import {simulatorKingbrightDisplays} from './simulator-kingbright-displays.mjs';
 import {simulatorRs485} from './simulator-rs485.mjs';
 import {simulatorSmbj} from './simulator-smbj.mjs';
+import {simulatorStLm317} from './simulator-st-lm317.mjs';
 import {simulatorStL78} from './simulator-st-l78.mjs';
 import {simulatorEeprom} from './simulator-eeprom.mjs';
 import {simulatorSamtecHeaders} from './simulator-samtec-headers.mjs';
@@ -1859,6 +1860,31 @@ for(const entry of simulatorSmbj){
    documentation:'Run compares a wired DC source with the catalog reverse stand-off rating. This readout does not solve surge clamping or diode current.'
  };
  parts[id]=[name,entry.order,'M -60 0 H -25 M 25 0 H 60 '+shape,points];
+}
+for(const entry of simulatorStLm317){
+ const id='simulator:'+entry.id,names=entry.labels,pins=names.map((_,i)=>String(i+1));
+ const so8=entry.package==='SO-8',to92=entry.package==='TO-92',hasTab=names.includes('Tab');
+ const points=so8?names.map((_,i)=>[i<4?-80:80,(i<4?i:7-i)*20-40]):
+   to92?[[80,20],[-80,0],[80,0]]:[[0,60],[80,0],[-80,0],...(hasTab?[[20,-60]]:[])];
+ const top=so8?-53:-24,bottom=so8?33:34;
+ const body='M -48 '+top+' H 48 V '+bottom+' H -48 Z';
+ const leads=points.map(([x,y])=>x===0?'M 0 '+y+' V '+bottom:x===20?'M 20 '+y+' V 0 H 48':
+   'M '+x+' '+y+' H '+Math.sign(x)*48).join(' ');
+ const outputPins=names.flatMap((label,i)=>label==='OUT'||label==='Tab'?[i]:[]);
+ const wiring=outputPins.length>1?[outputPins]:[];
+ const name='ST '+entry.order+' · Adjustable positive voltage regulator';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Power-management ICs',family:'ST LM217 / LM317 adjustable regulators',
+   manufacturer:'STMicroelectronics',model:name,short:entry.order,prefix:'U',modelId:'simulator-st-lm317',
+   pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),wiring,package:entry.package,
+   fields:{headroom:{type:'number',default:3,min:0,max:10,label:'Model input headroom (V)'}},
+   specifications:{Datasheet:entry.datasheet},
+   labels:points.map(([x,y],i)=>[pins[i]+' '+names[i],x===0?16:x===20?36:x*.73,y-6]),
+   previewBounds:'-92 -72 184 144',
+   documentation:'Ideal DC regulation uses a 1.25 V reference and two wired resistors from OUT through ADJ to supply return. It omits adjust-pin current, thermal effects and load limits.'
+ };
+ parts[id]=[name,entry.order,body+' '+leads,points];
 }
 for(const entry of simulatorStL78){
  const id='simulator:'+entry.id;
