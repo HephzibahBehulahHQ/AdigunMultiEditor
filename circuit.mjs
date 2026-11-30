@@ -203,6 +203,7 @@ import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabEatonPvFuses} from './powerlab-eaton-pv-fuses.mjs';
 import {powerLabLappCables} from './powerlab-lapp-cables.mjs';
 import {powerLabTransformers} from './powerlab-transformers.mjs';
+import {powerLabResidualAndSwitches} from './powerlab-residual-and-switches.mjs';
 import {powerLabMiniatureBreakers} from './powerlab-miniature-breakers.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
@@ -3385,27 +3386,30 @@ for(const entry of powerLabTransformers){
  };
  parts[id]=[name,entry.orderCode,path,points];
 }
-for(const entry of powerLabMiniatureBreakers){
+for(const entry of [...powerLabMiniatureBreakers,...powerLabResidualAndSwitches]){
  const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.orderCode+' · '+entry.family;
  const count=entry.ratings.poles,points=[],paths=[],open=[],closed=[],groups=[],labels=[];
+ const residual=entry.family==='iID',isolator=entry.family==='iSW';
  for(let pole=0;pole<count;pole++){
-   const group=['top','bottom'].map(side=>entry.terminals.findIndex(pin=>pin.id==='pole-'+(pole+1)+'-'+side));
+   const stem=residual&&pole===count-1?'neutral':'pole-'+(pole+1);
+   const group=['top','bottom'].map(side=>entry.terminals.findIndex(pin=>pin.id===stem+'-'+side));
    if(group.includes(-1))throw Error('PowerLab pole mapping missing: '+entry.id);
    const x=(pole-Math.floor(count/2))*40;
    points[group[0]]=[x,-60];points[group[1]]=[x,60];groups.push(group);
    paths.push('M '+x+' -60 V -13 M '+x+' 13 V 60');
    open.push('M '+x+' -13 L '+(x+12)+' 7');
    closed.push('M '+x+' -13 V 13');
-   labels.push([String(pole*2+1),x,-67],[String(pole*2+2),x,74]);
+   labels.push([stem==='neutral'?'N':String(pole*2+1),x,-67],[stem==='neutral'?'N':String(pole*2+2),x,74]);
  }
- const nameplate=entry.ratings.curve+entry.ratings.ratedCurrentA;
+ const nameplate=entry.ratings.curve?entry.ratings.curve+entry.ratings.ratedCurrentA:entry.ratings.ratedCurrentA+' A';
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
-   category:'Protection Devices',family:'Schneider '+entry.family,manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
-   prefix:'QF',modelId:'ideal-terminal-block',pins:entry.terminals.map(pin=>pin.id),
-   terminals:entry.terminals.map((pin,i)=>({...pin,label:String(i+1),name:pin.id})),
+   category:isolator?'Switchgear':'Protection Devices',family:'Schneider '+entry.family,manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
+   prefix:isolator?'QS':'QF',modelId:'ideal-terminal-block',pins:entry.terminals.map(pin=>pin.id),
+   terminals:entry.terminals.map((pin,i)=>({...pin,label:pin.id.startsWith('neutral-')?'N':String(i+1),name:pin.id})),
+
    wiring:groups,knife:{open:open.join(' '),closed:closed.join(' ')},
-   fields:{knifePosition:{type:'choice',label:'Breaker state',default:'closed',choices:{closed:'Closed',open:'Open / tripped'}},
+   fields:{knifePosition:{type:'choice',label:isolator?'Switch position':'Breaker state',default:'closed',choices:{closed:'Closed',open:isolator?'Open':'Open / tripped'}},
      marking:{type:'string',default:'',maximumLength:40}},
    specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
    labels,previewBounds:(points[0][0]-22)+' -83 '+((count-1)*40+50)+' 169',
