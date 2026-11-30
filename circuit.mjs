@@ -202,6 +202,7 @@ import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabEatonPvFuses} from './powerlab-eaton-pv-fuses.mjs';
 import {powerLabLappCables} from './powerlab-lapp-cables.mjs';
+import {powerLabTransformers} from './powerlab-transformers.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3357,6 +3358,31 @@ for(const entry of powerLabLappCables){
    documentation:'Each conductor connects its corresponding ends. Protective earth and shield have separate terminals where documented. Length is recorded in Properties.'
  };
  parts[id]=[name,entry.orderCode,paths.join(' '),points];
+}
+for(const entry of powerLabTransformers){
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.orderCode+' · Control transformer';
+ const primary=entry.terminals.filter(pin=>pin.interface==='transformer-primary');
+ const secondary=entry.terminals.filter(pin=>pin.interface==='transformer-secondary');
+ const terminals=[...primary,...secondary].map(pin=>({...pin,label:pin.group.replace(/^(?:primary|secondary) /,'')}));
+ const points=terminals.map((pin,index)=>index<primary.length?[-80,(index-2)*20]:
+   [80,(index-primary.length-Math.floor(secondary.length/2))*20]);
+ const path='M -6 -45 V 45 M 6 -45 V 45 M -25 -40 Q -4 -30 -25 -20 Q -4 -10 -25 0 Q -4 10 -25 20 Q -4 30 -25 40 '+
+   'M 25 -40 Q 4 -30 25 -20 Q 4 -10 25 0 Q 4 10 25 20 Q 4 30 25 40 '+
+   points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*25).join(' ');
+ const single=secondary.length===2;
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
+   category:'Transformers',family:single?'ABL6 control transformers':'ABT7 dual-secondary transformers',
+   manufacturer:entry.manufacturer,model:name,short:entry.orderCode,prefix:'T',
+   modelId:single?'powerlab-abl6-transformer':undefined,pins:terminals.map(pin=>pin.id),terminals,
+   transformerProfile:single?{inputVoltages:entry.ratings.primaryV,secondaryVoltage:entry.ratings.secondaryV}:undefined,
+   fields:{marking:{type:'string',default:'',maximumLength:40},comment:{type:'string',default:'',maximumLength:160}},
+   specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.page},
+   labels:points.map(([x,y],i)=>[terminals[i].label,x*.85,y-5]),previewBounds:'-109 -57 218 114',
+   documentation:single?'Ideal nominal secondary voltage when the matching primary tap is wired to an AC supply. Tap adjustment and load regulation are outside the model.':
+     'Documented winding terminals are individually wireable. Secondary jumper configuration is outside the simulation.'
+ };
+ parts[id]=[name,entry.orderCode,path,points];
 }
 for(const record of powerLabFeedThrough){
  const id='autocad:phoenix-contact-'+record.orderCode;

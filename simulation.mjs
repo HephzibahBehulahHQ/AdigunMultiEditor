@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=205';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=206';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -59,7 +59,7 @@ const isDrive=p=>sourceParts[p.type]?.modelId==='catalog-variable-frequency-driv
 const driveFrequency=(command,maximum)=>Number.isFinite(command)&&Number.isFinite(maximum)&&maximum>=0
  ?Math.max(0,Math.min(command,maximum)):undefined;
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
-const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter','eplan-wired-supply'].includes(sourceParts[p.type]?.modelId);
+const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter','eplan-wired-supply','powerlab-abl6-transformer'].includes(sourceParts[p.type]?.modelId);
 const isSpsDcLoad=p=>sourceParts[p.type]?.modelId==='sps-ideal-dc-load';
 const isIndicator=p=>sourceParts[p.type]?.modelId==='indicator-lamp-v1';
 const isSolenoid=p=>sourceParts[p.type]?.modelId==='catalog-solenoid-actuator';
@@ -919,6 +919,18 @@ function evaluateWiredControl(doc,devices,relayStates){
  for(const part of doc.parts.filter(isControlDC)){
    const definition=sourceParts[part.type],sps=definition.modelId==='sps-sitop-converter';
    const read=key=>part.properties?.[key]??definition.fields[key]?.default;
+   if(definition.modelId==='powerlab-abl6-transformer'){
+     const profile=definition.transformerProfile, net=index=>terminals.get(part.id+':'+index);
+     const common=net(3);
+     const active=common!==undefined&&profile.inputVoltages.some(volts=>{
+       const tap=net(volts===400?0:1);
+       return tap!==undefined&&tap!==common&&inputSources.some(s=>!s.dc&&s.value===volts&&
+         ((s.positive===tap&&s.negative===common)||(s.positive===common&&s.negative===tap)));
+     });
+     converters.set(part.id,{id:part.id,designator:part.designator,active,state:active?profile.secondaryVoltage+' V AC available':'Primary supply incomplete or mismatched'});
+     if(active)supplies.push({value:profile.secondaryVoltage,dc:false,positive:net(5),negative:net(6)});
+     continue;
+   }
    if(definition.modelId==='eplan-wired-supply'){
      const profile=definition.supplyProfile;
      const net=i=>terminals.get(part.id+':'+i);
