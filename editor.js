@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=109';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=110';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=106';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=107';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -993,7 +993,7 @@ function toggleRun(value){
  const damperRun={positions:new Map(),elapsedSeconds:0};
  const calculate=()=>{
    for(const part of doc.parts){
-     if(!['catalog-safety-relay','safety-dual-relay'].includes(sourceParts[part.type]?.modelId))continue;
+     if(sourceParts[part.type]?.modelId!=='catalog-safety-relay')continue;
      const memory=safetyMemory.get(part.id)??{armed:false,resetReady:false,previousReset:false};
      const next=scanSafetyReset(memory,safetyInput(part,'channelAClosed'),safetyInput(part,'channelBClosed'),safetyInput(part,'reset'));
      safetyMemory.set(part.id,next);
@@ -1005,7 +1005,7 @@ function toggleRun(value){
    motors=evaluateMotors(doc,relayStates).map(result=>
      previous.find(item=>item.id===result.id&&item.advance&&JSON.stringify(item.feeds)===JSON.stringify(result.feeds))??result
    );
-   const signals=[...control,...evaluateSensors(doc,relayStates,damperRun),...motors];
+   const signals=[...control,...evaluateSensors(doc,relayStates,damperRun,{memory:safetyMemory,input:safetyInput}),...motors];
    const dcPresent=doc.parts.some(part=>['R','V','C','L'].includes(part.type));
    const hasGround=doc.parts.some(part=>part.type==='G');
    dcResults=(signals.length||thermal.length)&&(!hasGround||((motors.length||thermal.length)&&!dcPresent))
@@ -1058,7 +1058,7 @@ function toggleRun(value){
        }
        if(dcResults.some(result=>result.moving)){
          damperRun.elapsedSeconds=0.1;
-         const readings=new Map(evaluateSensors(doc,relayStates,damperRun).map(result=>[result.id,result]));
+         const readings=new Map(evaluateSensors(doc,relayStates,damperRun,{memory:safetyMemory,input:safetyInput}).map(result=>[result.id,result]));
          damperRun.elapsedSeconds=0;
          dcResults=dcResults.map(result=>readings.get(result.id)??result);
          draw();

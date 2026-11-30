@@ -53,7 +53,7 @@ const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
    specifications:settings,evidence:['IEC 62061'],
    labels:[['2 CH',0,-5],['IN A',-49,-26],['IN B',-49,-6],['RESET',-49,14],['OUT',47,-7],['COM',0,54]],
    previewBounds:'-79 -44 157 106',
-   documentation:'The simulation uses the configured channel and reset controls. The OUT terminal provides a Boolean status signal.'
+   documentation:'Compatible Boolean signals on IN A, IN B, and RESET override the corresponding Properties controls. OUT reports the simulated relay state.'
  };
  parts[key]=[name,'','M -28 -36 H 28 Q 32 -36 32 -32 V 24 Q 32 28 28 28 H -28 Q -32 28 -32 24 V -32 Q -32 -36 -28 -36 Z M -60 -20 H -32 M -60 0 H -32 M -60 20 H -32 M 32 0 H 60 M 0 40 V 28',[[-60,-20],[-60,0],[60,0],[0,40],[-60,20]]];
 }

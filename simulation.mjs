@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=106';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=107';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -283,11 +283,11 @@ const isPneumaticControl=part=>/^pneumatic-(?:valve|cylinder)-/.test(sourceParts
 const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||isPneumaticControl(p)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId)||
  Object.hasOwn(mathOperations,sourceParts[p.type]?.modelId)||isBooleanControl(p);
 const dacMilliamp=raw=>4+clamp(raw/27648,0,1)*16;
-export function evaluateSensors(doc,relayStates,damperRun){
+export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
  const terminalNets=new Map();
  if(doc.parts.some(part=>{
    const model=sourceParts[part.type]?.modelId;
-   return model==='signal-adc'||model==='hvac-damper'||model==='safety-phase-failure'||isBooleanControl(part)||isPneumaticControl(part)||Object.hasOwn(transmitterRanges,model)||
+   return model==='signal-adc'||model==='hvac-damper'||model==='safety-phase-failure'||model==='safety-dual-relay'||isBooleanControl(part)||isPneumaticControl(part)||Object.hasOwn(transmitterRanges,model)||
      Object.hasOwn(comparisons,model)||Object.hasOwn(mathOperations,model);
  })){
    const wireNets=nets(doc,relayStates);
@@ -337,7 +337,8 @@ export function evaluateSensors(doc,relayStates,damperRun){
    if(!Number.isFinite(input)||input<low||input>high)return {fault:'Invalid · input outside transmitter span'};
    return {current:4+16*(input-low)/(high-low)};
  };
- const readings=doc.parts.filter(part=>sensorModels.has(sourceParts[part.type]?.modelId)).map(part=>{
+ const readings=doc.parts.filter(part=>sensorModels.has(sourceParts[part.type]?.modelId)&&
+   !(safetyRun&&sourceParts[part.type].modelId==='safety-dual-relay')).map(part=>{
    const source=sourceParts[part.type];
    const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
@@ -544,13 +545,30 @@ export function evaluateSensors(doc,relayStates,damperRun){
    const pin=Object.hasOwn(comparisons,model)||model==='safety-dual-relay'?2:booleanMonitor?1:undefined;
    if(pin!==undefined)registerOutput(booleanOutputs,part,pin,()=>reading);
  }
- const controls=doc.parts.filter(isBooleanControl), resolved=new Map(), resolving=new Set();
+ const dualRelay=part=>Boolean(safetyRun)&&sourceParts[part.type]?.modelId==='safety-dual-relay';
+ const controls=doc.parts.filter(part=>isBooleanControl(part)||dualRelay(part)), resolved=new Map(), resolving=new Set();
  const evaluateBoolean=part=>{
    if(resolved.has(part.id))return resolved.get(part.id);
    if(resolving.has(part.id))return {valid:false};
    resolving.add(part.id);
    const model=sourceParts[part.type].modelId;
    const gate=gates[model];
+   if(dualRelay(part)){
+     const inputs=[['channelAClosed',0],['channelBClosed',1],['reset',4]].map(([key,pin])=>{
+       const drivers=booleanOutputs.get(terminalNets.get(part.id+':'+pin))??[];
+       return drivers.length>1?{valid:false}:drivers.length?drivers[0]():{active:safetyRun.input(part,key)};
+     });
+     const valid=inputs.every(input=>input.valid!==false);
+     const memory=safetyRun.memory.get(part.id)??{armed:false,resetReady:false,previousReset:false};
+     const next=scanSafetyReset(memory,valid&&inputs[0].active,valid&&inputs[1].active,valid&&inputs[2].active);
+     safetyRun.memory.set(part.id,next);
+     relayStates?.set(part.id,next.armed);
+     const reading={id:part.id,designator:part.designator,active:next.armed,valid,
+       state:!valid?'Invalid · relay input':next.armed?'Enabled':'Inhibited'};
+     resolved.set(part.id,reading);
+     resolving.delete(part.id);
+     return reading;
+   }
    const keys=gate?(model==='logic-gate-not'?['inputA']:['inputA','inputB']):['input'];
    const inputs=keys.map((key,pin)=>{
      const drivers=booleanOutputs.get(terminalNets.get(part.id+':'+pin))??[];
@@ -569,7 +587,7 @@ export function evaluateSensors(doc,relayStates,damperRun){
    resolving.delete(part.id);
    return reading;
  };
- for(const part of controls)registerOutput(booleanOutputs,part,Object.hasOwn(gates,sourceParts[part.type].modelId)?2:1,()=>evaluateBoolean(part));
+ for(const part of controls)registerOutput(booleanOutputs,part,dualRelay(part)||Object.hasOwn(gates,sourceParts[part.type].modelId)?2:1,()=>evaluateBoolean(part));
  for(const part of controls)readings.push(evaluateBoolean(part));
  const pneumatic=doc.parts.filter(isPneumaticControl),motionOutputs=new Map();
  const driversAt=(outputs,part,pin)=>outputs.get(terminalNets.get(part.id+':'+pin))??[];
