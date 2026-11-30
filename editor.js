@@ -1,4 +1,5 @@
-import {assignContainer,containerMembers,isContainer,orderedContainers} from './drawsheet-containers.mjs';
+import {processBarType,processStepType,processStepOffsets} from './drawsheet-process-bar.mjs';
+import {assignContainer,containerMembers,isContainer,orderedContainers} from './drawsheet-containers.mjs?v=2';
 import {linkRailPath} from './drawsheet-link-connector.mjs';
 import {taperedArrowPath} from './drawsheet-tapered-arrow.mjs';
 import {drawsheetElbows} from './drawsheet-elbows.mjs';
@@ -11,10 +12,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=409';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=410';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=401';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=402';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -425,7 +426,7 @@ function draw(){
      symbol(shape,p.type,p.properties,active,simulationResult);
      shape.firstChild.setAttribute('class','part-symbol');
    }
-   if(p.type!=='G'&&!p.type.startsWith('drawsheet:sap-workzone-cells:')&&!p.type.startsWith('drawsheet:stencil-general-text:')){
+   if(p.type!=='G'&&!p.type.startsWith('drawsheet:sap-workzone-cells:')&&!p.type.startsWith('drawsheet:stencil-general-text:')&&p.type!==processBarType&&p.type!==processStepType){
      const vertical=(p.r||0)%180!==0;
      const label=element('text',{x:vertical?43:0,y:vertical?-8:-54,'text-anchor':vertical?'start':'middle'},group);
      const style=componentLabelStyle(p.labelStyle??{});
@@ -534,7 +535,22 @@ function place(type,a){
    return;
  }
  const names=new Set(doc.parts.map(p=>p.designator));let n=1;const prefix=sourceParts[type]?.prefix||type;while(names.has(prefix+n))n++;
- edit(()=>{const p={id:id(),type,...snapped(a),designator:prefix+n,value:parts[type][1]};assignContainer(doc.parts,p);doc.parts.push(p);selection=new Set([p.id])});
+ edit(()=>{
+   const p={id:id(),type,...snapped(a),designator:prefix+n,value:parts[type][1]};
+   assignContainer(doc.parts,p);
+   doc.parts.push(p);
+   if(type===processBarType){
+     names.add(p.designator);
+     for(const [i,offset] of processStepOffsets.entries()){
+       while(names.has(prefix+n))n++;
+       const designator=prefix+n;
+       names.add(designator);
+       doc.parts.push({id:id(),type:processStepType,...snapped({x:p.x+offset.x,y:p.y+offset.y}),
+         containerId:p.id,designator,value:'',properties:{Caption:'Step '+(i+1)}});
+     }
+   }
+   selection=new Set([p.id]);
+ });
 }
 function notice(value){const n=$('notice');n.textContent=value;n.hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>n.hidden=true,4200)}
 function choose(type){placement=type;pending=null;selectMode('Select');document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('active',b.dataset.partType===type));draw()}
@@ -584,7 +600,12 @@ function renderLibrary(){
      const [name,value]=parts[type];
      const source=sourceParts[type]; const tile=button(tiles,source?.short||type,name);tile.dataset.partType=type;
      tile.draggable=true;tile.title=[name,value,source?.package,source?.tolerance!=null?'Tolerance ±'+source.tolerance+'%':'',source?.pins.join(' / ')].filter(Boolean).join(' · ');
-     symbol(element('svg',{viewBox:source?.previewBounds||'-65 -45 130 90','aria-hidden':'true'},tile),type);
+     const preview=element('svg',{viewBox:source?.previewBounds||'-65 -45 130 90','aria-hidden':'true'},tile);
+     symbol(preview,type);
+     if(type===processBarType)for(const [i,{x,y}] of processStepOffsets.entries()){
+       const step=element('g',{transform:'translate('+x+' '+y+')'},preview);
+       symbol(step,processStepType,{Caption:'Step '+(i+1)});
+     }
      tile.addEventListener('dragstart',e=>e.dataTransfer.setData('application/x-adigun-part',type));
      const reveal=()=>{componentDetails.textContent=tile.title;componentDetails.hidden=false};
      tile.addEventListener('mouseenter',reveal);tile.addEventListener('focus',reveal);
