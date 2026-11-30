@@ -20,6 +20,12 @@ import {camSwitchVariants} from './autocad-eti-cam-switches.mjs?v=1';
 import {relays as finderSeries41} from './autocad-finder-series41.mjs?v=1';
 import {relays as finderSeries43} from './autocad-finder-series43.mjs?v=1';
 import {relays as finderSeries45} from './autocad-finder-series45.mjs?v=1';
+import {relays as finderSeries46} from './autocad-finder-series46.mjs?v=1';
+import {relays as finderSeries56} from './autocad-finder-series56.mjs?v=1';
+import {relays as finderSeries56Part2} from './autocad-finder-series56-part-2.mjs?v=1';
+import {relays as finderSeries62} from './autocad-finder-series62.mjs?v=1';
+import {relays as finderSeries62Part2} from './autocad-finder-series62-part-2.mjs?v=1';
+import {relays as finderSeries66} from './autocad-finder-series66.mjs?v=1';
 import {transformerVariants as standardCenterTap} from './autocad-eti-transformer-standard-center-tap.mjs?v=1';
 import {transformerVariants as euroCenterTap} from './autocad-eti-transformer-euro-center-tap.mjs?v=1';
 import {transformerVariants as euroDual} from './autocad-eti-transformer-euro-dual.mjs?v=1';
@@ -1946,7 +1952,11 @@ for(const {artwork,switches} of camSwitchVariants){
    parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,switchingPaths[0],points];
  }
 }
-for(const [series,relays] of [[41,finderSeries41],[43,finderSeries43],[45,finderSeries45]]){
+const finderRelaySeries=[
+ [41,finderSeries41],[43,finderSeries43],[45,finderSeries45],[46,finderSeries46],
+ [56,[...finderSeries56,...finderSeries56Part2]],[62,[...finderSeries62,...finderSeries62Part2]],[66,finderSeries66]
+];
+for(const [series,relays] of finderRelaySeries){
  for(const entry of relays){
    const {pins}=entry.symbol;
    const points=pins.map(({x,y})=>[Math.round(x/15)*20,Math.round(y/15)*20]);
