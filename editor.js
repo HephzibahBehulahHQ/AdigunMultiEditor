@@ -1,5 +1,5 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=90';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=91';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
 import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=88';
@@ -51,7 +51,7 @@ function element(type,attributes,parent=world){
  parent.append(node);return node;
 }
 const pathData=points=>points.map(({x,y},i)=>(i?'L':'M')+x+' '+y).join(' ');
-function symbol(parent,type,properties,active){
+function symbol(parent,type,properties,active,simulationResult){
  const source=sourceParts[type];
  const group=source?.transform?element('g',{transform:source.transform},parent):parent;
  if(source?.logical){
@@ -110,7 +110,7 @@ function symbol(parent,type,properties,active){
  element('path',{d:symbolPath,stroke:'currentColor','stroke-width':2.5,'stroke-linejoin':'round',fill:'none'},group);
  if(source?.filledPath)element('path',{d:source.filledPath,fill:'currentColor'},group);
  if(source?.damperBlades){
-   const position=Number(properties?.positionPercent??source.fields.positionPercent.default);
+   const position=simulationResult?.positionPercent??Number(properties?.positionPercent??source.fields.positionPercent.default);
    const rise=position>=0&&position<=100?8*(1-position/100):4;
    for(const offset of [-9,0,9])element('path',{d:`M -20 ${offset+rise} L 20 ${offset-rise}`,stroke:'currentColor',fill:'none'},group);
  }
@@ -233,8 +233,9 @@ function draw(){
    const group=element('g',{transform:'translate('+p.x+' '+p.y+')',class:'part'+(selection.has(p.id)?' selected':''),'data-part':p.id});
    const shape=element('g',{transform:'rotate('+(p.r||0)+') scale('+(p.fx||1)+' '+(p.fy||1)+')'},group);
    Object.assign(shape.style,componentSymbolStyle(p.symbolStyle??{}));
-   const active=run?(relayStates.get(p.id)??dcResults.find(result=>result.id===p.id)?.active):undefined;
-   symbol(shape,p.type,p.properties,active);shape.firstChild.setAttribute('class','part-symbol');
+   const simulationResult=run?dcResults.find(result=>result.id===p.id):undefined;
+   const active=run?(relayStates.get(p.id)??simulationResult?.active):undefined;
+   symbol(shape,p.type,p.properties,active,simulationResult);shape.firstChild.setAttribute('class','part-symbol');
    if(p.type!=='G'){
      const vertical=(p.r||0)%180!==0;
      const label=element('text',{x:vertical?43:0,y:vertical?-8:-54,'text-anchor':vertical?'start':'middle'},group);
@@ -980,6 +981,7 @@ function safetyInput(part,key){
 }
 function toggleRun(value){
  let thermal=[],motors=[];
+ const damperRun={positions:new Map(),elapsedSeconds:0};
  const calculate=()=>{
    for(const part of doc.parts){
      if(sourceParts[part.type]?.modelId!=='catalog-safety-relay')continue;
@@ -994,7 +996,7 @@ function toggleRun(value){
    motors=evaluateMotors(doc,relayStates).map(result=>
      previous.find(item=>item.id===result.id&&item.advance&&JSON.stringify(item.feeds)===JSON.stringify(result.feeds))??result
    );
-   const signals=[...control,...evaluateSensors(doc,relayStates),...motors];
+   const signals=[...control,...evaluateSensors(doc,relayStates,damperRun),...motors];
    const dcPresent=doc.parts.some(part=>['R','V','C','L'].includes(part.type));
    const hasGround=doc.parts.some(part=>part.type==='G');
    dcResults=(signals.length||thermal.length)&&(!hasGround||((motors.length||thermal.length)&&!dcPresent))
@@ -1018,7 +1020,7 @@ function toggleRun(value){
  run=value;status.textContent=run?'Running':'Ready';$('run').textContent=run?'■ Stop':'▶ Run';
  recalculateRun=run?calculate:undefined;
  draw();
- if(run&&(thermal.length||motors.some(result=>result.advance))){
+ if(run&&(thermal.length||motors.some(result=>result.advance)||dcResults.some(result=>result.moving))){
    const showResults=()=>{
      const transients=motors.filter(result=>result.advance);
      status.textContent=thermal.some(device=>device.state.tripped)?'Overload tripped':
@@ -1044,6 +1046,14 @@ function toggleRun(value){
        if(redraw){
          draw();
          notice(thermal.filter(device=>device.state.tripped).map(device=>device.designator+' tripped').join(' · '));
+       }
+       if(dcResults.some(result=>result.moving)){
+         damperRun.elapsedSeconds=0.1;
+         const readings=new Map(evaluateSensors(doc,relayStates,damperRun)
+           .filter(result=>result.positionPercent!==undefined).map(result=>[result.id,result]));
+         damperRun.elapsedSeconds=0;
+         dcResults=dcResults.map(result=>readings.get(result.id)??result);
+         draw();
        }
        showResults();
      }catch(error){toggleRun(false);notice(error.message)}

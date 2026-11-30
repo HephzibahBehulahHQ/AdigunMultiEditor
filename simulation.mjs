@@ -225,11 +225,11 @@ const transmitterRanges={
 for(const model of Object.keys(transmitterRanges))sensorModels.add(model);
 const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId);
 const dacMilliamp=raw=>4+clamp(raw/27648,0,1)*16;
-export function evaluateSensors(doc,relayStates){
+export function evaluateSensors(doc,relayStates,damperRun){
  const terminalNets=new Map();
  if(doc.parts.some(part=>{
    const model=sourceParts[part.type]?.modelId;
-   return model==='signal-adc'||Object.hasOwn(transmitterRanges,model);
+   return model==='signal-adc'||model==='hvac-damper'||Object.hasOwn(transmitterRanges,model);
  })){
    const wireNets=nets(doc,relayStates);
    for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
@@ -239,6 +239,17 @@ export function evaluateSensors(doc,relayStates){
  const readNumber=(part,key)=>{
    const value=part.properties?.[key]??sourceParts[part.type].fields[key].default;
    return value===''?NaN:Number(value);
+ };
+ const climateContact=part=>{
+   const thermostat=sourceParts[part.type].modelId==='hvac-thermostat';
+   const measured=readNumber(part,thermostat?'temperatureC':'humidityPercent');
+   const setpoint=readNumber(part,thermostat?'setpointC':'setpointPercent');
+   const hysteresis=readNumber(part,thermostat?'hysteresisC':'hysteresisPercent');
+   if(![measured,setpoint,hysteresis].every(Number.isFinite))throw Error(part.designator+': Enter finite climate contact settings');
+   const difference=thermostat?setpoint-measured:measured-setpoint;
+   const half=Math.max(0,hysteresis)/2;
+   return String(part.properties?.enabled??true)==='true'&&
+     (difference>=half||(difference>-half&&String(part.properties?.previous)==='true'));
  };
  const transmit=part=>{
    const [key,lowKey,highKey,inputModel]=transmitterRanges[sourceParts[part.type].modelId];
@@ -272,30 +283,30 @@ export function evaluateSensors(doc,relayStates){
    const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
    if(source.modelId==='hvac-thermostat'||source.modelId==='hvac-humidistat'){
-     const thermostat=source.modelId==='hvac-thermostat';
-     const measured=read(thermostat?'temperatureC':'humidityPercent');
-     const setpoint=read(thermostat?'setpointC':'setpointPercent');
-     const hysteresis=read(thermostat?'hysteresisC':'hysteresisPercent');
-     if(![measured,setpoint,hysteresis].every(Number.isFinite))fail('Enter finite climate contact settings');
-     const error=thermostat?setpoint-measured:measured-setpoint;
-     const half=Math.max(0,hysteresis)/2;
-     const active=String(part.properties?.enabled??true)==='true'&&
-       (error>=half||(error>-half&&String(part.properties?.previous)==='true'));
+     const active=climateContact(part);
      return {id:part.id,designator:part.designator,active,state:active?'Contact closed':'Contact open'};
    }
    if(source.modelId==='hvac-damper'){
-     const position=read('positionPercent'),command=read('commandPercent'),elapsed=read('elapsedSeconds'),travel=read('travelSeconds');
-     let state;
+     const result=(state,extra)=>({id:part.id,designator:part.designator,state,...extra});
+     const inputNet=terminalNets.get(part.id+':0');
+     const drivers=inputNet===undefined?[]:doc.parts.filter(candidate=>{
+       const model=sourceParts[candidate.type]?.modelId;
+       return (model==='hvac-thermostat'||model==='hvac-humidistat')&&terminalNets.get(candidate.id+':1')===inputNet;
+     });
+     if(drivers.length>1)return result('Invalid · multiple damper command outputs');
+     if(!drivers.length&&String(part.properties?.requireWiredCommand)==='true')return result('Invalid · wired damper command required');
+     const runtime=drivers.length?damperRun:undefined;
+     const position=runtime?.positions.get(part.id)??read('positionPercent');
+     const command=drivers.length?(climateContact(drivers[0])?100:0):read('commandPercent');
+     const elapsed=runtime?.elapsedSeconds??read('elapsedSeconds'),travel=read('travelSeconds');
      if(![position,command,elapsed,travel].every(Number.isFinite)||position<0||position>100||travel<=0){
-       state='Invalid · damper position or travel settings';
-     }else if(String(part.properties?.requireWiredCommand)==='true'){
-       state='Invalid · wired damper command unavailable';
-     }else{
-       const delta=clamp(command,0,100)-position;
-       const movement=Math.min(Math.abs(delta),Math.max(0,elapsed)/Math.max(0.001,travel)*100);
-       state=(position+Math.sign(delta)*movement).toFixed(1)+'%';
+       return result('Invalid · damper position or travel settings');
      }
-     return {id:part.id,designator:part.designator,state};
+     const target=clamp(command,0,100),delta=target-position;
+     const movement=Math.min(Math.abs(delta),Math.max(0,elapsed)/Math.max(0.001,travel)*100);
+     const next=movement===Math.abs(delta)?target:position+Math.sign(delta)*movement;
+     runtime?.positions.set(part.id,next);
+     return result(next.toFixed(1)+'%',{positionPercent:next,moving:Boolean(runtime)&&next!==target});
    }
    if(Object.hasOwn(transmitterRanges,source.modelId)){
      const {fault,current}=transmit(part);
