@@ -2016,6 +2016,33 @@ for(const entry of [...simulatorNexperiaMosfet,{
  };
  parts[id]=[name,'ST-0603-4','M -106 -77 H 106 V 77 H -106 Z '+traces.join(' '),points];
 }
+// STM32G031KxT LQFP32 pinout: ST DS12992 figure 7.
+{
+ const id='simulator:st.stm32g031k8t6',name='STMicroelectronics STM32G031K8T6 · Arm microcontroller';
+ const names=['PB9','PC14-OSC32_IN','PC15-OSC32_OUT','VDD/VDDA','VSS/VSSA','PF2-NRST','PA0','PA1',
+   'PA2','PA3','PA4','PA5','PA6','PA7','PB0','PB1','PB2','PA8','PA9','PC6','PA10','PA11 [PA9]','PA12 [PA10]','PA13',
+   'PA14-BOOT0','PA15','PB3','PB4','PB5','PB6','PB7','PB8'];
+ const pins=names.map((_,i)=>String(i+1));
+ const points=pins.map((_,i)=>[i<16?-160:160,20*(i<16?i:31-i)-160]);
+ const path='M -132 -176 H 132 V 156 H -132 Z M -126 -163 L -117 -172 '+
+   points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*132).join(' ');
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Programmable controllers',family:'ST STM32G0',
+   manufacturer:'STMicroelectronics',model:name,short:'STM32G031K8T6',prefix:'U',modelId:'simulator-stm32g031',
+   pins,terminals:pins.map((id,i)=>({id,label:names[i],name:i===6?'PA0 · TIM2_CH1_ETR on AF2':names[i]})),
+   package:'LQFP32',specifications:{'Operating supply':'1.7–3.6 V','Maximum timer clock':{value:64,unit:'MHz'},
+     Datasheet:'https://www.st.com/resource/en/datasheet/stm32g031k8.pdf'},
+   fields:{timerClockHz:{type:'number',default:64000000,min:1,max:64000000,label:'Ideal TIM2 clock (Hz)'},
+     prescaler:{type:'number',default:63,min:0,max:65535,label:'TIM2 prescaler'},
+     autoReload:{type:'number',default:999,min:0,max:4294967295,label:'TIM2 auto-reload'},
+     compare:{type:'number',default:499,min:0,max:4294967295,label:'TIM2 channel 1 compare'}},
+   labels:points.map(([x,y],i)=>[pins[i]+' '+names[i],x<0?-126:126,y+4,x<0?'start':'end']),
+   previewBounds:'-177 -186 354 354',
+   documentation:'Run checks supply and reset wiring and shows ideal PA0 TIM2 PWM frequency and duty from the configured registers. This model assumes AF2 and an up-counting timer. It does not execute firmware or drive a waveform.'
+ };
+ parts[id]=[name,'STM32G031K8T6',path,points];
+}
 // ATmega328P-PU pin map from the pinned AdigunSimulator ledger.
 {
  const id='simulator:microchip.atmega328p-pu',name='Microchip ATmega328P-PU · AVR microcontroller';
