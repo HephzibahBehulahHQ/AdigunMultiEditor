@@ -193,6 +193,7 @@ import {bpmnCoreFamilies} from './drawsheet-bpmn-core.mjs';
 import {archimateFamilies} from './drawsheet-archimate.mjs';
 import {googleCloudCardFamilies} from './drawsheet-google-cloud-cards.mjs';
 import {googleCloudFamilies} from './drawsheet-google-cloud.mjs';
+import {veeamFamilies} from './drawsheet-veeam.mjs';
 import {networkFamilies} from './drawsheet-network.mjs';
 import {rackFamilies} from './drawsheet-racks.mjs';
 import {openStackFamilies} from './drawsheet-openstack.mjs';
@@ -3585,6 +3586,7 @@ for(const entry of spsAnalogModules){
  parts[id]=[entry.name,'',path,points];
 }
 const diagramFamilies=[
+ ...veeamFamilies.map(f=>({...f,namespace:'veeam',discipline:'IT infrastructure',category:'Veeam',manufacturer:'Veeam',prefix:'IT',package:'IT infrastructure diagram',fitLongSide:true})),
  ...networkFamilies.map(f=>({...f,namespace:'network',discipline:'Networking',category:'Network diagrams',manufacturer:'',prefix:'NET'})),
  ...rackFamilies.map(f=>({...f,namespace:'rack',discipline:'IT infrastructure',category:'Rack equipment',manufacturer:f.slug==='general'?'':f.name,prefix:'RACK',package:'Rack diagram',fitLongSide:true})),
  ...openStackFamilies.map(f=>({...f,namespace:'openstack',discipline:'Cloud',category:'OpenStack',manufacturer:'OpenInfra Foundation',prefix:'CLD'})),
