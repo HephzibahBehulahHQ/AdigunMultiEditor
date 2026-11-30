@@ -105,21 +105,47 @@ const flowchart=[
  ["Terminator",98,60,[[0.5,0],[0.5,1],[0,0.5],[1,0.5],[0.11,0.11],[0.11,0.89],[0.89,0.11],[0.89,0.89]],[[1,null,null,null,"path","M30 0 L68 0 A30 30 0 0 1 68 60 L30 60 A30 30 0 0 1 30 0 Z"]]],
  ["Transfer",97.5,70,[[0,0.5],[1,0.5]],[[1,null,null,null,"path","M0 20 L59 20 L59 0 L97.5 35 L59 70 L59 50 L0 50 Z"]]]
 ];
+const cardinal=[[.5,0],[1,.5],[.5,1],[0,.5]];
+const partialRectangles=[
+ ['Left and Right','M0 0V64M160 0V64',[[0,.5],[1,.5]]],
+ ['Left','M0 0V64',[[0,0],[0,.5],[0,1]]],
+ ['Top and Left','M0 64V0H160',[[0,.5],[.5,0]]],
+ ['Right and Bottom','M160 0V64H0',[[1,.5],[.5,1]]]
+].map(([side,path,anchors])=>[
+ 'Partial Rectangle ('+side+')',120,60,anchors,[[0,1,null,null,'path',path]]
+]);
+const doubleOutlines=[
+ ['Double Rectangle',120,80,'rect',false],
+ ['Double Rounded Rectangle',120,80,'rect',true],
+ ['Double Ellipse',100,60,'ellipse',false],
+ ['Double Square',80,80,'rect',false],
+ ['Double Circle',80,80,'ellipse',false]
+].map(([name,width,height,tag,rounded])=>{
+ const inset=tag==='ellipse'?4:2;
+ const outline=(margin,filled)=>{
+  const w=width-2*margin,h=height-2*margin;
+  return [filled,1,null,null,tag,margin,margin,w,h,rounded?Math.min(w,h)*.15:0];
+ };
+ return [name,width,height,cardinal,[outline(0,1),outline(inset,0)]];
+});
 export const stencilFamilies=[
- {slug:'basic',name:'Basic',rows:basic},
+ {slug:'basic',name:'Basic',rows:[...basic,...partialRectangles]},
  {slug:'arrows',name:'Arrows',rows:arrows},
- {slug:'flowchart',name:'Flowchart',rows:flowchart}
+ {slug:'flowchart',name:'Flowchart',rows:flowchart},
+ {slug:'advanced',name:'Advanced outlines',rows:doubleOutlines}
 ].map(({slug,name,rows})=>({
  namespace:'stencil',slug,name,discipline:'Design',category:'Diagram shapes',
  manufacturer:'',prefix:'SH',package:'Diagram stencil',minScale:1,fitLongSide:true,
  rows:rows.map(([label,width,height,anchors,parts])=>{
   const id=label.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
-  const fields=[['Fill color','#18314a'],['Line color','#dceaff']];
+  const partial=label.startsWith('Partial Rectangle');
+  const fields=partial?[['Line color','#dceaff']]:[['Fill color','#18314a'],['Line color','#dceaff']];
   const artwork=[['rect',{width,height,fill:'transparent','pointer-events':'all'}]];
   for(const [filled,strokeWidth,join,miter,tag,x,y,w,h,radius] of parts){
    const coords=tag==='path'?{d:x}:tag==='ellipse'?{cx:x+w/2,cy:y+h/2,rx:w/2,ry:h/2}
     :{x,y,width:w,height:h,rx:radius??0};
-   artwork.push([tag,{...coords,fill:typeof filled==='string'?filled:filled?'Fill color':'none',stroke:'Line color',
+   const transform=partial?'scale(.75 .9375)':undefined;
+   artwork.push([tag,{...coords,...(transform?{transform}:{}),fill:typeof filled==='string'?filled:filled?'Fill color':'none',stroke:'Line color',
     'stroke-width':strokeWidth??1.5,'stroke-linejoin':join??'round','stroke-miterlimit':miter??4}]);
   }
   return [id,label,label+' '+name,null,null,width,height,anchors,fields,artwork];
