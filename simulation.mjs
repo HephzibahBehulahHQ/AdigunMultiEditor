@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=164';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=165';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -37,6 +37,7 @@ function solve(matrix){
 
 const isPlc=p=>['siemens-sm1223-terminal-map','sps-siemens-g2-cpu','sps-siemens-g2-digital-input'].includes(sourceParts[p.type]?.modelId);
 const isHmi=p=>sourceParts[p.type]?.modelId==='sps-hmi-power';
+const isScalarSignal=p=>['sps-pressure-scalar','sps-scalar-indicator'].includes(sourceParts[p.type]?.modelId);
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
 const isRelay=p=>{
  const source=sourceParts[p.type];
@@ -834,7 +835,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSafetyRelay(p)||isSolenoid(p);
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>!['R','C','L','G'].includes(p.type)&&!isDcSource(p)&&!outsideDC(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
@@ -871,7 +872,7 @@ export function solveDC(doc,relayStates){
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isValve(part)||isRelay(part)||isIndicator(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -929,7 +930,17 @@ function evaluateWiredControl(doc,devices,relayStates){
    return hasSupply(part,powerPositivePin,powerNegativePin,rating,!ac,ac);
  };
  const inputState=(active,inputs,inactive)=>active?'Powered · '+Object.entries(inputs).map(([name,on])=>name+'='+Number(on)).join(' '):inactive;
+ const pressureSignals=new Map();
+ for(const part of devices){
+   if(sourceParts[part.type]?.modelId!=='sps-pressure-scalar')continue;
+   const pressure=Number(part.properties?.pressureBar??0);
+   const active=Number.isFinite(pressure)&&hasSupply(part,'pin-1-lplus','pin-3-lminus',{minimumVoltageV:18,maximumVoltageV:30},true);
+   pressureSignals.set(part.id,{id:part.id,designator:part.designator,active,pressure,
+     signal:terminalOf(part,'pin-2-out2'),common:terminalOf(part,'pin-3-lminus'),
+     state:active?pressure+' bar':'Pressure signal unavailable'});
+ }
  return devices.map(part=>{
+   if(pressureSignals.has(part.id))return pressureSignals.get(part.id);
    if(converters.has(part.id))return converters.get(part.id);
    if(isSafetyRelay(part)){
      const active=relayStates?.get(part.id)===true;
@@ -937,6 +948,14 @@ function evaluateWiredControl(doc,devices,relayStates){
    }
    const definition=sourceParts[part.type];
    const terminal=id=>terminals.get(part.id+':'+definition.terminals.findIndex(p=>p.id===id));
+   if(definition.modelId==='sps-scalar-indicator'){
+     const signal=terminal('SIG+'),common=terminal('SIG−');
+     const sources=signal===undefined||common===undefined||signal===common?[]:
+       [...pressureSignals.values()].filter(item=>item.active&&item.signal===signal&&item.common===common);
+     const active=sources.length===1;
+     return {id:part.id,designator:part.designator,active,state:active?sources[0].state:
+       sources.length?'Conflicting pressure signals':'No powered scalar signal'};
+   }
    if(definition.modelId==='sps-hmi-power'){
      const [positive,negative]=definition.terminals;
      const active=hasSupply(part,positive.id,negative.id,definition.loadSupply,true);

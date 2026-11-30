@@ -2411,6 +2411,23 @@ export function resolveBackplaneCpu(doc,module){
    'Rated DC output current':{value:profile.ratedCurrentA,unit:'A'}};
  part.documentation=profile.simulationLimitations;
 }
+{
+ const sensor=sourceParts['autocad:ifm-pn2070'];
+ sensor.modelId='sps-pressure-scalar';
+ sensor.secondarySource={name:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',source:{"title":"ifm PN2070 data sheet","url":"https://media.ifm.com/dam/10387d12-99eb-42a0-8cfe-db5fc607ec3d/Original/PN2070-02_DE-DE.pdf"}};
+ sensor.fields={...sensor.fields,pressureBar:{type:'number',default:0,label:'Pressure (bar)'}};
+ sensor.documentation='Ideal scalar pressure output on pin 2 relative to pin 3, with 18–30 V DC on pins 1 and 3. OUT1, IO-Link and analog electrical waveforms are outside this model.';
+ const id='sps:analogSignalIndicator',name='Analog signal indicator · scalar';
+ const pins=['SIG+','SIG−'];
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'Measuring & Indication',family:'Analog indicators',model:name,short:'Scalar AI',prefix:'Y',
+   modelId:'sps-scalar-indicator',pins,terminals:pins.map(id=>({id,label:id,kind:'signal',direction:'input'})),
+   circles:[[10,0,16]],labels:[['AI',10,4],['SIG+',-60,-8],['SIG−',60,-8]],
+   documentation:'Reads a powered scalar signal through the wired signal and return terminals.'
+ };
+ parts[id]=[name,'','M -60 0 H -6 M -18 -8 L -6 0 L -18 8 M 26 0 H 60',[[-60,0],[60,0]]];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
