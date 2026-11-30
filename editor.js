@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=160';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=161';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=153';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=154';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -54,9 +54,9 @@ const pathData=points=>points.map(({x,y},i)=>(i?'L':'M')+x+' '+y).join(' ');
 function symbol(parent,type,properties,active,simulationResult){
  const source=sourceParts[type];
  const group=source?.transform?element('g',{transform:source.transform},parent):parent;
- if(source?.logical){
+ if(source?.artwork){
    const paint=token=>{
-     if(!Object.hasOwn(source.colors,token))return token;
+     if(!source.colors||!Object.hasOwn(source.colors,token))return token;
      const value=properties?.[token];
      return typeof value==='string'&&/^(?:#[0-9a-f]{3,8}|none|currentColor)$/i.test(value)?value:source.colors[token];
    };
@@ -75,6 +75,11 @@ function symbol(parent,type,properties,active,simulationResult){
    }
    for(const [tag,shape,content] of source.artwork){
      const attrs={...shape};
+     if(!source.logical&&tag!=='text'){
+       attrs.fill??='none';
+       attrs.stroke??='currentColor';
+       attrs['stroke-width']??=2;
+     }
      if(attrs.fill!==undefined)attrs.fill=source.gradient&&attrs.fill===source.gradient[0]?gradientFill:paint(attrs.fill);
      if(attrs.stroke!==undefined)attrs.stroke=paint(attrs.stroke);
      const artworkShape=element(tag,attrs,group);
