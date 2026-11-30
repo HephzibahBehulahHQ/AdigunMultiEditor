@@ -27,6 +27,7 @@ import {relays as finderSeries62} from './autocad-finder-series62.mjs?v=1';
 import {relays as finderSeries62Part2} from './autocad-finder-series62-part-2.mjs?v=1';
 import {relays as finderSeries66} from './autocad-finder-series66.mjs?v=1';
 import {interfaceRelays} from './autocad-interface-relays.mjs?v=1';
+import {capacitorVariants} from './autocad-eti-lpc-capacitors.mjs?v=1';
 import {relays as finderSeries40} from './autocad-finder-series40.mjs?v=1';
 import {relays as finderSeries40Part2} from './autocad-finder-series40-part-2.mjs?v=1';
 import {relays as finderSeries40Part3} from './autocad-finder-series40-part-3.mjs?v=1';
@@ -2036,6 +2037,34 @@ for(const [family,relays] of relayCatalogGroups){
      documentation:['The schematic shows the resting contact positions. Static connectivity preserves separately wired terminals.',entry.coil?.suppression].filter(Boolean).join(' ')
    };
    parts[id]=[manufacturer+' '+entry.model+' · '+entry.order,entry.order,paths.join(' '),points];
+ }
+}
+for(const {artwork,capacitors} of capacitorVariants){
+ const {pins,segments,circles}=artwork;
+ const scale=value=>Number((value*5/3).toFixed(3));
+ const points=pins.map(({x,y})=>[Math.round(x/12)*20,Math.round(y/12)*20]);
+ const coordinate=(x,y)=>{
+   const index=pins.findIndex(pin=>pin.x===x&&pin.y===y);
+   return index<0?[scale(x),scale(y)]:points[index];
+ };
+ const path=segments.map(([x,y,a,b])=>`M ${coordinate(x,y).join(' ')} L ${coordinate(a,b).join(' ')}`).join(' ');
+ for(const entry of capacitors){
+   const id='autocad:'+entry.id;
+   const branchRatings=Object.fromEntries(entry.deltaBranches.map(({terminals,capacitance})=>[
+     terminals.map(id=>pins.find(pin=>pin.id===id).localNumber).join('–')+' capacitance',capacitance
+   ]));
+   sourceParts[id]={
+     source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
+     category:'Power Factor Correction',family:'Three-phase capacitors',manufacturer:'ETI',model:entry.model,
+     short:entry.manufacturerPartNumber,prefix:'C',pins:pins.map(pin=>pin.localNumber),terminals:pins,
+     schematic:'capacitor.eti.lpc.delta.v1',fields:entry.instanceProperties,
+     specifications:{...entry.specifications,...branchRatings,'Discharge resistors':{value:entry.dischargeResistors}},
+     evidence:entry.sources,circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
+     labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y+Math.sign(y)*11]),
+     previewBounds:'-105 -100 210 205',
+     documentation:'Delta branches and discharge resistors are impedance paths. Static connectivity keeps the three phases and case earth on separate nets.'
+   };
+   parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
  }
 }
 const diagramFamilies=[
