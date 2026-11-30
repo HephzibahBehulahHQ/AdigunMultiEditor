@@ -1729,7 +1729,7 @@ for(const record of [...omronEncoderCatalog,...hbkLoadCellCatalog]){
  parts[key]=[name,orderCode,fullPath,pinPoints];
 }
 for(const terminal of spsTerminals){
- sourceParts[terminal.id]=terminal;parts[terminal.id]=[terminal.caption,terminal.model,terminal.path,terminal.pinPoints];
+ sourceParts[terminal.id]={...terminal,fields:{marking:{type:'string',default:'',maximumLength:40}}};parts[terminal.id]=[terminal.caption,terminal.model,terminal.path,terminal.pinPoints];
 }
 parts[sm1223.id]=['Siemens SM 1223 · 8 DI / 8 DQ',sm1223.package,sm1223.path,sm1223.pinPoints];
 export {sourceParts};
@@ -2644,6 +2644,7 @@ for(const entry of spsMultiConductorTerminals){
    category:'Wiring & Cables',family:'Multi-conductor terminals',model:entry.name,
    short:entry.id==='junction'?'Junction':entry.terminals.length===3?'PT Twin':'PT Quattro',
    prefix:entry.prefix,manufacturer:entry.manufacturer,partNumber:entry.partNumber,
+   libraryAliasOf:entry.partNumber?'sps:phoenix-contact:'+entry.partNumber:undefined,
    modelId:'ideal-terminal-block',pins:entry.terminals,
    terminals:entry.terminals.map(id=>({id,label:id,kind:'power',direction:'bidirectional'})),
    wiring:[symbol.points.map((_,index)=>index)],fields:{marking:{type:'string',default:'',maximumLength:40}},
