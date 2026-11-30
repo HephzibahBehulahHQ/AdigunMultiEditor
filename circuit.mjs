@@ -1377,6 +1377,26 @@ for(const record of physicalConnectors){
  };
  parts[key]=[name,orderCode,path,pinPoints];
 }
+{
+ const key='electrocad:motor.stepper-bipolar-four-wire';
+ const name='Bipolar stepper motor · four wire';
+ const pins=['A+','A−','B+','B−'];
+ const points=[[-60,-20],[60,-20],[-60,20],[60,20]];
+ const terminals=['a-plus','a-minus','b-plus','b-minus'].map((id,index)=>({
+   id,label:pins[index],kind:'power',direction:'bidirectional'
+ }));
+ // ElectroCAD FunctionalSymbol: two separately drawn winding paths.
+ const windings='M -60 -20 H -47 V -13 H -12 q 4 -9 8 0 q 4 -9 8 0 q 4 -9 8 0 H 47 V -20 H 60 M -60 20 H -47 V 13 H -12 q 4 9 8 0 q 4 9 8 0 q 4 9 8 0 H 47 V 20 H 60';
+ sourceParts[key]={
+   source:'AdigunElectroCAD',revision:'37add1103ff1146a39bd0e8f99eb82c0db34da5c',
+   discipline:'Electrical',category:'Motors',family:'Stepper motors',model:name,short:'Stepper · 4 leads',
+   prefix:'M',pins,terminals,datasheet:'https://cdn.automationdirect.com/static/manuals/surestepmanual/stp_mtr_ds.pdf',
+   documentation:'Two isolated phase windings for schematic drafting. Motion, torque, and driver current are outside the source model’s scope.',
+   circles:[[0,0,25]],labels:[['M',0,4],...points.map(([x,y],index)=>[pins[index],x-Math.sign(x)*8,y-5])],
+   previewBounds:'-70 -36 140 72'
+ };
+ parts[key]=[name,'',windings,points];
+}
 for(const record of physicalMotors){
  const {id,name,symbolId,terminals,manufacturerRecord,propertiesSchema}=record;
  const {manufacturer,series,orderCode}=manufacturerRecord;
