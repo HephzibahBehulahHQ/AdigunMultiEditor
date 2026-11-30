@@ -29,7 +29,18 @@ const shapes=[
  ['Document',120,80,[normalized(120,80,'M0 0H160V54.4Q120 37.12 80 54.4Q40 71.68 0 54.4V9.6Z')],[[.5,0],[1,.5],[.5,.85],[0,.5]]],
  ['Tape',120,100,[normalized(120,100,'M0 12.8Q40 35.84 80 12.8Q120 -10.24 160 12.8V51.2Q120 28.16 80 51.2Q40 74.24 0 51.2Z')],[[.5,.2],[1,.5],[.5,.8],[0,.5]]],
  ['Data Storage',100,80,[path('M20 0H100Q60 40 100 80H20Q-20 40 20 0Z')],[[.5,0],[.8,.5],[.5,1],[0,.5]]],
- ['Callout',120,80,[path('M0 0H120V50H80L60 80V50H0Z')]]
+ ['Callout',120,80,[path('M0 0H120V50H80L60 80V50H0Z')]],
+ ['Wedge Callout',120,120,[path('M0 0H120V80H55L30 120L35 80H0Z')],[[.5,0],[1,1/3],[.25,1],[0,1/3]]],
+ ['Card',80,100,[path('M30 0H80V100H0V30Z')]],
+ ['Note',80,100,[path('M0 0H50L80 30V100H0Z'),
+  path('M50 0V30H80Z',{fill:'#000000',stroke:'none','fill-opacity':.05}),detail('M50 0V30H80')]],
+ ['Actor',30,60,[['ellipse',{cx:15,cy:7.5,rx:7.5,ry:7.5,...paint}],detail('M15 15V40M0 20H30M0 60L15 40L30 60')],
+  [[.5,0],[1,1/3],[.5,2/3],[0,1/3]]],
+ ['Or',60,80,[path('M0 0Q60 0 60 40Q60 80 0 80Q30 40 0 0Z')],[[0,0],[1,.5],[0,1],[.25,.5]]],
+ ['And',60,80,[path('M0 0Q60 0 60 40Q60 80 0 80Z')],[[0,0],[1,.5],[0,1],[0,.5]]],
+ ['Container',200,200,[rect(200,200)]],
+ ['Vertical Container',200,200,[rect(200,200),detail('M0 40H200')]],
+ ['Horizontal Container',200,200,[rect(200,200),detail('M40 0V200')]]
 ];
 export const generalStencilFamily={
  namespace:'stencil',slug:'general',name:'General shapes',discipline:'Design',category:'Diagram shapes',
