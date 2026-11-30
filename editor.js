@@ -1,3 +1,4 @@
+import {taperedArrowPath} from './drawsheet-tapered-arrow.mjs';
 import {drawsheetElbows} from './drawsheet-elbows.mjs';
 import {aws18Arrows} from './drawsheet-aws18-arrows.mjs';
 import {ibmConnectors} from './drawsheet-ibm-connectors.mjs';
@@ -241,6 +242,7 @@ import {entityConnectors} from "./drawsheet-entity-connectors.mjs";
 import {sapConnectors} from './drawsheet-sap-connectors.mjs';
 import {workzoneAssemblies,workzoneConnectors} from './drawsheet-sap-workzone.mjs?v=3';
 const drawsheetLineStyles={
+ 'drawsheet-tapered-arrow':{name:'Tapered Arrow',category:'DrawSheet',width:1,style:{tapered:true}},
  'drawsheet-manual-line':{name:'Manual Line',category:'DrawSheet',style:{endArrow:'manualLine',endFill:'1'}},
  'drawsheet-filled-edge':{name:'Filled Edge',category:'DrawSheet',width:10,style:{double:true,insetColor:'#ffffff',insetRatio:.8}}
 };
@@ -380,9 +382,16 @@ function draw(){
  if(doc.graphics?.length)drawGraphics(doc.graphics,element('g',{'pointer-events':'none'}));
  const junctions=new Map(),relationshipDefs=element('defs',{}),workzoneLines=[];
  for(const w of doc.wires){
-   const d=pathData(geometry(doc,w));
+   const points=geometry(doc,w),d=pathData(points);
    const line=element('path',{d,class:'wire'+(selection.has(w.id)?' selected':''),'vector-effect':'non-scaling-stroke'});
    const {stroke,strokeWidth,strokeDasharray,relationship,decorator}=wireAppearance(w.style??{});
+   if(relationship?.tapered){
+     const outline=taperedArrowPath(points);
+     if(outline){
+       line.setAttribute('d',outline);
+       line.style.fill='var(--surface)';
+     }
+   }
    applyRelationshipMarkers(line,relationship,relationshipDefs);
    line.style.setProperty('--wire-color',stroke);
    Object.assign(line.style,{strokeWidth,strokeDasharray});
