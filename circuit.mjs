@@ -209,6 +209,7 @@ import {powerLabContactors} from './powerlab-contactors.mjs';
 import {powerLabHeaters} from './powerlab-heaters.mjs';
 import {powerLabMeters} from './powerlab-energy-meters.mjs';
 import {powerLabAltivarDrives} from './powerlab-altivar-drives.mjs';
+import {powerLabEvlink} from './powerlab-evlink.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3517,6 +3518,26 @@ for(const entry of powerLabAltivarDrives){
    specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
    labels:points.map(([x,y],i)=>[entry.terminals[i].group,x===0?18:x*.83,y-5]),previewBounds:'-104 -53 208 128',
    documentation:'Ideal three-phase output at the commanded frequency when the documented AC input is present. The model uses the input voltage as nominal output line voltage. Drive dynamics and protection are outside the model.'
+ };
+ parts[id]=[name,entry.orderCode,path,points];
+}
+for(const entry of powerLabEvlink){
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.orderCode+' · EVlink Home';
+ const three=entry.ratings.phases===3;
+ const points=entry.terminals.map((pin,i)=>pin.id==='vehicle'?[80,0]:pin.id==='pe'?[0,60]:[-80,(i-(three?2:1))*20]);
+ const path='M -47 -46 H 47 V 46 H -47 Z M -9 -24 H 9 L 0 -6 H 11 L -10 25 L -4 4 H -14 Z M 47 0 H 80 M 0 46 V 60 '+
+   points.filter(([x])=>x<0).map(([x,y])=>'M '+x+' '+y+' H -47').join(' ');
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
+   category:'EV Charging',family:'Schneider EVlink Home',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
+   prefix:'EVSE',modelId:'powerlab-evlink',pins:entry.terminals.map(pin=>pin.id),
+   terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.connector})),
+   evlinkPhases:entry.ratings.phases,
+   fields:{enabled:{type:'choice',label:'Simulation',default:'true',choices:{true:'Enabled',false:'Disabled'}},
+     marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
+   labels:points.map(([x,y],i)=>[entry.terminals[i].group,x===0?17:x*.83,y-6]),previewBounds:'-109 -57 218 130',
+   documentation:'Detects the single-phase supply or three-phase input and checks that separate neutral and PE wires exist. Vehicle charging, signaling and protection are outside the simulation.'
  };
  parts[id]=[name,entry.orderCode,path,points];
 }
