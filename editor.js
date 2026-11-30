@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun} from './simulation.mjs?v=79';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=80';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=79';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=80';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -414,6 +414,12 @@ function updatePropertyPanel(){
    updateMotorReadout();
    const momentary=propertyFields.querySelector('[data-momentary]');
    if(momentary)momentary.disabled=!run;
+   const safety=propertyFields.querySelector('[data-safety-controls]');
+   if(safety){
+     safety.disabled=!run;
+     for(const input of safety.querySelectorAll('input'))input.checked=safetyInput(part,input.dataset.safetyKey);
+     safety.querySelector('output').textContent=run&&relayStates?.get(part.id)?'Enabled':'Inhibited';
+   }
    return;
  }
  displayedPart=part;displayedWire=wire;displayedFormat=doc.format;propertyFields.replaceChildren();
@@ -499,6 +505,25 @@ function updatePropertyPanel(){
  const heading=document.createElement('strong');heading.textContent=parts[part.type][0];propertyFields.append(heading);
  const source=sourceParts[part.type];
  if(source){
+   if(source.modelId==='catalog-safety-relay'){
+     const controls=document.createElement('fieldset'),legend=document.createElement('legend');
+     controls.dataset.safetyControls='';controls.disabled=!run;legend.textContent='Operate during Run';controls.append(legend);
+     for(const [key,caption] of [['channelAClosed','Channel A closed'],['channelBClosed','Channel B closed'],['reset','Reset pressed']]){
+       const label=document.createElement('label'),input=document.createElement('input');
+       input.type='checkbox';input.dataset.safetyKey=key;input.checked=safetyInput(part,key);
+       input.onchange=()=>{
+         if(!run||!recalculateRun)return;
+         const overrides=safetyInputs.get(part.id)??{};
+         safetyInputs.set(part.id,{...overrides,[key]:input.checked});
+         try{recalculateRun();draw()}
+         catch(error){toggleRun(false);notice(error.message)}
+       };
+       label.append(caption,input);controls.append(label);
+     }
+     const result=document.createElement('output');
+     result.textContent=run&&relayStates?.get(part.id)?'Enabled':'Inhibited';
+     controls.append(result);propertyFields.append(controls);
+   }
    if(source.normallyClosed!==undefined){
      const momentary=document.createElement('button');
      momentary.type='button';momentary.dataset.momentary='';momentary.textContent='Hold '+source.short;
@@ -921,9 +946,20 @@ async function importFile(){
  input.click();
 }
 let dcResults=[],relayStates,simulationTimer,recalculateRun;
+const safetyInputs=new Map(),safetyMemory=new Map();
+function safetyInput(part,key){
+ return String(safetyInputs.get(part.id)?.[key]??part.properties?.[key]??sourceParts[part.type].fields[key].default)==='true';
+}
 function toggleRun(value){
  let thermal=[],motors=[];
  const calculate=()=>{
+   for(const part of doc.parts){
+     if(sourceParts[part.type]?.modelId!=='catalog-safety-relay')continue;
+     const memory=safetyMemory.get(part.id)??{armed:false,resetReady:false,previousReset:false};
+     const next=scanSafetyReset(memory,safetyInput(part,'channelAClosed'),safetyInput(part,'channelBClosed'),safetyInput(part,'reset'));
+     safetyMemory.set(part.id,next);
+     relayStates.set(part.id,next.armed);
+   }
    const control=evaluateControl(doc,relayStates);
    for(const result of control)if(result.relay)relayStates.set(result.id,result.active);
    const previous=motors;
@@ -939,12 +975,14 @@ function toggleRun(value){
  if(value){
    try{
      relayStates=new Map();
+     safetyInputs.clear();safetyMemory.clear();
      thermal=createThermalRun(doc);
      calculate();
      if(thermal.length)advanceThermalRun(thermal,evaluateOverloadCurrents(doc,motors,relayStates),0);
    }
    catch(error){notice(error.message);return}
  }
+ if(!value){safetyInputs.clear();safetyMemory.clear()}
  clearInterval(simulationTimer);
  simulationTimer=undefined;
  const status=$('simStatus');
