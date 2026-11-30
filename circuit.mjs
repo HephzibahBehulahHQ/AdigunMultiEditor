@@ -35,6 +35,25 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD functional DIN rail. Manufacturer rails are cataloged separately.
+{
+ const key='electrocad:panel.din-rail',name='DIN rail';
+ const terminals=[
+   {id:'in',label:'IN',kind:'control',direction:'input'},
+   {id:'out',label:'OUT',kind:'control',direction:'output'},
+   {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
+ ];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Distribution & Panel Hardware',family:'DIN rails',
+   model:name,short:'Rail fill',prefix:'DR',modelId:'panel-din-rail',terminals,pins:terminals.map(t=>t.label),
+   fields:{occupiedMm:{type:'number',default:350,label:'Occupied length (mm)'},railLengthMm:{type:'number',default:500,label:'Rail length (mm)'}},
+   specifications:{occupiedMm:350,railLengthMm:500},evidence:['IEC 60715'],
+   labels:[['IN',-49,-9],['OUT',49,-9],['COM',0,54]],previewBounds:'-72 -25 144 87',
+   documentation:'The source model calculates rail occupancy from the configured lengths. Its control ports do not conduct power.'
+ };
+ const slots=[-20,0,20].map(x=>`M ${x-3} -2 h 6 a 2 2 0 0 1 0 4 h -6 a 2 2 0 0 1 0 -4 Z`).join(' ');
+ parts[key]=[name,'','M -34 -8 H 34 V 8 H -34 Z M -60 0 H -34 M 34 0 H 60 M 0 8 V 40 '+slots,[[-60,0],[60,0],[0,40]]];
+}
 // ElectroCAD grid distribution-board symbol and functional catalog.
 {
  const key='electrocad:panel.distribution-board',name='Distribution board / consumer unit';

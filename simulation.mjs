@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=101';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=102';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -216,6 +216,7 @@ const cablePowerResult=read=>{
 const heaterOutput=read=>`${(read('temperatureC')<read('setpointC')?Math.max(0,read('ratedPowerW')):0).toFixed(0)} W`;
 const fanCooling=read=>`${(Math.max(0,read('airflowM3PerHour'))/3*Math.max(0,read('temperatureRiseC'))).toFixed(1)} W`;
 const configuredEquipmentModels={
+ 'panel-din-rail':read=>`${clamp(Math.max(0,read('occupiedMm'))/Math.max(1,read('railLengthMm'))*100,0,100).toFixed(1)}%`,
  'panel-distribution-board':read=>`${clamp(Math.max(0,read('energizedWays'))/Math.max(1,read('totalWays'))*100,0,100).toFixed(1)}%`,
  'cable-tray':read=>`${clamp(Math.max(0,read('usedAreaMm2'))/Math.max(1,read('availableAreaMm2'))*100,0,100).toFixed(1)}%`,
  'cable-multicore':cablePowerResult,
