@@ -15,6 +15,7 @@ import {cylindricalCh10x38} from './autocad-eti-ch10x38.mjs?v=1';
 import {longBodyNhLinks} from './autocad-eti-nh-xl.mjs?v=1';
 import {fuseBases as singlePoleFuseBases} from './autocad-eti-fuse-bases-1p.mjs?v=1';
 import {fuseBases as threePoleFuseBases} from './autocad-eti-fuse-bases-3p.mjs?v=1';
+import {fuseHolders} from './autocad-eti-fuse-holders.mjs?v=1';
 import {fuseVariants as mediumVoltageFuses1} from './autocad-eti-medium-voltage-1.mjs?v=1';
 import {fuseVariants as mediumVoltageFuses2} from './autocad-eti-medium-voltage-2.mjs?v=1';
 import {fuseVariants as mediumVoltageFuses3} from './autocad-eti-medium-voltage-3.mjs?v=1';
@@ -1789,6 +1790,28 @@ for(const {artwork,bases} of [...singlePoleFuseBases,...threePoleFuseBases]){
    };
    parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
  }
+}
+for(const entry of fuseHolders){
+ const {pins,id:schematic,numberingNote}=entry.symbol;
+ const points=pins.map(({x,y})=>[Math.round(x/12)*20,Math.round(y/12)*20]);
+ const paths=[],circles=[],labels=[];
+ for(let index=0;index<pins.length;index+=2){
+   const [x,top]=points[index],bottom=points[index+1][1];
+   // AiAutoCad cylindrical-fuse-holder: open cartridge sockets and terminal leads.
+   paths.push(`M ${x-12} -20 H ${x+12} V 20 H ${x-12} Z M ${x} ${top} V -20 M ${x} 20 V ${bottom}`);
+   circles.push([x,-16.67,2.67],[x,16.67,2.67]);
+   labels.push([pins[index].localNumber,x+13,top+7],[pins[index+1].localNumber,x+13,bottom-3]);
+ }
+ const id='autocad:'+entry.id;
+ sourceParts[id]={
+   source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
+   category:'Protection Devices',family:'Cylindrical fuse holders',manufacturer:'ETI',model:entry.model,
+   short:entry.manufacturerPartNumber,prefix:'F',pins:pins.map(pin=>pin.localNumber),terminals:pins,
+   schematic,numberingNote,fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
+   circles,labels,previewBounds:'-60 -70 120 140',
+   documentation:'Each protected pole requires a fuse link. An empty holder leaves each pole open.'
+ };
+ parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,paths.join(' '),points];
 }
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
