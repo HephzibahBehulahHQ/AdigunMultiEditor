@@ -35,6 +35,28 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD modeledCatalog.ts three-phase AC supply family.
+{
+ const points=[[-40,40],[0,40],[40,40],[60,0]],pins=['L1','L2','L3','PE'];
+ const terminals=pins.map((label,i)=>({id:i===3?'pe':label.toLowerCase()+'-out',label,
+   kind:i===3?'protective-earth':'power',direction:i===3?'bidirectional':'output'}));
+ for(let variant=1;variant<=32;variant++){
+   const index=String(variant).padStart(2,'0'),key='electrocad:iec.ac-supply.'+index;
+   const nominalVoltageV=[24,48,110,230,400,480][(variant-1)%6],ratedCurrentA=Number((1.6+variant*2.5).toFixed(1));
+   const frequencyHz=variant%2?50:60,name=`AC supply · ${nominalVoltageV}V/${Math.round(ratedCurrentA)}A`;
+   sourceParts[key]={
+     source:'AdigunElectroCAD',discipline:'Electrical',category:'Power Supply',family:'AC supplies',
+     model:name,short:nominalVoltageV+' V · '+index,prefix:'X',modelId:'catalog-ac-supply',pins,terminals,
+     specifications:{nominalVoltageV,ratedCurrentA,frequencyHz,outputEnabled:true},evidence:['IEC 60038'],
+     fields:{nominalVoltageV:{type:'number',default:nominalVoltageV,label:'Line-to-line voltage (V RMS)'},
+       ratedCurrentA:{type:'number',default:ratedCurrentA},frequencyHz:{type:'number',default:frequencyHz},
+       outputEnabled:{type:'choice',default:'true',choices:{true:'Enabled',false:'Disabled'}}},
+     labels:[['3~',0,4],...points.map(([x,y],i)=>[pins[i],x,y+14])],previewBounds:'-64 -24 138 88',
+     documentation:'Ideal balanced three-phase output. Rated current is a catalog setting.'
+   };
+   parts[key]=[name,'','M -46 -12 H 46 V 12 H -46 Z M -40 40 V 12 M 0 40 V 12 M 40 40 V 12 M 60 0 H 46',points];
+ }
+}
 // ElectroCAD modeledCatalog.ts three-pole fuse switch family.
 {
  const xs=[-40,0,40],points=[...xs.map(x=>[x,-60]),...xs.map(x=>[x,60])];
