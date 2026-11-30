@@ -51,3 +51,20 @@ export const generalStencilFamily={
   [['rect',{width,height,fill:'transparent','pointer-events':'all'}],...artwork]
  ])
 };
+const labels=[
+ ['text','Text',60,30,'Text',30,15,'middle'],
+ ['textbox','Textbox',180,120,'Heading\nLorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',6,6,'start',24],
+ ['list-item','List Item',80,30,'List Item',6,15,'start']
+];
+export const generalTextFamily={
+ ...generalStencilFamily,slug:'general-text',name:'Text and list items',
+ fieldOptions:{Caption:{multiline:true,maximumLength:2000}},
+ rows:labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
+  id,name,name,null,null,width,height,[[0,.5],[1,.5]],
+  [['Caption',caption],['Text color','#dceaff']],
+  [['rect',{width,height,fill:'transparent','pointer-events':'all'}],
+   ['text',{x,y,fill:'Text color','font-size':12,'font-family':'Arial, sans-serif',
+    'text-anchor':alignment,'dominant-baseline':wrap?'hanging':'central'},
+    {field:'Caption',...(wrap?{wrap,leading:16}:{}),maxLines:7}]]
+ ])
+};
