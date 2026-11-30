@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=231';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=232';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -59,7 +59,7 @@ const isDrive=p=>['catalog-variable-frequency-drive','powerlab-altivar-drive'].i
 const driveFrequency=(command,maximum)=>Number.isFinite(command)&&Number.isFinite(maximum)&&maximum>=0
  ?Math.max(0,Math.min(command,maximum)):undefined;
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
-const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter','eplan-wired-supply','powerlab-abl6-transformer','powerlab-apc-ups','powerlab-vedirect-inverter','powerlab-as480','simulator-st-l78'].includes(sourceParts[p.type]?.modelId);
+const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter','eplan-wired-supply','powerlab-abl6-transformer','powerlab-apc-ups','powerlab-vedirect-inverter','powerlab-as480','simulator-st-l78','simulator-st-lm317'].includes(sourceParts[p.type]?.modelId);
 const isEvlink=p=>sourceParts[p.type]?.modelId==='powerlab-evlink';
 const isPowerLabMeter=p=>sourceParts[p.type]?.modelId==='powerlab-energy-meter';
 const isPowerLabDownlight=p=>sourceParts[p.type]?.modelId==='powerlab-downlight';
@@ -951,6 +951,30 @@ function evaluateWiredControl(doc,devices,relayStates){
  for(const part of doc.parts.filter(isControlDC)){
    const definition=sourceParts[part.type],sps=definition.modelId==='sps-sitop-converter';
    const read=key=>part.properties?.[key]??definition.fields[key]?.default;
+   if(definition.modelId==='simulator-st-lm317'){
+     const net=index=>terminals.get(part.id+':'+index);
+     const named=label=>definition.terminals.filter(pin=>pin.label===label).map(pin=>net(Number(pin.id)-1));
+     const input=named('IN')[0],adjust=named('ADJ')[0];
+     const output=named('OUT').concat(named('Tab')).find(root=>root!==undefined);
+     const wiredNC=named('NC').some(root=>root!==undefined);
+     const source=inputSources.find(s=>s.dc&&s.positive===input&&s.negative!==undefined&&s.negative!==input);
+     const ground=source?.negative;
+     const resistors=doc.parts.filter(p=>p.type==='R');
+     const resistance=(a,b)=>{
+       if(a===undefined||b===undefined||a===b)return NaN;
+       const matching=resistors.filter(r=>(netFor(r,0)===a&&netFor(r,1)===b)||(netFor(r,1)===a&&netFor(r,0)===b));
+       return matching.length===1?valueOf(matching[0]):NaN;
+     };
+     const netFor=(component,pin)=>terminals.get(component.id+':'+pin);
+     const upper=resistance(output,adjust),lower=resistance(adjust,ground);
+     const volts=1.25*(1+lower/upper),headroom=Number(read('headroom'));
+     const divider=Number.isFinite(volts)&&upper>0&&lower>0&&output!==input&&output!==ground;
+     const active=!wiredNC&&divider&&Boolean(source)&&headroom>=0&&headroom<=10&&source.value>=volts+headroom;
+     converters.set(part.id,{id:part.id,designator:part.designator,active,state:active?
+       Number(volts.toFixed(3))+' V DC regulated':wiredNC?'Disconnect NC terminals':!divider?'Wire the OUT–ADJ–return divider':'Insufficient DC input'});
+     if(active)supplies.push({value:volts,dc:true,positive:output,negative:ground});
+     continue;
+   }
    if(definition.modelId==='simulator-st-l78'){
      const net=index=>terminals.get(part.id+':'+index);
      const input=net(0),ground=net(1),output=net(2);
