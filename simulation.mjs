@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=218';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=219';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -59,7 +59,7 @@ const isDrive=p=>['catalog-variable-frequency-drive','powerlab-altivar-drive'].i
 const driveFrequency=(command,maximum)=>Number.isFinite(command)&&Number.isFinite(maximum)&&maximum>=0
  ?Math.max(0,Math.min(command,maximum)):undefined;
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
-const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter','eplan-wired-supply','powerlab-abl6-transformer','powerlab-apc-ups'].includes(sourceParts[p.type]?.modelId);
+const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter','eplan-wired-supply','powerlab-abl6-transformer','powerlab-apc-ups','powerlab-vedirect-inverter'].includes(sourceParts[p.type]?.modelId);
 const isEvlink=p=>sourceParts[p.type]?.modelId==='powerlab-evlink';
 const isPowerLabMeter=p=>sourceParts[p.type]?.modelId==='powerlab-energy-meter';
 const isPowerLabHeater=p=>sourceParts[p.type]?.modelId==='powerlab-ac-heater';
@@ -927,6 +927,17 @@ function evaluateWiredControl(doc,devices,relayStates){
  for(const part of doc.parts.filter(isControlDC)){
    const definition=sourceParts[part.type],sps=definition.modelId==='sps-sitop-converter';
    const read=key=>part.properties?.[key]??definition.fields[key]?.default;
+   if(definition.modelId==='powerlab-vedirect-inverter'){
+     const profile=definition.inverterProfile,net=index=>terminals.get(part.id+':'+index);
+     const positive=net(0),negative=net(1),frequency=Number(read('frequencyHz'));
+     const input=positive!==undefined&&negative!==undefined&&positive!==negative&&inputSources.some(s=>s.dc&&
+       s.positive===positive&&s.negative===negative&&s.value>=profile.minimumVoltageV&&s.value<=profile.maximumVoltageV);
+     const enabled=String(read('outputEnabled'))==='true',active=enabled&&input&&profile.frequencies.includes(frequency);
+     converters.set(part.id,{id:part.id,designator:part.designator,active,state:active?profile.voltage+' V AC · '+frequency+' Hz':
+       enabled?'DC input or frequency invalid':'Output disabled'});
+     if(active)supplies.push({value:profile.voltage,dc:false,frequency,positive:net(2),negative:net(3)});
+     continue;
+   }
    if(definition.modelId==='powerlab-apc-ups'){
      const profile=definition.upsProfile,net=index=>terminals.get(part.id+':'+index);
      const line=net(0),neutral=net(1);
