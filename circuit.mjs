@@ -187,6 +187,7 @@ import {hydraulicDevices} from './electrocad-hydraulics.mjs?v=1';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {siemensG2Controllers} from './sps-siemens-g2.mjs?v=1';
 import {siemensG2Modules} from './sps-siemens-g2-modules.mjs?v=1';
+import {hmiPanels} from './sps-hmi-panels.mjs?v=1';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
@@ -2315,6 +2316,28 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
    previewBounds:`-195 ${-halfHeight-72} 390 ${halfHeight*2+102}`
  };
  parts[key]=[entry.name,entry.partNumber,'',points];
+}
+for(const entry of hmiPanels){
+ const id='sps:'+entry.id;
+ const points=entry.terminals.map((_,index)=>index===2?[0,60]:[index?60:-60,0]);
+ const ground=points.length===3?' M 0 22 V 60':'';
+ const panelPath='M -60 0 H -40 M 40 0 H 60 M -40 -22 H 40 V 22 H -40 Z M -32 -15 H 32 V 15 H -32 Z';
+ const terminals=entry.terminals.map((id,index)=>({id,label:id,name:entry.terminalNotes[id],
+   kind:index===2?'functional-earth':'power',direction:'input'}));
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'PLC & I/O',family:entry.manufacturer==='Siemens'?'SIMATIC Unified Basic HMI':'Harmony ST6 HMI',
+   manufacturer:entry.manufacturer,model:entry.panelModel,short:entry.panelModel,prefix:entry.prefix,
+   modelId:'sps-hmi-power',loadSupply:entry.loadSupply,pins:entry.terminals,terminals,
+   fields:{marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...entry.terminalNotes,'Rated supply':{value:entry.ratedVoltageV,unit:'V DC'},
+     'Minimum supply':{value:entry.loadSupply.minimumVoltageV,unit:'V DC'},
+     'Maximum supply':{value:entry.loadSupply.maximumVoltageV,unit:'V DC'}},
+   evidence:[entry.source,...(entry.sources??[])],documentation:entry.simulationLimitations,
+   labels:[[entry.panelModel,0,4],...points.map(([x,y],index)=>[entry.terminals[index],x,y-8])],
+   previewBounds:'-76 -44 152 116'
+ };
+ parts[id]=[entry.name,entry.partNumber,panelPath+ground,points];
 }
 export function backplaneCpuCandidates(doc,module){
  const compatible=sourceParts[module.type]?.inputModule?.backplaneCpuTypes??[];
