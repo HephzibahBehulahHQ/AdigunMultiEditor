@@ -47,6 +47,9 @@ export function scanSafetyReset(state,channelA,channelB,reset){
 }
 const isMotor=p=>['six-terminal-windings','catalog-induction-motor'].includes(sourceParts[p.type]?.modelId);
 const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1';
+const isDrive=p=>sourceParts[p.type]?.modelId==='catalog-variable-frequency-drive';
+const driveFrequency=(command,maximum)=>Number.isFinite(command)&&Number.isFinite(maximum)&&maximum>=0
+ ?Math.max(0,Math.min(command,maximum)):undefined;
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
 const isControlDC=p=>sourceParts[p.type]?.modelId==='catalog-dc-control-supply';
 const isIndicator=p=>sourceParts[p.type]?.modelId==='indicator-lamp-v1';
@@ -114,11 +117,23 @@ export function evaluateMotors(doc,relayStates){
    if(end.part)terminals.set(end.part+':'+end.pin,roots.get(wire.id));
  }
  const phasePins=part=>[0,1,2].map(pin=>terminals.get(part.id+':'+pin));
- const supplies=doc.parts.filter(isThreePhase).map(part=>({part,phases:phasePins(part)}));
+ const supplies=doc.parts.filter(isThreePhase).map(part=>({part,phases:phasePins(part),firstPin:0}));
  const read=(part,key)=>{
    const value=part.properties?.[key]??sourceParts[part.type].fields[key].default;
    return value===''?NaN:Number(value);
  };
+ const mains=supplies.slice();
+ for(const part of doc.parts.filter(isDrive)){
+   if(String(part.properties?.enabled)!=='true')continue;
+   const inputs=phasePins(part);
+   if(inputs.includes(undefined)||new Set(inputs).size!==3)continue;
+   const attached=mains.filter(source=>source.phases.some(net=>net!==undefined&&inputs.includes(net)));
+   if(attached.length!==1||!inputs.every(net=>attached[0].phases.includes(net)))continue;
+   const source=attached[0], frequency=driveFrequency(read(part,'commandHz'),read(part,'maximumFrequencyHz'));
+   if(!(frequency>0)||!(read(source.part,'frequencyHz')>0))continue;
+   supplies.push({part,phases:[3,4,5].map(pin=>terminals.get(part.id+':'+pin)),firstPin:3,
+     voltage:read(source.part,'voltageV'),frequency,upstream:inputs.map(net=>terminalKey(source.part.id,source.phases.indexOf(net)))});
+ }
  return motors.map(part=>{
    const {id,designator}=part;
    const fixedDelta=sourceParts[part.type].modelId==='catalog-induction-motor';
@@ -130,9 +145,10 @@ export function evaluateMotors(doc,relayStates){
    if(!supply||phaseSet.has(undefined)||!supply.phases.every(net=>phaseSet.has(net))||new Set(supply.phases).size!==3){
      return {id,designator,state:connection+' · balanced three-phase supply incomplete'};
    }
-   const voltage=read(supply.part,'voltageV'),frequencyHz=read(supply.part,'frequencyHz');
+   const voltage=supply.voltage??read(supply.part,'voltageV'),frequencyHz=supply.frequency??read(supply.part,'frequencyHz');
    const feeds=phases.map((net,index)=>({
-     source:terminalKey(supply.part.id,supply.phases.indexOf(net)),terminal:terminalKey(id,index)
+     source:supply.upstream?.[supply.phases.indexOf(net)]??terminalKey(supply.part.id,supply.phases.indexOf(net)+supply.firstPin),
+     terminal:terminalKey(id,index)
    }));
    if(!Number.isFinite(voltage)||voltage<=0||!Number.isFinite(frequencyHz)||frequencyHz<=0){
      throw Error(supply.part.designator+': enter positive line voltage and frequency');
@@ -357,8 +373,8 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
      const enabled=String(part.properties?.enabled)==='true';
      const inputs=phaseInputs(part),ready=inputs.every(net=>net===undefined)||hasThreePhase(inputs);
      const command=read('commandHz'),maximum=read('maximumFrequencyHz');
-     const valid=Number.isFinite(command)&&Number.isFinite(maximum)&&maximum>=0;
-     const value=enabled&&ready&&valid?clamp(command,0,maximum):undefined;
+     const frequency=driveFrequency(command,maximum),valid=frequency!==undefined;
+     const value=enabled&&ready?frequency:undefined;
      const state=!enabled?'Disabled':!ready?'Input supply incomplete':!valid?'Invalid · drive frequency':value.toFixed(1)+' Hz';
      return {id:part.id,designator:part.designator,state,measurement:{kind:'Frequency',value,pins:[3,4,5]}};
    }
