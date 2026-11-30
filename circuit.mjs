@@ -193,6 +193,7 @@ import {stackableWagoPcbTerminals} from './eplan-wago-pcb-stackable.mjs';
 import {wagoPcbTerminals} from './eplan-wago-pcb-terminals.mjs';
 import {eplanWagoCables} from './eplan-wago-cables.mjs';
 import {wagoWinstaConnectors} from './eplan-wago-winsta-connectors.mjs';
+import {eplanWagoRelays} from './eplan-wago-relays.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
@@ -3132,6 +3133,42 @@ for(const entry of eplanWagoCables){
      'Datasheet revision':entry.revision,Datasheet:'https://wago.priintcloud.com/datasheets/'+order+'/en'},
    previewBounds:'-100 '+(top-27)+' 200 '+(bottom-top+54),
    documentation:'Each conductor connects its documented A and B terminals. Adjacent conductors remain isolated.'
+ };
+ parts[id]=[name,entry.orderCode,paths.join(' '),points];
+}
+for(const entry of eplanWagoRelays){
+ const order=entry.orderCode.replaceAll('/','_'),id='eplan:wago-'+order;
+ const pins=['A1','A2'],points=[[-80,-20],[-80,20]];
+ const released=[],energized=[],paths=['M -80 -20 H -51 V -12 M -80 20 H -51 V 12 M -64 -12 H -38 V 12 H -64 Z'];
+ const contactPaths={released:'',energized:''};
+ entry.contactSets.forEach(([common,nc,no],index)=>{
+   const y=20+index*80,first=pins.length;
+   pins.push(common,no);points.push([80,y],[80,y+20]);
+   paths.push('M 10 '+y+' H 80 M 38 '+(y+20)+' H 80');
+   energized.push([first,first+1]);
+   contactPaths.energized+=' M 10 '+y+' L 38 '+(y+20);
+   if(nc){
+     pins.push(nc);points.push([80,y-20]);released.push([first,first+2]);
+     paths.push('M 38 '+(y-20)+' H 80');
+   }
+   contactPaths.released+=' M 10 '+y+' L '+(nc?38:31)+' '+(nc?y-20:y-12);
+ });
+ const name='WAGO '+entry.orderCode+' · '+entry.kind;
+ const coilSupply={minimumVoltageV:entry.coilVoltage??entry.coilVoltageMin,maximumVoltageV:entry.coilVoltage??entry.coilVoltageMax};
+ sourceParts[id]={
+   source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'Electrical',
+   category:'Relays',family:'WAGO '+entry.kind,manufacturer:'WAGO',model:name,short:entry.orderCode,
+   prefix:'K',modelId:'eplan-wired-relay',pins,terminals:pins.map(id=>({id,label:id})),
+   coilTerminals:['A1','A2'],coilSupply,coilMode:entry.coilSupply,
+   switchedContacts:{released,energized},contactPaths,
+   fields:{marking:{type:'string',default:'',maximumLength:40},comment:{type:'string',default:'',maximumLength:160}},
+   specifications:{'Coil voltage':entry.coilVoltage?{value:entry.coilVoltage,unit:'V '+entry.coilSupply}:
+       coilSupply.minimumVoltageV+'–'+coilSupply.maximumVoltageV+' V '+entry.coilSupply,
+     'Limiting current':{value:entry.limitingCurrent,unit:'A'},Mounting:entry.mounting,'Width (mm)':entry.widthMm,
+     'Height (mm)':entry.heightMm,'Depth (mm)':entry.depthMm,'Datasheet revision':entry.revision,
+     Datasheet:'https://wago.priintcloud.com/datasheets/'+order+'/en'},
+   labels:points.map(([x,y],i)=>[pins[i],x*.87,y-5]),previewBounds:'-96 -39 192 '+(entry.contactSets.length===2?177:97),
+   documentation:'A compatible AC or DC voltage at A1/A2 operates the simulated contact sets. Different poles remain isolated.'
  };
  parts[id]=[name,entry.orderCode,paths.join(' '),points];
 }
