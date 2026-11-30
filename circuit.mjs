@@ -12,6 +12,7 @@ export const parts = {
 import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
 import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals,disconnectTerminals} from './autocad-terminals.mjs?v=29';
 import {cylindricalCh10x38} from './autocad-eti-ch10x38.mjs?v=1';
+import {longBodyNhLinks} from './autocad-eti-nh-xl.mjs?v=1';
 import * as cylindricalFuse1 from './autocad-eti-ch10x85.mjs?v=1';
 import * as cylindricalFuse2 from './autocad-eti-ch14x51.mjs?v=1';
 import * as cylindricalFuse3 from './autocad-eti-ch8x32.mjs?v=1';
@@ -1659,20 +1660,31 @@ const cylindricalFuses=[
  {links:cylindricalCh10x38,artwork:{symbol:'fuse.eti.ch10x38.v1',path:'M -60 0 H 60 M -25 -10 H 25 V 10 H -25 Z',circles:[[-60,0,4.3],[60,0,4.3]]}},
  cylindricalFuse1, cylindricalFuse2, cylindricalFuse3, cylindricalFuse4, cylindricalFuse5, cylindricalFuse6, cylindricalFuse7, cylindricalFuse8, cylindricalFuse9
 ];
-for(const {links,artwork} of cylindricalFuses)for(const entry of links){
+function addEtiFuse(entry,artwork,family){
  const id='autocad:'+entry.id;
  const points=[[-60,0],[60,0]];
  const {manufacturerPartNumber,model}=entry,pins=artwork.pins??entry.pins;
  sourceParts[id]={
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
-   category:'Protection Devices',family:'Cylindrical fuse links',
+   category:'Protection Devices',family,
    manufacturer:'ETI',model,short:manufacturerPartNumber,prefix:'F',
    pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:artwork.symbol,
    fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
    circles:artwork.circles,
-   documentation:'Two interchangeable end caps. Connectivity retains separate nets across the protection device.'
+   documentation:'Connectivity retains separate nets across the protection device.'
  };
  parts[id]=['ETI '+model+' · '+manufacturerPartNumber,manufacturerPartNumber,artwork.path,points];
+}
+for(const {links,artwork} of cylindricalFuses)for(const entry of links){
+ addEtiFuse(entry,artwork,'Cylindrical fuse links');
+}
+for(const entry of longBodyNhLinks){
+ const slotted=/\.nh[su]/.test(entry.schematic);
+ const pins=['left','right'].map((side,index)=>({
+   id:'blade-'+side,localNumber:index?'R':'L',name:(index?'Right':'Left')+(slotted?' slotted':'')+' blade contact',
+   x:index?36:-36,y:0,electricalType:'passive',connectionType:slotted?'slotted-blade':'knife-blade'
+ }));
+ addEtiFuse(entry,{...cylindricalFuses[0].artwork,pins,symbol:entry.schematic},'Knife-blade fuse links');
 }
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
