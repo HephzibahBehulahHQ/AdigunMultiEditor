@@ -1,0 +1,42 @@
+// General shapes from DrawSheet workspace/editor.js at 986aa7e.
+const fill='Fill color',stroke='Line color';
+const paint={fill,stroke,'stroke-width':1};
+const rect=(width,height,rx=0)=>['rect',{width,height,rx,...paint}];
+const ellipse=(width,height)=>['ellipse',{cx:width/2,cy:height/2,rx:width/2,ry:height/2,...paint}];
+const path=(d,attrs={})=>['path',{d,...paint,...attrs}];
+const detail=d=>path(d,{fill:'none'});
+const cardinal=[[.5,0],[1,.5],[.5,1],[0,.5]];
+const normalized=(width,height,d)=>path(d,{transform:`scale(${width/160} ${height/64})`});
+const shapes=[
+ ['Rectangle',120,60,[rect(120,60)]],
+ ['Rounded Rectangle',120,60,[rect(120,60,9)]],
+ ['Square',80,80,[rect(80,80)]],
+ ['Ellipse',120,80,[ellipse(120,80)]],
+ ['Circle',80,80,[ellipse(80,80)]],
+ ['Diamond',80,80,[path('M40 0L80 40L40 80L0 40Z')]],
+ ['Triangle',60,80,[path('M0 0L60 40L0 80Z')],[[0,0],[1,.5],[0,1],[0,.5]]],
+ ['Hexagon',120,80,[path('M20 0H100L120 40L100 80H20L0 40Z')]],
+ ['Parallelogram',120,60,[path('M0 60L20 0H120L100 60Z')],[[.5,0],[11/12,.5],[.5,1],[1/12,.5]]],
+ ['Trapezoid',120,60,[path('M0 60L20 0H100L120 60Z')],[[.5,0],[11/12,.5],[.5,1],[1/12,.5]]],
+ ['Step',120,80,[path('M0 0H100L120 40L100 80H0L20 40Z')],[[.5,0],[1,.5],[.5,1],[1/6,.5]]],
+ ['Process',120,60,[rect(120,60),detail('M12 0V60M108 0V60')]],
+ ['Internal Storage',80,80,[rect(80,80),detail('M0 20H80M20 0V80')]],
+ ['Cylinder',60,80,[path('M0 15A30 15 0 0 1 60 15V65A30 15 0 0 1 0 65Z'),detail('M60 15A30 15 0 0 1 0 15')]],
+ ['Cube',120,80,[path('M0 0H100L120 20V80H20L0 60Z'),
+  path('M0 0H100L120 20H20Z',{fill:'#000000',stroke:'none','fill-opacity':.05}),
+  path('M0 0L20 20V80L0 60Z',{fill:'#000000',stroke:'none','fill-opacity':.1}),detail('M20 80V20L0 0M20 20H120')]],
+ ['Cloud',120,80,[normalized(120,80,'M40 16C8 16 0 32 25.6 35.2C0 42.24 28.8 57.6 49.6 51.2C64 64 112 64 128 51.2C160 51.2 160 38.4 140 32C160 19.2 128 6.4 100 12.8C80 3.2 48 3.2 40 16Z')]],
+ ['Document',120,80,[normalized(120,80,'M0 0H160V54.4Q120 37.12 80 54.4Q40 71.68 0 54.4V9.6Z')],[[.5,0],[1,.5],[.5,.85],[0,.5]]],
+ ['Tape',120,100,[normalized(120,100,'M0 12.8Q40 35.84 80 12.8Q120 -10.24 160 12.8V51.2Q120 28.16 80 51.2Q40 74.24 0 51.2Z')],[[.5,.2],[1,.5],[.5,.8],[0,.5]]],
+ ['Data Storage',100,80,[path('M20 0H100Q60 40 100 80H20Q-20 40 20 0Z')],[[.5,0],[.8,.5],[.5,1],[0,.5]]],
+ ['Callout',120,80,[path('M0 0H120V50H80L60 80V50H0Z')]]
+];
+export const generalStencilFamily={
+ namespace:'stencil',slug:'general',name:'General shapes',discipline:'Design',category:'Diagram shapes',
+ manufacturer:'',prefix:'SH',package:'Diagram stencil',minScale:1,fitLongSide:true,
+ rows:shapes.map(([name,width,height,artwork,anchors=cardinal])=>[
+  name.toLowerCase().replaceAll(' ','-'),name,name,null,null,width,height,anchors,
+  [[fill,'#18314a'],[stroke,'#dceaff']],
+  [['rect',{width,height,fill:'transparent','pointer-events':'all'}],...artwork]
+ ])
+};
