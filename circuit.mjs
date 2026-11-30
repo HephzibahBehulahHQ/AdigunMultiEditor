@@ -196,6 +196,7 @@ import {googleCloudFamilies} from './drawsheet-google-cloud.mjs';
 import {ibmGroupFamily} from './drawsheet-ibm-groups.mjs';
 import {ibmCompositeFamilies} from './drawsheet-ibm-composites.mjs';
 import {ibmBoxFamily} from './drawsheet-ibm-boxes.mjs';
+import {drawsheetElbows,elbowRoute} from './drawsheet-elbows.mjs';
 import {stencilFamilies} from './drawsheet-basic-arrows.mjs?v=7';
 import {ibmFamilies} from './drawsheet-ibm.mjs';
 import {salesforceComponentFamily} from './drawsheet-salesforce-components.mjs';
@@ -4578,6 +4579,9 @@ export const route = (a,b,bend) => [a,bend?{x:a.x,y:b.y}:{x:b.x,y:a.y},b];
 export const endpoint = (doc,a) => a.part ? pin(doc.parts.find(p=>p.id===a.part),a.pin) : a;
 export function geometry(doc,w){
  const stops=[endpoint(doc,w.a),...(w.via||[]),endpoint(doc,w.b)];
+ const relationship=w.style?.relationship;
+ const elbow=Object.hasOwn(drawsheetElbows,relationship)?drawsheetElbows[relationship]:null;
+ if(elbow&&stops.length===2)return elbowRoute(stops[0],stops[1],elbow.axis,snap);
  return stops.slice(1).flatMap((b,i)=>route(stops[i],b,w.bend).slice(i?1:0));
 }
 export const relayEnergized=properties=>String(properties?.energized)==='true';

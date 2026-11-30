@@ -1,3 +1,4 @@
+import {drawsheetElbows} from './drawsheet-elbows.mjs';
 import {aws18Arrows} from './drawsheet-aws18-arrows.mjs';
 import {ibmConnectors} from './drawsheet-ibm-connectors.mjs';
 import {cumulusConnectors} from './drawsheet-cumulus.mjs?v=2';
@@ -7,10 +8,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=401';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=402';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=393';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=394';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -239,8 +240,8 @@ const colorValue=(value,fallback='')=>typeof value==='string'&&/^#[a-f0-9]{6}$/i
 import {entityConnectors} from "./drawsheet-entity-connectors.mjs";
 import {sapConnectors} from './drawsheet-sap-connectors.mjs';
 import {workzoneAssemblies,workzoneConnectors} from './drawsheet-sap-workzone.mjs?v=3';
-const wireRelationships={...workzoneConnectors,...entityConnectors,...sapConnectors,...archimateRelationships,...bpmnConnectors,...aws18Arrows,...googleCloudPaths,...veeamConnectors,...ibmConnectors,...cumulusConnectors,...sysmlNoteConnectors};
-const relationshipShapes={open:'M 2 2 L 10 6 L 2 10',openAsync:'M 2 2 L 10 6',block:'M 2 2 L 10 6 L 2 10 Z',
+const wireRelationships={...workzoneConnectors,...entityConnectors,...sapConnectors,...archimateRelationships,...bpmnConnectors,...drawsheetElbows,...aws18Arrows,...googleCloudPaths,...veeamConnectors,...ibmConnectors,...cumulusConnectors,...sysmlNoteConnectors};
+const relationshipShapes={elbowHorizontal:'M10 6L1 2L3.5 6L1 10Z',elbowVertical:'M10 6L2 0L4.5 6L2 12Z',open:'M 2 2 L 10 6 L 2 10',openAsync:'M 2 2 L 10 6',block:'M 2 2 L 10 6 L 2 10 Z',
  openThin:'M 2 3 L 10 6 L 2 9',blockThin:'M 2 3 L 10 6 L 2 9 Z',dash:'M 4 2 L 8 10',
  diamond:'M 0 6 L 5 1 L 10 6 L 5 11 Z',diamondThin:'M 0 6 L 5 3 L 10 6 L 5 9 Z',oval:'M 3 6 A 3.5 3.5 0 1 0 10 6 A 3.5 3.5 0 1 0 3 6 Z'};
 const erMarkerShapes={
@@ -274,7 +275,7 @@ function applyRelationshipMarkers(line,style,defs){
    if(!defs.querySelector('#'+markerId)){
      const marker=element('marker',{id:markerId,viewBox:'0 0 12 12',refX:10,refY:6,
        markerWidth:size,markerHeight:size,markerUnits:'userSpaceOnUse',orient:'auto-start-reverse'},defs);
-     const closed=['block','blockThin','diamond','diamondThin','oval'].includes(type);
+     const closed=['block','blockThin','diamond','diamondThin','oval','elbowHorizontal','elbowVertical'].includes(type);
      if(caption){
        element('text',{x:6,y:4,fill:'context-stroke','font-size':6,'text-anchor':'middle'},marker).textContent=caption;
      }else{
