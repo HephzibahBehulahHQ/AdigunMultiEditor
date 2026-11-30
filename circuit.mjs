@@ -16,6 +16,10 @@ import {longBodyNhLinks} from './autocad-eti-nh-xl.mjs?v=1';
 import {fuseBases as singlePoleFuseBases} from './autocad-eti-fuse-bases-1p.mjs?v=1';
 import {fuseBases as threePoleFuseBases} from './autocad-eti-fuse-bases-3p.mjs?v=1';
 import {fuseHolders} from './autocad-eti-fuse-holders.mjs?v=1';
+import {transformerVariants as standardCenterTap} from './autocad-eti-transformer-standard-center-tap.mjs?v=1';
+import {transformerVariants as euroCenterTap} from './autocad-eti-transformer-euro-center-tap.mjs?v=1';
+import {transformerVariants as euroDual} from './autocad-eti-transformer-euro-dual.mjs?v=1';
+import {transformerVariants as standardSingle} from './autocad-eti-transformer-standard-single.mjs?v=1';
 import {breakerVariants as etimat6SinglePole} from './autocad-eti-etimat6-1p.mjs?v=1';
 import {breakerVariants as etimat6SinglePoleNeutral} from './autocad-eti-etimat6-1p-n.mjs?v=1';
 import {breakerVariants as etimat6DoublePole} from './autocad-eti-etimat6-2p.mjs?v=1';
@@ -1878,6 +1882,36 @@ for(const {artwork,breakers} of [...miniatureBreakerVariants,...moldedCaseBreake
      previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`
    };
    parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,drawSegments(segments),points];
+ }
+}
+for(const {artwork,transformers} of [...standardCenterTap, ...euroCenterTap, ...euroDual, ...standardSingle]){
+ const {pins,segments,circles,windings}=artwork;
+ const scale=value=>Number((value*5/3).toFixed(3));
+ const points=pins.map(({x,y})=>[Math.round(x/12)*20,Math.round(y/12)*20]);
+ const coordinate=(x,y)=>{
+   const index=pins.findIndex(pin=>pin.x===x&&pin.y===y);
+   return index<0?[scale(x),scale(y)]:points[index];
+ };
+ const path=segments.map(([x,y,a,b])=>`M ${coordinate(x,y).join(' ')} L ${coordinate(a,b).join(' ')}`).join(' ');
+ const extent=Math.max(60,...points.flat().map(Math.abs))+16;
+ const windingTerminals=Object.fromEntries(windings.map((ids,index)=>[
+   index===0?'Primary winding':'Secondary winding '+index,
+   {value:ids.map(id=>pins.find(pin=>pin.id===id).localNumber).join(', ')}
+ ]));
+ for(const entry of transformers){
+   const id='autocad:'+entry.id;
+   sourceParts[id]={
+     source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
+     category:'Transformers',family:'Single-phase transformers',manufacturer:'ETI',model:entry.model,
+     short:entry.manufacturerPartNumber,prefix:'T',pins:pins.map(pin=>pin.localNumber),terminals:pins,
+     schematic:artwork.symbol,numberingNote:artwork.numberingNote,
+     fields:entry.instanceProperties,specifications:{...entry.specifications,...windingTerminals},evidence:entry.sources,
+     circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
+     labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y+Math.sign(y)*11]),
+     previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`,
+     documentation:'Static connectivity retains distinct terminals and primary-to-secondary isolation.'
+   };
+   parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
  }
 }
 const diagramFamilies=[
