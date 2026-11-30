@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=226';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=227';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -64,6 +64,7 @@ const isEvlink=p=>sourceParts[p.type]?.modelId==='powerlab-evlink';
 const isPowerLabMeter=p=>sourceParts[p.type]?.modelId==='powerlab-energy-meter';
 const isPowerLabDownlight=p=>sourceParts[p.type]?.modelId==='powerlab-downlight';
 const isPowerLabHeater=p=>sourceParts[p.type]?.modelId==='powerlab-ac-heater';
+const isKingbrightDisplay=p=>sourceParts[p.type]?.modelId==='simulator-kingbright-display';
 const isSpsDcLoad=p=>sourceParts[p.type]?.modelId==='sps-ideal-dc-load';
 const isIndicator=p=>sourceParts[p.type]?.modelId==='indicator-lamp-v1';
 const isSolenoid=p=>sourceParts[p.type]?.modelId==='catalog-solenoid-actuator';
@@ -916,7 +917,7 @@ export function solveDC(doc,relayStates){
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -1150,6 +1151,22 @@ function evaluateWiredControl(doc,devices,relayStates){
      const enabled=String(part.properties?.enabled??definition.fields.enabled.default)==='true';
      const active=enabled&&hasSupply(part,first.id,second.id,{minimumVoltageV:voltage,maximumVoltageV:voltage},false,true);
      return {id:part.id,designator:part.designator,active,state:active?'Heating · '+power+' W':enabled?'Rated AC supply unavailable':'Disabled'};
+   }
+   if(isKingbrightDisplay(part)){
+     const commons=['3','8'].map(terminal),common=commons.find(net=>net!==undefined);
+     const connected=definition.pins.filter(pin=>pin!=='3'&&pin!=='8'&&terminal(pin)!==undefined);
+     const pin=connected[0],segment=pin&&terminal(pin),resistors=doc.parts.filter(device=>device.type==='R');
+     const [anode,cathode]=definition.commonAnode?[common,segment]:[segment,common];
+     const resistor=resistors.length===1?resistors[0]:undefined;
+     const resistorNets=resistor?[0,1].map(i=>terminals.get(resistor.id+':'+i)):[];
+     const between=(a,b)=>a!==undefined&&b!==undefined&&a!==b&&resistorNets.includes(a)&&resistorNets.includes(b);
+     const target=(5-definition.forwardVoltage)/.01;
+     const active=connected.length===1&&anode!==undefined&&cathode!==undefined&&anode!==cathode&&
+       supplies.some(s=>s.dc&&s.value===5&&((anode===s.positive&&between(cathode,s.negative)&&cathode!==s.positive)||
+         (cathode===s.negative&&between(anode,s.positive)&&anode!==s.negative)))&&
+       Math.abs(valueOf(resistor)-target)<1e-6;
+     return {id:part.id,designator:part.designator,active,state:active?
+       definition.terminals.find(p=>p.id===pin).label+' · 10 mA':'Needs a 5 V single-segment fixture with '+Number(target.toFixed(6))+' Ω'};
    }
    if(isSpsDcLoad(part)){
      const [first,second]=definition.terminals;
