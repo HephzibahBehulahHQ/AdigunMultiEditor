@@ -2428,6 +2428,38 @@ export function resolveBackplaneCpu(doc,module){
  };
  parts[id]=[name,'','M -60 0 H -6 M -18 -8 L -6 0 L -18 8 M 26 0 H 60',[[-60,0],[60,0]]];
 }
+// AdigunSPs electrical.js and electrical-ui.js · SIRIUS ACT contact modules.
+const siriusContactModules=[{"id":"siemens3SU1400NCContact","name":"Siemens SIRIUS ACT 3SU1400-1AA10-1CA0 · 1 NC contact module","category":"Control devices","prefix":"S","terminals":["1","2"],"kind":"contact","normallyClosed":true,"manufacturer":"Siemens","partNumber":"3SU1400-1AA10-1CA0","source":{"title":"Siemens SIRIUS ACT 3SU1 system manual · 1NC contact module and terminal marks","url":"https://support.industry.siemens.com/cs/attachments/107542462/manual_SIRIUS_ACT_3SU1_en-US.pdf"},"terminalNotes":{"1":"Normally-closed contact terminal 1","2":"Normally-closed contact terminal 2"},"simulationLimitations":"The Siemens manual identifies this as a 1 NC contact module and shows terminal marks 1 and 2. The educational model simulates an ideal manually controlled contact path; actuator mechanics, ratings, switching dynamics, and safety performance are not simulated."},{"id":"siemens3SU1400NOContact","name":"Siemens SIRIUS ACT 3SU1400-1AA10-1BA0 · 1 NO contact module","category":"Control devices","prefix":"S","terminals":["3","4"],"kind":"contact","normallyClosed":false,"manufacturer":"Siemens","partNumber":"3SU1400-1AA10-1BA0","source":{"title":"Siemens SIRIUS ACT 3SU1 data sheet","url":"https://support.industry.siemens.com/teddatasheet/?caller=SIOS&format=pdf&language=en&mlfbs=3SU1400-1AA10-1BA0"},"terminalNotes":{"3":"Normally-open contact terminal 3","4":"Normally-open contact terminal 4"},"simulationLimitations":"Verified device identity and terminal marks. The normally-open path can be toggled as a manual simulation input; actuator mechanics and electrical ratings are not modeled."},{"id":"siemens3SU14001NO1NCContact","name":"Siemens SIRIUS ACT 3SU1400-1AA10-1FA0 · 1 NO + 1 NC contact module","category":"Control devices","prefix":"S","terminals":["1","2","3","4"],"terminalLayout":["1","3","2","4"],"kind":"contact","contactPairs":[{"terminals":["1","2"],"normallyClosed":true},{"terminals":["3","4"],"normallyClosed":false}],"manufacturer":"Siemens","partNumber":"3SU1400-1AA10-1FA0","source":{"title":"Siemens SIRIUS ACT contact module data sheet","url":"https://support.industry.siemens.com/teddatasheet/?caller=SIOS&format=pdf&language=en&mlfbs=3SU1400-1AA10-1FA0"},"terminalNotes":{"1":"Normally-closed contact terminal 1","2":"Normally-closed contact terminal 2","3":"Normally-open contact terminal 3","4":"Normally-open contact terminal 4"},"simulationLimitations":"The manufacturer identifies separate 1/2 NC and 3/4 NO contact paths. The educational model simulates ideal manually actuated paths; actuator mechanics, ratings, switching dynamics and safety performance are not simulated."}];
+for(const entry of siriusContactModules){
+ const id='sps:'+entry.id;
+ const contacts=entry.contactPairs??[{terminals:entry.terminals,normallyClosed:entry.normallyClosed}];
+ const points=[],labels=[];
+ const switchingSequence=[[],[]],paths=[[],[]];
+ contacts.forEach(({terminals,normallyClosed},index)=>{
+   const y=contacts.length===1?0:index===0?-20:20;
+   const [left,right]=terminals.map(pin=>entry.terminals.indexOf(pin));
+   points[left]=[-60,y];points[right]=[60,y];
+   labels.push([terminals[0],-60,y-8],[terminals[1],60,y-8],[normallyClosed?'NC':'NO',0,y-12]);
+   for(const [step,path] of paths.entries()){
+     const closed=normallyClosed===(step===0);
+     if(closed)switchingSequence[step].push([left,right]);
+     path.push(`M -60 ${y} H -23 M 23 ${y} H 60 M -23 ${y-9} V ${y+9} M 23 ${y-9} V ${y+9} M -23 ${y} L ${closed?23:15} ${closed?y:y-11}`);
+     if(normallyClosed)path.push(`M -7 ${y+10} L 7 ${y-10}`);
+   }
+ });
+ const switchingPaths=paths.map(path=>path.join(' '));
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'Switches & Pushbuttons',family:'SIRIUS ACT contact modules',manufacturer:entry.manufacturer,
+   model:entry.name,short:contacts.length===2?'1 NO + 1 NC':entry.normallyClosed?'1 NC':'1 NO',prefix:entry.prefix,
+   pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id,name:entry.terminalNotes[id]})),
+   wiring:[],switchingSequence,switchingPaths,labels,
+   fields:{switchingStep:{type:'choice',default:'1',label:'Contact actuation',choices:{1:'Released',2:'Actuated'}}},
+   specifications:entry.terminalNotes,evidence:entry.source,documentation:entry.simulationLimitations,
+   previewBounds:'-72 -45 144 90'
+ };
+ parts[id]=[entry.name,entry.partNumber,switchingPaths[0],points];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
