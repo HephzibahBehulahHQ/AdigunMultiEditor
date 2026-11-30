@@ -11,6 +11,7 @@ export const parts = {
 };
 import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
 import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals,disconnectTerminals} from './autocad-terminals.mjs?v=29';
+import {cylindricalCh10x38} from './autocad-eti-ch10x38.mjs?v=1';
 import {securityIcons} from './drawsheet-security.mjs?v=21';
 import {ciscoSafeFamilies} from './drawsheet-cisco-safe.mjs?v=22';
 import {ciscoNetworkingFamilies} from './drawsheet-cisco-networking.mjs?v=30';
@@ -1644,6 +1645,22 @@ for(const entry of [...feedthroughTerminals,...protectiveEarthTerminals,...disco
  const source=terminalBlockPart(entry);
  sourceParts[id]=source;
  parts[id]=[entry.manufacturer+' '+entry.model+' '+entry.function,entry.orderCode,source.path,source.pinPoints];
+}
+for(const entry of cylindricalCh10x38){
+ const id='autocad:'+entry.id;
+ // AiAutoCad fuseLinkGeometry, with the end caps expanded from ±36 mm to ±60 px.
+ const points=[[-60,0],[60,0]],path='M -60 0 H 60 M -25 -10 H 25 V 10 H -25 Z';
+ const {manufacturerPartNumber,model,pins}=entry;
+ sourceParts[id]={
+   source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
+   category:'Protection Devices',family:'Cylindrical fuse links',
+   manufacturer:'ETI',model,short:manufacturerPartNumber,prefix:'F',
+   pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:'fuse.eti.ch10x38.v1',
+   fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
+   circles:[[-60,0,4.3],[60,0,4.3]],
+   documentation:'Two interchangeable end caps. Connectivity retains separate nets across the protection device.'
+ };
+ parts[id]=['ETI '+model+' · '+manufacturerPartNumber,manufacturerPartNumber,path,points];
 }
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
