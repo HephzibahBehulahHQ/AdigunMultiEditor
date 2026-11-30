@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=105';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=106';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -235,7 +235,7 @@ const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','senso
 sensorModels.add('signal-adc');
 sensorModels.add('signal-dac');
 for(const model of Object.keys(configuredEquipmentModels))sensorModels.add(model);
-for(const model of ['panel-door-interlock','panel-stack-light'])sensorModels.add(model);
+for(const model of ['panel-door-interlock','panel-stack-light','safety-dual-relay'])sensorModels.add(model);
 const monitorModels={
  'safety-light-curtain':(read,properties)=>String(properties?.interrupted)!=='true',
  'safety-pull-cord':(read,properties)=>String(properties?.pulled)!=='true',
@@ -341,6 +341,10 @@ export function evaluateSensors(doc,relayStates,damperRun){
    const source=sourceParts[part.type];
    const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='safety-dual-relay'){
+     const active=relayStates?.get(part.id)===true;
+     return {id:part.id,designator:part.designator,active,state:active?'Enabled':'Inhibited'};
+   }
    if(source.modelId==='safety-phase-failure'){
      const wired=[0,1,2].map(pin=>terminalNets.get(part.id+':'+pin));
      const supplied=wired.every(net=>net!==undefined)&&new Set(wired).size===3&&doc.parts.filter(isThreePhase).some(supply=>
@@ -537,7 +541,7 @@ export function evaluateSensors(doc,relayStates,damperRun){
    const part=partsById.get(reading.id);
    const model=sourceParts[part.type]?.modelId;
    const booleanMonitor=Object.hasOwn(monitorModels,model)||['hvac-thermostat','hvac-humidistat','panel-door-interlock'].includes(model);
-   const pin=Object.hasOwn(comparisons,model)?2:booleanMonitor?1:undefined;
+   const pin=Object.hasOwn(comparisons,model)||model==='safety-dual-relay'?2:booleanMonitor?1:undefined;
    if(pin!==undefined)registerOutput(booleanOutputs,part,pin,()=>reading);
  }
  const controls=doc.parts.filter(isBooleanControl), resolved=new Map(), resolving=new Set();

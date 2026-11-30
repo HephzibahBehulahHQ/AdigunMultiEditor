@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=108';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=109';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=105';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=106';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -549,7 +549,7 @@ function updatePropertyPanel(){
  updateSimulationReadout();
  const source=sourceParts[part.type];
  if(source){
-   if(source.modelId==='catalog-safety-relay'){
+   if(['catalog-safety-relay','safety-dual-relay'].includes(source.modelId)){
      const controls=document.createElement('fieldset'),legend=document.createElement('legend');
      controls.dataset.safetyControls='';controls.disabled=!run;legend.textContent='Operate during Run';controls.append(legend);
      for(const [key,caption] of [['channelAClosed','Channel A closed'],['channelBClosed','Channel B closed'],['reset','Reset pressed']]){
@@ -993,7 +993,7 @@ function toggleRun(value){
  const damperRun={positions:new Map(),elapsedSeconds:0};
  const calculate=()=>{
    for(const part of doc.parts){
-     if(sourceParts[part.type]?.modelId!=='catalog-safety-relay')continue;
+     if(!['catalog-safety-relay','safety-dual-relay'].includes(sourceParts[part.type]?.modelId))continue;
      const memory=safetyMemory.get(part.id)??{armed:false,resetReady:false,previousReset:false};
      const next=scanSafetyReset(memory,safetyInput(part,'channelAClosed'),safetyInput(part,'channelBClosed'),safetyInput(part,'reset'));
      safetyMemory.set(part.id,next);
