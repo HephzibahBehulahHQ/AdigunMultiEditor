@@ -82,6 +82,19 @@ const advancedContainer=['advanced-container','Advanced Container','Advanced Con
  [rect(200,200),detail('M0 40H200'),['text',{x:100,y:20,fill:'Text color','font-size':14,
   'font-family':'Arial, sans-serif','text-anchor':'middle','dominant-baseline':'central'},{field:'Caption'}]]
 ];
+const titleDefault='Autosize Title';
+function autosizeTitleArtwork({Caption=titleDefault}={}){
+ const lines=String(Caption).split('\n');
+ const longest=Math.max(1,...lines.map(line=>line.length));
+ const size=Math.min(25,Math.max(1,148/(longest*.66)),Math.max(1,32/(lines.length*1.18)));
+ return [['rect',{width:160,height:40,fill:'transparent','pointer-events':'all'}],
+  ...lines.map((line,i)=>['text',{x:80,y:20+(i-(lines.length-1)/2)*size*1.18,fill:'Text color',
+   'font-size':size,'font-family':'Arial, sans-serif','font-weight':'700','text-anchor':'middle',
+   'dominant-baseline':'central'},line])];
+}
+const autosizeTitleRow=['autosize-title',titleDefault,titleDefault,null,null,160,40,[[0,.5],[1,.5]],
+ [['Caption',titleDefault],['Text color','#dceaff']],autosizeTitleArtwork()
+];
 const curvedTextRow=['curved-text','Curved Text','Curved Text',null,null,70,50,[[0,.5],[1,.5]],
  [['Caption','Curved Text'],['Text color','#dceaff']],
  [['rect',{width:70,height:50,fill:'transparent','pointer-events':'all'}],
@@ -136,8 +149,8 @@ const timestampRow=['timestamp','Timestamp','Timestamp date time',null,null,160,
 export const generalTextFamily={
  ...generalStencilFamily,slug:'general-text',name:'Text and list items',
  fieldOptions:{Caption:{multiline:true,maximumLength:2000}},
- renderArtwork:{variable:variableArtwork,timestamp:timestampArtwork},
- rows:[curvedTextRow,timestampRow,variableRow,advancedContainer,...listRows,...annotationRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
+ renderArtwork:{'autosize-title':autosizeTitleArtwork,variable:variableArtwork,timestamp:timestampArtwork},
+ rows:[autosizeTitleRow,curvedTextRow,timestampRow,variableRow,advancedContainer,...listRows,...annotationRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
   id,name,name,null,null,width,height,[[0,.5],[1,.5]],
   [['Caption',caption],['Text color','#dceaff']],
   [['rect',{width,height,fill:'transparent','pointer-events':'all'}],
