@@ -13,6 +13,8 @@ import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
 import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals,disconnectTerminals} from './autocad-terminals.mjs?v=29';
 import {cylindricalCh10x38} from './autocad-eti-ch10x38.mjs?v=1';
 import {longBodyNhLinks} from './autocad-eti-nh-xl.mjs?v=1';
+import {fuseBases as singlePoleFuseBases} from './autocad-eti-fuse-bases-1p.mjs?v=1';
+import {fuseBases as threePoleFuseBases} from './autocad-eti-fuse-bases-3p.mjs?v=1';
 import {fuseVariants as mediumVoltageFuses1} from './autocad-eti-medium-voltage-1.mjs?v=1';
 import {fuseVariants as mediumVoltageFuses2} from './autocad-eti-medium-voltage-2.mjs?v=1';
 import {fuseVariants as mediumVoltageFuses3} from './autocad-eti-medium-voltage-3.mjs?v=1';
@@ -1761,6 +1763,32 @@ for(const {links,artwork} of [...mediumVoltageFuses1,...mediumVoltageFuses2,...m
 }
 for(const {links,artwork} of bottleFuses)for(const entry of links){
  addEtiFuse(entry,artwork,'Bottle fuse links');
+}
+for(const {artwork,bases} of [...singlePoleFuseBases,...threePoleFuseBases]){
+ const {pins,segments,circles,groups}=artwork;
+ const scale=value=>Number((value*5/3).toFixed(3));
+ const points=pins.map(({x,y})=>[Math.round(x/12)*20,Math.round(y/12)*20]);
+ const coordinate=(x,y)=>{
+   const index=pins.findIndex(pin=>pin.x===x&&pin.y===y);
+   return index<0?[scale(x),scale(y)]:points[index];
+ };
+ const path=segments.map(([x,y,a,b])=>`M ${coordinate(x,y).join(' ')} L ${coordinate(a,b).join(' ')}`).join(' ');
+ const wiring=groups.map(group=>group.map(id=>pins.findIndex(pin=>pin.id===id)));
+ const extent=Math.max(60,...points.flat().map(Math.abs))+14;
+ for(const entry of bases){
+   const id='autocad:'+entry.id;
+   sourceParts[id]={
+     source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
+     category:'Protection Devices',family:'NH fuse bases',manufacturer:'ETI',model:entry.model,
+     short:entry.manufacturerPartNumber,prefix:'F',pins:pins.map(pin=>pin.localNumber),terminals:pins,
+     schematic:artwork.symbol,numberingNote:artwork.numberingNote,wiring,
+     fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
+     circles:circles.map(circle=>circle.map(scale)),previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`,
+     labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y+Math.sign(y)*10]),
+     documentation:'Each empty fuse socket separates its two ends. Twin conductor entries on the same end share a terminal.'
+   };
+   parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
+ }
 }
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
