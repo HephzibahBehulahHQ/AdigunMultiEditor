@@ -2855,6 +2855,45 @@ for(const entry of spsDirectMotors){
  };
  parts[id]=[entry.name,'',path,points];
 }
+{
+ const entry={"name":"three-pole contactor · 24 V DC coil","category":"Contactors and relays","prefix":"K","terminals":["1L1","2T1","3L2","4T2","5L3","6T3","A1","A2","13","14","21","22"],"kind":"contactor","mainPairs":[["1L1","2T1"],["3L2","4T2"],["5L3","6T3"]],"coil":["A1","A2"],"auxNOPair":["13","14"],"auxNCPair":["21","22"]},id='sps:contactor3P';
+ const contacts=[...entry.mainPairs,entry.auxNOPair,entry.auxNCPair],points=[];
+ const index=pin=>entry.terminals.indexOf(pin);
+ const rows=[-60,-40,-20,0,20];
+ contacts.forEach(([a,b],i)=>{points[index(a)]=[-60,rows[i]];points[index(b)]=[60,rows[i]]});
+ points[index('A1')]=[-60,60];points[index('A2')]=[60,60];
+ const paths=[false,true].map(active=>rows.map((y,i)=>{
+   const closed=i===4?!active:active;
+   return `M -60 ${y} H -24 M 24 ${y} H 60 M -24 ${y} L ${closed?24:15} ${closed?y:y-9}`;
+ }).join(' ')+' M -60 60 H -22 M -22 49 H 22 V 71 H -22 Z M 22 60 H 60');
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:entry.category,family:'Three-pole contactors',model:entry.name,short:'Contactor 3P',prefix:entry.prefix,
+   modelId:'sps-wired-contactor',pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id})),
+   coilTerminals:entry.coil,coilSupply:{minimumVoltageV:24,maximumVoltageV:24},
+   switchedContacts:{released:[entry.auxNCPair.map(index)],energized:contacts.slice(0,4).map(pair=>pair.map(index))},
+   energizedPath:paths[1],labels:points.map(([x,y],i)=>[entry.terminals[i],x*.8,y-6]),
+   fields:{marking:{type:'string',default:'',maximumLength:40}},previewBounds:'-74 -79 148 159',
+   documentation:'A1/A2 energize the coil at 24 V DC. The main poles and NO auxiliary close, while the NC auxiliary opens.'
+ };
+ parts[id]=[entry.name,'24 V DC',paths[0],points];
+}
+{
+ const entry={"name":"overload relay · NC trip contact simulation","category":"Protection","prefix":"F","terminals":["95","96"],"kind":"overload-contact","normallyClosed":true},id='sps:overloadNC';
+ const base='M -60 0 H -24 M 24 0 H 60';
+ const switchingPaths=[base+' M -24 0 H 24',base+' M -24 0 L 17 -14'];
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:entry.category,family:'Overload contacts',model:entry.name,short:'Overload NC',prefix:entry.prefix,
+   modelId:'ideal-terminal-block',pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id})),
+   wiring:[],switchingPaths,switchingSequence:[[[0,1]],[]],
+   fields:{switchingStep:{type:'choice',default:'1',label:'Overload state',choices:{1:'Reset',2:'Tripped'}}},
+   circles:[[-24,0,3,'currentColor'],[24,0,3,'currentColor']],
+   labels:[['95',-47,14],['96',47,14],['OL',0,-25]],previewBounds:'-72 -39 144 70',
+   documentation:'A manual trip opens the normally closed 95–96 contact. Reset restores continuity.'
+ };
+ parts[id]=[entry.name,'',switchingPaths[0],[[-60,0],[60,0]]];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
