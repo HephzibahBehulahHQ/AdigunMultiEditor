@@ -205,6 +205,7 @@ import {powerLabLappCables} from './powerlab-lapp-cables.mjs';
 import {powerLabTransformers} from './powerlab-transformers.mjs';
 import {powerLabResidualAndSwitches} from './powerlab-residual-and-switches.mjs';
 import {powerLabMiniatureBreakers} from './powerlab-miniature-breakers.mjs';
+import {powerLabContactors} from './powerlab-contactors.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3416,6 +3417,37 @@ for(const entry of [...powerLabMiniatureBreakers,...powerLabResidualAndSwitches]
    documentation:'All poles switch together. Each pole remains electrically separate. Ratings are catalog data. Trip timing and fault interruption are outside the manual model.'
  };
  parts[id]=[name,nameplate,paths.join(' '),points];
+}
+for(const entry of powerLabContactors){
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.orderCode+' · iCT contactor';
+ const count=entry.ratings.poles,points=[],paths=[],released=[],energized=[],groups=[];
+ for(let pole=0;pole<count;pole++){
+   const x=(pole-Math.floor(count/2))*40;
+   const group=['top','bottom'].map(side=>entry.terminals.findIndex(pin=>pin.id==='pole-'+(pole+1)+'-'+side));
+   points[group[0]]=[x,-60];points[group[1]]=[x,60];groups.push(group);
+   paths.push('M '+x+' -60 V -13 M '+x+' 13 V 60');
+   released.push('M '+x+' -13 L '+(x+12)+' 7');
+   energized.push('M '+x+' -13 V 13');
+ }
+ const left=points[0][0]-80;
+ for(const [index,pin] of ['a1','a2'].entries())points[entry.terminals.findIndex(t=>t.id===pin)]=[left,index?20:-20];
+ paths.push('M '+left+' -20 H '+(left+20)+' V 20 H '+left+' M '+(left+9)+' -12 H '+(left+32)+' V 12 H '+(left+9)+' Z');
+ const {coilMinV,coilMaxV}=entry.ratings;
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
+   category:'Contactors & Starters',family:'Schneider iCT contactors',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
+   prefix:'KM',modelId:'powerlab-wired-contactor',pins:entry.terminals.map(pin=>pin.id),
+   terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.id})),
+   coilTerminals:['a1','a2'],coilSupply:{minimumVoltageV:coilMinV,maximumVoltageV:coilMaxV},coilMode:'AC',
+   coilFrequencyHz:entry.conditions.coilFrequencyHz,switchedContacts:{released:[],energized:groups},
+   contactPaths:{released:released.join(' '),energized:energized.join(' ')},
+   fields:{marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
+   labels:points.map(([x,y],i)=>[entry.terminals[i].group,x,y+(y>0?13:-7)]),
+   previewBounds:(left-14)+' -82 '+((count-1)*40+124)+' 169',
+   documentation:'The AC coil closes all normally open poles within the listed voltage and frequency range. Manual selector action is outside the model.'
+ };
+ parts[id]=[name,coilMinV+'–'+coilMaxV+' V AC',paths.join(' '),points];
 }
 for(const record of powerLabFeedThrough){
  const id='autocad:phoenix-contact-'+record.orderCode;
