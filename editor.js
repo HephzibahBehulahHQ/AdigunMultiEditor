@@ -802,6 +802,7 @@ function toggleProperties(open=propertyPanel.hidden){
 componentSearch.addEventListener('input',renderLibrary);
 $('collapseLibrary').onclick=()=>{componentPanel.hidden=true};
 $('showProperties').onclick=()=>toggleProperties();
+$('collapseProperties').onclick=()=>{toggleProperties(false);$('showProperties').focus()};
 propertyPanel.addEventListener('submit',e=>{
  e.preventDefault();
  const values=new FormData(propertyPanel);
