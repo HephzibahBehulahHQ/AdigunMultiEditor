@@ -207,7 +207,7 @@ import {salesforceFamilies} from './drawsheet-salesforce.mjs';
 import {sitemapFamily} from './drawsheet-sitemap.mjs';
 import {kubernetesFamilies} from './drawsheet-kubernetes.mjs';
 import {veeamFamilies} from './drawsheet-veeam.mjs';
-import {networkTopologyFamily} from './drawsheet-network-topologies.mjs';
+import {networkTopologyFamily} from './drawsheet-network-topologies.mjs?v=2';
 import {networkFamilies} from './drawsheet-network.mjs';
 import {rackFamilies} from './drawsheet-racks.mjs';
 import {openStackFamilies} from './drawsheet-openstack.mjs';
