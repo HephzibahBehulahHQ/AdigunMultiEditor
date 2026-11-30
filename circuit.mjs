@@ -208,6 +208,7 @@ import {powerLabMiniatureBreakers} from './powerlab-miniature-breakers.mjs';
 import {powerLabContactors} from './powerlab-contactors.mjs';
 import {powerLabHeaters} from './powerlab-heaters.mjs';
 import {powerLabMeters} from './powerlab-energy-meters.mjs';
+import {powerLabAltivarDrives} from './powerlab-altivar-drives.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3495,6 +3496,29 @@ for(const entry of powerLabMeters){
    documentation:'Line and neutral pass through on separate paths. The model detects rated AC supply. Energy integration and communications are outside the model.'
  };
  parts[id]=[name,entry.orderCode,paths.join(' '),points];
+}
+for(const entry of powerLabAltivarDrives){
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.orderCode+' · Altivar 320';
+ const inputs=entry.ratings.supplyPhases===3?3:2;
+ const points=entry.terminals.map((pin,index)=>index<inputs?[-80,(index-1)*20]:
+   pin.id==='pe'?[0,60]:[80,(index-inputs-1)*20]);
+ const path='M -46 -43 H 46 V 43 H -46 Z M -40 37 L 40 -37 M -33 -18 q 7 -12 14 0 t 14 0 M 11 19 q 7 -12 14 0 t 14 0 '+
+   points.map(([x,y])=>x===0?'M 0 43 V 60':'M '+x+' '+y+' H '+Math.sign(x)*46).join(' ');
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
+   category:'Drives',family:'Altivar 320 Compact',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
+   prefix:'VFD',modelId:'powerlab-altivar-drive',pins:entry.terminals.map(pin=>pin.id),
+   terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.connector})),
+   driveInput:{count:inputs,min:entry.ratings.supplyMinV,max:entry.ratings.supplyMaxV},
+   fields:{enabled:{type:'choice',label:'Drive command',default:'false',choices:{false:'Stopped',true:'Run'}},
+     commandHz:{type:'number',default:50,min:0,label:'Output frequency (Hz)'},
+     maximumFrequencyHz:{type:'number',default:50,min:0,label:'Simulation frequency limit (Hz)'},
+     marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
+   labels:points.map(([x,y],i)=>[entry.terminals[i].group,x===0?18:x*.83,y-5]),previewBounds:'-104 -53 208 128',
+   documentation:'Ideal three-phase output at the commanded frequency when the documented AC input is present. The model uses the input voltage as nominal output line voltage. Drive dynamics and protection are outside the model.'
+ };
+ parts[id]=[name,entry.orderCode,path,points];
 }
 for(const record of powerLabFeedThrough){
  const id='autocad:phoenix-contact-'+record.orderCode;
