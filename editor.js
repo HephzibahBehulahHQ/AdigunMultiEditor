@@ -325,15 +325,24 @@ const componentPanel=$('componentPanel'), propertyPanel=$('propertyPanel');
 const componentSearch=$('componentSearch'), componentDetails=$('componentDetails'), propertyFields=$('propertyFields');
 let displayedPart,displayedFormat,displayedWire;
 const libraryGroups=createLibraryGroups(sourceParts);
+const librarySearchIndex=new Map();
 function renderLibrary(){
  const target=$('componentGroups'),query=componentSearch.value.trim().toLowerCase();
+ const searchTerms=query.split(/\s+/).filter(Boolean);
  target.replaceChildren();componentDetails.hidden=true;
  const branches=new Map();
  for(const [category,types] of libraryGroups){
-   const matching=types.filter(type=>{
-     const source=sourceParts[type];
-     return [type,category,...parts[type].slice(0,2),source?.package,source?.source,source?.secondarySource?.name,source?.keywords,...(source?.pins||[])].join(' ').toLowerCase().includes(query);
-   });
+   const matching=searchTerms.length?types.filter(type=>{
+     if(!librarySearchIndex.has(type)){
+       const source=sourceParts[type];
+       librarySearchIndex.set(type,[
+         type,category,...parts[type].slice(0,2),source?.short,source?.model,source?.manufacturer,source?.package,
+         source?.source,source?.secondarySource?.name,source?.keywords,...(source?.pins||[])
+       ].join(' ').toLowerCase());
+     }
+     const text=librarySearchIndex.get(type);
+     return searchTerms.every(term=>text.includes(term));
+   }):types;
    if(!matching.length)continue;
    const group=document.createElement('details'),heading=document.createElement('summary'),tiles=document.createElement('div');
    const labels=category.split(' / ');
