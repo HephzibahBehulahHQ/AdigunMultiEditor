@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=93';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=94';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=90';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=91';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -103,7 +103,10 @@ function symbol(parent,type,properties,active,simulationResult){
  if(source?.knife)symbolPath+=' '+source.knife[contactsClosed(source,properties,active)?'closed':'open'];
  if(source?.changeover)symbolPath+=` M 20 -2 L ${(active??relayEnergized(properties))?35:5} 17`;
  if(source?.contactPaths){
-   const switched=switchedContactState(source,properties,active);
+   const logicContact=source.modelId==='logic-no'||source.modelId==='logic-nc';
+   const switched=logicContact
+     ?active??((source.modelId==='logic-nc')!==(String(properties?.input)==='true'))
+     :switchedContactState(source,properties,active);
    symbolPath+=' '+source.contactPaths[switched?'energized':'released'];
    if(source.contactStateProperty==='tripped')element('circle',{cx:19,cy:18,r:3,fill:switched?'#c62828':'#16824a'},group);
  }

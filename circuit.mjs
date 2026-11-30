@@ -35,23 +35,30 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
-// ElectroCAD logic.output-coil grid symbol and functional catalog.
-{
- const key='electrocad:logic.output-coil';
+// ElectroCAD grid logic controls and functional catalog.
+for(const [id,name,short,prefix,modelId] of [
+ ['output-coil','Output coil','Coil','Q','logic-output-coil'],
+ ['no-contact','Normally Open contact','NO','K','logic-no'],
+ ['nc-contact','Normally Closed contact','NC','K','logic-nc']
+]){
+ const key='electrocad:logic.'+id;
+ const coil=id==='output-coil';
  const terminals=[
    {id:'in',label:'IN',kind:'control',direction:'input'},
    {id:'out',label:'OUT',kind:'control',direction:'output'},
    {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
  ];
  sourceParts[key]={
-   source:'AdigunElectroCAD',discipline:'PLC',category:'Logic & Control',family:'Coils',
-   model:'Output coil',short:'Coil',prefix:'Q',modelId:'logic-output-coil',
+   source:'AdigunElectroCAD',discipline:'PLC',category:'Logic & Control',family:coil?'Coils':'Contacts',
+   model:name,short,prefix,modelId,
    terminals,pins:terminals.map(t=>t.label),evidence:['IEC 61131-3'],
    fields:{input:{type:'choice',default:'false',choices:{false:'Off',true:'On'}}},
    labels:[['IN',-46,-7],['OUT',46,-7],['COM',0,54]],previewBounds:'-74 -26 148 86',
-   documentation:'The coil follows a wired comparator or climate contact. Otherwise it uses the configured input.'
+   documentation:'Use a compatible wired Boolean output or the configured input.',
+   ...(coil?{}:{contactPaths:{released:'M -16 0 L 16 -13',energized:'M -16 0 H 16'}})
  };
- parts[key]=['Output coil','','M -60 0 H -16 M 16 0 H 60 M 0 40 V 18 M -23 -12 Q -9 0 -23 12 M 23 -12 Q 9 0 23 12 M -5 18 H 5',[[-60,0],[60,0],[0,40]]];
+ const leads='M -60 0 H -16 M 16 0 H 60 M 0 40 V 18 M -5 18 H 5';
+ parts[key]=[name,'',leads+(coil?' M -23 -12 Q -9 0 -23 12 M 23 -12 Q 9 0 23 12':''),[[-60,0],[60,0],[0,40]]];
 }
 // ElectroCAD grid logic symbols and functional catalog.
 for(const [kind,caption,mark] of [['greater-than','Greater-than','>'],['less-than','Less-than','<'],['equal-to','Equal-to','=']]){
