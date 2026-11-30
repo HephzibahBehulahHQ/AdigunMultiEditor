@@ -46,7 +46,9 @@ const key=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
 export const atlassianCompositeFamily={
  namespace:'atlassian',slug:'composites',name:'Composite controls',discipline:'Design',category:'Atlassian',
  manufacturer:'Atlassian',prefix:'UI',package:'Interface mockup',minScale:1,fitLongSide:true,
- rows:controls.map(([name,variant,width,height,parts])=>{
+ rows:controls.map(([name,variant,width,height,parts])=>makeAtlassianRow(name+' ('+variant+')',width,height,parts,key(name)+'-'+variant))
+};
+export function makeAtlassianRow(name,width,height,parts,id=key(name)){
   const fields=[],artwork=[['rect',{width,height,fill:'transparent','pointer-events':'all'}]];
   for(const [i,[x,y,w,h,label,fill,stroke,ink,size,left,bold,rounded,shape,caption,inset,layout={}] ] of parts.entries()){
    const n=i+1,fillField='Fill color '+n,lineField='Line color '+n;
@@ -59,7 +61,15 @@ export const atlassianCompositeFamily={
     if(shape==='radioButton2'&&layout.checked)artwork.push(['circle',{cx:x+w/2,cy:y+h/2,r:Math.min(w,h)/4,fill:lineField}]);
    }else if(shape==='triangle')artwork.push(['path',{d:'M'+x+' '+y+'H'+(x+w)+'L'+(x+w/2)+' '+(y+h)+'Z',...paint}]);
    else if(shape==='x')artwork.push(['path',{d:'M'+x+' '+y+'L'+(x+w)+' '+(y+h)+'M'+(x+w)+' '+y+'L'+x+' '+(y+h),stroke:stroke==='none'?fillField:lineField,fill:'none'}]);
-   else if(!glyphs[shape]&&(fill!=='none'||stroke!=='none'))artwork.push(['rect',{...box,rx:layout.radius??(rounded?4:0),...paint}]);
+   else if(shape==='line')artwork.push(['path',{d:'M'+x+' '+(y+h/2)+'H'+(x+w),fill:'none',stroke:lineField,'stroke-width':paint['stroke-width']}]);
+   else if(shape==='atlassian-location')artwork.push(['path',{d:"M39.97 100.87L9.97 58.87A36 36 0 1 1 69.97 58.87Z",transform:'translate('+x+' '+(y+h)+') scale('+w/79.94+' '+(-h/100.87)+')',...paint}]);
+   else if(shape==='mxgraph.ios7.icons.looking_glass'){
+    artwork.push(['circle',{cx:x+w*.4,cy:y+h*.4,r:Math.min(w,h)*.27,fill:'none',stroke:fillField}]);
+    artwork.push(['path',{d:'M'+(x+w*.61)+' '+(y+h*.61)+'L'+(x+w*.9)+' '+(y+h*.9),stroke:fillField}]);
+   }else if(shape==='mxgraph.ios7.icons.user'||shape==='user'){
+    artwork.push(['circle',{cx:x+w/2,cy:y+h*.29,r:Math.min(w,h)*.19,...paint}]);
+    artwork.push(['path',{d:'M'+x+' '+(y+h)+' Q'+x+' '+(y+h*.54)+' '+(x+w/2)+' '+(y+h*.54)+' T'+(x+w)+' '+(y+h)+' Z',...paint}]);
+   }else if(!glyphs[shape]&&(fill!=='none'||stroke!=='none'))artwork.push(['rect',{...box,rx:layout.radius??(rounded?4:0),...paint}]);
    if(glyphs[shape]){
     const sx=shape==='atlassian-alert'?100.19:100,sy=shape==='atlassian-alert'?85.37:100;
     artwork.push(['path',{d:glyphs[shape],transform:'translate('+x+' '+y+') scale('+w/sx+' '+h/sy+')',
@@ -68,11 +78,10 @@ export const atlassianCompositeFamily={
    if(caption&&label){
     const field='Caption '+n,textColor='Text color '+n;
     fields.push([field,label],[textColor,ink??'#172b4d']);
-    artwork.push(['text',{x:left?x+inset:x+w/2,y:y+h/2,fill:textColor,'font-size':size,
+    artwork.push(['text',{x:left?x+inset:x+w/2,y:layout.vertical==='top'?y+(layout.top??0):y+h/2,fill:textColor,'font-size':size,
      'font-family':layout.font??'Arial','font-weight':bold?'bold':'normal',
-     'text-anchor':left?'start':'middle','dominant-baseline':'central'},{field,wrap:layout.wrap?36:160}]);
+     'text-anchor':left?'start':'middle','dominant-baseline':layout.vertical==='top'?'hanging':'central'},{field,wrap:layout.wrap?36:160}]);
    }
   }
-  return [key(name)+'-'+variant,name+' ('+variant+')','Atlassian '+name,null,null,width,height,[[0,.5],[1,.5]],fields,artwork];
- })
-};
+  return [id,name,'Atlassian '+name,null,null,width,height,[[0,.5],[1,.5]],fields,artwork];
+}
