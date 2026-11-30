@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=191';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=192';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -35,7 +35,7 @@ function solve(matrix){
  return values;
 }
 
-const isPlc=p=>['siemens-sm1223-terminal-map','sps-siemens-g2-cpu','sps-siemens-g2-digital-input','sps-digital-control'].includes(sourceParts[p.type]?.modelId);
+const isPlc=p=>['siemens-sm1223-terminal-map','sps-siemens-g2-cpu','sps-siemens-g2-digital-input','sps-digital-control','sps-analog-input-module','sps-analog-output-module'].includes(sourceParts[p.type]?.modelId);
 const isHmi=p=>sourceParts[p.type]?.modelId==='sps-hmi-power';
 const isScalarSignal=p=>['sps-pressure-scalar','sps-scalar-source','sps-scalar-indicator'].includes(sourceParts[p.type]?.modelId);
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
@@ -947,9 +947,21 @@ function evaluateWiredControl(doc,devices,relayStates){
    return hasSupply(part,powerPositivePin,powerNegativePin,rating,!ac,ac);
  };
  const inputState=(active,inputs,inactive)=>active?'Powered · '+Object.entries(inputs).map(([name,on])=>name+'='+Number(on)).join(' '):inactive;
- const scalarSignals=new Map();
+ const scalarSignals=new Map(),analogOutputs=new Map(),channelSignals=[];
  for(const part of devices){
    const definition=sourceParts[part.type];
+   if(definition.modelId==='sps-analog-output-module'){
+     const outputs=Object.fromEntries(definition.analogChannels.map(channel=>{
+       const signal=terminalOf(part,channel+'+'),common=terminalOf(part,channel+'−');
+       const raw=part.properties?.[channel]??definition.fields[channel].default;
+       const value=String(raw).trim()===''?NaN:Number(raw);
+       const active=Number.isFinite(value)&&signal!==undefined&&common!==undefined&&signal!==common;
+       channelSignals.push({active,signal,common,value,kind:'differential-voltage',state:value+' V'});
+       return [channel,active?value:null];
+     }));
+     analogOutputs.set(part.id,outputs);
+     continue;
+   }
    if(definition.modelId==='sps-scalar-source'){
      const power=definition.signalPowerPins,loop=definition.signalLoop;
      const signal=terminalOf(part,loop?.outputPin??'SIG+');
@@ -975,6 +987,9 @@ function evaluateWiredControl(doc,devices,relayStates){
      signal:terminalOf(part,'pin-2-out2'),common:terminalOf(part,'pin-3-lminus'),
      state:active?pressure+' bar':'Pressure signal unavailable'});
  }
+ const differentialSources=(signal,common)=>signal===undefined||common===undefined||signal===common?[]:
+   [...scalarSignals.values(),...channelSignals].filter(item=>item.active&&item.kind==='differential-voltage'&&
+     ((item.signal===signal&&item.common===common)||(item.signal===common&&item.common===signal)));
  return devices.map(part=>{
    if(scalarSignals.has(part.id))return scalarSignals.get(part.id);
    if(converters.has(part.id))return converters.get(part.id);
@@ -984,13 +999,24 @@ function evaluateWiredControl(doc,devices,relayStates){
    }
    const definition=sourceParts[part.type];
    const terminal=id=>terminals.get(part.id+':'+definition.terminals.findIndex(p=>p.id===id));
+   if(definition.modelId==='sps-analog-input-module'||analogOutputs.has(part.id)){
+     const outputs=analogOutputs.get(part.id);
+     const inputs=outputs?undefined:Object.fromEntries(definition.analogChannels.map(channel=>{
+       const signal=terminal(channel+'+'),common=terminal(channel+'−');
+       const matches=differentialSources(signal,common);
+       const source=matches[0];
+       return [channel,matches.length===1?(source.signal===signal?source.value:-source.value):null];
+     }));
+     const values=Object.entries(outputs??inputs);
+     return {id:part.id,designator:part.designator,inputs,outputs,active:values.some(([,value])=>value!==null),
+       state:values.map(([channel,value])=>channel+' '+(value===null?'—':value+' V')).join(' · ')};
+   }
    if(definition.modelId==='sps-scalar-indicator'){
      const signal=terminal('SIG+'),common=terminal('SIG−');
      const kind=definition.signalKind, differential=kind==='differential-voltage';
      const label=differential?'voltage':kind==='current'?'current':'scalar';
-     const sources=signal===undefined||common===undefined||signal===common?[]:
-       [...scalarSignals.values()].filter(item=>item.active&&item.kind===kind&&
-         ((item.signal===signal&&item.common===common)||(differential&&item.signal===common&&item.common===signal)));
+     const sources=differential?differentialSources(signal,common):signal===undefined||common===undefined||signal===common?[]:
+       [...scalarSignals.values()].filter(item=>item.active&&item.kind===kind&&item.signal===signal&&item.common===common);
      const active=sources.length===1;
      const source=sources[0];
      const reading=active&&differential?`${source.signal===signal?source.value:-source.value} V`:source?.state;
