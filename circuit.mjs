@@ -214,6 +214,7 @@ import {dynamics365Families} from './drawsheet-dynamics365.mjs';
 import {mockupArtworkFamilies} from './drawsheet-mockup-artwork.mjs';
 import {mockupNavigationFamily} from './drawsheet-mockup-navigation.mjs';
 import {mockupFormFamily} from './drawsheet-mockup-forms.mjs?v=2';
+import {mockupFormattingFamily} from './drawsheet-mockup-formatting.mjs';
 import {ciscoNetworkingFamilies} from './drawsheet-cisco-networking.mjs?v=30';
 import {alibabaCloudRows} from './drawsheet-alibaba-cloud.mjs?v=31';
 import {aws17Families} from './drawsheet-aws17-services.mjs?v=32';
@@ -3622,7 +3623,7 @@ const diagramFamilies=[
  })),
  {namespace:'sysml',slug:'model-elements',name:'Model Elements',discipline:'Engineering',category:'SysML',
   manufacturer:'',prefix:'NOTE',package:'SysML model',rows:sysmlNoteRows},
- ...[...mockupArtworkFamilies,mockupNavigationFamily,mockupFormFamily].map(f=>({...f,namespace:'mockup',discipline:'Design',category:'Mockups',
+ ...[...mockupArtworkFamilies,mockupNavigationFamily,mockupFormFamily,mockupFormattingFamily].map(f=>({...f,namespace:'mockup',discipline:'Design',category:'Mockups',
   manufacturer:'',prefix:'UI',package:'Interface mockup'})),
  ...dynamics365Families.map(f=>({...f,namespace:'dynamics365',discipline:'IT infrastructure',category:'Dynamics 365',
   manufacturer:'Microsoft',prefix:'D365',package:'Application diagram'})),
