@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=211';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=212';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -55,7 +55,7 @@ const isCatalogAC=p=>sourceParts[p.type]?.modelId==='catalog-ac-supply';
 const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1'||isCatalogAC(p);
 const phaseSupplyEnabled=p=>isThreePhase(p)&&(!isCatalogAC(p)||String(p.properties?.outputEnabled??true)==='true');
 const phaseVoltageKey=p=>isCatalogAC(p)?'nominalVoltageV':'voltageV';
-const isDrive=p=>sourceParts[p.type]?.modelId==='catalog-variable-frequency-drive';
+const isDrive=p=>['catalog-variable-frequency-drive','powerlab-altivar-drive'].includes(sourceParts[p.type]?.modelId);
 const driveFrequency=(command,maximum)=>Number.isFinite(command)&&Number.isFinite(maximum)&&maximum>=0
  ?Math.max(0,Math.min(command,maximum)):undefined;
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
@@ -137,14 +137,18 @@ export function evaluateMotors(doc,relayStates,previous=[]){
  const singlePhaseSupplies=doc.parts.filter(isControlAC).map(part=>({part,phases:phasePins(part).slice(0,2)}));
  for(const part of doc.parts.filter(isDrive)){
    if(String(part.properties?.enabled)!=='true')continue;
-   const inputs=phasePins(part);
-   if(inputs.includes(undefined)||new Set(inputs).size!==3)continue;
-   const attached=mains.filter(source=>source.phases.some(net=>net!==undefined&&inputs.includes(net)));
+   const profile=sourceParts[part.type].driveInput,count=profile?.count??3;
+   const inputs=phasePins(part).slice(0,count);
+   if(inputs.includes(undefined)||new Set(inputs).size!==count)continue;
+   const inputSupplies=count===2?singlePhaseSupplies:mains;
+   const attached=inputSupplies.filter(source=>source.phases.some(net=>net!==undefined&&inputs.includes(net)));
    if(attached.length!==1||!inputs.every(net=>attached[0].phases.includes(net)))continue;
    const source=attached[0], frequency=driveFrequency(read(part,'commandHz'),read(part,'maximumFrequencyHz'));
    if(!(frequency>0)||!(read(source.part,'frequencyHz')>0))continue;
-   supplies.push({part,phases:[3,4,5].map(pin=>terminals.get(part.id+':'+pin)),firstPin:3,
-     voltage:read(source.part,phaseVoltageKey(source.part)),frequency,upstream:inputs.map(net=>terminalKey(source.part.id,source.phases.indexOf(net)))});
+   const voltage=read(source.part,count===2?'voltageV':phaseVoltageKey(source.part));
+   if(profile&&!(voltage>=profile.min&&voltage<=profile.max))continue;
+   const upstream=count===3?inputs.map(net=>terminalKey(source.part.id,source.phases.indexOf(net))):undefined;
+   supplies.push({part,phases:[count,count+1,count+2].map(pin=>terminals.get(part.id+':'+pin)),firstPin:count,voltage,frequency,upstream});
  }
  return motors.map(part=>{
    const {id,designator}=part;
@@ -854,7 +858,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isPowerLabHeater(p)||isPowerLabMeter(p)||isSafetyRelay(p)||isSolenoid(p);
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isPowerLabHeater(p)||isPowerLabMeter(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>!['R','C','L','G'].includes(p.type)&&!isDcSource(p)&&!outsideDC(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
