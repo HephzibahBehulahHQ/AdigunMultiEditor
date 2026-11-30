@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=93';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=94';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -236,9 +236,15 @@ const gates={
  'logic-gate-nor':(a,b)=>!(a||b),
  'logic-gate-xor':(a,b)=>a!==b
 };
+const statefulLogic={
+ 'logic-set-coil':(previous,input)=>previous||input,
+ 'logic-reset-coil':(previous,input)=>previous&&!input,
+ 'logic-edge-positive':(previous,input)=>!previous&&input,
+ 'logic-edge-negative':(previous,input)=>previous&&!input
+};
 const isBooleanControl=part=>{
  const model=sourceParts[part.type]?.modelId;
- return Object.hasOwn(gates,model)||['logic-output-coil','logic-no','logic-nc'].includes(model);
+ return Object.hasOwn(gates,model)||Object.hasOwn(statefulLogic,model)||['logic-output-coil','logic-no','logic-nc'].includes(model);
 };
 const mathOperations={
  'logic-math-add':(a,b)=>a+b,
@@ -492,8 +498,11 @@ export function evaluateSensors(doc,relayStates,damperRun){
      return drivers.length?drivers[0]():{active:String(part.properties?.[key])==='true'};
    });
    const valid=inputs.every(input=>input.valid!==false);
-   const active=valid&&(gate?gate(...inputs.map(input=>input.active)):(model==='logic-nc')!==inputs[0].active);
-   const state=!valid?'Invalid · Boolean input':gate?(active?'True':'False'):
+   const operation=statefulLogic[model];
+   const previous=String(part.properties?.previous??sourceParts[part.type].fields.previous?.default)==='true';
+   const active=valid&&(gate?gate(...inputs.map(input=>input.active)):
+     operation?operation(previous,inputs[0].active):(model==='logic-nc')!==inputs[0].active);
+   const state=!valid?'Invalid · Boolean input':gate||operation?(active?'True':'False'):
      model==='logic-output-coil'?(active?'On':'Off'):(active?'Contact closed':'Contact open');
    const reading={id:part.id,designator:part.designator,active,valid,state};
    resolved.set(part.id,reading);
