@@ -52,10 +52,11 @@ const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
      source:'AdigunElectroCAD',discipline:'PLC',category:'PLC & I/O',family:'Modeled I/O modules',
      model:name,short:'I/O '+index,prefix:'PLC',modelId:'catalog-plc-digital-io',pins,terminals,
      fields:{nominalVoltageV:{type:'number',default:nominalVoltageV},ratedCurrentA:{type:'number',default:ratedCurrentA},
-       inputA:{...choice,label:'I0'},inputB:{...choice,label:'I1'},output:{...choice,label:'Q0'},output1:{...choice,label:'Q1'}},
+       inputA:{...choice,label:'I0'},inputB:{...choice,label:'I1'},output:{...choice,label:'Q0'},output1:{...choice,label:'Q1'},
+       program:{type:'string',default:'',label:'PLC instruction list',multiline:true}},
      specifications:{nominalVoltageV,ratedCurrentA,channelCount},evidence:['IEC 61131-2'],
      labels:[['I',-12,-11],['AI',-12,18],['Q',12,4],...points.map(([x,y],i)=>[pins[i],x,y+(i===4?14:-6)])],
-     previewBounds:'-88 -60 166 142',documentation:'Q0 and Q1 use their configured states. I0 and I1 accept Boolean signals. AI0 and AI1 accept raw ADC values.'
+     previewBounds:'-88 -60 166 142',documentation:'A PLC instruction list can set Q0 and Q1. With an empty program, the outputs use their configured states.'
    };
    parts[key]=[name,'',path,points];
  }

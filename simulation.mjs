@@ -1,4 +1,5 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=121';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=122';
+import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -641,8 +642,43 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
  const booleanOutputs=new Map();
  const ioModules=doc.parts.filter(isModeledIO);
  const ioOutput=(part,pin)=>String(part.properties?.[pin===2?'output':'output1'])==='true';
+ const plcResults=new Map(),scanning=new Set();
+ const readIO=part=>{
+   const digital=['inputA','inputB'].map((key,pin)=>{
+     const drivers=booleanOutputs.get(terminalNets.get(part.id+':'+pin))??[];
+     if(!drivers.length)return String(part.properties?.[key])==='true';
+     const reading=drivers.length===1?drivers[0]():undefined;
+     return !reading||reading.valid===false?undefined:reading.active;
+   });
+   const analog=[5,6].map(pin=>{
+     const net=terminalNets.get(part.id+':'+pin);
+     if(net===undefined)return null;
+     const drivers=measurementOutputs.get(net)??[];
+     const signal=drivers.length===1?drivers[0]():undefined;
+     return signal?.kind==='PLC raw'&&Number.isFinite(signal.value)?signal.value:undefined;
+   });
+   return {digital,analog};
+ };
+ const evaluateIO=part=>{
+   if(plcResults.has(part.id))return plcResults.get(part.id);
+   const program=String(part.properties?.program??'').trim();
+   if(!program)return {ok:true,output:ioOutput(part,2),output1:ioOutput(part,3)};
+   if(scanning.has(part.id))return {ok:false,error:'Feedback loop in PLC inputs'};
+   scanning.add(part.id);
+   const io=readIO(part);
+   const [a,b]=io.digital,[ai0,ai1]=io.analog;
+   const result=a===undefined||b===undefined?{ok:false,error:'Invalid digital input'}:
+     scanPlcProgram(program,a,b,false,ai0===null?0:ai0??NaN,undefined,[],undefined,0.1,undefined,false,ai1===null?0:ai1??NaN);
+   const scan={...result,...io};
+   scanning.delete(part.id);
+   plcResults.set(part.id,scan);
+   return scan;
+ };
  for(const part of ioModules)for(const pin of [2,3]){
-   registerOutput(booleanOutputs,part,pin,()=>({active:ioOutput(part,pin)}));
+   registerOutput(booleanOutputs,part,pin,()=>{
+     const scan=evaluateIO(part);
+     return {valid:scan.ok,active:scan.ok&&Boolean(pin===2?scan.output:scan.output1)};
+   });
  }
  for(const reading of readings){
    const part=partsById.get(reading.id);
@@ -698,21 +734,12 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
  for(const part of controls)registerOutput(booleanOutputs,part,dualRelay(part)||Object.hasOwn(gates,sourceParts[part.type].modelId)?2:1,()=>evaluateBoolean(part));
  for(const part of controls)readings.push(evaluateBoolean(part));
  for(const part of ioModules){
-   const digital=['inputA','inputB'].map((key,pin)=>{
-     const drivers=booleanOutputs.get(terminalNets.get(part.id+':'+pin))??[];
-     if(!drivers.length)return String(part.properties?.[key])==='true'?'On':'Off';
-     const reading=drivers.length===1?drivers[0]():undefined;
-     return !reading||reading.valid===false?'Invalid':reading.active?'On':'Off';
-   });
-   const analog=[5,6].map(pin=>{
-     const net=terminalNets.get(part.id+':'+pin);
-     if(net===undefined)return '—';
-     const drivers=measurementOutputs.get(net)??[];
-     const signal=drivers.length===1?drivers[0]():undefined;
-     return signal?.kind==='PLC raw'&&Number.isFinite(signal.value)?signal.value:'Invalid';
-   });
+   const scan=evaluateIO(part);
+   const io=scan.digital?scan:readIO(part);
+   const digital=io.digital.map(value=>value===undefined?'Invalid':value?'On':'Off');
+   const analog=io.analog.map(value=>value===undefined?'Invalid':value===null?'—':value);
    readings.push({id:part.id,designator:part.designator,
-     state:`I0 ${digital[0]} · I1 ${digital[1]} · Q0 ${ioOutput(part,2)?'On':'Off'} · Q1 ${ioOutput(part,3)?'On':'Off'} · AI0 ${analog[0]} · AI1 ${analog[1]}`});
+     state:scan.ok?`I0 ${digital[0]} · I1 ${digital[1]} · Q0 ${scan.output?'On':'Off'} · Q1 ${scan.output1?'On':'Off'} · AI0 ${analog[0]} · AI1 ${analog[1]}`:`Invalid · ${scan.error}`});
  }
  const pneumatic=doc.parts.filter(isPneumaticControl),motionOutputs=new Map();
  const driversAt=(outputs,part,pin)=>outputs.get(terminalNets.get(part.id+':'+pin))??[];
