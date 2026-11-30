@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=188';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=189';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -50,7 +50,7 @@ export function scanSafetyReset(state,channelA,channelB,reset){
  return {armed:state.armed||accepted,resetReady:!reset,previousReset:reset};
 }
 const isDolMotor=p=>sourceParts[p.type]?.modelId==='induction-motor-educational-v1';
-const isMotor=p=>isDolMotor(p)||['six-terminal-windings','catalog-induction-motor','sps-weg-motor'].includes(sourceParts[p.type]?.modelId);
+const isMotor=p=>isDolMotor(p)||['six-terminal-windings','catalog-induction-motor','sps-weg-motor','sps-direct-motor'].includes(sourceParts[p.type]?.modelId);
 const isCatalogAC=p=>sourceParts[p.type]?.modelId==='catalog-ac-supply';
 const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1'||isCatalogAC(p);
 const phaseSupplyEnabled=p=>isThreePhase(p)&&(!isCatalogAC(p)||String(p.properties?.outputEnabled??true)==='true');
@@ -132,6 +132,7 @@ export function evaluateMotors(doc,relayStates,previous=[]){
    return value===''?NaN:Number(value);
  };
  const mains=supplies.slice();
+ const singlePhaseSupplies=doc.parts.filter(isControlAC).map(part=>({part,phases:phasePins(part).slice(0,2)}));
  for(const part of doc.parts.filter(isDrive)){
    if(String(part.properties?.enabled)!=='true')continue;
    const inputs=phasePins(part);
@@ -145,6 +146,20 @@ export function evaluateMotors(doc,relayStates,previous=[]){
  }
  return motors.map(part=>{
    const {id,designator}=part;
+   const direct=sourceParts[part.type];
+   if(direct.modelId==='sps-direct-motor'){
+     const three=direct.phaseCount===3;
+     const required=phasePins(part).slice(0,direct.phaseCount);
+     const candidates=(three?supplies:singlePhaseSupplies).filter(source=>
+       source.phases.some(net=>net!==undefined&&required.includes(net)));
+     const source=candidates.length===1?candidates[0]:null;
+     const complete=source&&!required.includes(undefined)&&new Set(required).size===direct.phaseCount&&
+       required.every(net=>source.phases.includes(net));
+     const voltage=complete?(source.voltage??read(source.part,three?phaseVoltageKey(source.part):'voltageV')):0;
+     const frequency=complete?(source.frequency??read(source.part,'frequencyHz')):0;
+     const active=Number.isFinite(voltage)&&voltage>0&&Number.isFinite(frequency)&&frequency>0;
+     return {id,designator,active,state:active?'Energized':'AC supply incomplete or invalid'};
+   }
    const dol=isDolMotor(part);
    const fixedDelta=dol||sourceParts[part.type].modelId==='catalog-induction-motor';
    const nominalVariant=sourceParts[part.type].nominalMotorVariant;
