@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=167';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=168';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -991,12 +991,12 @@ function evaluateWiredControl(doc,devices,relayStates){
    const solenoid=isSolenoid(part);
    const interfaceRelay=definition.modelId==='catalog-interface-relay';
    if(valve||isRelay(part)||indicator||solenoid){
-     const [a1,a2]=indicator?['t1','t2']:valve?.coil??['a1','a2'];
+     const [a1,a2]=indicator?(definition.indicatorTerminals??['t1','t2']):valve?.coil??['a1','a2'];
      const relay=isRelay(part);
      const a=terminal(a1),b=terminal(a2);
      const ratingKey=solenoid?'nominalVoltageV':indicator?'ratedVoltageV':'coilVoltageV',dcKey=indicator?'dc':'coilDc';
      const rating=Number(part.properties?.[ratingKey]??definition.fields[ratingKey].default);
-     const dc=String(part.properties?.[dcKey]??definition.fields[dcKey]?.default)==='true';
+     const dc=String(part.properties?.[dcKey]??definition.fields[dcKey]?.default??Boolean(definition.indicatorTerminals))==='true';
      const attached=supplies.filter(s=>[a,b].some(net=>net!==undefined&&(net===s.positive||net===s.negative)));
      const supply=attached.length===1?attached[0]:null;
      const acrossCoil=supply&&a!==undefined&&b!==undefined&&a!==b&&

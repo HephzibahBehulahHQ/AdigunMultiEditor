@@ -2481,6 +2481,22 @@ for(const entry of phoenixTerminalSwitches){
  };
  parts[id]=[entry.name,entry.partNumber,path,[[-60,0],[60,0]]];
 }
+{
+ const id='sps:siemens3SU1152AmberIndicator';
+ const entry={"name":"Siemens SIRIUS ACT 3SU1152-6AA00-1AA0 amber indicator · 24 V AC/DC","category":"Actuators and indicators","prefix":"H","terminals":["X1","X2"],"kind":"load","manufacturer":"Siemens","partNumber":"3SU1152-6AA00-1AA0","ratedVoltageV":24,"source":{"title":"Siemens SIRIUS ACT 3SU1152-6AA00-1AA0 data sheet","url":"https://support.industry.siemens.com/teddatasheet/?caller=SIOS&format=pdf&language=en&mlfbs=3SU11526AA001AA0"},"terminalNotes":{"X1":"Indicator lamp terminal X1","X2":"Indicator lamp terminal X2"},"simulationLimitations":"The complete amber LED indicator is specified for 24 V AC/DC and its data sheet identifies terminals X1 and X2. The educational circuit simulator models only ideal on/off connectivity in its DC topology; it does not model AC operation, LED polarity, current, brightness, photometry or protection."};
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'Measuring & Indication',family:'Pilot lights',manufacturer:entry.manufacturer,
+   model:entry.name,short:'Amber · 24 V',prefix:entry.prefix,modelId:'indicator-lamp-v1',indicatorTerminals:entry.terminals,
+   pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id,name:entry.terminalNotes[id]})),
+   fields:{ratedVoltageV:{type:'number',default:entry.ratedVoltageV,label:'Rated voltage (V)'},
+     color:{type:'string',default:'#f59e0b',label:'Indicator color'},
+     terminalLabel1:{type:'string',default:'X1',maximumLength:8},terminalLabel2:{type:'string',default:'X2',maximumLength:8}},
+   specifications:{'Rated voltage':{value:24,unit:'V AC/DC'}},evidence:entry.source,documentation:entry.simulationLimitations,
+   previewBounds:'-70 -30 140 68'
+ };
+ parts[id]=[entry.name,entry.partNumber,'M -60 0 H -12 M 12 0 H 60 M -5 5 V -4 L 0 -8 L 5 -4 V 5 Z M 9 -9 l 5 -5 M 11 -2 l 6 -2',[[-60,0],[60,0]]];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
