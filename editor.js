@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=86';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=87';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=84';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=85';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -989,7 +989,7 @@ function toggleRun(value){
    motors=evaluateMotors(doc,relayStates).map(result=>
      previous.find(item=>item.id===result.id&&item.advance&&JSON.stringify(item.feeds)===JSON.stringify(result.feeds))??result
    );
-   const signals=[...control,...evaluateSensors(doc),...motors];
+   const signals=[...control,...evaluateSensors(doc,relayStates),...motors];
    const dcPresent=doc.parts.some(part=>['R','V','C','L'].includes(part.type));
    const hasGround=doc.parts.some(part=>part.type==='G');
    dcResults=(signals.length||thermal.length)&&(!hasGround||((motors.length||thermal.length)&&!dcPresent))
