@@ -49,9 +49,10 @@
 .library-panel header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .library-panel header button{padding:2px 8px}
 #componentPanel{left:18px}
-#propertyPanel{right:18px;top:calc(clamp(130px,19vh,184px) + 38px);max-height:calc(100vh - clamp(130px,19vh,184px) - 114px);z-index:1}
-#showProperties{position:absolute;right:18px;top:clamp(130px,19vh,184px);z-index:1;font-weight:650}
-#showProperties[aria-expanded="true"]{border-color:var(--green);color:var(--green)}
+#propertyPanel{right:18px;top:clamp(130px,19vh,184px);max-height:max(100px,calc(100dvh - clamp(130px,19vh,184px) - 76px));grid-template-rows:auto minmax(0,1fr);overflow:hidden;z-index:1}
+#propertyPanel header{border-bottom:1px solid var(--edge);padding-bottom:8px}
+#showProperties{position:absolute;right:0;top:46%;z-index:1;font-weight:650;border-radius:8px 0 0 8px}
+#showProperties[aria-expanded="true"]{visibility:hidden}
 #flyout,#inspector,#notice{z-index:2}
 #componentSearch{width:100%}
 #componentGroups details summary{cursor:pointer;padding:6px 1px}
@@ -59,7 +60,8 @@
 .component-tiles button{min-width:0;padding:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .component-tiles svg{display:block;width:100%;height:28px}
 #componentDetails{padding:7px;font-size:12px;overflow-wrap:anywhere}
-#propertyFields{display:grid;gap:8px}
+#propertyFields{display:grid;align-content:start;gap:8px;overflow:auto;overscroll-behavior:contain}
+#propertyFields p{margin:0;font-size:13px}
 #propertyFields label{display:grid;gap:4px}
 #propertyFields input{min-width:0;width:100%}
 #propertyFields textarea{width:100%;min-width:0;resize:vertical;background:var(--control);color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:7px 10px;font:inherit;font-family:monospace}
