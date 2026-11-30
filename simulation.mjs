@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=85';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=86';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -211,23 +211,63 @@ const poweredSensorModels={
 const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer','catalog-proximity-sensor','catalog-control-transformer','panel-busbar',...Object.keys(hydraulicModels),...Object.keys(renewableModels),...Object.keys(poweredSensorModels)]);
 sensorModels.add('signal-adc');
 sensorModels.add('signal-dac');
+const transmitterRanges={
+ 'signal-resistance-transmitter':['resistanceOhm','lowerOhm','upperOhm','sensor-pt100'],
+ 'signal-current-transmitter':['inputAmps','lowerAmps','upperAmps','sensor-current-transformer']
+};
+for(const model of Object.keys(transmitterRanges))sensorModels.add(model);
 const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId);
 const dacMilliamp=raw=>4+clamp(raw/27648,0,1)*16;
 export function evaluateSensors(doc,relayStates){
  const terminalNets=new Map();
- if(doc.parts.some(part=>sourceParts[part.type]?.modelId==='signal-adc')){
+ if(doc.parts.some(part=>{
+   const model=sourceParts[part.type]?.modelId;
+   return model==='signal-adc'||Object.hasOwn(transmitterRanges,model);
+ })){
    const wireNets=nets(doc,relayStates);
    for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
      if(end.part)terminalNets.set(end.part+':'+end.pin,wireNets.get(wire.id));
    }
  }
+ const readNumber=(part,key)=>{
+   const value=part.properties?.[key]??sourceParts[part.type].fields[key].default;
+   return value===''?NaN:Number(value);
+ };
+ const transmit=part=>{
+   const [key,lowKey,highKey,inputModel]=transmitterRanges[sourceParts[part.type].modelId];
+   const low=readNumber(part,lowKey),high=readNumber(part,highKey);
+   if(!Number.isFinite(low)||!Number.isFinite(high)||low<0||high<=low)return {fault:'Invalid · transmitter calibration'};
+   const net=terminalNets.get(part.id+':0');
+   const inputs=net===undefined?[]:doc.parts.filter(candidate=>{
+     const definition=sourceParts[candidate.type];
+     if(definition?.modelId!==inputModel)return false;
+     const pin=definition.terminals.findIndex(terminal=>terminal.id==='signal');
+     return terminalNets.get(candidate.id+':'+pin)===net;
+   });
+   if(inputs.length>1)return {fault:'Invalid · multiple transmitter inputs'};
+   let input=readNumber(part,key);
+   if(inputs.length){
+     const [sensor]=inputs;
+     if(inputModel==='sensor-pt100'){
+       try{input=nominalPt100ResistanceOhm(readNumber(sensor,'temperatureC'))}
+       catch{return {fault:'Invalid · Pt100 input'}}
+     }else{
+       const primary=readNumber(sensor,'primaryA'),rating=readNumber(sensor,'ratedPrimaryA');
+       if(!Number.isFinite(primary)||primary<0||!Number.isFinite(rating)||rating<=0)return {fault:'Invalid · current transformer input'};
+       input=primary/rating*5;
+     }
+   }else if(String(part.properties?.requireWiredInput)==='true')return {fault:'Invalid · wired transmitter input required'};
+   if(!Number.isFinite(input)||input<low||input>high)return {fault:'Invalid · input outside transmitter span'};
+   return {current:4+16*(input-low)/(high-low)};
+ };
  return doc.parts.filter(isSensor).map(part=>{
    const source=sourceParts[part.type];
-   const read=key=>{
-     const value=part.properties?.[key]??source.fields[key].default;
-     return value===''?NaN:Number(value);
-   };
+   const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(Object.hasOwn(transmitterRanges,source.modelId)){
+     const {fault,current}=transmit(part);
+     return {id:part.id,designator:part.designator,state:fault??current.toFixed(2)+' mA'};
+   }
    if(source.modelId==='signal-adc'||source.modelId==='signal-dac'){
      const result=state=>({id:part.id,designator:part.designator,state});
      if(source.modelId==='signal-dac'){
@@ -235,12 +275,19 @@ export function evaluateSensors(doc,relayStates){
        return result(Number.isFinite(raw)?dacMilliamp(raw).toFixed(2)+' mA':'Invalid PLC raw value');
      }
      const inputNet=terminalNets.get(part.id+':0');
-     const suppliers=inputNet===undefined?[]:doc.parts.filter(p=>
-       terminalNets.get(p.id+':1')===inputNet&&['signal-dac','sensor-level-4-20'].includes(sourceParts[p.type]?.modelId));
+     const suppliers=inputNet===undefined?[]:doc.parts.filter(p=>{
+       const model=sourceParts[p.type]?.modelId;
+       return terminalNets.get(p.id+':1')===inputNet&&
+         (model==='signal-dac'||model==='sensor-level-4-20'||Object.hasOwn(transmitterRanges,model));
+     });
      if(suppliers.length>1)return result('Invalid · multiple current outputs');
      const [supplier]=suppliers;
      let current=read('milliamp');
-     if(supplier){
+     if(supplier&&Object.hasOwn(transmitterRanges,sourceParts[supplier.type].modelId)){
+       const reading=transmit(supplier);
+       if(reading.fault)return result(reading.fault);
+       current=reading.current;
+     }else if(supplier){
        const definition=sourceParts[supplier.type];
        if(String(supplier.properties?.simulateOpenLoop)==='true')return result('Invalid · 4–20 mA loop open');
        const key=definition.modelId==='signal-dac'?'raw':'levelPercent';
