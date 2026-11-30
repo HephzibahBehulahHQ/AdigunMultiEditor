@@ -398,6 +398,8 @@ for(const [id,name,mark,settings,inputLabel] of [
  ];
  const housing='M -27 -26 H 27 Q 30 -26 30 -23 V 23 Q 30 26 27 26 H -27 Q -30 26 -30 23 V -23 Q -30 -26 -27 -26 Z M -60 -20 H -30 M 60 0 H 30 M -60 20 H -30';
  const sensors=[
+   ['encoder','sensor-encoder','Rotary encoder','Pulse encoder',{revolutions:1,pulsesPerRevolution:1024},
+     'M 0 -14 V -8 M 14 0 H 8 M 0 14 V 8 M -14 0 H -8',[[0,0,14],[0,0,3]],'IEC 61131-2'],
    ['flow-pulse','sensor-flow','Flow sensor (pulse output)','Flow',{flowLpm:10,pulsesPerLitre:100},
      'M -18 0 H 18 m -7 -6 l 7 6 -7 6',[[0,0,13]],'IEC 61131-2'],
    ['level-4-20','sensor-level-4-20','Level sensor (4–20 mA)','Level',{levelPercent:50,simulateOpenLoop:false},
