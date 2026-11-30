@@ -185,6 +185,7 @@ import * as cylindricalFuse8 from './autocad-eti-green-protect-ch-su.mjs?v=1';
 import * as cylindricalFuse9 from './autocad-eti-green-protect-ch-in.mjs?v=1';
 import {securityIcons} from './drawsheet-security.mjs?v=21';
 import {ciscoSafeFamilies} from './drawsheet-cisco-safe.mjs?v=22';
+import {archimateFamilies} from './drawsheet-archimate.mjs';
 import {alliedTelesisFamilies} from './drawsheet-allied-telesis.mjs';
 import {ciscoNetworkingFamilies} from './drawsheet-cisco-networking.mjs?v=30';
 import {alibabaCloudRows} from './drawsheet-alibaba-cloud.mjs?v=31';
@@ -3572,6 +3573,13 @@ for(const entry of spsAnalogModules){
  parts[id]=[entry.name,'',path,points];
 }
 const diagramFamilies=[
+ ...archimateFamilies.map(({version,layer,rows})=>({
+   namespace:'archimate'+version,slug:layer,name:layer[0].toUpperCase()+layer.slice(1),
+   discipline:'Enterprise architecture',category:({2:'ArchiMate 2.1',3:'ArchiMate 3.2',4:'ArchiMate 4'})[version],
+   manufacturer:'The Open Group',prefix:'ARCH',package:'Architecture diagram',
+   rows:rows.map(([key,name,keywords,label,width,height,fields,artwork])=>
+     [key,name,keywords,null,null,width,height,[[.5,0],[1,.5],[.5,1],[0,.5]],fields,artwork,null,null,label])
+ })),
  ...alliedTelesisFamilies.map(f=>({...f,namespace:'allied-telesis',discipline:'Networking',category:'Allied Telesis',
    manufacturer:'Allied Telesis',prefix:'NET',rows:f.rows.map(([key,name,keywords,width,height,anchors,image])=>
      [key,name,keywords,null,null,width,height,anchors,[],null,null,image])})),
@@ -3580,7 +3588,7 @@ const diagramFamilies=[
  {slug:'cloud',name:'Services',namespace:'alibaba',discipline:'Cloud',category:'Alibaba Cloud',manufacturer:'Alibaba Cloud',prefix:'CLD',rows:alibabaCloudRows},
  ...[...aws17Families,...aws17Infrastructure,...aws17Tools,...aws17Operations,...aws17Platform].map(f=>({...f,namespace:'aws17',discipline:'Cloud',category:'AWS17',manufacturer:'Amazon Web Services',prefix:'AWS'}))
 ];
-for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,anchors,palette,artwork,gradient,image] of family.rows){
+for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,anchors,palette,artwork,gradient,image,label] of family.rows){
  const id='drawsheet:'+family.namespace+'-'+family.slug+':'+key;
  if(new Set(anchors.map(anchor=>anchor.join(','))).size!==anchors.length)throw Error('Repeated logical anchors: '+id);
  let scale=120/Math.min(width,height);
@@ -3596,12 +3604,12 @@ for(const family of diagramFamilies)for(const [key,name,keywords,,,width,height,
    source:'AdigunDrawSheet',revision:'986aa7e70908670d5ef85be11cba886088572b41',
    discipline:family.discipline,category:family.category,family:family.name,
    model:name,short:name.length<=14?name:name.split(/\s+/).map(word=>word[0]).join(''),
-   manufacturer:family.manufacturer||'Cisco',prefix:family.prefix||(family.discipline==='Networking'?'NET':'SEC'),package:family.discipline==='Cloud'?'Cloud diagram':'Network diagram',
+   manufacturer:family.manufacturer||'Cisco',prefix:family.prefix||(family.discipline==='Networking'?'NET':'SEC'),package:family.package??(family.discipline==='Cloud'?'Cloud diagram':'Network diagram'),
    pins:anchors.map((_,index)=>'Connection '+(index+1)),logical:true,keywords,
    colors,fields,artwork,gradient,image:image?{href:image,width,height}:undefined,transform:'scale('+scale+') translate('+(-width/2)+' '+(-height/2)+')',
    previewBounds:[-width*scale/2-2,-height*scale/2-2,width*scale+4,height*scale+4].join(' ')
  };
- parts[id]=[name,'','',pinPoints];
+ parts[id]=[name,label??'','',pinPoints];
 }
 const wagoRailTerminals=[...mappedWagoTerminals,...throughWagoTerminals.map(row=>({
  ...row,topology:row.positions.length===1?'common':'isolated-levels',through:true,
