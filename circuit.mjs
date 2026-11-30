@@ -16,6 +16,11 @@ import {longBodyNhLinks} from './autocad-eti-nh-xl.mjs?v=1';
 import {fuseBases as singlePoleFuseBases} from './autocad-eti-fuse-bases-1p.mjs?v=1';
 import {fuseBases as threePoleFuseBases} from './autocad-eti-fuse-bases-3p.mjs?v=1';
 import {fuseHolders} from './autocad-eti-fuse-holders.mjs?v=1';
+import {breakerVariants as etimat6SinglePole} from './autocad-eti-etimat6-1p.mjs?v=1';
+import {breakerVariants as etimat6SinglePoleNeutral} from './autocad-eti-etimat6-1p-n.mjs?v=1';
+import {breakerVariants as etimat6DoublePole} from './autocad-eti-etimat6-2p.mjs?v=1';
+import {breakerVariants as etimat6ThreePole} from './autocad-eti-etimat6-3p.mjs?v=1';
+import {breakerVariants as etimat6ThreePoleNeutral} from './autocad-eti-etimat6-3p-n.mjs?v=1';
 import {fuseVariants as mediumVoltageFuses1} from './autocad-eti-medium-voltage-1.mjs?v=1';
 import {fuseVariants as mediumVoltageFuses2} from './autocad-eti-medium-voltage-2.mjs?v=1';
 import {fuseVariants as mediumVoltageFuses3} from './autocad-eti-medium-voltage-3.mjs?v=1';
@@ -1813,6 +1818,37 @@ for(const entry of fuseHolders){
  };
  parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,paths.join(' '),points];
 }
+const etimat6=[...etimat6SinglePole,...etimat6SinglePoleNeutral,...etimat6DoublePole,...etimat6ThreePole,...etimat6ThreePoleNeutral];
+for(const {artwork,breakers} of etimat6){
+ const {pins,segments,circles,groups,sequence}=artwork;
+ const scale=value=>Number((value*10/7).toFixed(3));
+ const points=pins.map(({x,y})=>[Math.round(scale(x)/20)*20,Math.round(scale(y)/20)*20]);
+ const coordinate=(x,y)=>{
+   const index=pins.findIndex(pin=>pin.x===x&&pin.y===y);
+   return index<0?[scale(x),scale(y)]:points[index];
+ };
+ const drawSegments=lines=>lines.map(([x,y,a,b])=>`M ${coordinate(x,y).join(' ')} L ${coordinate(a,b).join(' ')}`).join(' ');
+ const terminalIndex=id=>pins.findIndex(pin=>pin.id===id);
+ const wiring=groups.map(group=>group.map(terminalIndex));
+ const switchingSequence=sequence?.map(step=>step.map(group=>group.map(terminalIndex)));
+ const closed=segments.map(([x,y,a,b],i)=>i%3===2?[x,y,x,-12]:[x,y,a,b]);
+ const extent=Math.max(60,...points.flat().map(Math.abs))+14;
+ for(const entry of breakers){
+   const id='autocad:'+entry.id;
+   sourceParts[id]={
+     source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
+     category:'Protection Devices',family:'Miniature circuit breakers',manufacturer:'ETI',model:entry.model,
+     short:entry.manufacturerPartNumber,prefix:'Q',pins:pins.map(pin=>pin.localNumber),terminals:pins,
+     schematic:artwork.symbol,numberingNote:artwork.numberingNote,wiring,switchingSequence,
+     switchedPath:switchingSequence?drawSegments(closed):undefined,
+     fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
+     circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
+     labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y+Math.sign(y)*10]),
+     previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`
+   };
+   parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,drawSegments(segments),points];
+ }
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
@@ -1926,6 +1962,10 @@ export function conductiveGroups(part,relayStates){
  const definition=sourceParts[part.type];
  const indicator=definition?.fuseIndicator;
  if(indicator)return [[indicator.common,String(part.properties?.switchingStep)==='2'?indicator.normallyOpen:indicator.normallyClosed]];
+ if(definition?.switchingSequence){
+   const step=Number(part.properties?.switchingStep??1)-1;
+   return [...definition.wiring,...(definition.switchingSequence[step]??[])];
+ }
  if(definition?.modelId==='catalog-fuse-switch')return [1,2,3].filter(pole=>fusePoleClosed(part.properties,pole)).map(pole=>[pole-1,pole+2]);
  if(!definition||(definition.knife&&!contactsClosed(definition,part.properties,relayStates?.get(part.id))))return [];
  const relay=definition.changeover;
