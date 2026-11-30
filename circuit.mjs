@@ -30,6 +30,7 @@ import {interfaceRelays} from './autocad-interface-relays.mjs?v=1';
 import {capacitorVariants} from './autocad-eti-lpc-capacitors.mjs?v=1';
 import {panelControls} from './autocad-panel-controls.mjs?v=1';
 import {siemensPlcDevices} from './autocad-siemens-plc.mjs?v=1';
+import {industrialDevices} from './autocad-industrial-devices.mjs?v=1';
 import {coilSwitchVariants as industrialMotorContactor1} from './autocad-industrial-motor-contactor-1.mjs?v=1';
 import {coilSwitchVariants as industrialMotorContactor2} from './autocad-industrial-motor-contactor-2.mjs?v=1';
 import {coilSwitchVariants as industrialMotorContactor3} from './autocad-industrial-motor-contactor-3.mjs?v=1';
@@ -2241,6 +2242,33 @@ for(const entry of siemensPlcDevices){
    documentation:'Manufacturer terminal map for wiring. This catalog model preserves each terminal as a distinct electrical endpoint.'
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,paths.join(' '),points];
+}
+const industrialFamilies={
+ contactor:['Contactors & Starters','Contactors'],'motor-starter-reversing':['Contactors & Starters','Reversing starters'],
+ 'motor-overload-relay':['Protection Devices','Motor overload relays'],'motor-protection-breaker':['Protection Devices','Motor protection breakers'],
+ 'star-delta-timer':['Timers & Counters','Star-delta timers'],'motor-induction':['Motors','Induction motors'],
+ 'sensor-inductive-pnp':['Sensors','Inductive proximity sensors'],'sensor-pressure-analog':['Sensors','Pressure sensors'],
+ 'power-supply-ac-dc':['Power Supply','AC/DC power supplies']
+};
+for(const entry of industrialDevices){
+ const [category,family]=industrialFamilies[entry.family];
+ const {pins,width,height}=entry.symbol;
+ const scale=4/3;
+ const points=pins.map(({x,y})=>[Math.round(x/15)*20,Math.round(y/15)*20]);
+ const leads=pins.map(({x,y},index)=>['path',{
+   d:`M ${x} ${y} L ${points[index][0]/scale} ${points[index][1]/scale}`
+ }]);
+ const id='autocad:'+entry.id,extent=Math.max(width*scale/2,height*scale/2,...points.flat().map(Math.abs))+20;
+ sourceParts[id]={
+   source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',category,family,
+   manufacturer:entry.manufacturer,model:entry.model,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,
+   pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,
+   fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
+   transform:`scale(${scale})`,artwork:[...entry.artwork,...leads],
+   previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`,
+   documentation:entry.electricalFunctions?.simulationNote
+ };
+ parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,'',points];
 }
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
