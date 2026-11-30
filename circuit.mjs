@@ -13,6 +13,7 @@ import {simulatorOmronSwitches} from './simulator-omron-switches.mjs';
 import {simulatorKingbrightDisplays} from './simulator-kingbright-displays.mjs';
 import {simulatorRs485} from './simulator-rs485.mjs';
 import {simulatorSmbj} from './simulator-smbj.mjs';
+import {simulatorStTriac} from './simulator-st-triac.mjs';
 import {simulatorStLm317} from './simulator-st-lm317.mjs';
 import {simulatorStL78} from './simulator-st-l78.mjs';
 import {simulatorEeprom} from './simulator-eeprom.mjs';
@@ -1860,6 +1861,24 @@ for(const entry of simulatorSmbj){
    documentation:'Run compares a wired DC source with the catalog reverse stand-off rating. This readout does not solve surge clamping or diode current.'
  };
  parts[id]=[name,entry.order,'M -60 0 H -25 M 25 0 H 60 '+shape,points];
+}
+for(const entry of simulatorStTriac){
+ const id='simulator:'+entry.id,pins=['1','2','3'],names=['A1','A2','G'];
+ const points=[[0,60],[0,-60],[-60,40]];
+ const shape='M 0 60 V 15 M 0 -60 V -15 M -60 40 H -32 L -18 7 M -25 -15 H 25 M -25 15 H 25 M -23 -15 H 0 L -11 15 Z M 0 15 H 23 L 12 -15 Z';
+ const name='ST '+entry.order+' · Triac';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:entry.category,family:'ST T16 D²PAK triacs',
+   manufacturer:'STMicroelectronics',model:name,short:entry.order,prefix:'Q',modelId:'simulator-st-triac',
+   pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),package:entry.package,
+   triggerCurrent:entry.ratings.find(r=>r.name.startsWith('Maximum gate trigger current')).value,
+   fields:{gateDrop:{type:'number',default:1,min:0,max:5,label:'Assumed gate drop (V)'}},
+   specifications:{...Object.fromEntries(entry.ratings.map(({name,value,unit})=>[name,{value,unit}])),Datasheet:entry.datasheet},
+   labels:[['1 A1',19,47],['2 A2',19,-42],['3 G',-48,32]],previewBounds:'-70 -70 115 140',
+   documentation:'Run estimates gate current for a DC source and a single series resistor wired between G and A1. The estimate compares with the catalog trigger limit for quadrants I–III. Main-terminal conduction, actual quadrant, latching and AC commutation are outside this model.'
+ };
+ parts[id]=[name,entry.order,shape,points];
 }
 for(const entry of simulatorStLm317){
  const id='simulator:'+entry.id,names=entry.labels,pins=names.map((_,i)=>String(i+1));
