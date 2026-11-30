@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=244';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=245';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -68,6 +68,7 @@ const isPowerLabDownlight=p=>sourceParts[p.type]?.modelId==='powerlab-downlight'
 const isPowerLabHeater=p=>sourceParts[p.type]?.modelId==='powerlab-ac-heater';
 const isSimulatorBipolar=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-bipolar';
 const isSimulatorMosfet=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-mosfet';
+const isSimulatorOpamp=p=>sourceParts[p.type]?.modelId==='simulator-dual-opamp';
 const isSimulatorAnalogTemperature=p=>sourceParts[p.type]?.modelId==='simulator-analog-temperature';
 const isSimulatorTiHc=p=>sourceParts[p.type]?.modelId==='simulator-ti-hc';
 const isSimulatorTriac=p=>sourceParts[p.type]?.modelId==='simulator-st-triac';
@@ -899,7 +900,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
    (!['L','G'].includes(p.type)&&!isResistor(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
@@ -937,7 +938,7 @@ export function solveDC(doc,relayStates){
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorTiHc(part)||isSimulatorAnalogTemperature(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorTiHc(part)||isSimulatorAnalogTemperature(part)||isSimulatorOpamp(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -1314,6 +1315,30 @@ function evaluateWiredControl(doc,devices,relayStates){
      });
      return {id:part.id,designator:part.designator,active:readings.some(row=>row.match),
        state:readings.map((row,i)=>readings.length===1?row.text:'Q'+(i+1)+': '+row.text).join(' / ')};
+   }
+   if(isSimulatorOpamp(part)){
+     const high=terminal('8'),common=terminal('4');
+     const powered=hasSupply(part,'8','4',definition.profile,true);
+     const result={id:part.id,designator:part.designator,active:powered};
+     if(!powered)return {...result,state:'Supply outside model range'};
+     const voltage=pin=>{
+       const signal=terminal(pin);
+       if(signal===undefined)return undefined;
+       if(signal===common)return 0;
+       const dc=supplies.filter(s=>s.dc&&((s.positive===signal&&s.negative===common)||
+         (s.positive===common&&s.negative===signal))).map(s=>s.positive===signal?s.value:-s.value);
+       const analog=differentialSources(signal,common).map(s=>s.signal===signal?s.value:-s.value);
+       const values=[...dc,...analog];
+       return values.length===1&&Number.isFinite(values[0])?values[0]:undefined;
+     };
+     const outputs=[[3,2,1],[5,6,7]].map(([plus,minus,out])=>{
+       const positive=voltage(String(plus)),negative=voltage(String(minus)),output=terminal(String(out));
+       if(output!==undefined&&(output===common||output===high))return 'output tied to rail';
+       if(output!==undefined&&(output===terminal(String(plus))||output===terminal(String(minus))))return 'feedback loop';
+       if(positive===undefined||negative===undefined)return 'unknown inputs';
+       return positive===negative?'balanced':positive>negative?'high tendency':'low tendency';
+     });
+     return {...result,state:'A: '+outputs[0]+' · B: '+outputs[1]};
    }
    if(isSimulatorTiHc(part))return evaluateHc(part);
    if(isSimulatorTriac(part)){
