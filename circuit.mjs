@@ -1974,6 +1974,31 @@ for(const entry of simulatorNexperiaMosfet){
  };
  parts[id]=[name,entry.order,paths.join(' '),points];
 }
+// Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
+for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
+ ['st.lm358dt','STMicroelectronics','LM358DT','SO-8',['OUT1','IN1-','IN1+','VCC-','IN2+','IN2-','OUT2','VCC+'],3,30,
+   'https://www.st.com/resource/en/datasheet/lm358.pdf'],
+ ['microchip.mcp6002-i-p','Microchip Technology','MCP6002-I/P','PDIP-8',['OUTA','INA-','INA+','VSS','INB+','INB-','OUTB','VDD'],1.8,6,
+   'https://ww1.microchip.com/downloads/aemDocuments/documents/MSLD/ProductDocuments/DataSheets/MCP6001-1R-1U-2-4-1-MHz-Low-Power-Op-Amp-DS20001733L.pdf']
+]){
+ const id='simulator:'+sourceId,pins=names.map((_,i)=>String(i+1));
+ const points=[[80,-40],[-80,-20],[-80,-60],[0,100],[-80,20],[-80,60],[80,40],[0,-100]];
+ const path='M -40 -70 L 35 -40 L -40 -10 Z M -40 10 L 35 40 L -40 70 Z M 35 -40 H 80 M 35 40 H 80'+
+   ' M -80 -60 H -40 M -80 -20 H -40 M -80 20 H -40 M -80 60 H -40 M 0 -100 V -56 M 0 100 V 56'+
+   ' M -36 -60 H -27 M -31 -64 V -56 M -36 -20 H -27 M -36 20 H -27 M -31 16 V 24 M -36 60 H -27';
+ const name=manufacturer+' '+order+' · Dual operational amplifier';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Active components',family:'Dual operational amplifiers',
+   manufacturer,model:name,short:order,prefix:'U',modelId:'simulator-dual-opamp',pins,package:pack,
+   terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),
+   profile:{minimumVoltageV,maximumVoltageV},specifications:{'Operating supply':minimumVoltageV+'–'+maximumVoltageV+' V',Datasheet:datasheet},
+   labels:points.map(([x,y],i)=>[pins[i]+' '+names[i],x===0?12:x,y-7,x===0?'start':'middle']),
+   previewBounds:'-106 -116 212 226',
+   documentation:'Run compares the wired input voltages of each powered channel and reports the ideal open-loop output tendency. Amplification, feedback and load behavior are outside this model.'
+ };
+ parts[id]=[name,order,path,points];
+}
 // Nominal transfer and package data from the pinned AdigunSimulator parts ledger.
 for(const [sourceId,manufacturer,order,pack,supplyLabel,minimumVoltageV,maximumVoltageV,offsetMv,datasheet] of [
  ['ti.lm35dz-nopb','Texas Instruments','LM35DZ/NOPB','TO-92 LP','+VS',4,30,0,'https://www.ti.com/lit/ds/symlink/lm35.pdf'],
