@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=84';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=85';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -209,8 +209,18 @@ const poweredSensorModels={
  'sensor-vibration':read=>`${Math.abs(read('acceleration')).toFixed(3)} m/s²`
 };
 const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer','catalog-proximity-sensor','catalog-control-transformer','panel-busbar',...Object.keys(hydraulicModels),...Object.keys(renewableModels),...Object.keys(poweredSensorModels)]);
+sensorModels.add('signal-adc');
+sensorModels.add('signal-dac');
 const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId);
-export function evaluateSensors(doc){
+const dacMilliamp=raw=>4+clamp(raw/27648,0,1)*16;
+export function evaluateSensors(doc,relayStates){
+ const terminalNets=new Map();
+ if(doc.parts.some(part=>sourceParts[part.type]?.modelId==='signal-adc')){
+   const wireNets=nets(doc,relayStates);
+   for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
+     if(end.part)terminalNets.set(end.part+':'+end.pin,wireNets.get(wire.id));
+   }
+ }
  return doc.parts.filter(isSensor).map(part=>{
    const source=sourceParts[part.type];
    const read=key=>{
@@ -218,6 +228,31 @@ export function evaluateSensors(doc){
      return value===''?NaN:Number(value);
    };
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='signal-adc'||source.modelId==='signal-dac'){
+     const result=state=>({id:part.id,designator:part.designator,state});
+     if(source.modelId==='signal-dac'){
+       const raw=read('raw');
+       return result(Number.isFinite(raw)?dacMilliamp(raw).toFixed(2)+' mA':'Invalid PLC raw value');
+     }
+     const inputNet=terminalNets.get(part.id+':0');
+     const suppliers=inputNet===undefined?[]:doc.parts.filter(p=>
+       terminalNets.get(p.id+':1')===inputNet&&['signal-dac','sensor-level-4-20'].includes(sourceParts[p.type]?.modelId));
+     if(suppliers.length>1)return result('Invalid · multiple current outputs');
+     const [supplier]=suppliers;
+     let current=read('milliamp');
+     if(supplier){
+       const definition=sourceParts[supplier.type];
+       if(String(supplier.properties?.simulateOpenLoop)==='true')return result('Invalid · 4–20 mA loop open');
+       const key=definition.modelId==='signal-dac'?'raw':'levelPercent';
+       const input=supplier.properties?.[key]??definition.fields[key].default;
+       if(input===''||!Number.isFinite(Number(input)))return result('Invalid · current output');
+       current=key==='raw'?dacMilliamp(Number(input)):4+clamp(Number(input),0,100)*0.16;
+     }else if(String(part.properties?.requireWiredInput)==='true')return result('Invalid · wired current input required');
+     if(!Number.isFinite(current)||(String(part.properties?.faultOnOutOfRange)==='true'&&(current<4||current>20))){
+       return result('Invalid · current outside 4–20 mA range');
+     }
+     return result(String(Math.round(clamp((current-4)/16,0,1)*27648))+' raw');
+   }
    if(Object.hasOwn(poweredSensorModels,source.modelId)){
      if(Object.entries(source.fields).some(([key,field])=>field.type==='number'&&!Number.isFinite(read(key))))fail('Enter finite sensor inputs');
      return {id:part.id,designator:part.designator,state:poweredSensorModels[source.modelId](read,part.properties)};
