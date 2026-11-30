@@ -1808,6 +1808,37 @@ export function demo(){
  ]};
 }
 
+export function importCircuit(input){
+ if(Array.isArray(input?.parts))return normalizeCircuit(input);
+ if(!Array.isArray(input?.components)||!Array.isArray(input.wires))throw Error('Invalid circuit');
+ if(input.graphics?.length||input.wires.some(wire=>wire.branchOfWireId))throw Error('ElectroCAD sheet graphics and wire branches require a separate import');
+ const terminalIndices=new Map();
+ const imported=input.components.map(component=>{
+   const type='electrocad:'+component.definitionId;
+   if(!Object.hasOwn(parts,type))throw Error('Unsupported ElectroCAD component: '+component.definitionId);
+   const custom=type===customSymbolType;
+   const terminals=custom?(component.customTerminals??[{id:'t1',label:'T1'},{id:'t2',label:'T2'}]):sourceParts[type]?.terminals??[];
+   terminalIndices.set(component.id,new Map(terminals.map(({id},index)=>[id,index])));
+   const part={id:component.id,type,x:component.x,y:component.y,r:component.rotation,fx:component.mirrored?-1:1,
+     designator:component.reference,value:component.displayName??parts[type][1],properties:component.properties??{}};
+   if(custom){
+     part.customSymbolGraphics=component.customSymbolGraphics;
+     part.customTerminals=terminals.map(({id,label,position},index)=>({
+       id,label:component.terminalLabels?.[id]??label,
+       ...(component.customTerminalOffsets?.[id]??position??{x:index%2?60:-60,y:Math.floor(index/2)*20})
+     }));
+   }
+   return part;
+ });
+ const anchor=({componentId,terminalId})=>{
+   const pin=terminalIndices.get(componentId)?.get(terminalId);
+   if(pin===undefined)throw Error('Unsupported ElectroCAD terminal: '+terminalId);
+   return {part:componentId,pin};
+ };
+ const wires=input.wires.map(wire=>({id:wire.id,a:anchor(wire.from),b:anchor(wire.to),via:wire.points?.slice(1,-1)??[]}));
+ return normalizeCircuit({parts:imported,wires});
+}
+
 export function normalizeCircuit(input){
  if(!Array.isArray(input?.parts)||!Array.isArray(input?.wires))throw Error('Invalid circuit');
  const ids=new Set(),components=new Map(),junctions=new Map();
