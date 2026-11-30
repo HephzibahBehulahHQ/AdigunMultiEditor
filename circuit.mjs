@@ -35,6 +35,34 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD cable model grid symbols.
+for(const [id,name,short,art,standard] of [
+ ['multicore','Multi-core cable','Multi-core','M -28 -8 H 28 M -28 0 H 28 M -28 8 H 28','IEC 60228'],
+ ['armored','Armored cable','Armored','M -28 -11 H 28 M -28 11 H 28 M -24 -5 L -16 5 -8 -5 0 5 8 -5 16 5 24 -5','IEC 60502-1'],
+ ['shielded','Shielded cable','Shielded','M -28 -12 H 28 M -28 12 H 28 M -28 0 H 18 M 18 -6 L 27 0 18 6','IEC 61000-5-2']
+]){
+ const shielded=id==='shielded',key='electrocad:cable.'+id;
+ const points=shielded?[[-60,-20],[60,0],[-60,20]]:[[-40,-40],[0,-40],[40,-40],[60,0]];
+ const terminals=shielded?[
+   {id:'supply',label:'+24 V',kind:'control',direction:'input'},
+   {id:'signal',label:'SIG',kind:'control',direction:'output'},
+   {id:'common',label:'0 V',kind:'control',direction:'bidirectional'}
+ ]:['L1','L2','L3','PE'].map(label=>({id:label.toLowerCase(),label,kind:label==='PE'?'protective-earth':'power',direction:'bidirectional'}));
+ const settings=shielded?{shieldBonded:true}:{currentA:10,lengthM:100,resistanceOhmPerKm:1.5};
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Wiring & Cables',family:'Cable models',
+   model:name,short,prefix:'W',modelId:'cable-'+id,terminals,pins:terminals.map(t=>t.label),
+   specifications:settings,evidence:[standard],fields:shielded?{
+     shieldBonded:{type:'choice',default:'true',choices:{false:'Unbonded',true:'Bonded'}}
+   }:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,{type:'number',default:value}])),
+   labels:shielded?[['+24 V',-46,-30],['SIG',47,-8],['0 V',-46,32]]:[['L1',-40,-48],['L2',0,-48],['L3',40,-48],['PE',58,14]],
+   previewBounds:'-74 -60 148 98',documentation:'The readout uses the configured cable conditions.'
+ };
+ const width=shielded?36:48,edge=width-3;
+ const housing=`M ${-edge} -26 H ${edge} Q ${width} -26 ${width} -23 V 23 Q ${width} 26 ${edge} 26 H ${-edge} Q ${-width} 26 ${-width} 23 V -23 Q ${-width} -26 ${-edge} -26 Z`;
+ const leads=shielded?'M -60 -20 H -36 M 60 0 H 36 M -60 20 H -36':'M -40 -40 V -26 M 0 -40 V -26 M 40 -40 V -26 M 60 0 H 48';
+ parts[key]=[name,'',housing+' '+leads+' '+art,points];
+}
 // ElectroCAD grid pneumatic control symbols.
 for(const [id,name,short,settings,art] of [
  ['valve-5-2','5/2 double-solenoid valve (bistable)','5/2',{extendCoil:false,retractCoil:false,initialPosition:'retract'},
