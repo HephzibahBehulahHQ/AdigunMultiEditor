@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=103';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=104';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -236,6 +236,12 @@ sensorModels.add('signal-adc');
 sensorModels.add('signal-dac');
 for(const model of Object.keys(configuredEquipmentModels))sensorModels.add(model);
 for(const model of ['panel-door-interlock','panel-stack-light'])sensorModels.add(model);
+const monitorModels={
+ 'safety-light-curtain':(read,properties)=>String(properties?.interrupted)!=='true',
+ 'safety-pull-cord':(read,properties)=>String(properties?.pulled)!=='true',
+ 'safety-zero-speed':read=>Math.abs(read('rpm'))<=Math.max(0,read('thresholdRpm'))
+};
+for(const model of Object.keys(monitorModels))sensorModels.add(model);
 for(const model of ['hvac-thermostat','hvac-humidistat','hvac-damper'])sensorModels.add(model);
 const transmitterRanges={
  'signal-resistance-transmitter':['resistanceOhm','lowerOhm','upperOhm','sensor-pt100'],
@@ -333,6 +339,16 @@ export function evaluateSensors(doc,relayStates,damperRun){
    const source=sourceParts[part.type];
    const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(Object.hasOwn(monitorModels,source.modelId)){
+     const valid=Object.entries(source.fields).every(([key,field])=>field.type!=='number'||Number.isFinite(read(key)));
+     const active=valid&&monitorModels[source.modelId](read,part.properties);
+     const states={
+       'safety-light-curtain':['Blocked','Clear'],
+       'safety-pull-cord':['Tripped','Healthy'],
+       'safety-zero-speed':['Moving','Zero speed']
+     };
+     return {id:part.id,designator:part.designator,valid,active,state:valid?states[source.modelId][Number(active)]:'Invalid · monitor input'};
+   }
    if(source.modelId==='panel-door-interlock'){
      const active=String(part.properties?.doorClosed??true)==='true'&&String(part.properties?.keyReleased??false)!=='true';
      return {id:part.id,designator:part.designator,active,state:active?'Closed':'Open'};
@@ -509,7 +525,8 @@ export function evaluateSensors(doc,relayStates,damperRun){
  for(const reading of readings){
    const part=partsById.get(reading.id);
    const model=sourceParts[part.type]?.modelId;
-   const pin=Object.hasOwn(comparisons,model)?2:['hvac-thermostat','hvac-humidistat','panel-door-interlock'].includes(model)?1:undefined;
+   const booleanMonitor=Object.hasOwn(monitorModels,model)||['hvac-thermostat','hvac-humidistat','panel-door-interlock'].includes(model);
+   const pin=Object.hasOwn(comparisons,model)?2:booleanMonitor?1:undefined;
    if(pin!==undefined)registerOutput(booleanOutputs,part,pin,()=>reading);
  }
  const controls=doc.parts.filter(isBooleanControl), resolved=new Map(), resolving=new Set();

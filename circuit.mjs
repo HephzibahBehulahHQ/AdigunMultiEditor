@@ -35,6 +35,31 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD grid monitoring symbols and functional catalog.
+for(const [id,name,short,prefix,settings,art,standard] of [
+ ['light-curtain','Light curtain','Curtain','LC',{interrupted:false},
+   'M -18 -16 V 16 M 18 -16 V 16 M -13 -8 H 13 M -13 0 H 13 M -13 8 H 13','IEC 61496-1'],
+ ['pull-cord','Pull cord switch','Pull cord','PS',{pulled:false},
+   'M -28 -8 H 18 M 8 -8 V 12 M 0 12 H 16','ISO 13850'],
+ ['zero-speed','Zero speed switch','Zero speed','ZS',{rpm:0,thresholdRpm:5},'','IEC 61800-5-2']
+]){
+ const key='electrocad:safety.'+id,zeroSpeed=id==='zero-speed';
+ const terminals=[
+   {id:'in',label:'IN',kind:'control',direction:'input'},
+   {id:'out',label:'OUT',kind:'control',direction:'output'},
+   {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
+ ];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Safety & Monitoring Devices',family:'Monitoring switches',
+   model:name,short,prefix,modelId:'safety-'+id,terminals,pins:terminals.map(t=>t.label),
+   fields:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,typeof value==='number'
+     ?{type:'number',default:value}:{type:'choice',default:String(value),choices:{false:'No',true:'Yes'}}])),
+   specifications:settings,evidence:[standard],circles:zeroSpeed?[[0,0,15]]:[],
+   labels:[...(zeroSpeed?[['0',0,5]]:[]),['IN',-46,-7],['OUT',46,-7],['COM',0,54]],previewBounds:'-74 -31 148 93'
+ };
+ const housing='M -29 -20 H 29 Q 31 -20 31 -18 V 22 Q 31 24 29 24 H -29 Q -31 24 -31 22 V -18 Q -31 -20 -29 -20 Z M -60 0 H -31 M 31 0 H 60 M 0 40 V 24';
+ parts[key]=[name,'',housing+' '+art,[[-60,0],[60,0],[0,40]]];
+}
 // ElectroCAD functional DIN rail. Manufacturer rails are cataloged separately.
 {
  const key='electrocad:panel.din-rail',name='DIN rail';
