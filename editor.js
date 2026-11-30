@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=81';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=82';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=81';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=82';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -678,14 +678,14 @@ function updatePropertyPanel(){
 }
 function toggleProperties(open=propertyPanel.hidden){
  propertyPanel.hidden=!open;
- $('showProperties').hidden=open;
+ $('showProperties').setAttribute('aria-expanded',String(open));
  displayedPart=null;
  updatePropertyPanel();
 }
 componentSearch.addEventListener('input',renderLibrary);
 $('collapseLibrary').onclick=()=>{componentPanel.hidden=true};
 $('collapseProperties').onclick=()=>{toggleProperties(false);$('showProperties').focus()};
-$('showProperties').onclick=()=>{toggleProperties(true);$('collapseProperties').focus()};
+$('showProperties').onclick=()=>toggleProperties();
 propertyPanel.addEventListener('submit',e=>{
  e.preventDefault();
  const values=new FormData(propertyPanel);

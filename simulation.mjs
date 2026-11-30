@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=81';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=82';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -194,7 +194,13 @@ const hydraulicModels={
  'hydraulic-cylinder':read=>`${(read('pressureBar')*100000*Math.PI*(read('boreDiameterMm')/2000)**2).toPrecision(5)} N`,
  'hydraulic-relief-valve':read=>read('pressureBar')>=read('settingBar')?'Open':'Closed'
 };
-const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer','catalog-proximity-sensor','catalog-control-transformer','panel-busbar',...Object.keys(hydraulicModels)]);
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+const renewableModels={
+ 'renewable-solar-panel':read=>`${(Math.max(0,read('irradianceWPerM2'))*Math.max(0,read('areaM2'))*clamp(read('efficiency'),0,1)).toFixed(1)} W DC`,
+ 'renewable-battery-bank':read=>`${clamp(read('previousPercent')+read('currentA')*Math.max(0,read('elapsedHours'))/Math.max(0.001,read('capacityAh'))*100,0,100).toFixed(1)}% state of charge`,
+ 'renewable-inverter':read=>`${Math.min(Math.max(0,read('ratedPowerW')),Math.max(0,read('dcPowerW'))*clamp(read('efficiency'),0,1)).toFixed(1)} W AC`
+};
+const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer','catalog-proximity-sensor','catalog-control-transformer','panel-busbar',...Object.keys(hydraulicModels),...Object.keys(renewableModels)]);
 const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId);
 export function evaluateSensors(doc){
  return doc.parts.filter(isSensor).map(part=>{
@@ -204,6 +210,10 @@ export function evaluateSensors(doc){
      return value===''?NaN:Number(value);
    };
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(Object.hasOwn(renewableModels,source.modelId)){
+     if(Object.keys(source.fields).some(key=>!Number.isFinite(read(key))))fail('Enter finite renewable model inputs');
+     return {designator:part.designator,state:renewableModels[source.modelId](read)};
+   }
    if(source.modelId==='panel-busbar'){
      const current=read('currentA'),rating=read('ratedCurrentA');
      if(!Number.isFinite(current)||current<0||!Number.isFinite(rating)||rating<=0)fail('Enter a nonnegative current and a positive busbar rating');

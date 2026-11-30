@@ -35,6 +35,39 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD functionalCatalog.ts and FunctionalSymbol, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
+{
+ const dcPins=[['dc-positive','+'],['dc-negative','−'],['pe','PE']];
+ const dcPoints=[[-60,0],[60,0],[0,40]];
+ const records=[
+   ['solar-panel-dc','Solar panel','PV','renewable-solar-panel',dcPins,dcPoints,
+     'M -60 0 H -20 M 60 0 H 20 M 0 40 V 15 M -18 -15 H 18 Q 20 -15 20 -13 V 13 Q 20 15 18 15 H -18 Q -20 15 -20 13 V -13 Q -20 -15 -18 -15 Z M -7 -15 V 15 M 7 -15 V 15 M -20 -7 H 20 M -20 7 H 20',
+     {irradianceWPerM2:800,areaM2:2,efficiency:0.2},'IEC 61215'],
+   ['battery-bank-dc','Battery bank','BAT','renewable-battery-bank',dcPins,dcPoints,
+     'M -60 0 H -5 M 60 0 H 5 M 0 40 V 15 M -5 -12 V 12 M 5 -7 V 7',
+     {previousPercent:60,currentA:10,capacityAh:100,elapsedHours:1},'IEC 61427-1'],
+   ['inverter-single-phase','DC to AC inverter · single phase','INV','renewable-inverter',
+     [['dc-positive','DC+'],['dc-negative','DC−'],['ac-line','AC L'],['ac-neutral','AC N'],['pe','PE']],
+     [[-60,-20],[-60,20],[60,-20],[60,20],[0,40]],
+     'M -22 -26 H 22 Q 24 -26 24 -24 V 24 Q 24 26 22 26 H -22 Q -24 26 -24 24 V -24 Q -24 -26 -22 -26 Z M -60 -20 H -24 M -60 20 H -24 M 60 -20 H 24 M 60 20 H 24 M 0 40 V 26 M 0 -20 V 26',
+     {dcPowerW:800,efficiency:0.93,ratedPowerW:1000},'IEC 62109-1']
+ ];
+ for(const [id,name,prefix,modelId,pins,points,path,specifications,standard] of records){
+   const key='electrocad:renewable.'+id,inverter=prefix==='INV';
+   sourceParts[key]={
+     source:'AdigunElectroCAD',discipline:'Electrical',category:'Solar & Renewable Energy',family:'Renewable power',
+     short:inverter?'Inverter':name,model:name,prefix,modelId,pins:pins.map(([,label])=>label),
+     terminals:pins.map(([id,label],index)=>({id,label,kind:id==='pe'?'protective-earth':'power',
+       direction:id==='pe'||!inverter?'bidirectional':index<2?'input':'output'})),
+     fields:Object.fromEntries(Object.entries(specifications).map(([key,value])=>[key,{type:'number',default:value}])),
+     specifications,evidence:[standard],dashedPath:prefix==='BAT'?'M -20 15 H 20':undefined,
+     labels:[...(inverter?[['DC',-12,4],['~',12,4]]:[]),...points.map(([x,y],i)=>[pins[i][1],x,y+(y===40?12:-6)])],
+     previewBounds:'-72 -43 144 100',
+     documentation:'Wiring uses the original ports. The numerical readout uses the configured inputs.'
+   };
+   parts[key]=[name,'',path,points];
+ }
+}
 // ElectroCAD functionalCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
 {
  const key='electrocad:panel.busbar-3p-n',name='Three-phase and neutral busbar';
