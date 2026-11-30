@@ -11,6 +11,7 @@ export const parts = {
 };
 import {simulatorOmronSwitches} from './simulator-omron-switches.mjs';
 import {simulatorSamtecHeaders} from './simulator-samtec-headers.mjs';
+import {coilcraftAcModels} from './simulator-coilcraft-ac.mjs';
 import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
 import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals,disconnectTerminals} from './autocad-terminals.mjs?v=29';
 import {cylindricalCh10x38} from './autocad-eti-ch10x38.mjs?v=1';
@@ -1815,6 +1816,13 @@ for(const asset of simulatorSamtecHeaders){
  parts[id]=[name,order,path,points];
 }
 for(const [id,source] of Object.entries(coilcraftParts)){
+ const model=coilcraftAcModels[id];
+ if(model){
+   source.modelId='simulator-xgl-impedance';source.acModel=model;
+   source.fields={...source.fields,analysisFrequencyHz:{type:'number',default:100000,min:100000,max:model.maxMHz*1e6,label:'Impedance frequency (Hz)'}};
+   source.specifications={...source.specifications,'Small-signal frequency range':'100 kHz–'+model.maxMHz+' MHz','SPICE reference':model.url};
+   source.documentation='Run reports the component impedance at the selected frequency using the catalog small-signal model.';
+ }
  parts[id]=[
    source.manufacturer+' '+source.model+' shielded power inductor',
    source.inductance+'µH',
