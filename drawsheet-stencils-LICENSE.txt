@@ -350,3 +350,5 @@ SysML Model Notes stencil artwork from the pinned draw.io bundle, JGraph Holding
 
 SysML Block stencil artwork from the pinned draw.io bundle, JGraph Holdings Ltd and draw.io AG.
 
+
+iOS 7 icon stencil artwork from draw.io v31.4.2, JGraph Holdings Ltd and draw.io AG.
