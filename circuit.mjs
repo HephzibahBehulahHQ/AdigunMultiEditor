@@ -56,12 +56,17 @@ const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
    terminals:ids.map((id,i)=>({id,label:pins[i],kind:i<6?'power':'control',direction:i<6?'bidirectional':i%2?'output':'input'})),
    switchedContacts:{released:[...main,[6,7]],energized:[...main,[8,9]]},contactStateProperty:'tripped',
    contactPaths:{released:aux(-1,true)+' '+aux(1,false),energized:aux(-1,false)+' '+aux(1,true)},
-   fields:{settingA:{type:'number',default:15.2},tripped:{type:'choice',label:'Trip state',default:'false',choices:{false:'Healthy',true:'Tripped'}}},
+   fields:{
+     settingA:{type:'number',default:15.2},tripped:{type:'choice',label:'Trip state',default:'false',choices:{false:'Healthy',true:'Tripped'}},
+     thermalEnabled:{type:'choice',default:'false',choices:{false:'Manual',true:'Automatic'}},
+     overloadFactor:{type:'number',default:1.05},heatingTimeSeconds:{type:'number',default:60},
+     coolingTimeSeconds:{type:'number',default:120},resetLevel:{type:'number',default:0.5}
+   },
    specifications:{settingA:15.2,settingMinA:11,settingMaxA:16,tripClass:10,auxiliaryNoContacts:1,auxiliaryNcContacts:1},
    datasheet:'https://support.industry.siemens.com/teddatasheet/?caller=SIOS&format=pdf&language=en&mlfbs=3RU2126-4AB0',
    evidence:['IEC 60947-4-1'],labels:points.map(([x,y],i)=>[pins[i],x,y+(y<0?-8:13)]),
    previewBounds:'-75 -59 150 119',
-   documentation:'Trip opens 95–96 and closes 97–98; the main heater paths remain conductive. Automatic thermal timing is pending.'
+   documentation:'Trip opens 95–96 and closes 97–98. Automatic mode estimates heating from wired motor RMS current. Reset clears the simulated retained heat.'
  };
  parts[key]=[name,'11–16 A',path,points];
 }
@@ -682,8 +687,16 @@ export function geometry(doc,w){
 }
 export const relayEnergized=properties=>String(properties?.energized)==='true';
 export function switchedContactState(source,properties,runtime){
- if(source.contactStateProperty)return String(properties?.[source.contactStateProperty])==='true';
+ if(source.contactStateProperty)return runtime===true||String(properties?.[source.contactStateProperty])==='true';
  return runtime??relayEnergized(properties);
+}
+export function conductiveGroups(part,relayStates){
+ const definition=sourceParts[part.type];
+ if(!definition||(definition.knife&&!contactsClosed(definition,part.properties)))return [];
+ const relay=definition.changeover;
+ const active=switchedContactState(definition,part.properties,relayStates?.get(part.id));
+ return relay?[[relay.common,active?relay.normallyOpen:relay.normallyClosed]]:
+   definition.switchedContacts?.[active?'energized':'released']??definition.wiring??[];
 }
 export function nets(doc,relayStates){
  const parents=new Map();
@@ -697,13 +710,7 @@ export function nets(doc,relayStates){
    }
  }
  for(const part of doc.parts){
-   const definition=sourceParts[part.type];
-   if(definition?.knife&&!contactsClosed(definition,part.properties))continue;
-   const relay=definition?.changeover;
-   const active=definition&&switchedContactState(definition,part.properties,relayStates?.get(part.id));
-   const groups=relay?[[relay.common,active?relay.normallyOpen:relay.normallyClosed]]:
-     definition?.switchedContacts?.[active?'energized':'released']??definition?.wiring??[];
-   for(const group of groups){
+   for(const group of conductiveGroups(part,relayStates)){
      const first=part.id+':'+group[0];
      for(const pin of group.slice(1))parents.set(root(part.id+':'+pin),root(first));
    }
