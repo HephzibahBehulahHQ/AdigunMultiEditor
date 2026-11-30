@@ -2802,6 +2802,25 @@ for(const source of [true,false]){
  };
  parts[id]=[name,'',path,[[-60,0],[60,0]]];
 }
+const spsCurrentSignals=[{"id":"analogCurrentSource","name":"Four-wire current source · milliamps","category":"Sensors","prefix":"B","kind":"analog-signal-source","terminals":["L+","M","SIG+","SIG−"],"signalModel":"Ideal externally powered current signal (mA)","analogSignalUnit":"mA","signalPowerPins":{"positive":"L+","negative":"M","minimumVoltageV":20.4,"maximumVoltageV":28.8}},{"id":"analogLoopCurrentSource","name":"Two-wire loop-powered transmitter · milliamps","category":"Sensors","prefix":"B","kind":"analog-signal-source","terminals":["L+","IOUT"],"signalModel":"Ideal loop-powered current signal (mA)","analogSignalUnit":"mA","signalLoop":{"supplyPin":"L+","outputPin":"IOUT","minimumVoltageV":20.4,"maximumVoltageV":28.8},"terminalNotes":{"L+":"Positive loop supply","IOUT":"Current output to receiver input"}},{"id":"analogCurrentIndicator","name":"Current indicator · milliamps","category":"Actuators and indicators","prefix":"Y","terminals":["SIG+","SIG−"],"kind":"analog-signal-indicator","signalModel":"Ideal current reading (mA)","analogSignalUnit":"mA"}];
+for(const entry of spsCurrentSignals){
+ const id='sps:'+entry.id, source=entry.kind==='analog-signal-source', external=Boolean(entry.signalPowerPins);
+ const points=external?[[-60,-20],[-60,20],[60,-20],[60,20]]:[[-60,0],[60,0]];
+ const path=external?'M -60 -20 H -28 M -60 20 H -28 M 28 -20 H 60 M 28 20 H 60 M -28 -34 H 28 V 34 H -28 Z M -13 0 H -5 L 0 -10 L 5 10 L 9 0 H 13':
+   'M -60 0 H -20 M 20 0 H 60'+(source?' M -12 0 H -6 L -2 -9 L 4 9 L 8 0 H 12':'');
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:source?'Sensors':'Measuring & Indication',family:source?'Analog signal sources':'Analog indicators',
+   short:external?'4-wire mA':source?'Loop mA':'mA input',prefix:entry.prefix,model:entry.name,
+   modelId:source?'sps-scalar-source':'sps-scalar-indicator',signalKind:'current',signalUnit:'mA',
+   signalPowerPins:entry.signalPowerPins,signalLoop:entry.signalLoop,
+   pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id,name:entry.terminalNotes?.[id],kind:id==='L+'||id==='M'?'power':'signal',direction:source&&id!=='L+'&&id!=='M'?'output':'input'})),
+   fields:source?{signalValue:{type:'number',default:4,min:0,label:'Current (mA)'}}:undefined,
+   circles:external?undefined:[[0,0,20]],labels:[...(source?[]:[['mA',0,4]]),...points.map(([x,y],i)=>[entry.terminals[i],x*.78,y+14])],
+   previewBounds:'-72 -44 144 88',documentation:entry.signalModel+'. Supply and return connections must match the terminal diagram.'
+ };
+ parts[id]=[entry.name,'',path,points];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
