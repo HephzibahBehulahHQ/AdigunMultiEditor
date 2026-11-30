@@ -1987,6 +1987,35 @@ for(const entry of [...simulatorNexperiaMosfet,{
  };
  parts[id]=[name,entry.order,paths.join(' '),points];
 }
+// SchmalzTech Rev A pad-to-header map documented in the Simulator Vishay evidence.
+{
+ const id='simulator:schmalztech.st-0603-4',name='SchmalzTech ST-0603-4 · Four-site 0603 to DIP adapter';
+ const terminals=[],points=[],wiring=[],circles=[],labels=[],traces=[];
+ for(const [row,y] of [[1,-60],[2,-20],[3,20],[4,60]]){
+   const sideLabel=row===1?'top site':'site '+row;
+   for(const [side,direction] of [['L',-1],['R',1]]){
+     const header=direction*120,pad=direction*60,index=terminals.length;
+     terminals.push({id:'H'+side+row,label:'H'+side+row,name:sideLabel+' '+(side==='L'?'left':'right')+' through-hole'},
+       {id:'P'+side+row,label:'P'+side+row,name:sideLabel+' '+(side==='L'?'left':'right')+' 0603 pad'});
+     points.push([header,y],[pad,y]);
+     wiring.push([index,index+1]);
+     circles.push([header,y,5,'none']);
+     traces.push('M '+header+' '+y+' H '+pad+' m -6 -5 h 12 v 10 h -12 z');
+     labels.push(['H'+side+row,header,y-9],['P'+side+row,pad,y-9]);
+   }
+ }
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Connectors and interconnects',family:'SMD to DIP adapters',
+   manufacturer:'SchmalzTech',model:name,short:'ST-0603-4',prefix:'X',modelId:'ideal-terminal-block',
+   pins:terminals.map(p=>p.id),terminals,wiring,package:'Four 0603 sites with eight through-holes',
+   circles,labels,previewBounds:'-145 -86 290 172',
+   specifications:{'Through-hole pitch in each column':{value:2.54,unit:'mm'},
+     Datasheet:'https://media.schmalztech.com/products/ST-0603-4/ST-0603-4%20Datasheet.pdf'},
+   documentation:'Top view with the 0603 mark at lower left. H and P identify through-holes and pads in Studio. Each pad connects to its nearest through-hole. All eight paths remain independent until components or wires connect them.'
+ };
+ parts[id]=[name,'ST-0603-4','M -106 -77 H 106 V 77 H -106 Z '+traces.join(' '),points];
+}
 // TI LM555 source pin map and supply rating from the Simulator ledger.
 {
  const id='simulator:ti.lm555p',name='Texas Instruments LM555 · 555 timer';
