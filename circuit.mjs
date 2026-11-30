@@ -26,6 +26,7 @@ import {relays as finderSeries56Part2} from './autocad-finder-series56-part-2.mj
 import {relays as finderSeries62} from './autocad-finder-series62.mjs?v=1';
 import {relays as finderSeries62Part2} from './autocad-finder-series62-part-2.mjs?v=1';
 import {relays as finderSeries66} from './autocad-finder-series66.mjs?v=1';
+import {interfaceRelays} from './autocad-interface-relays.mjs?v=1';
 import {relays as finderSeries40} from './autocad-finder-series40.mjs?v=1';
 import {relays as finderSeries40Part2} from './autocad-finder-series40-part-2.mjs?v=1';
 import {relays as finderSeries40Part3} from './autocad-finder-series40-part-3.mjs?v=1';
@@ -1974,7 +1975,8 @@ const finderRelaySeries=[
  [41,finderSeries41],[43,finderSeries43],[45,finderSeries45],[46,finderSeries46],
  [56,[...finderSeries56,...finderSeries56Part2]],[62,[...finderSeries62,...finderSeries62Part2]],[66,finderSeries66]
 ];
-for(const [series,relays] of finderRelaySeries){
+const relayCatalogGroups=[...finderRelaySeries.map(([series,relays])=>['Finder Series '+series,relays]),['Interface relay modules',interfaceRelays]];
+for(const [family,relays] of relayCatalogGroups){
  for(const entry of relays){
    const {pins}=entry.symbol;
    const points=pins.map(({x,y})=>[Math.round(x/15)*20,Math.round(y/15)*20]);
@@ -2021,16 +2023,19 @@ for(const [series,relays] of finderRelaySeries){
      labels.push([pin.localNumber+(pin.polarity??''),x,y+(y>0?14:-8)]);
    });
    const id='autocad:'+entry.id,extent=Math.max(halfSpan,100)+20;
+   const manufacturer=entry.manufacturer??'Finder';
    sourceParts[id]={
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
-     category:'Relays',family:'Finder Series '+series,manufacturer:'Finder',model:entry.model,
+     category:'Relays',family,manufacturer,model:entry.model,
      short:entry.order,prefix:'K',pins:pins.map(pin=>pin.localNumber),terminals:pins,
      schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,wiring,
-     fields:entry.fields,specifications:entry.specifications,evidence:entry.evidence,circles,labels,
+     fields:entry.fields,specifications:entry.coil?.polarity?{...entry.specifications,'Coil polarity':{
+       value:entry.coil.polarity.positive+' (+), '+entry.coil.polarity.negative+' (−)'
+     }}:entry.specifications,evidence:entry.evidence,circles,labels,
      previewBounds:`${-extent} ${-extent} ${extent*2} ${extent*2}`,
-     documentation:'The schematic shows the resting contact positions. Static connectivity preserves separately wired terminals.'
+     documentation:['The schematic shows the resting contact positions. Static connectivity preserves separately wired terminals.',entry.coil?.suppression].filter(Boolean).join(' ')
    };
-   parts[id]=['Finder '+entry.model+' · '+entry.order,entry.order,paths.join(' '),points];
+   parts[id]=[manufacturer+' '+entry.model+' · '+entry.order,entry.order,paths.join(' '),points];
  }
 }
 const diagramFamilies=[
