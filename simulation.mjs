@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=80';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=81';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -194,7 +194,7 @@ const hydraulicModels={
  'hydraulic-cylinder':read=>`${(read('pressureBar')*100000*Math.PI*(read('boreDiameterMm')/2000)**2).toPrecision(5)} N`,
  'hydraulic-relief-valve':read=>read('pressureBar')>=read('settingBar')?'Open':'Closed'
 };
-const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer','catalog-proximity-sensor','catalog-control-transformer',...Object.keys(hydraulicModels)]);
+const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer','catalog-proximity-sensor','catalog-control-transformer','panel-busbar',...Object.keys(hydraulicModels)]);
 const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId);
 export function evaluateSensors(doc){
  return doc.parts.filter(isSensor).map(part=>{
@@ -204,6 +204,11 @@ export function evaluateSensors(doc){
      return value===''?NaN:Number(value);
    };
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='panel-busbar'){
+     const current=read('currentA'),rating=read('ratedCurrentA');
+     if(!Number.isFinite(current)||current<0||!Number.isFinite(rating)||rating<=0)fail('Enter a nonnegative current and a positive busbar rating');
+     return {designator:part.designator,state:`${(current/rating*100).toFixed(1)}% utilization`};
+   }
    if(Object.hasOwn(hydraulicModels,source.modelId)){
      const nonnegative=key=>{
        const value=read(key);

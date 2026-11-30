@@ -35,6 +35,47 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD functionalCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
+{
+ const key='electrocad:panel.busbar-3p-n',name='Three-phase and neutral busbar';
+ const ys=[-40,-20,0,20],conductors=['L1','L2','L3','N'];
+ const points=ys.flatMap(y=>[[-60,y],[60,y]]);
+ const pins=conductors.flatMap(label=>[label+' left',label+' right']);
+ const path=ys.map(y=>`M -60 ${y} H 60`).join(' ');
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Distribution & Panel Hardware',family:'Busbars',
+   short:'3P+N busbar',model:name,prefix:'BB',modelId:'panel-busbar',pins,
+   terminals:pins.map(label=>({id:label.toLowerCase().replace(' ','-'),label,kind:'power',direction:'bidirectional'})),
+   wiring:[[0,1],[2,3],[4,5],[6,7]],
+   fields:{currentA:{type:'number',default:50},ratedCurrentA:{type:'number',default:100}},
+   specifications:{currentA:50,ratedCurrentA:100},evidence:['IEC 61439-1'],
+   labels:points.map(([x,y],i)=>[conductors[Math.floor(i/2)],x-Math.sign(x)*10,y-6]),
+   documentation:'The four rails conduct independently. Utilization uses the configured current and rating.'
+ };
+ parts[key]=[name,'',path,points];
+}
+{
+ const key='electrocad:renewable.grid-tie-two-pole',name='Grid tie switch · two pole';
+ const points=[[-60,-20],[-60,20],[60,-20],[60,20]];
+ const pins=['Source L','Source N','Grid L','Grid N'];
+ const ids=['source-line','source-neutral','grid-line','grid-neutral'];
+ const path=points.map(([x,y])=>`M ${x} ${y} H ${Math.sign(x)*12}`).join(' ');
+ const contact=closed=>[-20,20].map(y=>`M -12 ${y} L 12 ${y-(closed?0:8)}`).join(' ');
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Solar & Renewable Energy',family:'Grid tie switches',
+   short:'Grid tie 2P',model:name,prefix:'GT',modelId:'ideal-terminal-block',pins,
+   terminals:ids.map((id,i)=>({id,label:pins[i],kind:'power',direction:i<2?'input':'output'})),
+   wiring:[[0,2],[1,3]],gridTie:true,knife:{open:contact(false),closed:contact(true)},
+   dashedPath:'M -6 -10 V 6',fields:{
+     gridPresent:{type:'choice',default:'true',choices:{true:'Present',false:'Absent'}},
+     frequencyDifferenceHz:{type:'number',default:0.05}
+   },
+   specifications:{gridPresent:true,frequencyDifferenceHz:0.05},evidence:['IEC 61727'],
+   labels:points.map(([x,y],i)=>[pins[i],x-Math.sign(x)*12,y-6]),
+   documentation:'The two contacts close when the configured grid is present and the absolute frequency difference is at most 0.2 Hz.'
+ };
+ parts[key]=[name,'',path,points];
+}
 // ElectroCAD modeledCatalog.ts and FunctionalSymbol, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
 {
  const key='electrocad:iec.safety-relay.01',name='Pilz PNOZ X2.7P · 24 V AC/DC (777305)';
@@ -595,6 +636,11 @@ for(const record of switchgear){
 }
 
 export function contactsClosed(source,properties,runtime){
+ if(source.gridTie){
+   const present=String(properties?.gridPresent??source.fields.gridPresent.default)==='true';
+   const difference=properties?.frequencyDifferenceHz??source.fields.frequencyDifferenceHz.default;
+   return present&&difference!==''&&Math.abs(Number(difference))<=0.2;
+ }
  if(source.normallyClosed!==undefined)return source.normallyClosed!==(runtime??(String(properties?.pressed)==='true'));
  return (properties?.knifePosition??source.fields?.knifePosition?.default)==='closed';
 }
