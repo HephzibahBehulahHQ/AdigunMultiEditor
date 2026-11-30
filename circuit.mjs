@@ -196,7 +196,7 @@ import {googleCloudFamilies} from './drawsheet-google-cloud.mjs';
 import {ibmGroupFamily} from './drawsheet-ibm-groups.mjs';
 import {ibmCompositeFamilies} from './drawsheet-ibm-composites.mjs';
 import {ibmBoxFamily} from './drawsheet-ibm-boxes.mjs';
-import {stencilFamilies} from './drawsheet-basic-arrows.mjs?v=5';
+import {stencilFamilies} from './drawsheet-basic-arrows.mjs?v=6';
 import {ibmFamilies} from './drawsheet-ibm.mjs';
 import {salesforceComponentFamily} from './drawsheet-salesforce-components.mjs';
 import {salesforceFamilies} from './drawsheet-salesforce.mjs';

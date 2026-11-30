@@ -158,13 +158,28 @@ const flowOutlines=[
  ['Display',80,40,[[.5,0],[1,.5],[.5,1],[0,.5]],[[1,1,null,null,'path','M0 20L20 0H60Q80 0 80 20Q80 40 60 40H20Z']]],
  ['Tape Data',80,80,cardinal,[[1,1,null,null,'ellipse',0,0,80,80],[0,1,null,null,'path','M40 80H80']]]
 ];
+const blockArrows=[
+ ['Arrow Right',100,60,([x,y])=>[x,y]],
+ ['Arrow Down',60,100,([x,y])=>[100-y,x]],
+ ['Arrow Left',100,60,([x,y])=>[100-x,100-y]],
+ ['Arrow Up',60,100,([x,y])=>[y,100-x]],
+ ['Double Arrow',100,60,([x,y])=>[x,y],true],
+ ['Double Arrow Vertical',60,100,([x,y])=>[100-y,x],true]
+].map(([name,width,height,orient,twoHeads])=>{
+ const head=[[80,35],[80,0],[100,50],[80,100],[80,65]];
+ const points=twoHeads?[[0,50],[20,0],[20,35],...head,[20,65],[20,100]]:[[0,35],...head,[0,65]];
+ const path='M'+points.map(orient).map(([x,y])=>[x*width/100,y*height/100].join(' ')).join('L')+'Z';
+ const anchors=[[0,50],[100,50]].map(orient).map(([x,y])=>[x/100,y/100]);
+ return [name,width,height,anchors,[[1,1,null,null,'path',path]]];
+});
 export const stencilFamilies=[
  {slug:'basic',name:'Basic',rows:[...basic,...partialRectangles]},
  {slug:'arrows',name:'Arrows',rows:arrows},
  {slug:'flowchart',name:'Flowchart',rows:flowchart},
  {slug:'advanced',name:'Advanced outlines',rows:doubleOutlines},
  {slug:'advanced-profiles',name:'Advanced diagram shapes',rows:[...paths,...dividedEllipses]},
- {slug:'advanced-flow',name:'Advanced flow outlines',rows:flowOutlines}
+ {slug:'advanced-flow',name:'Advanced flow outlines',rows:flowOutlines},
+ {slug:'advanced-arrows',name:'Advanced block arrows',rows:blockArrows}
 ].map(({slug,name,rows})=>({
  namespace:'stencil',slug,name,discipline:'Design',category:'Diagram shapes',
  manufacturer:'',prefix:'SH',package:'Diagram stencil',minScale:1,fitLongSide:true,
