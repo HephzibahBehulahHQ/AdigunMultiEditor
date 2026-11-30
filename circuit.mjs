@@ -35,6 +35,34 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD modeledCatalog.ts and FunctionalSymbol, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
+{
+ const key='electrocad:iec.safety-relay.01',name='Pilz PNOZ X2.7P · 24 V AC/DC (777305)';
+ const pins=['A1','A2','S11','S52','S21','S22','S12','S34','13','14','23','24','33','34','41','42'];
+ const points=[[-20,-100],[20,-100],...[-60,-40,-20,20,40,60].map(y=>[-80,y]),
+   ...[-80,-60,-40,-20,20,40,60,80].map(y=>[80,y])];
+ const released=[[14,15]],energized=[[8,9],[10,11],[12,13]];
+ const contactPath=active=>[8,10,12,14].map(index=>{
+   const y=points[index][1],end=points[index+1][1],closed=index===14?!active:active;
+   return `M 54 ${y} H 33 M 54 ${end} H 33 M 33 ${y} L ${closed?33:27} ${end}`;
+ }).join(' ');
+ const path='M -50 -86 H 50 Q 54 -86 54 -82 V 82 Q 54 86 50 86 H -50 Q -54 86 -54 82 V -82 Q -54 -86 -50 -86 Z '+
+   points.map(([x,y],i)=>`M ${x} ${y} ${i<2?'V -86':'H '+Math.sign(x)*54}`).join(' ');
+ const booleanField=initial=>({type:'choice',default:String(initial),choices:{true:'Yes',false:'No'}});
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Safety & Signalling',family:'Safety relays',
+   manufacturer:'Pilz',model:name,short:'PNOZ X2.7P',prefix:'KSR',modelId:'catalog-safety-relay',pins,
+   terminals:pins.map((label,i)=>({id:label.toLowerCase(),label,kind:'control',direction:[0,1,7].includes(i)?'input':'bidirectional'})),
+   switchedContacts:{released,energized},contactPaths:{released:contactPath(false),energized:contactPath(true)},
+   fields:{nominalVoltageV:{type:'number',default:24},channelAClosed:booleanField(true),channelBClosed:booleanField(true),reset:booleanField(false)},
+   specifications:{nominalVoltageV:24,orderCode:'777305',safetyContacts:'3 NO',auxiliaryContact:'1 NC'},
+   labels:[['PILZ',0,-5],['PNOZ X2.7P',0,15],...points.map(([x,y],i)=>[pins[i],x,y-5])],
+   previewBounds:'-96 -115 192 211',
+   datasheet:'https://www.pilz.com/download/open/PNOZ_X2_7P_Operat_Manual_1004081-EN-24.pdf',
+   documentation:'Educational reset model. During Run, operate the simulated channel states and Reset in Properties. The model covers contact continuity and monitored reset.'
+ };
+ parts[key]=[name,'24 V AC/DC',path,points];
+}
 // ElectroCAD modeledCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
 {
  const key='electrocad:iec.dc-control-supply.01';

@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=79';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=80';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -37,8 +37,14 @@ const isPlc=p=>sourceParts[p.type]?.modelId==='siemens-sm1223-terminal-map';
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
 const isRelay=p=>{
  const source=sourceParts[p.type];
- return Boolean(source?.changeover||(source?.switchedContacts&&!source.contactStateProperty));
+ return Boolean(source?.changeover||(source?.switchedContacts&&!source.contactStateProperty&&source.modelId!=='catalog-safety-relay'));
 };
+const isSafetyRelay=p=>sourceParts[p.type]?.modelId==='catalog-safety-relay';
+export function scanSafetyReset(state,channelA,channelB,reset){
+ if(!channelA||!channelB)return {armed:false,resetReady:false,previousReset:reset};
+ const accepted=state.resetReady&&reset&&!state.previousReset;
+ return {armed:state.armed||accepted,resetReady:!reset,previousReset:reset};
+}
 const isMotor=p=>['six-terminal-windings','catalog-induction-motor'].includes(sourceParts[p.type]?.modelId);
 const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1';
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
@@ -246,7 +252,7 @@ export function evaluateSensors(doc){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p);
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSafetyRelay(p);
  const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!outsideDC(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
@@ -283,7 +289,7 @@ export function solveDC(doc,relayStates){
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isValve(part)||isRelay(part)||isIndicator(part)||isControlDC(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isValve(part)||isRelay(part)||isIndicator(part)||isControlDC(part)||isSafetyRelay(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -327,6 +333,10 @@ function evaluateWiredControl(doc,devices,relayStates){
  }
  return devices.map(part=>{
    if(converters.has(part.id))return converters.get(part.id);
+   if(isSafetyRelay(part)){
+     const active=relayStates?.get(part.id)===true;
+     return {id:part.id,designator:part.designator,active,state:active?'Enabled':'Inhibited'};
+   }
    const definition=sourceParts[part.type];
    const terminal=id=>terminals.get(part.id+':'+definition.terminals.findIndex(p=>p.id===id));
    const valve=definition.valveTopology;
