@@ -215,6 +215,7 @@ import {powerLabApcUps} from './powerlab-apc-ups.mjs';
 import {powerLabLinergy} from './powerlab-linergy.mjs';
 import {powerLabPeTerminals} from './powerlab-pe-terminals.mjs';
 import {powerLabDcSources} from './powerlab-dc-sources.mjs';
+import {powerLabInverters} from './powerlab-inverters.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3659,6 +3660,28 @@ for(const entry of powerLabDcSources){
      'Ideal DC source initialized to the catalog nominal voltage. Charge state and battery discharge curves are outside the model.'
  };
  parts[id]=[name,voltage+' V',path,points];
+}
+for(const entry of powerLabInverters){
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.model;
+ const outlet=entry.terminals[2];
+ const terminals=[...entry.terminals.slice(0,2).map(pin=>({...pin,label:pin.group,name:pin.connector})),
+   ...['A','B','PE'].map(contact=>({...outlet,id:outlet.id+'-'+contact,label:'AC '+contact,name:outlet.connector+' · '+contact}))];
+ const points=[[-60,-20],[-60,20],[60,-20],[60,20],[0,60]];
+ const path='M -34 -35 H 34 V 35 H -34 Z M -34 35 L 34 -35 M -60 -20 H -34 M -60 20 H -34 M 34 -20 H 60 M 34 20 H 60 M 0 35 V 60 M -26 -18 H -10 M -26 -12 H -10 M 8 18 q 5 -8 10 0 t 10 0';
+ const [minimum,maximum]=entry.conditions.inputRangeV, frequencies=entry.conditions.outputFrequencyHz;
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',category:'Inverters',
+   family:'Victron VE.Direct '+entry.ratings.outputNominalV+' V',manufacturer:entry.manufacturer,model:name,
+   short:entry.orderCode??entry.model,prefix:'INV',modelId:'powerlab-vedirect-inverter',pins:terminals.map(pin=>pin.id),terminals,
+   inverterProfile:{minimumVoltageV:minimum,maximumVoltageV:maximum,voltage:entry.ratings.outputNominalV,frequencies},
+   fields:{outputEnabled:{type:'choice',label:'Output',default:'true',choices:{true:'On',false:'Off'}},
+     frequencyHz:{type:'choice',label:'Output frequency',default:String(frequencies[0]),choices:Object.fromEntries(frequencies.map(hz=>[hz,hz+' Hz']))},
+     marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...entry.ratings,...entry.conditions,Outlet:outlet.connector,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
+   labels:points.map(([x,y],i)=>[terminals[i].label,x||20,y-7]),previewBounds:'-78 -45 156 119',
+   documentation:'Ideal AC output from correctly polarized DC input within the documented range. A/B identify AC conductors without implying receptacle orientation or bonding. PE remains separate.'
+ };
+ parts[id]=[name,entry.ratings.outputNominalV+' V AC',path,points];
 }
 for(const record of powerLabFeedThrough){
  const id='autocad:phoenix-contact-'+record.orderCode;
