@@ -35,6 +35,25 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD modeledCatalog.ts maintained selector switch family.
+for(let variant=1;variant<=35;variant++){
+ const index=String(variant).padStart(2,'0'),key='electrocad:iec.selector-switch.'+index;
+ const nc=variant%2===0,pins=nc?['21','22']:['13','14'];
+ const voltage=[24,48,110,230,400,480][(variant-1)%6],current=Number((1.6+variant*2.5).toFixed(1));
+ const name=`Selector switch · ${voltage}V/${Math.round(current)}A`;
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Switches & Pushbuttons',family:'Selector switches',
+   model:name,short:(nc?'NC ':'NO ')+index,prefix:'S',modelId:'catalog-selector-switch',pins,
+   terminals:pins.map(label=>({id:label,label,kind:'control',direction:'bidirectional'})),
+   specifications:{contactForm:nc?'NC':'NO',nominalVoltageV:voltage,ratedCurrentA:current},evidence:['IEC 60947-5-1'],
+   fields:{nominalVoltageV:{type:'number',default:voltage},ratedCurrentA:{type:'number',default:current},
+     positions:{type:'choice',default:'2',choices:{2:'2',3:'3',4:'4'}},
+     closed:{type:'choice',default:String(nc),choices:{false:'Open',true:'Closed'}}},
+   wiring:[[0,1]],knife:{open:'M -12 0 L 4 -11',closed:'M -12 0 H 12'},
+   circles:[[0,-16,4]],labels:[[pins[0],-46,-8],[pins[1],46,-8]],previewBounds:'-74 -43 148 68'
+ };
+ parts[key]=[name,'','M -60 0 H -12 M 12 0 H 60 M 0 -16 V -27',[[-60,0],[60,0]]];
+}
 // ElectroCAD modeledCatalog.ts on-delay timer family.
 {
  const points=[[-60,-20],[-60,20],[0,40],[60,-20],[60,20]];
@@ -1163,6 +1182,7 @@ for(const record of switchgear){
 }
 
 export function contactsClosed(source,properties,runtime){
+ if(source.modelId==='catalog-selector-switch')return String(properties?.closed??source.fields.closed.default)==='true';
  if(source.gridTie){
    const present=String(properties?.gridPresent??source.fields.gridPresent.default)==='true';
    const difference=properties?.frequencyDifferenceHz??source.fields.frequencyDifferenceHz.default;

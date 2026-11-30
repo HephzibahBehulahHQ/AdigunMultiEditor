@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=112';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=113';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=108';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=109';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -101,6 +101,14 @@ function symbol(parent,type,properties,active,simulationResult){
    }
  }
  if(source?.knife)symbolPath+=' '+source.knife[contactsClosed(source,properties,active)?'closed':'open'];
+ if(source?.modelId==='catalog-selector-switch'){
+   const positions=Math.max(2,Math.min(4,Math.round(Number(properties?.positions)||2)));
+   for(let i=0;i<positions;i++){
+     const angle=(-45+i*90/(positions-1))*Math.PI/180;
+     const x=Math.sin(angle),y=-Math.cos(angle);
+     symbolPath+=` M ${x*12} ${-16+y*12} L ${x*16} ${-16+y*16}`;
+   }
+ }
  if(source?.changeover)symbolPath+=` M 20 -2 L ${(active??relayEnergized(properties))?35:5} 17`;
  if(source?.contactPaths){
    const logicContact=source.modelId==='logic-no'||source.modelId==='logic-nc';
