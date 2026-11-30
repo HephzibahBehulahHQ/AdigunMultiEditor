@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=88';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=89';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -223,13 +223,18 @@ const transmitterRanges={
  'signal-current-transmitter':['inputAmps','lowerAmps','upperAmps','sensor-current-transformer']
 };
 for(const model of Object.keys(transmitterRanges))sensorModels.add(model);
-const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId);
+const comparisons={
+ 'logic-comparator-greater-than':(left,right)=>left>right,
+ 'logic-comparator-less-than':(left,right)=>left<right,
+ 'logic-comparator-equal-to':(left,right)=>Math.abs(left-right)<=0.000001
+};
+const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId);
 const dacMilliamp=raw=>4+clamp(raw/27648,0,1)*16;
 export function evaluateSensors(doc,relayStates,damperRun){
  const terminalNets=new Map();
  if(doc.parts.some(part=>{
    const model=sourceParts[part.type]?.modelId;
-   return model==='signal-adc'||model==='hvac-damper'||Object.hasOwn(transmitterRanges,model);
+   return model==='signal-adc'||model==='hvac-damper'||Object.hasOwn(transmitterRanges,model)||Object.hasOwn(comparisons,model);
  })){
    const wireNets=nets(doc,relayStates);
    for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
@@ -278,7 +283,7 @@ export function evaluateSensors(doc,relayStates,damperRun){
    if(!Number.isFinite(input)||input<low||input>high)return {fault:'Invalid · input outside transmitter span'};
    return {current:4+16*(input-low)/(high-low)};
  };
- return doc.parts.filter(isSensor).map(part=>{
+ const readings=doc.parts.filter(part=>sensorModels.has(sourceParts[part.type]?.modelId)).map(part=>{
    const source=sourceParts[part.type];
    const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
@@ -402,6 +407,26 @@ export function evaluateSensors(doc,relayStates,damperRun){
    if(!Number.isFinite(sensitivity)||sensitivity<=0||!Number.isFinite(excitation)||excitation<0.5||excitation>12)fail('Check load-cell sensitivity and excitation (0.5–12 V)');
    return {id:part.id,designator:part.designator,state:`SIG+ ${(force/capacity*sensitivity*excitation).toPrecision(4)} mV`};
  });
+ const damperSignals=new Map();
+ const partsById=new Map(doc.parts.map(part=>[part.id,part]));
+ for(const reading of readings){
+   const part=partsById.get(reading.id);
+   if(sourceParts[part.type]?.modelId!=='hvac-damper')continue;
+   const net=terminalNets.get(part.id+':1');
+   if(net===undefined)continue;
+   const signals=damperSignals.get(net)??[];
+   signals.push(reading.positionPercent);
+   damperSignals.set(net,signals);
+ }
+ for(const part of doc.parts){
+   const compare=comparisons[sourceParts[part.type]?.modelId];
+   if(!compare)continue;
+   const inputs=['left','right'].map((key,pin)=>damperSignals.get(terminalNets.get(part.id+':'+pin))??[readNumber(part,key)]);
+   const valid=inputs.every(values=>values.length===1&&Number.isFinite(values[0]));
+   const active=valid&&compare(inputs[0][0],inputs[1][0]);
+   readings.push({id:part.id,designator:part.designator,active,state:!valid?'Invalid · comparator input':active?'True':'False'});
+ }
+ return readings;
 }
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';

@@ -35,6 +35,24 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD grid logic symbols and functional catalog.
+for(const [kind,caption,mark] of [['greater-than','Greater-than','>'],['less-than','Less-than','<'],['equal-to','Equal-to','=']]){
+ const key='electrocad:logic.comparator-'+kind,name=caption+' comparator';
+ const terminals=[
+   {id:'in-a',label:'IN A',kind:'control',direction:'input'},
+   {id:'in-b',label:'IN B',kind:'control',direction:'input'},
+   {id:'out',label:'OUT',kind:'control',direction:'output'},
+   {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
+ ];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'PLC',category:'Logic & Control',family:'Comparators',model:name,
+   short:mark,prefix:'CMP',modelId:'logic-comparator-'+kind,terminals,pins:terminals.map(t=>t.label),
+   fields:{left:{type:'number',default:1},right:{type:'number',default:0}},evidence:['IEC 61131-3'],
+   labels:[[mark,0,6],['IN A',-44,-26],['IN B',-44,14],['OUT',46,-7],['COM',0,54]],previewBounds:'-74 -39 148 101',
+   documentation:'Either input can read wired damper position feedback. An unwired input uses its configured value.'
+ };
+ parts[key]=[name,'','M -19 -15 H 19 Q 22 -15 22 -12 V 12 Q 22 15 19 15 H -19 Q -22 15 -22 12 V -12 Q -22 -15 -19 -15 Z M -60 -20 H -22 V -15 M -60 20 H -22 V 15 M 22 0 H 60 M 0 15 V 40',[[-60,-20],[-60,20],[60,0],[0,40]]];
+}
 // ElectroCAD grid HVAC control symbols and functional catalog.
 for(const [id,name,short,prefix,mark,settings,standard] of [
  ['thermostat','Thermostat','Thermostat','TH','T',{temperatureC:20,setpointC:21,hysteresisC:2,previous:false,enabled:true},'IEC 60730-2-9'],
