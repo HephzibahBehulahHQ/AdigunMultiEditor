@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=92';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=93';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -240,13 +240,21 @@ const isBooleanControl=part=>{
  const model=sourceParts[part.type]?.modelId;
  return Object.hasOwn(gates,model)||['logic-output-coil','logic-no','logic-nc'].includes(model);
 };
-const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId)||isBooleanControl(p);
+const mathOperations={
+ 'logic-math-add':(a,b)=>a+b,
+ 'logic-math-subtract':(a,b)=>a-b,
+ 'logic-math-multiply':(a,b)=>a*b,
+ 'logic-math-divide':(a,b)=>a/b
+};
+const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId)||Object.hasOwn(comparisons,sourceParts[p.type]?.modelId)||
+ Object.hasOwn(mathOperations,sourceParts[p.type]?.modelId)||isBooleanControl(p);
 const dacMilliamp=raw=>4+clamp(raw/27648,0,1)*16;
 export function evaluateSensors(doc,relayStates,damperRun){
  const terminalNets=new Map();
  if(doc.parts.some(part=>{
    const model=sourceParts[part.type]?.modelId;
-   return model==='signal-adc'||model==='hvac-damper'||isBooleanControl(part)||Object.hasOwn(transmitterRanges,model)||Object.hasOwn(comparisons,model);
+   return model==='signal-adc'||model==='hvac-damper'||isBooleanControl(part)||Object.hasOwn(transmitterRanges,model)||
+     Object.hasOwn(comparisons,model)||Object.hasOwn(mathOperations,model);
  })){
    const wireNets=nets(doc,relayStates);
    for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
@@ -419,38 +427,56 @@ export function evaluateSensors(doc,relayStates,damperRun){
    if(!Number.isFinite(sensitivity)||sensitivity<=0||!Number.isFinite(excitation)||excitation<0.5||excitation>12)fail('Check load-cell sensitivity and excitation (0.5–12 V)');
    return {id:part.id,designator:part.designator,state:`SIG+ ${(force/capacity*sensitivity*excitation).toPrecision(4)} mV`};
  });
- const damperSignals=new Map();
+ const numericOutputs=new Map();
  const partsById=new Map(doc.parts.map(part=>[part.id,part]));
+ const registerOutput=(outputs,part,pin,read)=>{
+   const net=terminalNets.get(part.id+':'+pin);
+   if(net===undefined)return;
+   const drivers=outputs.get(net)??[];
+   drivers.push(read);
+   outputs.set(net,drivers);
+ };
  for(const reading of readings){
    const part=partsById.get(reading.id);
-   if(sourceParts[part.type]?.modelId!=='hvac-damper')continue;
-   const net=terminalNets.get(part.id+':1');
-   if(net===undefined)continue;
-   const signals=damperSignals.get(net)??[];
-   signals.push(reading.positionPercent);
-   damperSignals.set(net,signals);
+   if(sourceParts[part.type]?.modelId==='hvac-damper')registerOutput(numericOutputs,part,1,()=>reading.positionPercent);
  }
+ const numericInputs=part=>['left','right'].map((key,pin)=>{
+   const drivers=numericOutputs.get(terminalNets.get(part.id+':'+pin))??[];
+   return drivers.length===1?drivers[0]():drivers.length?undefined:readNumber(part,key);
+ });
+ const mathParts=doc.parts.filter(part=>Object.hasOwn(mathOperations,sourceParts[part.type]?.modelId));
+ const mathResults=new Map(), evaluatingMath=new Set();
+ const evaluateMath=part=>{
+   if(mathResults.has(part.id))return mathResults.get(part.id);
+   if(evaluatingMath.has(part.id))return {};
+   evaluatingMath.add(part.id);
+   const model=sourceParts[part.type].modelId;
+   const [left,right]=numericInputs(part);
+   const value=Number.isFinite(left)&&Number.isFinite(right)?mathOperations[model](left,right):NaN;
+   const valid=Number.isFinite(value);
+   const state=valid?String(value):model==='logic-math-divide'&&right===0
+     ?'Invalid · division by zero':'Invalid · math input or result';
+   const result={id:part.id,designator:part.designator,value:valid?value:undefined,state};
+   mathResults.set(part.id,result);
+   evaluatingMath.delete(part.id);
+   return result;
+ };
+ for(const part of mathParts)registerOutput(numericOutputs,part,2,()=>evaluateMath(part).value);
+ for(const part of mathParts)readings.push(evaluateMath(part));
  for(const part of doc.parts){
    const compare=comparisons[sourceParts[part.type]?.modelId];
    if(!compare)continue;
-   const inputs=['left','right'].map((key,pin)=>damperSignals.get(terminalNets.get(part.id+':'+pin))??[readNumber(part,key)]);
-   const valid=inputs.every(values=>values.length===1&&Number.isFinite(values[0]));
-   const active=valid&&compare(inputs[0][0],inputs[1][0]);
+   const inputs=numericInputs(part);
+   const valid=inputs.every(Number.isFinite);
+   const active=valid&&compare(...inputs);
    readings.push({id:part.id,designator:part.designator,active,valid,state:!valid?'Invalid · comparator input':active?'True':'False'});
  }
  const booleanOutputs=new Map();
- const registerOutput=(part,pin,read)=>{
-   const net=terminalNets.get(part.id+':'+pin);
-   if(net===undefined)return;
-   const outputs=booleanOutputs.get(net)??[];
-   outputs.push(read);
-   booleanOutputs.set(net,outputs);
- };
  for(const reading of readings){
    const part=partsById.get(reading.id);
    const model=sourceParts[part.type]?.modelId;
    const pin=Object.hasOwn(comparisons,model)?2:model==='hvac-thermostat'||model==='hvac-humidistat'?1:undefined;
-   if(pin!==undefined)registerOutput(part,pin,()=>reading);
+   if(pin!==undefined)registerOutput(booleanOutputs,part,pin,()=>reading);
  }
  const controls=doc.parts.filter(isBooleanControl), resolved=new Map(), resolving=new Set();
  const evaluateBoolean=part=>{
@@ -474,7 +500,7 @@ export function evaluateSensors(doc,relayStates,damperRun){
    resolving.delete(part.id);
    return reading;
  };
- for(const part of controls)registerOutput(part,Object.hasOwn(gates,sourceParts[part.type].modelId)?2:1,()=>evaluateBoolean(part));
+ for(const part of controls)registerOutput(booleanOutputs,part,Object.hasOwn(gates,sourceParts[part.type].modelId)?2:1,()=>evaluateBoolean(part));
  for(const part of controls)readings.push(evaluateBoolean(part));
  return readings;
 }
