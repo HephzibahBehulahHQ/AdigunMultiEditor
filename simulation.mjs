@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=123';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=124';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -46,7 +46,8 @@ export function scanSafetyReset(state,channelA,channelB,reset){
  const accepted=state.resetReady&&reset&&!state.previousReset;
  return {armed:state.armed||accepted,resetReady:!reset,previousReset:reset};
 }
-const isMotor=p=>['six-terminal-windings','catalog-induction-motor'].includes(sourceParts[p.type]?.modelId);
+const isDolMotor=p=>sourceParts[p.type]?.modelId==='induction-motor-educational-v1';
+const isMotor=p=>isDolMotor(p)||['six-terminal-windings','catalog-induction-motor'].includes(sourceParts[p.type]?.modelId);
 const isCatalogAC=p=>sourceParts[p.type]?.modelId==='catalog-ac-supply';
 const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1'||isCatalogAC(p);
 const phaseSupplyEnabled=p=>isThreePhase(p)&&(!isCatalogAC(p)||String(p.properties?.outputEnabled??true)==='true');
@@ -113,7 +114,7 @@ export function evaluateOverloadCurrents(doc,motors,relayStates){
  }));
  return traceOverloadCurrents(graph,overloads,loads);
 }
-export function evaluateMotors(doc,relayStates){
+export function evaluateMotors(doc,relayStates,previous=[]){
  const motors=doc.parts.filter(isMotor);
  if(!motors.length)return [];
  const roots=nets(doc,relayStates),terminals=new Map();
@@ -140,15 +141,46 @@ export function evaluateMotors(doc,relayStates){
  }
  return motors.map(part=>{
    const {id,designator}=part;
-   const fixedDelta=sourceParts[part.type].modelId==='catalog-induction-motor';
+   const dol=isDolMotor(part);
+   const fixedDelta=dol||sourceParts[part.type].modelId==='catalog-induction-motor';
    const nominalVariant=sourceParts[part.type].nominalMotorVariant;
    if(nominalVariant&&!relayEnergized(part.properties))return {id,designator,state:'Standby'};
    const connection=fixedDelta?'delta':windingConnection(doc,part.id,relayStates);
    if(connection!=='star'&&connection!=='delta')return {id,designator,state:'Windings: '+connection};
    const phases=phasePins(part),phaseSet=new Set(phases);
    const attached=supplies.filter(s=>s.phases.some(net=>net!==undefined&&phaseSet.has(net)));
-   const supply=attached.length===1?attached[0]:null;
-   if(!supply||phaseSet.has(undefined)||!supply.phases.every(net=>phaseSet.has(net))||new Set(supply.phases).size!==3){
+   const candidate=attached.length===1?attached[0]:null;
+   const supply=candidate&&!phaseSet.has(undefined)&&candidate.phases.every(net=>phaseSet.has(net))&&new Set(candidate.phases).size===3?candidate:null;
+   if(dol){
+     const ratedCurrent=read(part,'ratedCurrentA'),ratedSpeed=read(part,'nominalSpeedRpm'),ratedFrequency=read(part,'frequencyHz');
+     if(![ratedCurrent,ratedSpeed,ratedFrequency].every(value=>Number.isFinite(value)&&value>0)){
+       throw Error(designator+': enter positive nominal motor ratings');
+     }
+     const order=supply?phases.map(net=>supply.phases.indexOf(net)):[];
+     const frequency=supply?(supply.frequency??read(supply.part,'frequencyHz')):0;
+     const supplied=Number.isFinite(frequency)&&frequency>0;
+     const reversed=Number(order[0]>order[1])+Number(order[0]>order[2])+Number(order[1]>order[2]);
+     const target=supplied?ratedSpeed*frequency/ratedFrequency*(reversed%2?-1:1):0;
+     const result={id,designator,dol:true,speedRpm:previous.find(item=>item.id===id)?.speedRpm??0};
+     if(supplied)result.feeds=order.map((pin,index)=>({
+       source:supply.upstream?.[pin]??terminalKey(supply.part.id,pin+supply.firstPin),terminal:terminalKey(id,index)
+     }));
+     const update=()=>{
+       const speed=Math.abs(result.speedRpm);
+       result.currentA=supplied?ratedCurrent*Math.max(1,6-4.8*speed/Math.abs(target)):0;
+       const state=supplied?(Math.abs(result.speedRpm-target)<=Math.abs(target)*0.1?'Running':'Starting'):speed?'Coasting':'Stopped';
+       result.state=`${state} · ${result.speedRpm.toFixed(0)} rpm · ${result.currentA.toFixed(1)} A`;
+     };
+     result.advance=steps=>{
+       const difference=target-result.speedRpm;
+       const limit=(supplied?600:450)*0.01*steps;
+       result.speedRpm+=Math.sign(difference)*Math.min(Math.abs(difference),limit);
+       update();
+     };
+     update();
+     return result;
+   }
+   if(!supply){
      return {id,designator,state:connection+' · balanced three-phase supply incomplete'};
    }
    const voltage=supply.voltage??read(supply.part,phaseVoltageKey(supply.part)),frequencyHz=supply.frequency??read(supply.part,'frequencyHz');
