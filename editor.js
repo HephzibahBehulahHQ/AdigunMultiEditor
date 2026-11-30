@@ -895,12 +895,14 @@ function updatePropertyPanel(){
 }
 function toggleProperties(open=propertyPanel.hidden){
  propertyPanel.hidden=!open;
- $('showProperties').setAttribute('aria-expanded',String(open));
+ const launcher=$('showProperties');
+ launcher.hidden=open;
+ launcher.setAttribute('aria-expanded',String(open));
  if(open)updatePropertyPanel();
 }
 componentSearch.addEventListener('input',renderLibrary);
 $('collapseLibrary').onclick=()=>{componentPanel.hidden=true};
-$('showProperties').onclick=()=>toggleProperties();
+$('showProperties').onclick=()=>{toggleProperties(true);$('collapseProperties').focus()};
 $('collapseProperties')?.addEventListener('click',()=>{toggleProperties(false);$('showProperties').focus()});
 propertyPanel.addEventListener('submit',e=>{
  e.preventDefault();
@@ -976,9 +978,10 @@ canvas.addEventListener('pointerdown',e=>{
  else if(e.detail<2&&atPin(a)){hover=atPin(a);pending={start:hover,via:[]};cursor=a;draw();return}
  else if(partId){ const now=performance.now(); if(lastPartClick?.id===partId&&now-lastPartClick.time<420){lastPartClick=null;openInspector(doc.parts.find(p=>p.id===partId),e.clientX,e.clientY);return} lastPartClick={id:partId,time:now};
    if(!selection.has(partId)){if(!e.shiftKey)selection.clear();selection.add(partId)}
+   if(propertyPanel.hidden)toggleProperties(true);
    draw();drag={kind:'move',a,before:clone(doc),partId};
  }
- else if(wireId){if(!e.shiftKey)selection.clear();selection.add(wireId);draw();return}
+ else if(wireId){if(!e.shiftKey)selection.clear();selection.add(wireId);if(propertyPanel.hidden)toggleProperties(true);draw();return}
  else{if(!e.shiftKey)selection.clear();drag={kind:'box',a,x:e.clientX,y:e.clientY};draw()}
  drag.pointerId=e.pointerId;
  canvas.setPointerCapture(e.pointerId);
@@ -1361,10 +1364,10 @@ const menuActions={
  Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportFile,'Export...':()=>openMenuPanel('Export formats'),
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{pages.push(clone(doc));setPage(pages.length-1)},
  'Export as / AdigunMultiEditor JSON':exportFile,'Export as / SVG':downloadSvg,'Export as / PDF':()=>window.print(),'Export as / URL':actions.Share,
- 'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':()=>{toggleProperties(true);$('showProperties').focus()},
+ 'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
  Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
  'Edit Data':editSelected,'Edit Geometry':editSelected,'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
- 'Format Panel':()=>{toggleProperties(true);$('showProperties').focus()},Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
+ 'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
  Grid:actions['Toggle grid'],
  'Page View':()=>setDiagramFormat('pageView',doc.format?.pageView!==true),
  'Connection Points':()=>setDiagramFormat('connectionPoints',doc.format?.connectionPoints===false),
