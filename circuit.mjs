@@ -209,6 +209,7 @@ import {officeFamilies} from './drawsheet-office.mjs';
 import {citrixFamilies} from './drawsheet-citrix.mjs';
 import {alliedTelesisFamilies} from './drawsheet-allied-telesis.mjs';
 import {cumulusFamilies} from './drawsheet-cumulus.mjs?v=2';
+import {sysmlNoteRows} from './drawsheet-sysml.mjs';
 import {ciscoNetworkingFamilies} from './drawsheet-cisco-networking.mjs?v=30';
 import {alibabaCloudRows} from './drawsheet-alibaba-cloud.mjs?v=31';
 import {aws17Families} from './drawsheet-aws17-services.mjs?v=32';
@@ -3615,6 +3616,8 @@ const diagramFamilies=[
    rows:rows.map(([key,name,keywords,label,width,height,fields,artwork])=>
      [key,name,keywords,null,null,width,height,[[.5,0],[1,.5],[.5,1],[0,.5]],fields,artwork,null,null,label])
  })),
+ {namespace:'sysml',slug:'model-elements',name:'Model Elements',discipline:'Engineering',category:'SysML',
+  manufacturer:'',prefix:'NOTE',package:'SysML model',rows:sysmlNoteRows},
  ...cumulusFamilies.map(f=>({...f,namespace:'cumulus',discipline:'Networking',category:'Cumulus',manufacturer:'Cumulus Networks',prefix:'CM'})),
  ...alliedTelesisFamilies.map(f=>({...f,namespace:'allied-telesis',discipline:'Networking',category:'Allied Telesis',
    manufacturer:'Allied Telesis',prefix:'NET',rows:f.rows.map(([key,name,keywords,width,height,anchors,image])=>
