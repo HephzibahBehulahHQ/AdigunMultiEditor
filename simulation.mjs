@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection} from './circuit.mjs?v=70';
+import {nets,sourceParts,relayEnergized,windingConnection} from './circuit.mjs?v=71';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
@@ -34,7 +34,7 @@ function solve(matrix){
 
 const isPlc=p=>sourceParts[p.type]?.modelId==='siemens-sm1223-terminal-map';
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
-const isRelay=p=>Boolean(sourceParts[p.type]?.changeover);
+const isRelay=p=>Boolean(sourceParts[p.type]?.changeover||sourceParts[p.type]?.switchedContacts);
 const isMotor=p=>sourceParts[p.type]?.modelId==='six-terminal-windings';
 const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1';
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
@@ -233,19 +233,20 @@ function evaluateWiredControl(doc,devices,relayStates){
    const definition=sourceParts[part.type];
    const terminal=id=>terminals.get(part.id+':'+definition.terminals.findIndex(p=>p.id===id));
    const valve=definition.valveTopology;
-   if(valve||definition.changeover){
+   if(valve||isRelay(part)){
      const [a1,a2]=valve?.coil??['a1','a2'];
-     const relay=Boolean(definition.changeover);
+     const relay=isRelay(part);
      const a=terminal(a1),b=terminal(a2);
      const rating=Number(part.properties?.coilVoltageV??definition.fields.coilVoltageV.default);
-     const dc=String(part.properties?.coilDc??definition.fields.coilDc.default)==='true';
+     const dc=String(part.properties?.coilDc??definition.fields.coilDc?.default)==='true';
      const attached=supplies.filter(s=>[a,b].some(net=>net!==undefined&&(net===s.positive||net===s.negative)));
      const supply=attached.length===1?attached[0]:null;
      const acrossCoil=supply&&a!==undefined&&b!==undefined&&a!==b&&
        ((a===supply.positive&&b===supply.negative)||(a===supply.negative&&b===supply.positive));
      const coilPowered=Boolean(acrossCoil&&dc===supply.dc&&rating>0&&Math.abs(Math.abs(supply.value)-rating)<=rating*1e-6);
      if(relay){
-       const active=attached.length?coilPowered:relayEnergized(part.properties);
+       const active=attached.length||definition.switchedContacts?coilPowered:relayEnergized(part.properties);
+       if(definition.switchedContacts)return {id:part.id,designator:part.designator,active,relay,state:active?'Energized · main poles closed':'Released · main poles open'};
        return {id:part.id,designator:part.designator,active,relay,state:active?'Energized 11↔14':'Released 11↔12'};
      }
      const active=coilPowered;
