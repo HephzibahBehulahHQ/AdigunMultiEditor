@@ -26,6 +26,21 @@ import {relays as finderSeries56Part2} from './autocad-finder-series56-part-2.mj
 import {relays as finderSeries62} from './autocad-finder-series62.mjs?v=1';
 import {relays as finderSeries62Part2} from './autocad-finder-series62-part-2.mjs?v=1';
 import {relays as finderSeries66} from './autocad-finder-series66.mjs?v=1';
+import {relays as finderSeries40} from './autocad-finder-series40.mjs?v=1';
+import {relays as finderSeries40Part2} from './autocad-finder-series40-part-2.mjs?v=1';
+import {relays as finderSeries40Part3} from './autocad-finder-series40-part-3.mjs?v=1';
+import {relays as finderSeries40Part4} from './autocad-finder-series40-part-4.mjs?v=1';
+import {relays as finderSeries40Part5} from './autocad-finder-series40-part-5.mjs?v=1';
+import {relays as finderSeries40Part6} from './autocad-finder-series40-part-6.mjs?v=1';
+import {relays as finderSeries55} from './autocad-finder-series55.mjs?v=1';
+import {relays as finderSeries55Part2} from './autocad-finder-series55-part-2.mjs?v=1';
+import {relays as finderSeries55Part3} from './autocad-finder-series55-part-3.mjs?v=1';
+import {relays as finderSeries55Part4} from './autocad-finder-series55-part-4.mjs?v=1';
+import {relays as finderSeries55Part5} from './autocad-finder-series55-part-5.mjs?v=1';
+import {relays as finderSeries55Part6} from './autocad-finder-series55-part-6.mjs?v=1';
+import {relays as finderSeries60} from './autocad-finder-series60.mjs?v=1';
+import {relays as finderSeries60Part2} from './autocad-finder-series60-part-2.mjs?v=1';
+import {relays as finderSeries60Part3} from './autocad-finder-series60-part-3.mjs?v=1';
 import {transformerVariants as standardCenterTap} from './autocad-eti-transformer-standard-center-tap.mjs?v=1';
 import {transformerVariants as euroCenterTap} from './autocad-eti-transformer-euro-center-tap.mjs?v=1';
 import {transformerVariants as euroDual} from './autocad-eti-transformer-euro-dual.mjs?v=1';
@@ -1953,6 +1968,9 @@ for(const {artwork,switches} of camSwitchVariants){
  }
 }
 const finderRelaySeries=[
+ [40,[...finderSeries40,...finderSeries40Part2,...finderSeries40Part3,...finderSeries40Part4,...finderSeries40Part5,...finderSeries40Part6]],
+ [55,[...finderSeries55,...finderSeries55Part2,...finderSeries55Part3,...finderSeries55Part4,...finderSeries55Part5,...finderSeries55Part6]],
+ [60,[...finderSeries60,...finderSeries60Part2,...finderSeries60Part3]],
  [41,finderSeries41],[43,finderSeries43],[45,finderSeries45],[46,finderSeries46],
  [56,[...finderSeries56,...finderSeries56Part2]],[62,[...finderSeries62,...finderSeries62Part2]],[66,finderSeries66]
 ];
@@ -1973,8 +1991,20 @@ for(const [series,relays] of finderRelaySeries){
      circles.push([x,y,3.5]);
    }
    const halfSpan=Math.max(...points.map(([,y])=>Math.abs(y)));
-   for(let y=-halfSpan;y<halfSpan;y+=8)paths.push(`M -7 ${y} v 4`);
-   for(const contact of contacts){
+   const wiring=entry.symbol.internalConnections.map(group=>group.map(id=>pins.findIndex(pin=>pin.id===id)));
+   if(wiring.length){
+     for(const [first,second] of wiring){
+       const [x,y]=points[first],[a,b]=points[second];
+       paths.push(`M ${x} ${y} L ${a} ${b}`);
+       circles.push([x,y,3.5],[a,b,3.5]);
+     }
+     const [{common,normallyClosed,normallyOpen}]=contacts;
+     const x=point(common)[0],closedX=point(normallyClosed)[0],openX=point(normallyOpen)[0];
+     paths.push(`M ${x} 20 L ${closedX} -20 M -7 0 h 4 m 4 0 h 4 m 4 0 h 4 m 4 0 h 4`);
+     circles.push([x,20,3.5],[closedX,-20,3.5],[openX,-20,3.5]);
+   }else{
+    for(let y=-halfSpan;y<halfSpan;y+=8)paths.push(`M -7 ${y} v 4`);
+    for(const contact of contacts){
      const [,commonY]=point(contact.common);
      for(const [id,innerX] of [[contact.common,28],[contact.normallyClosed,50],[contact.normallyOpen,50]]){
        if(!id)continue;
@@ -1984,6 +2014,7 @@ for(const [series,relays] of finderRelaySeries){
      }
      const targetY=point(contact.normallyClosed??contact.normallyOpen)[1];
      paths.push(`M ${scale(28)} ${commonY} L ${scale(contact.normallyClosed?50:46)} ${targetY-(contact.normallyClosed?0:11)}`);
+    }
    }
    pins.forEach((pin,index)=>{
      const [x,y]=points[index];
@@ -1994,7 +2025,7 @@ for(const [series,relays] of finderRelaySeries){
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:'Relays',family:'Finder Series '+series,manufacturer:'Finder',model:entry.model,
      short:entry.order,prefix:'K',pins:pins.map(pin=>pin.localNumber),terminals:pins,
-     schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,
+     schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,wiring,
      fields:entry.fields,specifications:entry.specifications,evidence:entry.evidence,circles,labels,
      previewBounds:`${-extent} ${-extent} ${extent*2} ${extent*2}`,
      documentation:'The schematic shows the resting contact positions. Static connectivity preserves separately wired terminals.'
