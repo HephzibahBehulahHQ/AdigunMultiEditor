@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=249';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=250';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -68,6 +68,7 @@ const isPowerLabDownlight=p=>sourceParts[p.type]?.modelId==='powerlab-downlight'
 const isPowerLabHeater=p=>sourceParts[p.type]?.modelId==='powerlab-ac-heater';
 const isSimulatorBipolar=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-bipolar';
 const isSimulatorMosfet=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-mosfet';
+const isSimulatorAvr=p=>sourceParts[p.type]?.modelId==='simulator-atmega328p';
 const isSimulatorIr=p=>sourceParts[p.type]?.modelId==='simulator-vishay-ir';
 const isSimulator555=p=>sourceParts[p.type]?.modelId==='simulator-lm555';
 const isSimulatorOpamp=p=>sourceParts[p.type]?.modelId==='simulator-dual-opamp';
@@ -902,7 +903,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
    (!['L','G'].includes(p.type)&&!isResistor(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
@@ -940,7 +941,7 @@ export function solveDC(doc,relayStates){
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorTiHc(part)||isSimulatorAnalogTemperature(part)||isSimulatorOpamp(part)||isSimulator555(part)||isSimulatorIr(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorTiHc(part)||isSimulatorAnalogTemperature(part)||isSimulatorOpamp(part)||isSimulator555(part)||isSimulatorIr(part)||isSimulatorAvr(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -1317,6 +1318,15 @@ function evaluateWiredControl(doc,devices,relayStates){
      });
      return {id:part.id,designator:part.designator,active:readings.some(row=>row.match),
        state:readings.map((row,i)=>readings.length===1?row.text:'Q'+(i+1)+': '+row.text).join(' / ')};
+   }
+   if(isSimulatorAvr(part)){
+     const result={id:part.id,designator:part.designator,active:false};
+     const positive=terminal('7'),ground=terminal('8');
+     const powered=hasSupply(part,'7','8',{minimumVoltageV:2.7,maximumVoltageV:5.5},true);
+     if(!powered)return {...result,state:'Wire VCC and GND to a 2.7–5.5 V DC source'};
+     if(terminal('20')!==positive||terminal('22')!==ground)return {...result,state:'Connect AVCC and both GND pins'};
+     if(terminal('1')===ground)return {...result,state:'Reset held low'};
+     return {...result,active:true,state:'Power pins connected'};
    }
    if(isSimulatorIr(part)){
      const result={id:part.id,designator:part.designator,active:false};

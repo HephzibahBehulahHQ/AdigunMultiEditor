@@ -2016,6 +2016,26 @@ for(const entry of [...simulatorNexperiaMosfet,{
  };
  parts[id]=[name,'ST-0603-4','M -106 -77 H 106 V 77 H -106 Z '+traces.join(' '),points];
 }
+// ATmega328P-PU pin map from the pinned AdigunSimulator ledger.
+{
+ const id='simulator:microchip.atmega328p-pu',name='Microchip ATmega328P-PU · AVR microcontroller';
+ const names=["PC6/RESET","PD0/RXD","PD1/TXD","PD2/INT0","PD3/INT1/OC2B","PD4/T0/XCK","VCC","GND","PB6/XTAL1/TOSC1","PB7/XTAL2/TOSC2","PD5/T1/OC0B","PD6/AIN0/OC0A","PD7/AIN1","PB0/ICP1/CLKO","PB1/OC1A","PB2/SS/OC1B","PB3/MOSI/OC2A","PB4/MISO","PB5/SCK","AVCC","AREF","GND","PC0/ADC0","PC1/ADC1","PC2/ADC2","PC3/ADC3","PC4/ADC4/SDA","PC5/ADC5/SCL"];
+ const pins=names.map((_,i)=>String(i+1));
+ const points=pins.map((_,i)=>[i<14?-160:160,20*(i<14?i:27-i)-140]);
+ const path='M -132 -157 H -14 Q 0 -137 14 -157 H 132 V 136 H -132 Z '+
+   points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*132).join(' ');
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   discipline:'Electronics',category:'Programmable controllers',family:'Microchip AVR',
+   manufacturer:'Microchip Technology',model:name,short:'ATmega328P-PU',prefix:'U',modelId:'simulator-atmega328p',
+   pins,terminals:pins.map((id,i)=>({id,label:names[i].split('/')[0],name:names[i]})),package:'SPDIP-28',
+   specifications:{'Operating supply':'2.7–5.5 V',Datasheet:"https://ww1.microchip.com/downloads/en/devicedoc/atmel-7810-automotive-microcontrollers-atmega328p_datasheet.pdf"},
+   labels:points.map(([x,y],i)=>[pins[i]+' '+names[i].split('/')[0],x<0?-126:126,y+4,x<0?'start':'end']),
+   previewBounds:'-176 -166 352 316',
+   documentation:'Run checks that VCC and AVCC share the positive rail and both GND pins share the return. It indicates when PC6/RESET is held low. Firmware and GPIO execution are outside this model.'
+ };
+ parts[id]=[name,'ATmega328P-PU',path,points];
+}
 // Vishay TSOP38438 pin map and supply ratings from the Simulator ledger.
 {
  const id='simulator:vishay.tsop38438',name='Vishay TSOP38438 · 38 kHz infrared receiver';
