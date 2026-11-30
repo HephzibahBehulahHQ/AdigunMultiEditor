@@ -201,6 +201,7 @@ import {eplanWagoDigitalIo} from './eplan-wago-digital-io.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabEatonPvFuses} from './powerlab-eaton-pv-fuses.mjs';
+import {powerLabLappCables} from './powerlab-lapp-cables.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3324,6 +3325,38 @@ for(const entry of powerLabEatonPvFuses){
    documentation:'Ideal intact or open continuity. The listed ratings come from the PowerLab record. Automatic fuse timing and breaking behavior are outside this model.'
  };
  parts[id]=[name,entry.orderCode,path,[[-60,0],[60,0]]];
+}
+for(const entry of powerLabLappCables){
+ const id='powerlab:'+entry.id, name=entry.manufacturer+' '+entry.model;
+ const groups=new Map();
+ entry.terminals.forEach((terminal,i)=>{
+   if(!groups.has(terminal.group))groups.set(terminal.group,[]);
+   groups.get(terminal.group).push(i);
+ });
+ const wiring=[...groups.values()],points=[],labels=[];
+ const top=-Math.floor(wiring.length/2)*20,bottom=top+(wiring.length-1)*20;
+ const paths=['M -50 '+(top-10)+' H 50 V '+(bottom+10)+' H -50 Z'];
+ wiring.forEach((indices,row)=>{
+   const y=top+row*20;
+   paths.push('M -80 '+y+' H 80');
+   for(const index of indices){
+     const terminal=entry.terminals[index];
+     const x=terminal.id.startsWith('a-')?-80:80;
+     points[index]=[x,y];
+     labels.push([terminal.group,x*.88,y-5]);
+   }
+ });
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
+   category:'Wiring & Cables',family:entry.model.split(/\s+(?=\d+[GXgx]|\d+\/\d+ V)/)[0],
+   manufacturer:entry.manufacturer,model:name,short:entry.orderCode,prefix:'W',modelId:'ideal-terminal-block',
+   pins:entry.terminals.map(terminal=>terminal.id),terminals:entry.terminals.map(terminal=>({...terminal,label:terminal.id.toUpperCase(),name:terminal.connector})),
+   wiring,labels,fields:{marking:{type:'string',default:'',maximumLength:40},installedLengthM:{type:'number',default:1,min:0,label:'Installed length (m)'}},
+   specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
+   previewBounds:'-96 '+(top-19)+' 192 '+(bottom-top+38),
+   documentation:'Each conductor connects its corresponding ends. Protective earth and shield have separate terminals where documented. Length is recorded in Properties.'
+ };
+ parts[id]=[name,entry.orderCode,paths.join(' '),points];
 }
 for(const record of powerLabFeedThrough){
  const id='autocad:phoenix-contact-'+record.orderCode;
