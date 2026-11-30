@@ -2537,6 +2537,39 @@ for(const entry of phoenixTerminalSwitches){
  };
  parts[id]=[entry.name,entry.partNumber,paths[0],points];
 }
+{
+ const id='sps:siemens3RU21264BC0OverloadRelay';
+ const entry={"name":"Siemens SIRIUS 3RU2126-4BC0 thermal overload relay · 3-pole · 1 NC + 1 NO","category":"Protection","prefix":"F","terminals":["1/L1","3/L2","5/L3","2/T1","4/T2","6/T3","95","96","97","98"],"terminalLayout":["1/L1","3/L2","5/L3","95","97","2/T1","4/T2","6/T3","96","98"],"kind":"overload-contact","normallyClosed":true,"mainPairs":[["1/L1","2/T1"],["3/L2","4/T2"],["5/L3","6/T3"]],"contactPairs":[{"terminals":["95","96"],"normallyClosed":true},{"terminals":["97","98"],"normallyClosed":false}],"manufacturer":"Siemens","partNumber":"3RU2126-4BC0","source":{"title":"Siemens SIRIUS 3RU21 overload relay data sheet","url":"https://support.industry.siemens.com/teddatasheet/?caller=SIOS&format=pdf&language=en&mlfbs=3RU2126-4BC0"},"terminalNotes":{"95":"Normally-closed trip contact input","96":"Normally-closed trip contact output","97":"Normally-open trip indication contact input","98":"Normally-open trip indication contact output","1/L1":"Three-phase main circuit · incoming phase L1","3/L2":"Three-phase main circuit · incoming phase L2","5/L3":"Three-phase main circuit · incoming phase L3","2/T1":"Three-phase main circuit · outgoing phase T1 paired with 1/L1","4/T2":"Three-phase main circuit · outgoing phase T2 paired with 3/L2","6/T3":"Three-phase main circuit · outgoing phase T3 paired with 5/L3"},"simulationLimitations":"The manufacturer identifies a three-pole thermal overload relay with one NC 95/96 auxiliary contact for contactor disconnection and one NO 97/98 trip indication contact. The three main paths are ideal pass-through connections. The trip flag is a manual simulation input; thermal/current trip, motor protection, ratings, reset dynamics, and safety performance are not simulated."};
+ const points=[],labels=[];
+ const pinIndex=pin=>entry.terminals.indexOf(pin);
+ const groups=[...entry.mainPairs,...entry.contactPairs.map(contact=>contact.terminals)];
+ groups.forEach(([from,to],index)=>{
+   const y=24*index-48;
+   const gridY=Math.round(y/20)*20;
+   points[pinIndex(from)]=[-60,gridY];points[pinIndex(to)]=[60,gridY];
+   labels.push([from,-60,gridY-7],[to,60,gridY-7]);
+ });
+ const wiring=entry.mainPairs.map(pair=>pair.map(pinIndex));
+ const switchingSequence=[false,true].map(tripped=>entry.contactPairs.filter(c=>c.normallyClosed!==tripped).map(c=>c.terminals.map(pinIndex)));
+ const switchingPaths=switchingSequence.map(state=>groups.map(([from,to],index)=>{
+   const y=points[pinIndex(from)][1];
+   const leads=`M -60 ${y} H -21 M 21 ${y} H 60`;
+   if(index<3)return leads+` M -21 ${y-6} H 21 V ${y+6} H -21 Z M -15 ${y+4} L 15 ${y-4}`;
+   const closed=state.some(pair=>pair[0]===pinIndex(from)&&pair[1]===pinIndex(to));
+   return leads+` M -21 ${y-6} V ${y+6} M 21 ${y-6} V ${y+6} M -21 ${y} L ${closed?21:14} ${closed?y:y-8}`+
+     (index===3?` M -7 ${y-7} L 7 ${y+7}`:'');
+ }).join(' '));
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'Protection Devices',family:'Thermal overload relays',manufacturer:entry.manufacturer,
+   model:entry.name,short:entry.partNumber,prefix:entry.prefix,pins:entry.terminals,
+   terminals:entry.terminals.map(id=>({id,label:id,name:entry.terminalNotes[id]})),wiring,switchingSequence,switchingPaths,
+   fields:{switchingStep:{type:'choice',default:'1',label:'Overload state',choices:{1:'Reset',2:'Tripped'}}},
+   labels,specifications:entry.terminalNotes,evidence:entry.source,documentation:entry.simulationLimitations,
+   previewBounds:'-75 -58 150 116'
+ };
+ parts[id]=[entry.name,entry.partNumber,switchingPaths[0],points];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
