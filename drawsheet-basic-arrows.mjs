@@ -108,6 +108,8 @@ const flowchart=[
 const cardinal=[[.5,0],[1,.5],[.5,1],[0,.5]];
 const partialRectangles=[
  ['Left and Right','M0 0V64M160 0V64',[[0,.5],[1,.5]]],
+ ['Top and Bottom','M0 0H160M0 64H160',[[.5,0],[.5,1]]],
+ ['Open Top','M0 0V64H160V0',[[0,.5],[.5,1],[1,.5]]],
  ['Left','M0 0V64',[[0,0],[0,.5],[0,1]]],
  ['Top and Left','M0 64V0H160',[[0,.5],[.5,0]]],
  ['Right and Bottom','M160 0V64H0',[[1,.5],[.5,1]]]
