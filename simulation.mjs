@@ -1,10 +1,11 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=161';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=162';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
+export const isDcSource=part=>part.type==='V'||sourceParts[part.type]?.modelId==='sps-dc-supply';
 function valueOf(part){
  const match=String(part.value).trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*([pnuµμmkKMG]?)\s*(?:Ω|ohms?|V|F|H)?$/i);
  if(!match||(match[2]&&!Object.hasOwn(multipliers,match[2])))throw Error('Invalid value for '+part.designator);
@@ -834,7 +835,7 @@ export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSafetyRelay(p)||isSolenoid(p);
- const unsupported=doc.parts.find(p=>!['R','V','C','L','G'].includes(p.type)&&!outsideDC(p));
+ const unsupported=doc.parts.find(p=>!['R','C','L','G'].includes(p.type)&&!isDcSource(p)&&!outsideDC(p));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
@@ -848,7 +849,7 @@ export function solveDC(doc,relayStates){
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
  const nodeIds=[...new Set(elements.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
- const sources=elements.filter(({p})=>p.type==='V'||p.type==='L');
+ const sources=elements.filter(({p})=>isDcSource(p)||p.type==='L');
  const size=nodeIds.length+sources.length;
  const matrix=Array.from({length:size},()=>new Float64Array(size+1));
  const add=(row,col,value)=>{if(row!==undefined&&col!==undefined)matrix[row][col]+=value};
@@ -860,7 +861,7 @@ export function solveDC(doc,relayStates){
  sources.forEach(({p,a,b},i)=>{
    const x=indices.get(a),y=indices.get(b),branch=nodeIds.length+i;
    add(x,branch,1);add(branch,x,1);add(y,branch,-1);add(branch,y,-1);
-   add(branch,size,p.type==='V'?valueOf(p):0);
+   add(branch,size,isDcSource(p)?valueOf(p):0);
  });
  const result=solve(matrix);
  const voltage=id=>grounds.has(id)?0:result[indices.get(id)];
@@ -891,9 +892,9 @@ function evaluateWiredControl(doc,devices,relayStates){
  for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
    if(end.part)terminals.set(end.part+':'+end.pin,roots.get(wire.id));
  }
- const supplies=doc.parts.filter(p=>p.type==='V'||isControlAC(p)).map(p=>({
-   value:p.type==='V'?valueOf(p):Number(p.properties?.voltageV??sourceParts[p.type].fields.voltageV.default),
-   dc:p.type==='V',positive:terminals.get(p.id+':0'),negative:terminals.get(p.id+':1')
+ const supplies=doc.parts.filter(p=>isDcSource(p)||isControlAC(p)).map(p=>({
+   value:isDcSource(p)?valueOf(p):Number(p.properties?.voltageV??sourceParts[p.type].fields.voltageV.default),
+   dc:isDcSource(p),positive:terminals.get(p.id+':0'),negative:terminals.get(p.id+':1')
  }));
  const converters=new Map();
  const inputSources=supplies.slice();
