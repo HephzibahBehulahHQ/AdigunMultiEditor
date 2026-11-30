@@ -29,6 +29,7 @@ import {relays as finderSeries66} from './autocad-finder-series66.mjs?v=1';
 import {interfaceRelays} from './autocad-interface-relays.mjs?v=1';
 import {capacitorVariants} from './autocad-eti-lpc-capacitors.mjs?v=1';
 import {panelControls} from './autocad-panel-controls.mjs?v=1';
+import {siemensPlcDevices} from './autocad-siemens-plc.mjs?v=1';
 import {coilSwitchVariants as industrialMotorContactor1} from './autocad-industrial-motor-contactor-1.mjs?v=1';
 import {coilSwitchVariants as industrialMotorContactor2} from './autocad-industrial-motor-contactor-2.mjs?v=1';
 import {coilSwitchVariants as industrialMotorContactor3} from './autocad-industrial-motor-contactor-3.mjs?v=1';
@@ -2211,6 +2212,35 @@ for(const entry of panelControls){
    documentation:entry.electricalFunctions.pushButton?.simulationNote??entry.electricalFunctions.simulationNote
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
+}
+const siemensPlcFamilies={
+ 'plc-cpu':'PLC CPUs','plc-digital-input':'Digital inputs','plc-digital-output':'Digital outputs',
+ 'plc-analog-input':'Analog inputs','plc-analog-output':'Analog outputs'
+};
+for(const entry of siemensPlcDevices){
+ const {pins,height}=entry.symbol;
+ const scale=value=>Math.round(value*10/7);
+ const points=pins.map(({x,y})=>[Math.round(x/14)*20,Math.round(y/14)*20]);
+ const bodyX=scale(entry.plc?100:90),bodyY=scale(entry.plc?height/2:140);
+ const paths=[`M ${-bodyX} ${-bodyY} H ${bodyX} V ${bodyY} H ${-bodyX} Z`];
+ const labels=[[entry.plc?.label??'SIMATIC S7-1200 · CPU 1212C DC/DC/DC',0,-bodyY+16]];
+ points.forEach(([x,y],index)=>{
+   const side=Math.sign(x),edge=side*bodyX;
+   paths.push(`M ${x} ${y} H ${edge}`);
+   labels.push([pins[index].localNumber+' '+pins[index].name,edge-side*6,y+3,side<0?'start':'end']);
+ });
+ const id='autocad:'+entry.id;
+ const width=Math.max(...points.map(([x])=>Math.abs(x)))+18;
+ sourceParts[id]={
+   source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',category:'PLC & I/O',
+   family:siemensPlcFamilies[entry.family],manufacturer:entry.manufacturer,model:entry.model,
+   short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
+   schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,fields:entry.instanceProperties,
+   specifications:entry.specifications,evidence:entry.sources,labels,
+   circles:points.map(([x,y])=>[x,y,3.5]),previewBounds:`${-width} ${-bodyY-10} ${2*width} ${2*bodyY+20}`,
+   documentation:'Manufacturer terminal map for wiring. This catalog model preserves each terminal as a distinct electrical endpoint.'
+ };
+ parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,paths.join(' '),points];
 }
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
