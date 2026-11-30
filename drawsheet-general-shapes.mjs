@@ -82,6 +82,29 @@ const advancedContainer=['advanced-container','Advanced Container','Advanced Con
  [rect(200,200),detail('M0 40H200'),['text',{x:100,y:20,fill:'Text color','font-size':14,
   'font-family':'Arial, sans-serif','text-anchor':'middle','dominant-baseline':'central'},{field:'Caption'}]]
 ];
+export const autosizeTextType='drawsheet:stencil-general-text:autosize-text';
+const font='12px system-ui';
+let textContext;
+export function autosizeTextLayout({Caption='Text'}={}){
+ const lines=String(Caption).split('\n');
+ if(!textContext&&typeof OffscreenCanvas!=='undefined'){
+  textContext=new OffscreenCanvas(1,1).getContext('2d');
+  if(textContext)textContext.font=font;
+ }
+ const longest=Math.max(...lines.map(line=>textContext?.measureText(line).width??line.length*12));
+ const width=Math.max(120,40*Math.ceil((longest+16)/40));
+ const height=Math.max(30,Math.ceil(lines.length*12*1.18)+12);
+ return {width,height,lines};
+}
+function autosizeTextArtwork(properties){
+ const {width,height,lines}=autosizeTextLayout(properties);
+ return [['rect',{x:60-width/2,y:15-height/2,width,height,fill:'transparent','pointer-events':'all'}],
+  ...lines.map((line,i)=>['text',{x:60,y:15+(i-(lines.length-1)/2)*14.16,fill:'Text color',
+   'font-size':12,'font-family':'system-ui','text-anchor':'middle','dominant-baseline':'central'},line])];
+}
+const autosizeTextRow=['autosize-text','Autosize Text','Autosize Text',null,null,120,30,[[0,.5],[1,.5]],
+ [['Caption','Text'],['Text color','#dceaff']],autosizeTextArtwork()
+];
 const titleDefault='Autosize Title';
 function autosizeTitleArtwork({Caption=titleDefault}={}){
  const lines=String(Caption).split('\n');
@@ -149,8 +172,8 @@ const timestampRow=['timestamp','Timestamp','Timestamp date time',null,null,160,
 export const generalTextFamily={
  ...generalStencilFamily,slug:'general-text',name:'Text and list items',
  fieldOptions:{Caption:{multiline:true,maximumLength:2000}},
- renderArtwork:{'autosize-title':autosizeTitleArtwork,variable:variableArtwork,timestamp:timestampArtwork},
- rows:[autosizeTitleRow,curvedTextRow,timestampRow,variableRow,advancedContainer,...listRows,...annotationRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
+ renderArtwork:{'autosize-text':autosizeTextArtwork,'autosize-title':autosizeTitleArtwork,variable:variableArtwork,timestamp:timestampArtwork},
+ rows:[autosizeTextRow,autosizeTitleRow,curvedTextRow,timestampRow,variableRow,advancedContainer,...listRows,...annotationRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
   id,name,name,null,null,width,height,[[0,.5],[1,.5]],
   [['Caption',caption],['Text color','#dceaff']],
   [['rect',{width,height,fill:'transparent','pointer-events':'all'}],
