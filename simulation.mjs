@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState} from './circuit.mjs?v=111';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState} from './circuit.mjs?v=112';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -217,6 +217,13 @@ const cablePowerResult=read=>{
 const heaterOutput=read=>`${(read('temperatureC')<read('setpointC')?Math.max(0,read('ratedPowerW')):0).toFixed(0)} W`;
 const fanCooling=read=>`${(Math.max(0,read('airflowM3PerHour'))/3*Math.max(0,read('temperatureRiseC'))).toFixed(1)} W`;
 const configuredEquipmentModels={
+ 'catalog-solenoid-actuator':(read,properties,source)=>{
+   if(String(properties?.energized)==='true'){
+     const stroke=read('strokeMm');
+     return stroke>0?`Extended · ${stroke} mm`:'Extended · stroke unset';
+   }
+   return String(properties?.returnSpring??source.fields.returnSpring.default)==='true'?'Retracted':'Hold';
+ },
  'panel-din-rail':read=>`${clamp(Math.max(0,read('occupiedMm'))/Math.max(1,read('railLengthMm'))*100,0,100).toFixed(1)}%`,
  'panel-distribution-board':read=>`${clamp(Math.max(0,read('energizedWays'))/Math.max(1,read('totalWays'))*100,0,100).toFixed(1)}%`,
  'cable-tray':read=>`${clamp(Math.max(0,read('usedAreaMm2'))/Math.max(1,read('availableAreaMm2'))*100,0,100).toFixed(1)}%`,
@@ -465,7 +472,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    const configuredModel=poweredSensorModels[source.modelId]??configuredEquipmentModels[source.modelId];
    if(configuredModel){
      if(Object.entries(source.fields).some(([key,field])=>field.type==='number'&&!Number.isFinite(read(key))))fail('Enter finite model inputs');
-     return {id:part.id,designator:part.designator,state:configuredModel(read,part.properties)};
+     return {id:part.id,designator:part.designator,state:configuredModel(read,part.properties,source)};
    }
    if(Object.hasOwn(renewableModels,source.modelId)){
      if(Object.keys(source.fields).some(key=>!Number.isFinite(read(key))))fail('Enter finite renewable model inputs');
