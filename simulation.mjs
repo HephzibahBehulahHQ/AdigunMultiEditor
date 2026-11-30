@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=155';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=156';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -34,7 +34,7 @@ function solve(matrix){
  return values;
 }
 
-const isPlc=p=>sourceParts[p.type]?.modelId==='siemens-sm1223-terminal-map';
+const isPlc=p=>['siemens-sm1223-terminal-map','sps-siemens-g2-cpu'].includes(sourceParts[p.type]?.modelId);
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
 const isRelay=p=>{
  const source=sourceParts[p.type];
@@ -919,6 +919,24 @@ function evaluateWiredControl(doc,devices,relayStates){
    }
    const definition=sourceParts[part.type];
    const terminal=id=>terminals.get(part.id+':'+definition.terminals.findIndex(p=>p.id===id));
+   if(definition.modelId==='sps-siemens-g2-cpu'){
+     const {powerPositivePin,powerNegativePin,inputPins,inputCommonPins,inputPolarity}=definition.plcChannels;
+     const dcRange={minimumVoltageV:20.4,maximumVoltageV:28.8};
+     const rating=definition.controllerSupply??dcRange;
+     const ac=rating.kind==='single-phase-source';
+     const hasSupply=(first,second,range,dc,reverse=false)=>{
+       const a=terminal(first),b=terminal(second);
+       return a!==undefined&&b!==undefined&&a!==b&&supplies.some(s=>s.dc===dc&&
+         s.value>=range.minimumVoltageV&&s.value<=range.maximumVoltageV&&
+         ((a===s.positive&&b===s.negative)||(reverse&&a===s.negative&&b===s.positive)));
+     };
+     const active=hasSupply(powerPositivePin,powerNegativePin,rating,!ac,ac);
+     const inputs=Object.fromEntries(Object.entries(inputPins).map(([channel,pin])=>[
+       channel,active&&inputCommonPins.some(common=>hasSupply(pin,common,dcRange,true,inputPolarity==='sink-source'))
+     ]));
+     const state=active?'Powered · '+Object.entries(inputs).map(([name,on])=>name+'='+Number(on)).join(' '):'CPU supply incomplete or out of range';
+     return {id:part.id,designator:part.designator,active,inputs,state};
+   }
    const valve=definition.valveTopology;
    const indicator=isIndicator(part);
    const solenoid=isSolenoid(part);
