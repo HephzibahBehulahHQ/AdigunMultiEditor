@@ -93,14 +93,48 @@ export function makeAtlassianRow(name,width,height,parts,id=key(name)){
     artwork.push(['rect',{...box,rx:2,...paint,fill:layout.checked?layout.checkedFill??'#0057d8':fillField}]);
     if(layout.checked)artwork.push(['path',{d:glyphs['atlassian-checkbox'],fill:'#ffffff',transform:'translate('+x+' '+y+') scale('+w/100+' '+h/100+')'}]);
    }
-   else if(['topButton','bottomButton','leftButton','rightButton','tabTop'].includes(shape)){
+   else if(shape==='arc'){
+    const start=layout.start??0,end=layout.end??.8;
+    const point=fraction=>{
+     const angle=fraction*2*Math.PI;
+     return [x+w/2+w/2*Math.cos(angle),y+h/2+h/2*Math.sin(angle)].join(' ');
+    };
+    const sweep=((end-start)%1+1)%1;
+    artwork.push(['path',{d:`M${point(start)}A${w/2} ${h/2} 0 ${sweep>.5?1:0} 1 ${point(end)}`,fill:'none',
+     stroke:stroke&&stroke!=='none'?lineField:ink??'#ffffff','stroke-width':2.5,'stroke-linecap':'round'}]);
+   }
+   else if(shape==='popover'){
+    const {direction,pointer,depth=5,radius=5}=layout;
+    artwork.push(['rect',{...box,rx:Math.min(radius,w/2,h/2),...paint}]);
+    let d;
+    if(direction==='south'||direction==='north'){
+     const edge=direction==='south'?x:x+w,outer=edge+(direction==='south'?-depth:depth);
+     const py=y+Math.min(Math.max(pointer||w/2,depth),h-depth);
+     d=`M${edge} ${py-depth}L${outer} ${py}L${edge} ${py+depth}Z`;
+    }else{
+     const edge=direction==='west'?y:y+h,outer=edge+(direction==='west'?-depth:depth);
+     const px=x+Math.min(Math.max(pointer||w/2,depth),w-depth);
+     d=`M${px-depth} ${edge}L${px} ${outer}L${px+depth} ${edge}Z`;
+    }
+    artwork.push(['path',{d,...paint}]);
+   }
+   else if(['topButton','bottomButton','leftButton','leftButtonStriped','rightButton','tabTop'].includes(shape)){
     const radius=Math.min(layout.radius??4,w/2,h/2);
     const [tl,tr,br,bl]=({topButton:[1,1,0,0],bottomButton:[0,0,1,1],leftButton:[1,0,0,1],
-     rightButton:[0,1,1,0],tabTop:[1,1,0,0]})[shape].map(value=>value*radius);
+     leftButtonStriped:[1,0,0,1],rightButton:[0,1,1,0],tabTop:[1,1,0,0]})[shape].map(value=>value*radius);
     const right=x+w,bottom=y+h;
     artwork.push(['path',{d:'M'+(x+tl)+' '+y+'H'+(right-tr)+'Q'+right+' '+y+' '+right+' '+(y+tr)+
      'V'+(bottom-br)+'Q'+right+' '+bottom+' '+(right-br)+' '+bottom+'H'+(x+bl)+'Q'+x+' '+bottom+' '+x+' '+(bottom-bl)+
      'V'+(y+tl)+'Q'+x+' '+y+' '+(x+tl)+' '+y+'Z',...paint}]);
+    if(shape==='leftButtonStriped'){
+     const stripes=[];
+     for(let offset=tl-h;offset<w;offset+=10*Math.SQRT2){
+      const top=Math.max(1.5,tl+1.5-offset),bottomEdge=Math.min(h-1.5,w-1.5-offset);
+      if(bottomEdge<=top)continue;
+      stripes.push(`M${x+offset+top} ${y+top}L${x+offset+bottomEdge} ${y+bottomEdge}`);
+     }
+     if(stripes.length)artwork.push(['path',{d:stripes.join(''),fill:'none',stroke:'#ffffff','stroke-width':4,opacity:.22}]);
+    }
    }
    else if(shape==='logo'){
     const field='Logo text '+n;
