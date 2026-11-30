@@ -193,6 +193,7 @@ import {bpmnCoreFamilies} from './drawsheet-bpmn-core.mjs';
 import {archimateFamilies} from './drawsheet-archimate.mjs';
 import {googleCloudCardFamilies} from './drawsheet-google-cloud-cards.mjs';
 import {googleCloudFamilies} from './drawsheet-google-cloud.mjs';
+import {networkFamilies} from './drawsheet-network.mjs';
 import {rackFamilies} from './drawsheet-racks.mjs';
 import {openStackFamilies} from './drawsheet-openstack.mjs';
 import {officeFamilies} from './drawsheet-office.mjs';
@@ -3584,6 +3585,7 @@ for(const entry of spsAnalogModules){
  parts[id]=[entry.name,'',path,points];
 }
 const diagramFamilies=[
+ ...networkFamilies.map(f=>({...f,namespace:'network',discipline:'Networking',category:'Network diagrams',manufacturer:'',prefix:'NET'})),
  ...rackFamilies.map(f=>({...f,namespace:'rack',discipline:'IT infrastructure',category:'Rack equipment',manufacturer:f.slug==='general'?'':f.name,prefix:'RACK',package:'Rack diagram',fitLongSide:true})),
  ...openStackFamilies.map(f=>({...f,namespace:'openstack',discipline:'Cloud',category:'OpenStack',manufacturer:'OpenInfra Foundation',prefix:'CLD'})),
  ...officeFamilies.map(f=>({...f,namespace:'office',discipline:'IT infrastructure',category:'Microsoft Office',manufacturer:'Microsoft',prefix:'IT',package:'IT infrastructure diagram'})),
