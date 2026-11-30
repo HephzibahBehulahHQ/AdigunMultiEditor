@@ -35,6 +35,26 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD modeledCatalog.ts feed-through terminal family.
+for(let variant=1;variant<=35;variant++){
+ const index=String(variant).padStart(2,'0'),key='electrocad:iec.feed-through-terminal.'+index;
+ const nominalVoltageV=[24,48,110,230,400,480][(variant-1)%6];
+ const ratedCurrentA=Number((1.6+variant*2.5).toFixed(1)),conductorAreaMm2=0.5+variant*0.5;
+ const name=`Feed-through terminal · ${nominalVoltageV}V/${Math.round(ratedCurrentA)}A`;
+ const pins=['1','2'];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Terminal Blocks',family:'Feed-through terminals',
+   model:name,short:conductorAreaMm2+' mm²',prefix:'X',modelId:'catalog-feed-through-terminal',pins,
+   terminals:pins.map(label=>({id:label,label,kind:'control',direction:'bidirectional'})),
+   fields:{nominalVoltageV:{type:'number',default:nominalVoltageV},ratedCurrentA:{type:'number',default:ratedCurrentA},
+     conductorAreaMm2:{type:'number',default:conductorAreaMm2,label:'Conductor area (mm²)'},
+     continuityClosed:{type:'choice',default:'true',choices:{true:'Connected',false:'Open'}}},
+   specifications:{nominalVoltageV,ratedCurrentA,conductorAreaMm2},evidence:['IEC 60947-7-1'],
+   wiring:[[0,1]],knife:{closed:'M -22 0 H 22',open:'M -22 0 H -4 M 4 0 H 22'},
+   circles:[[0,-7,3]],labels:[['1',-46,-8],['2',46,-8]],previewBounds:'-74 -25 148 50'
+ };
+ parts[key]=[name,'','M -60 0 H -22 M 22 0 H 60 M -20 -15 H 20 Q 22 -15 22 -13 V 13 Q 22 15 20 15 H -20 Q -22 15 -22 13 V -13 Q -22 -15 -20 -15 Z',[[-60,0],[60,0]]];
+}
 // ElectroCAD modeledCatalog.ts maintained selector switch family.
 for(let variant=1;variant<=35;variant++){
  const index=String(variant).padStart(2,'0'),key='electrocad:iec.selector-switch.'+index;
@@ -1182,6 +1202,7 @@ for(const record of switchgear){
 }
 
 export function contactsClosed(source,properties,runtime){
+ if(source.modelId==='catalog-feed-through-terminal')return String(properties?.continuityClosed??source.fields.continuityClosed.default)==='true';
  if(source.modelId==='catalog-selector-switch')return String(properties?.closed??source.fields.closed.default)==='true';
  if(source.gridTie){
    const present=String(properties?.gridPresent??source.fields.gridPresent.default)==='true';
