@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=186';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=187';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -936,11 +936,19 @@ function evaluateWiredControl(doc,devices,relayStates){
  for(const part of devices){
    const definition=sourceParts[part.type];
    if(definition.modelId==='sps-scalar-source'){
-     const signal=terminalOf(part,'SIG+'),common=terminalOf(part,'SIG−');
+     const power=definition.signalPowerPins,loop=definition.signalLoop;
+     const signal=terminalOf(part,loop?.outputPin??'SIG+');
+     const supply=loop?supplies.filter(s=>s.dc&&s.positive!==undefined&&s.positive===terminalOf(part,loop.supplyPin)&&
+       s.negative!==undefined&&s.negative!==s.positive&&s.positive!==signal&&
+       s.value>=loop.minimumVoltageV&&s.value<=loop.maximumVoltageV):[];
+     const common=loop?(supply.length===1?supply[0].negative:undefined):terminalOf(part,'SIG−');
+     const receiver=loop&&devices.some(device=>sourceParts[device.type].modelId==='sps-scalar-indicator'&&
+       sourceParts[device.type].signalKind==='current'&&terminalOf(device,'SIG+')===signal&&terminalOf(device,'SIG−')===common);
+     const powered=loop?receiver:!power||hasSupply(part,power.positive,power.negative,power,true);
      const raw=part.properties?.signalValue??definition.fields.signalValue.default;
      const value=String(raw).trim()===''?NaN:Number(raw);
      const unit=definition.signalUnit??String(part.properties?.signalUnit??'').trim().slice(0,16);
-     const active=Number.isFinite(value)&&value>=(definition.fields.signalValue.min??-Infinity)&&signal!==undefined&&common!==undefined&&signal!==common;
+     const active=powered&&Number.isFinite(value)&&value>=(definition.fields.signalValue.min??-Infinity)&&signal!==undefined&&common!==undefined&&signal!==common;
      scalarSignals.set(part.id,{id:part.id,designator:part.designator,active,signal,common,value,unit,kind:definition.signalKind,
        state:active?[value,unit].filter(item=>item!=='').join(' '):'Scalar output unavailable'});
      continue;
@@ -964,6 +972,7 @@ function evaluateWiredControl(doc,devices,relayStates){
    if(definition.modelId==='sps-scalar-indicator'){
      const signal=terminal('SIG+'),common=terminal('SIG−');
      const kind=definition.signalKind, differential=kind==='differential-voltage';
+     const label=differential?'voltage':kind==='current'?'current':'scalar';
      const sources=signal===undefined||common===undefined||signal===common?[]:
        [...scalarSignals.values()].filter(item=>item.active&&item.kind===kind&&
          ((item.signal===signal&&item.common===common)||(differential&&item.signal===common&&item.common===signal)));
@@ -971,8 +980,8 @@ function evaluateWiredControl(doc,devices,relayStates){
      const source=sources[0];
      const reading=active&&differential?`${source.signal===signal?source.value:-source.value} V`:source?.state;
      return {id:part.id,designator:part.designator,active,state:active?reading:
-       sources.length?'Conflicting '+(differential?'voltage':'scalar')+' signals':
-         differential?'No differential voltage signal':'No powered scalar signal'};
+       sources.length?'Conflicting '+label+' signals':
+         differential?'No differential voltage signal':'No powered '+label+' signal'};
    }
    if(isSpsDcLoad(part)){
      const [first,second]=definition.terminals;
