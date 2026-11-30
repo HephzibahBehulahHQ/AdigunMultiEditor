@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=120';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=121';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=114';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=115';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -101,6 +101,11 @@ function symbol(parent,type,properties,active,simulationResult){
    }
  }
  if(source?.knife)symbolPath+=' '+source.knife[contactsClosed(source,properties,active)?'closed':'open'];
+ if(source?.modelId==='catalog-fuse-switch'){
+   for(const [i,x] of [-40,0,40].entries()){
+     symbolPath+=fusePoleClosed(properties,i+1)?` M ${x} -10 V 10`:` M ${x} -10 V -3 M ${x} 3 V 10`;
+   }
+ }
  if(source?.modelId==='catalog-selector-switch'){
    const positions=Math.max(2,Math.min(4,Math.round(Number(properties?.positions)||2)));
    for(let i=0;i<positions;i++){
