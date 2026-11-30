@@ -192,6 +192,7 @@ import {throughWagoTerminals} from './eplan-wago-through-terminals.mjs';
 import {stackableWagoPcbTerminals} from './eplan-wago-pcb-stackable.mjs';
 import {wagoPcbTerminals} from './eplan-wago-pcb-terminals.mjs';
 import {eplanWagoCables} from './eplan-wago-cables.mjs';
+import {eplanWagoMcsConnectors} from './eplan-wago-mcs-connectors.mjs';
 import {wagoWinstaConnectors} from './eplan-wago-winsta-connectors.mjs';
 import {eplanWagoRelays} from './eplan-wago-relays.mjs';
 import {eplanWagoBreakers} from './eplan-wago-breakers.mjs';
@@ -3065,40 +3066,51 @@ for(const entry of [...wagoPcbTerminals,...stackableWagoPcbTerminals]){
  };
  parts[id]=[name,entry.orderCode,paths.join(' '),points];
 }
-for(const entry of wagoWinstaConnectors){
+for(const entry of [...wagoWinstaConnectors,...eplanWagoMcsConnectors]){
  const id='eplan:wago-'+entry.orderCode.replaceAll('/','_');
- const series=entry.orderCode.startsWith('890-')?'WINSTA MINI':'WINSTA MIDI';
+ const mcs=entry.poles!==undefined,seriesCode=entry.orderCode.split('-')[0];
+ const series=mcs?'WAGO '+seriesCode:entry.orderCode.startsWith('890-')?'WINSTA MINI':'WINSTA MIDI';
+ const twoRow=seriesCode==='713';
+ const markings=entry.markings??Array.from({length:entry.poles},(_,i)=>twoRow?
+   (i<entry.poles/2?'A':'B')+(i%(entry.poles/2)+1):String(i+1));
+ const solder=mcs&&entry.mount!=='wire';
+ const terminations=entry.solderPinsPerPole??entry.clampsPerPole??1;
+ const pitch=terminations===3?120:60;
  const side=entry.gender==='plug'?1:-1;
  const points=[],terminals=[],wiring=[],labels=[];
- const top=-Math.floor(entry.markings.length/2)*60,bottom=top+(entry.markings.length-1)*60;
+ const top=-Math.floor(markings.length/2)*pitch,bottom=top+(markings.length-1)*pitch;
  const paths=['M -40 '+(top-31)+' H 40 V '+(bottom+31)+' H -40 Z'];
- entry.markings.forEach((mark,index)=>{
-   const y=top+index*60,group=[];
+ markings.forEach((mark,index)=>{
+   const y=top+index*pitch,group=[];
    const pin=(id,label,name,x,py)=>{
      group.push(points.length);points.push([x,py]);labels.push([label,x,py-6]);
      terminals.push({id,label,name,kind:'power',direction:'bidirectional'});
    };
    pin('contact-'+(index+1),mark,'Mating contact '+mark,side*60,y);
    paths.push('M '+side*60+' '+y+' H '+(-side*29));
-   for(let clamp=0;clamp<entry.clampsPerPole;clamp++){
-     const py=y+(entry.clampsPerPole===1?0:clamp===0?-20:20);
-     pin('clamp-'+(index+1)+'-'+(clamp+1),mark+'·'+(clamp+1),mark+' wire clamp '+(clamp+1),-side*60,py);
+   for(let clamp=0;clamp<terminations;clamp++){
+     const py=y+(2*clamp-terminations+1)*20;
+     const name=solder?'PCB solder pin':'wire clamp';
+     pin((solder?'solder-':'clamp-')+(index+1)+'-'+(clamp+1),mark+'·'+(clamp+1),mark+' '+name+' '+(clamp+1),-side*60,py);
      paths.push('M '+(-side*60)+' '+py+' H '+(-side*29)+' V '+y);
    }
    wiring.push(group);
  });
- const name='WAGO '+entry.orderCode+' · '+series+' '+entry.gender;
+ const name='WAGO '+entry.orderCode+' · '+(mcs?entry.kind:series+' '+entry.gender);
  sourceParts[id]={
    source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'Electrical',
-   category:'Installation connectors',family:series+' '+entry.gender,manufacturer:'WAGO',model:name,short:entry.orderCode,
+   category:mcs?'PCB connectors':'Installation connectors',family:series+' '+entry.gender,manufacturer:'WAGO',model:name,short:entry.orderCode,
    prefix:'X',modelId:'ideal-terminal-block',pins:terminals.map(pin=>pin.id),terminals,wiring,
    fields:{marking:{type:'string',default:'',maximumLength:40},comment:{type:'string',default:'',maximumLength:160}},
-   specifications:{Series:series,Style:entry.gender,Coding:entry.coding,'Pole markings':entry.markings.join(' / '),
-     'Clamps per pole':entry.clampsPerPole,'Rated voltage':{value:entry.nominalVoltage,unit:'V'},'Rated current':{value:entry.ratedCurrent,unit:'A'},
-     Technology:entry.connectionTechnology,Finish:entry.finish,'Width (mm)':entry.widthMm,'Height (mm)':entry.heightMm,'Depth (mm)':entry.depthMm,
-     'Datasheet revision':entry.revision,Datasheet:entry.datasheet},
+   specifications:{Series:series,Style:entry.gender,'Pole markings':markings.join(' / '),
+     [solder?'Solder pins per pole':'Clamps per pole']:terminations,
+     ...(entry.coding?{Coding:entry.coding}:{}),...(mcs?{Mounting:entry.mount,'Pin pitch (mm)':entry.pitchMm}:{}),
+     ...(entry.nominalVoltage?{'Rated voltage':{value:entry.nominalVoltage,unit:'V'},'Rated current':{value:entry.ratedCurrent,unit:'A'}}:{}),
+     ...(entry.connectionTechnology?{Technology:entry.connectionTechnology}:{}),...(entry.finish?{Finish:entry.finish}:{}),
+     'Width (mm)':entry.widthMm,'Height (mm)':entry.heightMm,'Depth (mm)':entry.depthMm,
+     'Datasheet revision':entry.revision,Datasheet:entry.datasheet??'https://wago.priintcloud.com/datasheets/'+entry.orderCode.replaceAll('/','_')+'/en'},
    labels,previewBounds:'-78 '+(top-43)+' 156 '+(bottom-top+82),
-   documentation:'Each mating contact shares continuity with its matching wire clamps. Separate poles remain isolated.'
+   documentation:'Each mating contact shares continuity with its matching '+(solder?'solder pins':'wire clamps')+'. Separate poles remain isolated.'
  };
  parts[id]=[name,entry.orderCode,paths.join(' '),points];
 }
