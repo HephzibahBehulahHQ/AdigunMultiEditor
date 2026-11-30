@@ -21,7 +21,7 @@ import {simulatorCoilcraftInductors} from './simulator-coilcraft-inductors.mjs';
 import {rows as simulatorAdditionalBipolar} from './simulator-nexperia-bjt-additional.mjs';
 import {simulatorNexperiaBipolar} from './simulator-nexperia-bipolar.mjs';
 import {simulatorNexperiaMosfet} from './simulator-nexperia-mosfet.mjs';
-import {simulatorStTriac} from './simulator-st-triac.mjs';
+import {simulatorStTriac} from './simulator-st-triac.mjs?v=2';
 import {simulatorStLm317} from './simulator-st-lm317.mjs';
 import {simulatorStL78} from './simulator-st-l78.mjs';
 import {simulatorEeprom} from './simulator-eeprom.mjs';
@@ -1980,10 +1980,10 @@ for(const entry of simulatorStTriac){
  const name='ST '+entry.order+' · Triac';
  sourceParts[id]={
    source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
-   discipline:'Electronics',category:entry.category,family:'ST T16 D²PAK triacs',
+   discipline:'Electronics',category:entry.category,family:'ST 16 A triacs · '+entry.package,
    manufacturer:'STMicroelectronics',model:name,short:entry.order,prefix:'Q',modelId:'simulator-st-triac',
    pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),package:entry.package,
-   triggerCurrent:entry.ratings.find(r=>r.name.startsWith('Maximum gate trigger current')).value,
+   triggerCurrent:entry.ratings.find(r=>r.name.startsWith('Maximum gate trigger current in quadrants I')).value,
    fields:{gateDrop:{type:'number',default:1,min:0,max:5,label:'Assumed gate drop (V)'}},
    specifications:{...Object.fromEntries(entry.ratings.map(({name,value,unit})=>[name,{value,unit}])),Datasheet:entry.datasheet},
    labels:[['1 A1',19,47],['2 A2',19,-42],['3 G',-48,32]],previewBounds:'-70 -70 115 140',
