@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=225';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=226';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -340,6 +340,7 @@ sensorModels.add('catalog-selector-switch');
 sensorModels.add('catalog-feed-through-terminal');
 sensorModels.add('catalog-circuit-breaker');
 sensorModels.add('catalog-variable-frequency-drive');
+sensorModels.add('simulator-xgl-impedance');
 sensorModels.add('catalog-fuse-switch');
 for(const model of ['hvac-thermostat','hvac-humidistat','hvac-damper'])sensorModels.add(model);
 const transmitterRanges={
@@ -446,6 +447,23 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
    const source=sourceParts[part.type];
    const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='simulator-xgl-impedance'){
+     const model=source.acModel,frequency=read('analysisFrequencyHz');
+     if(!Number.isFinite(frequency)||frequency<100000||frequency>model.maxMHz*1e6)
+       return {id:part.id,designator:part.designator,state:'Frequency outside the catalog model range'};
+     const omega=2*Math.PI*frequency,root=Math.sqrt(frequency);
+     const inductance=1e-6*(model.k3-model.k4*Math.log(model.k5*frequency));
+     const inverse=(real,imaginary)=>{
+       const squared=real*real+imaginary*imaginary;
+       return [real/squared,-imaginary/squared];
+     };
+     const [wr,wi]=inverse(model.k1*root,omega*inductance);
+     const [cr,ci]=inverse(model.r1,-1/(omega*model.cPf*1e-12));
+     const [pr,pi]=inverse(wr+cr+1/(model.k2*root),wi+ci);
+     const real=model.r2+pr,magnitude=Math.hypot(real,pi),phase=Math.atan2(pi,real)*180/Math.PI;
+     return {id:part.id,designator:part.designator,active:true,impedanceOhm:magnitude,phaseDeg:phase,
+       state:'|Z| '+magnitude.toPrecision(4)+' Ω · '+phase.toFixed(1)+'°'};
+   }
    if(source.modelId==='catalog-circuit-breaker'){
      const active=contactsClosed(source,part.properties);
      return {id:part.id,designator:part.designator,active,state:active?'Closed':'Open'};
@@ -861,7 +879,8 @@ export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
- const unsupported=doc.parts.find(p=>!['R','C','L','G'].includes(p.type)&&!isDcSource(p)&&!outsideDC(p));
+ const unsupported=doc.parts.find(p=>sourceParts[p.type]?.modelId==='simulator-xgl-impedance'||
+   (!['R','C','L','G'].includes(p.type)&&!isDcSource(p)&&!outsideDC(p)));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
