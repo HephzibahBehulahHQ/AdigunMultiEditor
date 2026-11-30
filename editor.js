@@ -1,13 +1,14 @@
 import {ibmConnectors} from './drawsheet-ibm-connectors.mjs';
+import {cumulusConnectors} from './drawsheet-cumulus.mjs?v=2';
 import {veeamConnectors} from './drawsheet-veeam-connectors.mjs';
 import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=283';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=284';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=275';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=276';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -231,7 +232,7 @@ function applyView(){
 }
 const gridLayer=()=>canvas.querySelector(':scope > rect');
 const colorValue=(value,fallback='')=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
-const wireRelationships={...archimateRelationships,...bpmnConnectors,...googleCloudPaths,...veeamConnectors,...ibmConnectors};
+const wireRelationships={...archimateRelationships,...bpmnConnectors,...googleCloudPaths,...veeamConnectors,...ibmConnectors,...cumulusConnectors};
 const relationshipShapes={open:'M 2 2 L 10 6 L 2 10',openAsync:'M 2 2 L 10 6',block:'M 2 2 L 10 6 L 2 10 Z',
  openThin:'M 2 3 L 10 6 L 2 9',blockThin:'M 2 3 L 10 6 L 2 9 Z',dash:'M 4 2 L 8 10',
  diamond:'M 0 6 L 5 1 L 10 6 L 5 11 Z',diamondThin:'M 0 6 L 5 3 L 10 6 L 5 9 Z',oval:'M 3 6 A 3.5 3.5 0 1 0 10 6 A 3.5 3.5 0 1 0 3 6 Z'};

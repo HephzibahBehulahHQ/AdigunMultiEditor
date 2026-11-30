@@ -208,7 +208,7 @@ import {openStackFamilies} from './drawsheet-openstack.mjs';
 import {officeFamilies} from './drawsheet-office.mjs';
 import {citrixFamilies} from './drawsheet-citrix.mjs';
 import {alliedTelesisFamilies} from './drawsheet-allied-telesis.mjs';
-import {cumulusFamilies} from './drawsheet-cumulus.mjs';
+import {cumulusFamilies} from './drawsheet-cumulus.mjs?v=2';
 import {ciscoNetworkingFamilies} from './drawsheet-cisco-networking.mjs?v=30';
 import {alibabaCloudRows} from './drawsheet-alibaba-cloud.mjs?v=31';
 import {aws17Families} from './drawsheet-aws17-services.mjs?v=32';
