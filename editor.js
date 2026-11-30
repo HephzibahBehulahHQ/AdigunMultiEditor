@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=116';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=117';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=111';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=112';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -120,6 +120,12 @@ function symbol(parent,type,properties,active,simulationResult){
  }
  element('path',{d:symbolPath,stroke:'currentColor','stroke-width':2.5,'stroke-linejoin':'round',fill:'none'},group);
  if(source?.filledPath)element('path',{d:source.filledPath,fill:'currentColor'},group);
+ if(source?.modelId==='catalog-solenoid-actuator'){
+   const plunger=String(properties?.energized)==='true'?24:12;
+   const spring=String(properties?.returnSpring??source.fields.returnSpring.default)==='true';
+   const d=`M 0 0 H ${plunger} M ${plunger} -8 V 8`+(spring?' M 27 -10 l 4 5 -8 5 8 5 -4 5':'');
+   element('path',{d,stroke:'currentColor',fill:'none'},group);
+ }
  if(source?.modelId==='catalog-panel-meter'){
    const kind=properties?.measurementKind??source.fields.measurementKind.default;
    const value=simulationResult?.meterValue??Number(properties?.measuredValue??0);

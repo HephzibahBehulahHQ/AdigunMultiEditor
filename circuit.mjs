@@ -35,6 +35,26 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD modeledCatalog.ts solenoid actuator family.
+for(let variant=1;variant<=35;variant++){
+ const index=String(variant).padStart(2,'0'),key='electrocad:iec.solenoid-actuator.'+index;
+ const nominalVoltageV=[24,48,110,230,400,480][(variant-1)%6];
+ const ratedCurrentA=Number((1.6+variant*2.5).toFixed(1)),strokeMm=5+variant*2,returnSpring=variant%2===0;
+ const name=`Solenoid actuator · ${nominalVoltageV}V/${Math.round(ratedCurrentA)}A`;
+ const choice=value=>({type:'choice',default:String(value),choices:{false:'No',true:'Yes'}});
+ const pins=['A1','A2'];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Industrial Loads & Actuators',family:'Solenoid actuators',
+   model:name,short:strokeMm+' mm',prefix:'Y',modelId:'catalog-solenoid-actuator',pins,
+   terminals:pins.map(label=>({id:label.toLowerCase(),label,kind:'control',direction:'bidirectional'})),
+   fields:{nominalVoltageV:{type:'number',default:nominalVoltageV},ratedCurrentA:{type:'number',default:ratedCurrentA},
+     energized:choice(false),strokeMm:{type:'number',default:strokeMm},returnSpring:choice(returnSpring)},
+   specifications:{nominalVoltageV,ratedCurrentA,strokeMm,returnSpring},evidence:['IEC 60204-1'],
+   labels:[['A1',-60,-68],['A2',-60,74]],previewBounds:'-76 -80 131 163',
+   documentation:'The position uses the configured energized state, stroke and return spring.'
+ };
+ parts[key]=[name,'','M -60 -60 H -40 V -12 H -24 M -60 60 H -40 V 12 H -24 M -22 -17 H -2 Q 0 -17 0 -15 V 15 Q 0 17 -2 17 H -22 Q -24 17 -24 15 V -15 Q -24 -17 -22 -17 Z M -20 -10 q 16 5 0 10 q -16 5 0 10',[[-60,-60],[-60,60]]];
+}
 // ElectroCAD modeledCatalog.ts panel meter family.
 {
  const kinds=['Voltage','Current','Power','Frequency'];
