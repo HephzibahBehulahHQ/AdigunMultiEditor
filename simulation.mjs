@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=208';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=209';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -912,6 +912,7 @@ function evaluateWiredControl(doc,devices,relayStates){
  }
  const supplies=doc.parts.filter(p=>isDcSource(p)||isControlAC(p)).map(p=>({
    value:isDcSource(p)?valueOf(p):Number(p.properties?.voltageV??sourceParts[p.type].fields.voltageV.default),
+   frequency:sourceParts[p.type]?.fields?.frequencyHz?Number(p.properties?.frequencyHz??sourceParts[p.type].fields.frequencyHz.default):undefined,
    dc:isDcSource(p),positive:terminals.get(p.id+':0'),negative:terminals.get(p.id+':1')
  }));
  const converters=new Map();
@@ -928,7 +929,7 @@ function evaluateWiredControl(doc,devices,relayStates){
          ((s.positive===tap&&s.negative===common)||(s.positive===common&&s.negative===tap)));
      });
      converters.set(part.id,{id:part.id,designator:part.designator,active,state:active?profile.secondaryVoltage+' V AC available':'Primary supply incomplete or mismatched'});
-     if(active)supplies.push({value:profile.secondaryVoltage,dc:false,positive:net(5),negative:net(6)});
+     if(active)supplies.push({value:profile.secondaryVoltage,dc:false,frequency:inputSources.find(s=>!s.dc&&(s.positive===common||s.negative===common))?.frequency,positive:net(5),negative:net(6)});
      continue;
    }
    if(definition.modelId==='eplan-wired-supply'){
@@ -966,9 +967,9 @@ function evaluateWiredControl(doc,devices,relayStates){
  }
  const terminalOf=(part,id)=>terminals.get(part.id+':'+sourceParts[part.type].terminals.findIndex(pin=>pin.id===id));
  const g2DcRange={minimumVoltageV:20.4,maximumVoltageV:28.8};
- const hasSupply=(part,first,second,range,dc,reverse=false)=>{
+ const hasSupply=(part,first,second,range,dc,reverse=false,frequencies)=>{
    const a=terminalOf(part,first),b=terminalOf(part,second);
-   return a!==undefined&&b!==undefined&&a!==b&&supplies.some(s=>s.dc===dc&&
+   return a!==undefined&&b!==undefined&&a!==b&&supplies.some(s=>s.dc===dc&&(!frequencies||frequencies.includes(s.frequency))&&
      s.value>=range.minimumVoltageV&&s.value<=range.maximumVoltageV&&
      ((a===s.positive&&b===s.negative)||(reverse&&a===s.negative&&b===s.positive)));
  };
@@ -1114,10 +1115,10 @@ function evaluateWiredControl(doc,devices,relayStates){
    const indicator=isIndicator(part);
    const solenoid=isSolenoid(part);
    const interfaceRelay=definition.modelId==='catalog-interface-relay';
-   if(definition.modelId==='eplan-wired-relay'){
+   if(definition.modelId==='eplan-wired-relay'||definition.modelId==='powerlab-wired-contactor'){
      const [a1,a2]=definition.coilTerminals,mode=definition.coilMode;
      const active=(mode!=='AC'&&hasSupply(part,a1,a2,definition.coilSupply,true))||
-       (mode!=='DC'&&hasSupply(part,a1,a2,definition.coilSupply,false,true));
+       (mode!=='DC'&&hasSupply(part,a1,a2,definition.coilSupply,false,true,definition.coilFrequencyHz));
      return {id:part.id,designator:part.designator,active,relay:true,state:active?'Energized':'Released'};
    }
    if(definition.modelId==='sps-wired-contactor'){
