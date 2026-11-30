@@ -1,3 +1,4 @@
+import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
@@ -212,17 +213,17 @@ function applyView(){
 }
 const gridLayer=()=>canvas.querySelector(':scope > rect');
 const colorValue=(value,fallback='')=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
-const wireRelationships={...archimateRelationships,...bpmnConnectors};
+const wireRelationships={...archimateRelationships,...bpmnConnectors,...googleCloudPaths};
 const relationshipShapes={open:'M 2 2 L 10 6 L 2 10',openAsync:'M 2 2 L 10 6',block:'M 2 2 L 10 6 L 2 10 Z',
  openThin:'M 2 3 L 10 6 L 2 9',blockThin:'M 2 3 L 10 6 L 2 9 Z',dash:'M 4 2 L 8 10',
  diamondThin:'M 0 6 L 5 3 L 10 6 L 5 9 Z',oval:'M 3 6 A 3.5 3.5 0 1 0 10 6 A 3.5 3.5 0 1 0 3 6 Z'};
 const wirePatterns={Solid:'',Dashed:'8 5',Dotted:'2 5'};
 function wireAppearance(style={}){
- const width=style.width;
  const preset=Object.hasOwn(wireRelationships,style.relationship)?wireRelationships[style.relationship]:null;
  const relationship=preset?.style;
+ const width=style.width??preset?.width;
  return {
-   stroke:colorValue(style.color),
+   stroke:colorValue(style.color,preset?.color??''),
    strokeWidth:Number.isFinite(width)&&width>=1&&width<=12?String(width):'',
    strokeDasharray:Object.hasOwn(wirePatterns,style.pattern)?wirePatterns[style.pattern]:
      relationship?.dashed==='1'?(relationship.dashPattern??wirePatterns.Dashed):'',relationship,decorator:preset?.decorator
@@ -583,7 +584,7 @@ function updatePropertyPanel(){
    const width=document.createElement('input'),pattern=document.createElement('select'),relation=document.createElement('select');
    const custom=document.createElement('input'),color=document.createElement('input');
    width.type='number';width.min=1;width.max=12;width.step='any';width.placeholder='Default';width.name='wireWidth';
-   width.value=wireAppearance(wire.style??{}).strokeWidth;
+   width.value=wire.style?.width===undefined?'':wireAppearance(wire.style).strokeWidth;
    pattern.name='wirePattern';
    pattern.add(new Option('Relationship default',''));
    for(const option of Object.keys(wirePatterns))pattern.add(new Option(option,option));
@@ -591,8 +592,8 @@ function updatePropertyPanel(){
    relation.name='wireRelationship';
    relation.add(new Option('None',''));
    const duplicates=new Map();
-   for(const [key,{name,version}] of Object.entries(wireRelationships)){
-     const caption=(version?'ArchiMate '+version:'BPMN')+' · '+name;
+   for(const [key,{name,version,category}] of Object.entries(wireRelationships)){
+     const caption=(category??(version?'ArchiMate '+version:'BPMN'))+' · '+name;
      const count=(duplicates.get(caption)??0)+1;
      duplicates.set(caption,count);
      relation.add(new Option(caption+(count>1?' ('+count+')':''),key));
