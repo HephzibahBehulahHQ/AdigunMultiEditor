@@ -3,10 +3,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=277';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=278';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=269';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=270';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -104,7 +104,23 @@ function symbol(parent,type,properties,active,simulationResult){
      if(attrs.stroke!==undefined)attrs.stroke=paint(attrs.stroke);
      const artworkShape=element(tag,attrs,group);
      if(tag==='text'){
-       artworkShape.textContent=content?.field?String(properties?.[content.field]??source.fields[content.field]?.default??''):content;
+       const value=content?.field?String(properties?.[content.field]??source.fields[content.field]?.default??''):content;
+       if(content?.wrap){
+         const lines=[];
+         for(const paragraph of value.split('\n')){
+           let line='';
+           for(const word of paragraph.split(/\s+/)){
+             if(line&&line.length+word.length+1>content.wrap){lines.push(line);line='';}
+             line+=(line?' ':'')+word;
+           }
+           lines.push(line);
+         }
+         const visible=lines.slice(0,content.maxLines);
+         visible.forEach((line,index)=>{
+           const offset=index-(content.center?(visible.length-1)/2:0);
+           element('tspan',{x:attrs.x,y:attrs.y+offset*content.leading},artworkShape).textContent=line;
+         });
+       }else artworkShape.textContent=value;
        artworkShape.style.fontSize=attrs['font-size']+'px';
        artworkShape.style.fill=attrs.fill;
      }
