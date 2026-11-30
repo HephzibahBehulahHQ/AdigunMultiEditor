@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=116';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=117';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -535,7 +535,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    if(source.modelId==='catalog-proximity-sensor'){
      const detected=String(part.properties?.detected??source.fields.detected.default)==='true';
      const output=part.properties?.outputType??source.fields.outputType.default;
-     return {id:part.id,designator:part.designator,state:output+(detected?' ON':' OFF')};
+     return {id:part.id,designator:part.designator,active:detected,state:output+(detected?' ON':' OFF')};
    }
    if(source.modelId==='sensor-pt100'||source.modelId==='sensor-thermocouple'){
      const temperature=read('temperatureC');
@@ -634,8 +634,9 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    const part=partsById.get(reading.id);
    const model=sourceParts[part.type]?.modelId;
    const booleanMonitor=Object.hasOwn(monitorModels,model)||['hvac-thermostat','hvac-humidistat','panel-door-interlock'].includes(model);
-   const pin=Object.hasOwn(comparisons,model)||model==='safety-dual-relay'?2:booleanMonitor?1:undefined;
-   if(pin!==undefined)registerOutput(booleanOutputs,part,pin,()=>reading);
+   const pin=Object.hasOwn(comparisons,model)||model==='safety-dual-relay'?2:booleanMonitor?1:
+     model==='catalog-proximity-sensor'?sourceParts[part.type].terminals.findIndex(t=>t.id==='signal'):undefined;
+   if(pin!==undefined&&pin>=0)registerOutput(booleanOutputs,part,pin,()=>reading);
  }
  const dualRelay=part=>Boolean(safetyRun)&&sourceParts[part.type]?.modelId==='safety-dual-relay';
  const controls=doc.parts.filter(part=>isBooleanControl(part)||dualRelay(part)), resolved=new Map(), resolving=new Set();
