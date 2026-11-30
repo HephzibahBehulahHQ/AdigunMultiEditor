@@ -1916,21 +1916,28 @@ for(const entry of simulatorAdditionalBipolar){
  };
  parts[id]=[name,entry.order,leads,points];
 }
-for(const entry of simulatorNexperiaBipolar){
+for(const entry of [...simulatorNexperiaBipolar,{
+ id:'onsemi.2n3904bu',order:'2N3904BU',package:'TO-92-3',labels:['E','B','C'],
+ terminalNames:['Emitter','Base','Collector'],manufacturer:'onsemi',polarity:'NPN',
+ ratings:[{name:'Collector-emitter voltage magnitude limit',maximum:40,unit:'V'},
+   {name:'Continuous collector current',maximum:0.2,unit:'A'}],
+ datasheet:'https://www.onsemi.com/download/data-sheet/pdf/2n3904-d.pdf'
+}]){
  const id='simulator:'+entry.id,names=entry.labels,pins=names.map((_,i)=>String(i+1));
- const tab=pins.length===4,polarity=/^BC(?:P5[56]|X56)/.test(entry.order)?'NPN':'PNP';
+ const tab=pins.length===4,polarity=entry.polarity??(/^BC(?:P5[56]|X56)/.test(entry.order)?'NPN':'PNP');
  const positions={B:[-60,0],C:[60,-40],E:[60,40]};
  const points=names.map((name,i)=>i===3?[60,-20]:positions[name]);
  const collectors=names.flatMap((name,i)=>name.startsWith('C')?[i]:[]);
- const name='Nexperia '+entry.order+' · '+polarity+' bipolar transistor';
+ const manufacturer=entry.manufacturer??'Nexperia';
+ const name=manufacturer+' '+entry.order+' · '+polarity+' bipolar transistor';
  const path='M -60 0 H -14 M -14 -25 V 25 M -14 -14 L 35 -40 H 60 M -14 14 L 35 40 H 60'+
    (tab?' M 43 -40 V -20 H 60':'')+
    (polarity==='NPN'?' M 22 23 L 35 40 L 15 36 Z':' M 5 24 L 25 25 L 17 38 Z');
  sourceParts[id]={
    source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
-   discipline:'Electronics',category:'Transistors',family:'Nexperia BCP / BCX bipolar transistors',
-   manufacturer:'Nexperia',model:name,short:entry.order,prefix:'Q',modelId:'simulator-nexperia-bipolar',
-   pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),package:entry.package,
+   discipline:'Electronics',category:'Transistors',family:entry.manufacturer?'onsemi general-purpose bipolar transistors':'Nexperia BCP / BCX bipolar transistors',
+   manufacturer,model:name,short:entry.order,prefix:'Q',modelId:'simulator-nexperia-bipolar',
+   pins,terminals:pins.map((id,i)=>({id,label:names[i],name:entry.terminalNames?.[i]??names[i]})),package:entry.package,
    wiring:tab?[collectors]:[],polarity,
    voltageLimit:entry.ratings.find(r=>r.name==='Collector-emitter voltage magnitude limit')?.maximum,
    specifications:{...Object.fromEntries(entry.ratings.flatMap(r=>[['minimum',r.minimum],['maximum',r.maximum]].filter(([,value])=>value!==undefined).map(([bound,value])=>[r.name+' · '+bound,{value,unit:r.unit}]))),Datasheet:entry.datasheet},
@@ -1940,7 +1947,13 @@ for(const entry of simulatorNexperiaBipolar){
  };
  parts[id]=[name,entry.order,path,points];
 }
-for(const entry of simulatorNexperiaMosfet){
+for(const entry of [...simulatorNexperiaMosfet,{
+ id:'nexperia.bss138bk',order:'BSS138BK',package:'SOT23-3 (TO-236AB)',
+ ratings:[{name:'RDS(on) at VGS = 10 V, ID = 350 mA, Tj = 25 °C',maximum:1.6,unit:'Ω'}],
+ limits:{'Drain-source voltage maximum':{value:60,unit:'V'},'Gate-source voltage range':'−20 to +20 V',
+   'Continuous drain current at VGS = 10 V and ambient 25 °C':{value:0.36,unit:'A'}},
+ datasheet:'https://assets.nexperia.com/documents/data-sheet/BSS138BK.pdf'
+}]){
  const id='simulator:'+entry.id,dual=entry.package==='SOT363';
  const channels=dual?[[2,6,1],[5,3,4]]:[[1,3,2]];
  const pins=Array.from({length:channels.length*3},(_,i)=>String(i+1));
@@ -1968,7 +1981,7 @@ for(const entry of simulatorNexperiaMosfet){
    discipline:'Electronics',category:'Transistors',family:'Nexperia N-channel MOSFETs',
    manufacturer:'Nexperia',model:name,short:entry.order,prefix:'Q',modelId:'simulator-nexperia-mosfet',
    pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),package:entry.package,channels,references,
-   specifications:{...Object.fromEntries(entry.ratings.map(r=>[r.name+' · maximum',{value:r.maximum,unit:r.unit}])),Datasheet:entry.datasheet},
+   specifications:{...entry.limits,...Object.fromEntries(entry.ratings.map(r=>[r.name+' · maximum',{value:r.maximum,unit:r.unit}])),Datasheet:entry.datasheet},
    labels,previewBounds:dual?'-75 -115 150 230':'-75 -55 150 110',
    documentation:'Run reads direct DC bias between gate and source independently for each channel and reports a catalog RDS(on) reference only at a matching published gate voltage. It does not solve drain current.'
  };
