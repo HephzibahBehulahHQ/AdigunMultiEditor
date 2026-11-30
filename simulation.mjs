@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=119';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=120';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -269,6 +269,7 @@ sensorModels.add('safety-phase-failure');
 sensorModels.add('catalog-on-delay-timer');
 sensorModels.add('catalog-selector-switch');
 sensorModels.add('catalog-feed-through-terminal');
+sensorModels.add('catalog-circuit-breaker');
 sensorModels.add('catalog-variable-frequency-drive');
 sensorModels.add('catalog-fuse-switch');
 for(const model of ['hvac-thermostat','hvac-humidistat','hvac-damper'])sensorModels.add(model);
@@ -375,6 +376,10 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    const source=sourceParts[part.type];
    const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.modelId==='catalog-circuit-breaker'){
+     const active=contactsClosed(source,part.properties);
+     return {id:part.id,designator:part.designator,active,state:active?'Closed':'Open'};
+   }
    if(source.modelId==='catalog-fuse-switch'){
      const load=read('loadCurrentA'),rating=read('ratedCurrentA');
      const open=[1,2,3].filter(pole=>!fusePoleClosed(part.properties,pole)).map(pole=>'L'+pole);
@@ -637,7 +642,8 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    const model=sourceParts[part.type]?.modelId;
    const booleanMonitor=Object.hasOwn(monitorModels,model)||['hvac-thermostat','hvac-humidistat','panel-door-interlock'].includes(model);
    const pin=Object.hasOwn(comparisons,model)||model==='safety-dual-relay'?2:booleanMonitor?1:
-     model==='catalog-proximity-sensor'?sourceParts[part.type].terminals.findIndex(t=>t.id==='signal'):undefined;
+     model==='catalog-proximity-sensor'||model==='catalog-circuit-breaker'?
+       sourceParts[part.type].terminals.findIndex(t=>t.id===(model==='catalog-circuit-breaker'?'aux-closed':'signal')):undefined;
    if(pin!==undefined&&pin>=0)registerOutput(booleanOutputs,part,pin,()=>reading);
  }
  const dualRelay=part=>Boolean(safetyRun)&&sourceParts[part.type]?.modelId==='safety-dual-relay';

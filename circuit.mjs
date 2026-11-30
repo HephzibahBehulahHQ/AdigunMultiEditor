@@ -35,6 +35,32 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD modeledCatalog.ts circuit breaker family.
+for(let variant=1;variant<=40;variant++){
+ const index=String(variant).padStart(2,'0'),key='electrocad:iec.circuit-breaker.'+index;
+ const nominalVoltageV=[24,48,110,230,400,480][(variant-1)%6],ratedCurrentA=Number((1.6+variant*2.5).toFixed(1));
+ const poles=variant%4===0?4:3,breakingCapacityKa=6+variant;
+ const xs=poles===4?[-60,-20,20,60]:[-40,0,40];
+ const points=[...xs.slice(0,3).map(x=>[x,-60]),...xs.slice(0,3).map(x=>[x,60])];
+ const pins=['L1','L2','L3','T1','T2','T3'],ids=['l1-in','l2-in','l3-in','l1-out','l2-out','l3-out'];
+ const wiring=[[0,3],[1,4],[2,5]];
+ if(poles===4){points.push([60,-60],[60,60]);pins.push('N','N');ids.push('n-in','n-out');wiring.push([6,7]);}
+ points.push([80,0]);pins.push('Q CLOSED');ids.push('aux-closed');
+ const name=`Circuit breaker · ${nominalVoltageV}V/${Math.round(ratedCurrentA)}A`;
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Circuit Breakers',family:'Modeled circuit breakers',
+   model:name,short:poles+'P · '+index,prefix:'Q',modelId:'catalog-circuit-breaker',pins,
+   terminals:ids.map((id,i)=>({id,label:pins[i],kind:id==='aux-closed'?'control':'power',direction:id.endsWith('-in')?'input':'output'})),
+   fields:{nominalVoltageV:{type:'number',default:nominalVoltageV},ratedCurrentA:{type:'number',default:ratedCurrentA},
+     breakingCapacityKa:{type:'number',default:breakingCapacityKa},closed:{type:'choice',default:'false',choices:{false:'Open',true:'Closed'}}},
+   specifications:{nominalVoltageV,ratedCurrentA,breakingCapacityKa,poles},evidence:['IEC 60947-2'],
+   wiring,knife:{open:xs.map(x=>`M ${x} -12 L ${x+9} 2`).join(' '),closed:xs.map(x=>`M ${x} -12 V 8`).join(' ')},
+   dashedPath:`M ${xs[0]} -7 H ${xs.at(-1)} M ${xs.at(-1)+12} 0 H 80`,
+   labels:points.map(([x,y],i)=>[pins[i],x,y>0?y+14:y-8]),previewBounds:'-78 -79 195 162',
+   documentation:'The configured contact state controls independent pole continuity and the Boolean status output.'
+ };
+ parts[key]=[name,'',xs.map(x=>`M ${x} -60 V -12 M ${x} 8 V 60`).join(' '),points];
+}
 // ElectroCAD modeledCatalog.ts interface relay family.
 for(let variant=1;variant<=45;variant++){
  const index=String(variant).padStart(2,'0'),key='electrocad:iec.interface-relay.'+index;
@@ -1407,6 +1433,7 @@ for(const record of switchgear){
 }
 
 export function contactsClosed(source,properties,runtime){
+ if(source.modelId==='catalog-circuit-breaker')return String(properties?.closed??false)==='true';
  if(source.modelId==='catalog-feed-through-terminal')return String(properties?.continuityClosed??source.fields.continuityClosed.default)==='true';
  if(source.modelId==='catalog-selector-switch')return String(properties?.closed??source.fields.closed.default)==='true';
  if(source.gridTie){
