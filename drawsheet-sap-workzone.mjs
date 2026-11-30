@@ -1,0 +1,77 @@
+import {sapWorkzoneArtwork} from './drawsheet-sap-workzone-data.mjs';
+
+const artworkBase='https://raw.githubusercontent.com/jgraph/drawio/v31.4.2/src/main/webapp/img/lib/sap/';
+const color=(value,fallback)=>/^#[\da-f]{6}$/i.test(value)||value==='none'?value:fallback;
+const key=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
+function makeRow(template){
+ const cells=new Map(template.vertices.map(cell=>[cell.id,cell]));
+ const bounds=new Map();
+ function locate(cell){
+  if(bounds.has(cell.id))return bounds.get(cell.id);
+  const parent=cells.get(cell.parent),origin=parent?locate(parent):{x:0,y:0};
+  const result={x:origin.x+cell.x,y:origin.y+cell.y,width:cell.width,height:cell.height};
+  bounds.set(cell.id,result);
+  return result;
+ }
+ const fields=[],artwork=[];
+ for(const cell of template.vertices){
+  const box=locate(cell),{x,y,width,height}=box,{style,label}=cell;
+  if(style.group)continue;
+  const transform=style.rotation?'rotate('+style.rotation+' '+(x+width/2)+' '+(y+height/2)+')':undefined;
+  const image=style.image==='img/lib/sap/SAP_Logo.svg'?artworkBase+'SAP_Logo.svg':style.image||(style.SAPIcon?artworkBase+encodeURIComponent(style.SAPIcon)+'.svg':undefined);
+  if(image)artwork.push(['image',{...box,href:image,transform}]);
+  else if(!style.text){
+   const fill=color(style.fillColor,'#ffffff'),stroke=color(style.strokeColor,'#475e75');
+   const paint={fill,stroke,'stroke-width':Number(style.strokeWidth)||1,transform};
+   if(style.ellipse)artwork.push(['ellipse',{cx:x+width/2,cy:y+height/2,rx:width/2,ry:height/2,...paint}]);
+   else artwork.push(['rect',{...box,rx:style.rounded==='1'?Number(style.arcSize)||10:0,...paint}]);
+  }
+  if(label){
+   const field='Label '+cell.id;
+   fields.push([field,label]);
+   const outside=style.labelPosition==='right',below=style.verticalLabelPosition==='bottom';
+   const left=outside||style.align==='left',size=Number(style.fontSize)||12;
+   artwork.push(['text',{x:outside?x+width+4:left?x+(Number(style.spacingLeft)||4):x+width/2,
+    y:below?y+height+size/2:y+height/2,'text-anchor':left?'start':'middle','dominant-baseline':'central',
+    'font-size':size,'font-weight':Number(style.fontStyle)&1?'bold':'normal',
+    'font-family':style.fontFamily||'Arial',fill:color(style.fontColor,'#1a2733')},{field,wrap:32}]);
+  }
+ }
+ for(const edge of template.edges){
+  const parent=bounds.get(edge.parent)??{x:0,y:0};
+  const get=point=>typeof point==='string'?bounds.get(point):{x:point.x+parent.x,y:point.y+parent.y,width:0,height:0};
+  const a=get(edge.from),b=get(edge.to),style=edge.style;
+  const point=(box,other,side)=>{
+   if(!box.width&&!box.height)return [box.x,box.y];
+   if(style[side+'X']!==undefined&&style[side+'Y']!==undefined)return [box.x+box.width*Number(style[side+'X'])+Number(style[side+'Dx']??0),box.y+box.height*Number(style[side+'Y'])+Number(style[side+'Dy']??0)];
+   const dx=other.x+other.width/2-box.x-box.width/2,dy=other.y+other.height/2-box.y-box.height/2;
+   return Math.abs(dx)>=Math.abs(dy)?[box.x+(dx>=0?box.width:0),box.y+box.height/2]:[box.x+box.width/2,box.y+(dy>=0?box.height:0)];
+  };
+  const start=point(a,b,'exit'),end=point(b,a,'entry');
+  const turns=edge.bends.map(p=>[p.x+parent.x,p.y+parent.y]);
+  if(!turns.length&&style.edgeStyle&&start[0]!==end[0]&&start[1]!==end[1]){
+   if(style.elbow==='vertical'){const mid=(start[1]+end[1])/2;turns.push([start[0],mid],[end[0],mid]);}
+   else{const mid=(start[0]+end[0])/2;turns.push([mid,start[1]],[mid,end[1]]);}
+  }
+  const points=[start,...turns,end],weight=Number(style.strokeWidth??1);
+  const stroke=color(style.strokeColor,'#000000');
+  artwork.push(['path',{d:'M'+points.map(pt=>pt.join(' ')).join('L'),fill:'none',stroke,
+   'stroke-width':weight,'stroke-dasharray':style.dashed==='1'?(style.dashPattern??'3 3').split(' ').map(n=>Number(n)*weight).join(' '):'none'}]);
+  if(style.startArrow&&style.startArrow!=='none')arrow(start,points[1],stroke,artwork);
+  if(style.endArrow!=='none')arrow(end,points.at(-2),stroke,artwork);
+ }
+ return [key(template.name),template.name,'SAP Build Work Zone '+template.name,null,null,template.width,template.height,
+  [[.5,0],[1,.5],[.5,1],[0,.5]],fields,artwork];
+}
+function arrow(tip,next,fill,artwork){
+ const dx=next[0]-tip[0],dy=next[1]-tip[1],length=Math.hypot(dx,dy);
+ if(!length)return;
+ const x=dx/length,y=dy/length,base=[tip[0]+x*5,tip[1]+y*5];
+ artwork.push(['path',{d:'M'+tip.join(' ')+'L'+[base[0]-y*2,base[1]+x*2].join(' ')+'L'+[base[0]+y*2,base[1]-x*2].join(' ')+'Z',fill}]);
+}
+export const sapWorkzoneFamily={
+ namespace:'sap',slug:'workzone',name:'Build Work Zone',discipline:'IT infrastructure',category:'SAP',
+ manufacturer:'SAP',prefix:'SAP',package:'SAP architecture diagram',minScale:1,fitLongSide:true,
+ fieldOptions:Object.fromEntries(sapWorkzoneArtwork.flatMap(t=>t.vertices.filter(c=>c.label).map(c=>['Label '+c.id,{multiline:true,maximumLength:240}]))),
+ rows:sapWorkzoneArtwork.map(makeRow)
+};
