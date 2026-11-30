@@ -35,6 +35,40 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD grid climate-power symbols and functional catalog.
+{
+ const points=[[-40,-40],[0,-40],[40,-40],[60,0]];
+ const terminals=['L1','L2','L3','PE'].map(label=>({
+   id:label.toLowerCase(),label,kind:label==='PE'?'protective-earth':'power',direction:'bidirectional'
+ }));
+ const housing='M -46 -34 H 46 Q 48 -34 48 -32 V 4 Q 48 6 46 6 H -46 Q -48 6 -48 4 V -32 Q -48 -34 -46 -34 Z M -40 -40 V -34 M 0 -40 V -34 M 40 -40 V -34 M 60 0 H 48';
+ const fanBlades=[0,120,240].map(degrees=>{
+   const angle=degrees*Math.PI/180;
+   const rotate=([x,y])=>[(x*Math.cos(angle)-y*Math.sin(angle)).toFixed(2),(x*Math.sin(angle)+y*Math.cos(angle)-14).toFixed(2)].join(' ');
+   return 'M 0 -14 C '+[[14,-3],[15,-12],[4,-13]].map(rotate).join(' ');
+ }).join(' ');
+ for(const [id,name,short,prefix,settings,path,standard] of [
+   ['heater','Heating element','Heater','EH',{setpointC:25,temperatureC:20,ratedPowerW:1500},
+     'M -19 -14 H -14 L -7 -24 L 0 -4 L 7 -24 L 14 -14 H 19','IEC 60335-2-30'],
+   ['cooling-fan','Cooling fan','Fan','FN',{airflowM3PerHour:300,temperatureRiseC:10},
+     fanBlades,'IEC 60335-2-80'],
+   ['chiller','Chiller / compressor unit','Chiller','CH',{ratedCoolingW:1500,compressorRunning:true},
+     'M -13 -14 H 13 M -6.5 -25.26 L 6.5 -2.74 M -6.5 -2.74 L 6.5 -25.26','IEC 60335-2-40']
+ ]){
+   const key='electrocad:hvac.'+id;
+   sourceParts[key]={
+     source:'AdigunElectroCAD',discipline:'Engineering',category:'HVAC',family:'Climate equipment',
+     model:name,short,prefix,modelId:'hvac-'+id,terminals,pins:terminals.map(({label})=>label),
+     specifications:settings,evidence:[standard],
+     fields:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,typeof value==='boolean'
+       ?{type:'choice',default:String(value),choices:{false:'Stopped',true:'Running'}}
+       :{type:'number',default:value}])),
+     circles:id==='heater'?[]:[[0,-14,15]],labels:[['L1',-40,-48],['L2',0,-48],['L3',40,-48],['PE',58,14]],
+     previewBounds:'-65 -60 136 82',documentation:'The readout uses the configured operating inputs.'
+   };
+   parts[key]=[name,'',housing+' '+path,points];
+ }
+}
 // ElectroCAD grid signal converter symbols and functional catalog.
 for(const [id,name,mark,settings,inputLabel] of [
  ['adc','Analog to digital converter','A/D',{milliamp:12,requireWiredInput:false,faultOnOutOfRange:false}],
