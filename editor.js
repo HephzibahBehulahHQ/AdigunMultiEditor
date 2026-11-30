@@ -511,6 +511,9 @@ function updatePropertyPanel(){
  }
  if(!part){
    const heading=document.createElement('strong');heading.textContent='Diagram';propertyFields.append(heading);
+   const hint=document.createElement('p');
+   hint.textContent='Select a component or wire to edit its properties.';
+   propertyFields.append(hint);
    for(const [key,caption,defaultValue] of [['grid','Grid',true],['connectionPoints','Connection points',true],['connectionArrows','Connection arrows',false],['guides','Routing guides',false],['pageView','Page view',false]]){
      const label=document.createElement('label'),input=document.createElement('input');
      input.type='checkbox';input.checked=doc.format?.[key]??defaultValue;
@@ -754,7 +757,7 @@ function toggleProperties(open=propertyPanel.hidden){
 componentSearch.addEventListener('input',renderLibrary);
 $('collapseLibrary').onclick=()=>{componentPanel.hidden=true};
 $('collapseProperties').onclick=()=>{toggleProperties(false);$('showProperties').focus()};
-$('showProperties').onclick=()=>toggleProperties();
+$('showProperties').onclick=()=>{toggleProperties(true);$('collapseProperties').focus()};
 propertyPanel.addEventListener('submit',e=>{
  e.preventDefault();
  const values=new FormData(propertyPanel);
@@ -1203,7 +1206,7 @@ const menuActions={
  Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportFile,'Export...':()=>openMenuPanel('Export formats'),
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{pages.push(clone(doc));setPage(pages.length-1)},
  'Export as / AdigunMultiEditor JSON':exportFile,'Export as / SVG':downloadSvg,'Export as / PDF':()=>window.print(),'Export as / URL':actions.Share,
- 'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':()=>{toggleProperties(true);$('showProperties').focus()},
+ 'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
  Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
  'Edit Data':editSelected,'Edit Geometry':editSelected,'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
  'Format Panel':()=>toggleProperties(),Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
