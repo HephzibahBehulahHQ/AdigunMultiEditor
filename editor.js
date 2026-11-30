@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=174';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=175';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=167';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=168';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -96,9 +96,9 @@ function symbol(parent,type,properties,active,simulationResult){
  let symbolPath=panel?.path??(source?.switchedPath&&String(properties?.switchingStep)==='2'?source.switchedPath:parts[type][2]);
  symbolPath=source?.switchingPaths?.[Number(properties?.switchingStep??1)-1]??symbolPath;
  if(source?.modelId==='indicator-lamp-v1'){
-   element('circle',{cx:0,cy:0,r:12,stroke:'currentColor',fill:colorValue(properties?.color,'#64748b'),'fill-opacity':active?1:.32},group);
+   element('circle',{cx:0,cy:0,r:12,stroke:'currentColor',fill:colorValue(properties?.color,source.fields.color?.default??'#64748b'),'fill-opacity':active?1:.32},group);
    for(const [index,x] of [[1,-43],[2,43]]){
-     const label=String(properties?.['terminalLabel'+index]??'T'+index).slice(0,8);
+     const label=String(properties?.['terminalLabel'+index]??source.fields['terminalLabel'+index]?.default??'T'+index).slice(0,8);
      element('text',{x,y:14,'text-anchor':'middle',class:'source-pin-label'},group).textContent=label;
    }
    const indication=String(properties?.indication??'').trim();
