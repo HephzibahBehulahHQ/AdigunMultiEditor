@@ -80,8 +80,12 @@ for(const [id,name,short,prefix,modelId] of [
  parts[key]=[name,'',leads+(coil?' M -23 -12 Q -9 0 -23 12 M 23 -12 Q 9 0 23 12':''),[[-60,0],[60,0],[0,40]]];
 }
 // ElectroCAD grid logic symbols and functional catalog.
-for(const [kind,caption,mark] of [['greater-than','Greater-than','>'],['less-than','Less-than','<'],['equal-to','Equal-to','=']]){
- const key='electrocad:logic.comparator-'+kind,name=caption+' comparator';
+for(const [kind,caption,mark,math] of [
+ ['greater-than','Greater-than','>'],['less-than','Less-than','<'],['equal-to','Equal-to','='],
+ ['add','Add','+',true],['subtract','Subtract','−',true],['multiply','Multiply','×',true],['divide','Divide','÷',true]
+]){
+ const modelId=(math?'logic-math-':'logic-comparator-')+kind;
+ const key='electrocad:'+modelId.replace('logic-','logic.'),name=caption+(math?' math block':' comparator');
  const terminals=[
    {id:'in-a',label:'IN A',kind:'control',direction:'input'},
    {id:'in-b',label:'IN B',kind:'control',direction:'input'},
@@ -89,13 +93,16 @@ for(const [kind,caption,mark] of [['greater-than','Greater-than','>'],['less-tha
    {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
  ];
  sourceParts[key]={
-   source:'AdigunElectroCAD',discipline:'PLC',category:'Logic & Control',family:'Comparators',model:name,
-   short:mark,prefix:'CMP',modelId:'logic-comparator-'+kind,terminals,pins:terminals.map(t=>t.label),
-   fields:{left:{type:'number',default:1},right:{type:'number',default:0}},evidence:['IEC 61131-3'],
+   source:'AdigunElectroCAD',discipline:'PLC',category:'Logic & Control',family:math?'Math blocks':'Comparators',model:name,
+   short:mark,prefix:math?'MTH':'CMP',modelId,terminals,pins:terminals.map(t=>t.label),
+   fields:{left:{type:'number',default:1},right:{type:'number',default:math?1:0}},evidence:['IEC 61131-3'],
    labels:[[mark,0,6],['IN A',-44,-26],['IN B',-44,14],['OUT',46,-7],['COM',0,54]],previewBounds:'-74 -39 148 101',
-   documentation:'Either input can read wired damper position feedback. An unwired input uses its configured value.'
+   documentation:'Either input accepts a wired numeric signal. Unwired inputs use configured values.'
  };
- parts[key]=[name,'','M -19 -15 H 19 Q 22 -15 22 -12 V 12 Q 22 15 19 15 H -19 Q -22 15 -22 12 V -12 Q -22 -15 -19 -15 Z M -60 -20 H -22 V -15 M -60 20 H -22 V 15 M 22 0 H 60 M 0 15 V 40',[[-60,-20],[-60,20],[60,0],[0,40]]];
+ const path=math
+   ?'M -21 -27 H 21 Q 24 -27 24 -24 V 24 Q 24 27 21 27 H -21 Q -24 27 -24 24 V -24 Q -24 -27 -21 -27 Z M -60 -20 H -24 M -60 20 H -24 M 24 0 H 60 M 0 27 V 40'
+   :'M -19 -15 H 19 Q 22 -15 22 -12 V 12 Q 22 15 19 15 H -19 Q -22 15 -22 12 V -12 Q -22 -15 -19 -15 Z M -60 -20 H -22 V -15 M -60 20 H -22 V 15 M 22 0 H 60 M 0 15 V 40';
+ parts[key]=[name,'',path,[[-60,-20],[-60,20],[60,0],[0,40]]];
 }
 // ElectroCAD grid HVAC control symbols and functional catalog.
 for(const [id,name,short,prefix,mark,settings,standard] of [
