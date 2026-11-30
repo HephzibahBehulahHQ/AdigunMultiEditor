@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=163';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=164';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -58,7 +58,7 @@ const isDrive=p=>sourceParts[p.type]?.modelId==='catalog-variable-frequency-driv
 const driveFrequency=(command,maximum)=>Number.isFinite(command)&&Number.isFinite(maximum)&&maximum>=0
  ?Math.max(0,Math.min(command,maximum)):undefined;
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
-const isControlDC=p=>sourceParts[p.type]?.modelId==='catalog-dc-control-supply';
+const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter'].includes(sourceParts[p.type]?.modelId);
 const isIndicator=p=>sourceParts[p.type]?.modelId==='indicator-lamp-v1';
 const isSolenoid=p=>sourceParts[p.type]?.modelId==='catalog-solenoid-actuator';
 const isOverload=part=>sourceParts[part.type]?.contactStateProperty==='tripped';
@@ -899,15 +899,17 @@ function evaluateWiredControl(doc,devices,relayStates){
  const converters=new Map();
  const inputSources=supplies.slice();
  for(const part of doc.parts.filter(isControlDC)){
-   const read=key=>part.properties?.[key]??sourceParts[part.type].fields[key].default;
+   const definition=sourceParts[part.type],sps=definition.modelId==='sps-sitop-converter';
+   const read=key=>part.properties?.[key]??definition.fields[key]?.default;
    const line=terminals.get(part.id+':0'),neutral=terminals.get(part.id+':1');
    const attached=inputSources.filter(s=>[line,neutral].some(net=>net!==undefined&&(net===s.positive||net===s.negative)));
    const supply=attached.length===1?attached[0]:null;
    const input=Number(read('inputVoltageV')),output=Number(read('nominalVoltageV'));
+   const correctPolarity=supply&&line===supply.positive&&neutral===supply.negative;
    const validInput=supply&&!supply.dc&&line!==undefined&&neutral!==undefined&&line!==neutral&&
-     ((line===supply.positive&&neutral===supply.negative)||(line===supply.negative&&neutral===supply.positive))&&
-     input>=120&&input<=230&&Math.abs(supply.value-input)<=input*1e-6;
-   const enabled=String(read('outputEnabled'))==='true';
+     (sps?correctPolarity:
+       (correctPolarity||(line===supply.negative&&neutral===supply.positive))&&input>=120&&input<=230&&Math.abs(supply.value-input)<=input*1e-6);
+   const enabled=sps||String(read('outputEnabled'))==='true';
    const active=Boolean(enabled&&validInput&&Number.isFinite(output)&&output>0);
    converters.set(part.id,{id:part.id,designator:part.designator,active,state:!enabled?'Output disabled':active?`${output} V DC available`:'AC input incomplete or mismatched'});
    supplies.push({value:active?output:NaN,dc:true,positive:terminals.get(part.id+':3'),
