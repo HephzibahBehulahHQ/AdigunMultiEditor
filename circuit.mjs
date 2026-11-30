@@ -13,6 +13,28 @@ import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
 import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals,disconnectTerminals} from './autocad-terminals.mjs?v=29';
 import {cylindricalCh10x38} from './autocad-eti-ch10x38.mjs?v=1';
 import {longBodyNhLinks} from './autocad-eti-nh-xl.mjs?v=1';
+import * as semiconductorCh10x38 from './autocad-eti-semiconductor-ch10x38.mjs?v=1';
+import * as semiconductorCh14x51 from './autocad-eti-semiconductor-ch14x51.mjs?v=1';
+import * as semiconductorCh14x51P from './autocad-eti-semiconductor-ch14x51-p.mjs?v=1';
+import * as semiconductorCh22x58 from './autocad-eti-semiconductor-ch22x58.mjs?v=1';
+import * as semiconductorCh22x58P from './autocad-eti-semiconductor-ch22x58-p.mjs?v=1';
+import * as semiconductorCh10x85 from './autocad-eti-semiconductor-ch10x85.mjs?v=1';
+import * as semiconductorCh10x85su from './autocad-eti-semiconductor-ch10x85su.mjs?v=1';
+import * as semiconductorCh10x38su from './autocad-eti-semiconductor-ch10x38su.mjs?v=1';
+import * as semiconductorUltraquickSlottedBlade from './autocad-eti-semiconductor-ultraquick-slotted-blade.mjs?v=1';
+import * as semiconductorUltraquickKnifeBlade from './autocad-eti-semiconductor-ultraquick-knife-blade.mjs?v=1';
+import * as semiconductorUltraquickThreadedStud from './autocad-eti-semiconductor-ultraquick-threaded-stud.mjs?v=1';
+import * as semiconductorUltraquickBoltedLug from './autocad-eti-semiconductor-ultraquick-bolted-lug.mjs?v=1';
+import * as semiconductorUltraquickThreadedTerminal from './autocad-eti-semiconductor-ultraquick-threaded-terminal.mjs?v=1';
+import * as semiconductorGreenProtectNhS from './autocad-eti-semiconductor-green-protect-nh-s.mjs?v=1';
+import * as semiconductorGreenProtectNhU from './autocad-eti-semiconductor-green-protect-nh-u.mjs?v=1';
+import * as semiconductorGreenProtectNhG from './autocad-eti-semiconductor-green-protect-nh-g.mjs?v=1';
+import * as semiconductorGreenProtectNhSIndicator from './autocad-eti-semiconductor-green-protect-nh-s-indicator.mjs?v=1';
+import * as semiconductorGreenProtectNhUIndicator from './autocad-eti-semiconductor-green-protect-nh-u-indicator.mjs?v=1';
+import * as semiconductorGreenProtectNhGIndicator from './autocad-eti-semiconductor-green-protect-nh-g-indicator.mjs?v=1';
+import * as semiconductorGreenProtectNhE from './autocad-eti-semiconductor-green-protect-nh-e.mjs?v=1';
+import * as semiconductorGreenProtectNhEIndicator from './autocad-eti-semiconductor-green-protect-nh-e-indicator.mjs?v=1';
+import * as semiconductorGreenProtectNh from './autocad-eti-semiconductor-green-protect-nh.mjs?v=1';
 import * as nh000 from './autocad-eti-nh000.mjs?v=1';
 import * as nh00 from './autocad-eti-nh00.mjs?v=1';
 import * as nh1c from './autocad-eti-nh1c.mjs?v=1';
@@ -1683,18 +1705,22 @@ const cylindricalFuses=[
 ];
 function addEtiFuse(entry,artwork,family){
  const id='autocad:'+entry.id;
- const points=[[-60,0],[60,0]];
  const {manufacturerPartNumber,model}=entry,pins=artwork.pins??entry.pins;
+ const points=pins.map(({x,y})=>[Math.round(x/12)*20,Math.round(y/12)*20]);
+ const indicator=artwork.indicator&&Object.fromEntries(Object.entries(artwork.indicator).map(([key,pinId])=>[key,pins.findIndex(pin=>pin.id===pinId)]));
  sourceParts[id]={
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
    category:'Protection Devices',family,
    manufacturer:'ETI',model,short:manufacturerPartNumber,prefix:'F',
    pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:artwork.symbol,
    fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
-   circles:artwork.circles,
-   documentation:'Connectivity retains separate nets across the protection device.'
+   circles:artwork.circles,numberingNote:artwork.numberingNote,
+   ...(indicator?{fuseIndicator:indicator,labels:pins.slice(2).map((pin,index)=>[pin.localNumber,points[index+2][0],94]),
+     previewBounds:'-68 -24 136 126'}:{}),
+   documentation:'Connectivity retains separate nets across the protection device.'+(indicator?' The indicator switch follows the selected fuse state.':'')
  };
- parts[id]=['ETI '+model+' · '+manufacturerPartNumber,manufacturerPartNumber,artwork.path,points];
+ const indicatorLeads=indicator?' M 0 80 V 46 M -40 80 V 38 H -16 M 40 80 V 38 H 16':'';
+ parts[id]=['ETI '+model+' · '+manufacturerPartNumber,manufacturerPartNumber,artwork.path+indicatorLeads,points];
 }
 for(const {links,artwork} of cylindricalFuses)for(const entry of links){
  addEtiFuse(entry,artwork,'Cylindrical fuse links');
@@ -1714,6 +1740,15 @@ const knifeBladeFuses=[
 ];
 for(const {links,artwork} of knifeBladeFuses)for(const entry of links){
  addEtiFuse(entry,artwork,'Knife-blade fuse links');
+}
+const semiconductorFuses=[
+ semiconductorCh10x38, semiconductorCh14x51, semiconductorCh14x51P, semiconductorCh22x58, semiconductorCh22x58P, semiconductorCh10x85, semiconductorCh10x85su, semiconductorCh10x38su,
+ semiconductorUltraquickSlottedBlade, semiconductorUltraquickKnifeBlade, semiconductorUltraquickThreadedStud, semiconductorUltraquickBoltedLug, semiconductorUltraquickThreadedTerminal,
+ semiconductorGreenProtectNhS, semiconductorGreenProtectNhU, semiconductorGreenProtectNhG, semiconductorGreenProtectNhSIndicator, semiconductorGreenProtectNhUIndicator,
+ semiconductorGreenProtectNhGIndicator, semiconductorGreenProtectNhE, semiconductorGreenProtectNhEIndicator, semiconductorGreenProtectNh
+];
+for(const {links,artwork} of semiconductorFuses)for(const entry of links){
+ addEtiFuse(entry,artwork,'Semiconductor fuse links');
 }
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
@@ -1826,6 +1861,8 @@ export function fusePoleClosed(properties,pole){
 }
 export function conductiveGroups(part,relayStates){
  const definition=sourceParts[part.type];
+ const indicator=definition?.fuseIndicator;
+ if(indicator)return [[indicator.common,String(part.properties?.switchingStep)==='2'?indicator.normallyOpen:indicator.normallyClosed]];
  if(definition?.modelId==='catalog-fuse-switch')return [1,2,3].filter(pole=>fusePoleClosed(part.properties,pole)).map(pole=>[pole-1,pole+2]);
  if(!definition||(definition.knife&&!contactsClosed(definition,part.properties,relayStates?.get(part.id))))return [];
  const relay=definition.changeover;
