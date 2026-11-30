@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=222';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=223';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -59,7 +59,7 @@ const isDrive=p=>['catalog-variable-frequency-drive','powerlab-altivar-drive'].i
 const driveFrequency=(command,maximum)=>Number.isFinite(command)&&Number.isFinite(maximum)&&maximum>=0
  ?Math.max(0,Math.min(command,maximum)):undefined;
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
-const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter','eplan-wired-supply','powerlab-abl6-transformer','powerlab-apc-ups','powerlab-vedirect-inverter'].includes(sourceParts[p.type]?.modelId);
+const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter','eplan-wired-supply','powerlab-abl6-transformer','powerlab-apc-ups','powerlab-vedirect-inverter','powerlab-as480'].includes(sourceParts[p.type]?.modelId);
 const isEvlink=p=>sourceParts[p.type]?.modelId==='powerlab-evlink';
 const isPowerLabMeter=p=>sourceParts[p.type]?.modelId==='powerlab-energy-meter';
 const isPowerLabDownlight=p=>sourceParts[p.type]?.modelId==='powerlab-downlight';
@@ -937,6 +937,17 @@ function evaluateWiredControl(doc,devices,relayStates){
      converters.set(part.id,{id:part.id,designator:part.designator,active,state:active?profile.voltage+' V AC · '+frequency+' Hz':
        enabled?'DC input or frequency invalid':'Output disabled'});
      if(active)supplies.push({value:profile.voltage,dc:false,frequency,positive:net(2),negative:net(3)});
+     continue;
+   }
+   if(definition.modelId==='powerlab-as480'){
+     const profile=definition.avrProfile,net=index=>terminals.get(part.id+':'+index);
+     const a=net(0),b=net(1);
+     const supply=a!==undefined&&b!==undefined&&a!==b?inputSources.find(s=>!s.dc&&profile.frequencies.includes(s.frequency)&&
+       ((a===s.positive&&b===s.negative)||(b===s.positive&&a===s.negative))):undefined;
+     const point=profile.points.find(point=>point.inputVAc===supply?.value);
+     converters.set(part.id,{id:part.id,designator:part.designator,active:Boolean(point),
+       state:point?point.outputVDc+' V DC field reference':'Catalog AC reference point unavailable'});
+     if(point)supplies.push({value:point.outputVDc,dc:true,positive:net(2),negative:net(3)});
      continue;
    }
    if(definition.modelId==='powerlab-apc-ups'){

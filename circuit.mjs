@@ -219,6 +219,7 @@ import {powerLabInverters} from './powerlab-inverters.mjs';
 import {powerLabDownlights} from './powerlab-downlights.mjs';
 import {powerLabPhaseRelays} from './powerlab-phase-relays.mjs';
 import {powerLabWegMotors} from './powerlab-weg-motors.mjs';
+import {powerLabStamford} from './powerlab-stamford.mjs';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD modeledCatalog.ts PLC I/O family.
@@ -3754,6 +3755,29 @@ for(const entry of powerLabWegMotors){
    documentation:'The recorded NEMA leads can be wired individually. Winding links and operating simulation require the model-specific connection diagram.'
  };
  parts[id]=[name,entry.orderCode,path,points];
+}
+for(const entry of powerLabStamford){
+ const id='powerlab:'+entry.id,name=entry.manufacturer+' '+entry.model;
+ const avr=entry.id==='stamford:as480',sideCount=entry.terminals.length/2;
+ const points=entry.terminals.map((_,i)=>[i<sideCount?-80:80,(i%sideCount-Math.floor(sideCount/2))*20]);
+ const top=points[0][1]-20,bottom=points[sideCount-1][1]+20;
+ const path='M -43 '+top+' H 43 V '+bottom+' H -43 Z '+points.map(([x,y])=>
+   'M '+x+' '+y+' H '+Math.sign(x)*43).join(' ')+(avr?' M -32 13 L 32 -13':'');
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
+   category:avr?'Generator Controls':'Alternators',family:avr?'Stamford AVR':'Stamford winding 311',manufacturer:entry.manufacturer,
+   model:name,short:entry.orderCode??entry.model,prefix:avr?'AVR':'G',modelId:avr?'powerlab-as480':'ideal-terminal-block',
+   pins:entry.terminals.map(pin=>pin.id),terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.connector})),
+   avrProfile:avr?{points:entry.ratings.outputVoltagePoints,frequencies:entry.conditions.supplyFrequencyHz}:undefined,
+   fields:{marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
+   circles:avr?[]:[[0,0,25,'none']],
+   labels:[[avr?'AVR':'G 3~',0,4],...points.map(([x,y],i)=>[entry.terminals[i].group,x*.86,y-5])],
+   previewBounds:'-99 '+(top-8)+' 198 '+(bottom-top+16),
+   documentation:avr?'Simulates the two catalog AC-to-field-voltage reference points. Field current, feedback and regulation are outside the model.':
+     'The documented stator leads are wireable individually. Internal winding behavior and alternator regulation are outside the model.'
+ };
+ parts[id]=[name,entry.orderCode??'',path,points];
 }
 for(const record of powerLabFeedThrough){
  const id='autocad:phoenix-contact-'+record.orderCode;
