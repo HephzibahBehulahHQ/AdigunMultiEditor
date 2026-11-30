@@ -299,12 +299,20 @@ function wireTarget(a){
  return closest;
 }
 function join(w,hit){
- const points=geometry(doc,w),junction={...hit.target,j:id()};
+ const junction={...hit.target,j:id()};
  const existing=[w.a,w.b,...(w.via||[])].find(a=>a.j&&a.x===junction.x&&a.y===junction.y);
  if(existing)return existing;
- const existingJunctions=(w.via||[]).filter(a=>a.j);
- const marked=points.slice(1,-1).map(p=>existingJunctions.find(a=>a.x===p.x&&a.y===p.y)||p);
- marked.splice(hit.i-1,0,junction);w.via=marked;
+ const points=geometry(doc,w);
+ // Each stop-to-stop leg contributes two segments, including degenerate ones.
+ const leg=Math.floor((hit.i-1)/2);
+ const [start,elbow,end]=points.slice(leg*2,leg*2+3);
+ const same=(a,b)=>a.x===b.x&&a.y===b.y;
+ const stops=[junction];
+ if(!same(elbow,start)&&!same(elbow,end)&&!same(elbow,junction)){
+   if(hit.i%2)stops.push(elbow);
+   else stops.unshift(elbow);
+ }
+ (w.via??=[]).splice(leg,0,...stops);
  return junction;
 }
 function place(type,a){
