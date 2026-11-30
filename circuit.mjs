@@ -51,7 +51,7 @@ for(let variant=1;variant<=35;variant++){
      energized:choice(false),strokeMm:{type:'number',default:strokeMm},returnSpring:choice(returnSpring)},
    specifications:{nominalVoltageV,ratedCurrentA,strokeMm,returnSpring},evidence:['IEC 60204-1'],
    labels:[['A1',-60,-68],['A2',-60,74]],previewBounds:'-76 -80 131 163',
-   documentation:'The position uses the configured energized state, stroke and return spring.'
+   documentation:'With wiring, the coil follows an ideal control supply at the configured nominal voltage. Unwired coils use the configured energized state.'
  };
  parts[key]=[name,'','M -60 -60 H -40 V -12 H -24 M -60 60 H -40 V 12 H -24 M -22 -17 H -2 Q 0 -17 0 -15 V 15 Q 0 17 -2 17 H -22 Q -24 17 -24 15 V -15 Q -24 -17 -22 -17 Z M -20 -10 q 16 5 0 10 q -16 5 0 10',[[-60,-60],[-60,60]]];
 }
