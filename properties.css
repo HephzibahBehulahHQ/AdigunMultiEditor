@@ -1,12 +1,12 @@
 #propertyPanel,#showProperties{position:absolute;right:18px;top:var(--properties-top);z-index:1}
-#studio{--properties-top:140px}
+#studio{--properties-top:min(140px,42vh)}
 #propertyPanel{max-height:calc(100% - var(--properties-top) - 84px);grid-template-rows:auto minmax(0,1fr);overflow:hidden;border-color:color-mix(in srgb,var(--edge) 55%,var(--ink))}
 #propertyPanel header{border-bottom:1px solid var(--edge);padding-bottom:8px;color:var(--green)}
-#propertyFields{min-height:0}
+#propertyFields{min-height:0;scrollbar-gutter:stable}
 #showProperties{font-weight:700;background:var(--control);border-color:var(--green);color:var(--green)}
 #showProperties:focus-visible,#collapseProperties:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 @media(max-width:1000px){
- #studio{--properties-top:166px}
+ #studio{--properties-top:min(166px,42vh)}
  #propertyPanel{max-height:calc(100% - var(--properties-top) - 114px)}
 }
 @media(max-height:400px){
