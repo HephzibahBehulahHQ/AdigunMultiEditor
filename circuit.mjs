@@ -198,7 +198,7 @@ import {ibmCompositeFamilies} from './drawsheet-ibm-composites.mjs';
 import {ibmBoxFamily} from './drawsheet-ibm-boxes.mjs';
 import {drawsheetElbows,elbowRoute} from './drawsheet-elbows.mjs';
 import {strokeStencilFamily} from './drawsheet-drawing-strokes.mjs?v=2';
-import {generalStencilFamily} from './drawsheet-general-shapes.mjs?v=2';
+import {generalStencilFamily,generalTextFamily} from './drawsheet-general-shapes.mjs?v=3';
 import {stencilFamilies} from './drawsheet-basic-arrows.mjs?v=8';
 import {ibmFamilies} from './drawsheet-ibm.mjs';
 import {salesforceComponentFamily} from './drawsheet-salesforce-components.mjs';
@@ -3700,7 +3700,7 @@ for(const entry of spsAnalogModules){
  parts[id]=[entry.name,'',path,points];
 }
 const diagramFamilies=[
- generalStencilFamily,...stencilFamilies,strokeStencilFamily,
+ generalStencilFamily,generalTextFamily,...stencilFamilies,strokeStencilFamily,
  ...[...ibmFamilies,ibmBoxFamily,ibmGroupFamily,...ibmCompositeFamilies].map(f=>({...f,namespace:'ibm',discipline:'Cloud',category:'IBM Cloud',manufacturer:'IBM',prefix:'IBM'})),
  ...[...salesforceFamilies,salesforceComponentFamily].map(f=>({...f,namespace:'salesforce',discipline:'Cloud',category:'Salesforce',manufacturer:'Salesforce',prefix:'CRM'})),
  {...sitemapFamily,namespace:'sitemap',discipline:'Web design',category:'Sitemap',manufacturer:'',prefix:'WEB',package:'Sitemap diagram'},
