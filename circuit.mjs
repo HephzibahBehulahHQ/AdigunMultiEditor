@@ -1156,6 +1156,31 @@ for(const record of panelHardware){
    voltageLabels:[['primaryVoltageV',-27,-30],['secondaryVoltageV',27,-30]]
  };
  parts[key]=[name,orderCode,[...windings,'M -2 -27 V 27 M 2 -27 V 27'].join(' '),pinPoints];
+ // ElectroCAD modeledCatalog.ts control transformer family.
+ const modeledTerminals=[
+   {id:'p1',label:'P1',kind:'power',direction:'input'},
+   {id:'p2',label:'P2',kind:'power',direction:'input'},
+   {id:'s1',label:'S1',kind:'control',direction:'output'},
+   {id:'s2',label:'S2',kind:'control',direction:'output'}
+ ];
+ for(let variant=1;variant<=30;variant++){
+   const index=String(variant).padStart(2,'0'),type='electrocad:iec.control-transformer.'+index;
+   const nominalVoltageV=[24,48,110,230,400,480][(variant-1)%6],ratedCurrentA=Number((1.6+variant*2.5).toFixed(1));
+   const primaryVoltageV=[230,400,480][(variant-1)%3],secondaryVoltageV=[12,24,48,110][(variant-1)%4];
+   const settings={nominalVoltageV,ratedCurrentA,primaryVoltageV,secondaryVoltageV,loadPercent:0};
+   const model=`Control transformer · ${nominalVoltageV}V/${Math.round(ratedCurrentA)}A`;
+   sourceParts[type]={
+     source:'AdigunElectroCAD',discipline:'Electrical',category:'Transformers',family:'Control transformers',
+     model,short:primaryVoltageV+'→'+secondaryVoltageV+' V · '+index,prefix:'T',modelId:simulationModelId,
+     pins:modeledTerminals.map(t=>t.label),terminals:modeledTerminals,
+     fields:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,{type:'number',default:value}])),
+     specifications:settings,evidence:['IEC 61558-2-2'],
+     labels:pinPoints.map(([x,y],i)=>[modeledTerminals[i].label,x-Math.sign(x)*8,y-6]),
+     voltageLabels:sourceParts[key].voltageLabels,previewBounds:'-76 -42 152 86',
+     documentation:'The configured winding voltages and load determine an ideal secondary-voltage signal.'
+   };
+   parts[type]=[model,'',parts[key][2],pinPoints];
+ }
 }
 // Original bridge arm rotated -45° and reflected into the four quadrants.
 const bridgeArms=[[-1,-1],[-1,1],[1,-1],[1,1]].map(([sx,sy])=>{

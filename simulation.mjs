@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=117';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=118';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -530,7 +530,9 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
      const primary=read('primaryVoltageV'),secondary=read('secondaryVoltageV'),load=read('loadPercent');
      if(!Number.isFinite(primary)||primary<=0||!Number.isFinite(secondary)||secondary<=0||
        !Number.isFinite(load)||load<0||load>100)fail('Enter positive winding voltages and load from 0 to 100%');
-     return {id:part.id,designator:part.designator,state:`${(secondary*(1-load/2000)).toFixed(1)} V AC from ${primary} V AC (ideal)`};
+     const value=secondary*(1-load/2000);
+     return {id:part.id,designator:part.designator,state:`${value.toFixed(1)} V AC from ${primary} V AC (ideal)`,
+       measurement:{kind:'Voltage',value,pin:source.terminals.findIndex(t=>t.id==='s1')}};
    }
    if(source.modelId==='catalog-proximity-sensor'){
      const detected=String(part.properties?.detected??source.fields.detected.default)==='true';
