@@ -207,6 +207,7 @@ import {salesforceFamilies} from './drawsheet-salesforce.mjs';
 import {sitemapFamily} from './drawsheet-sitemap.mjs';
 import {kubernetesFamilies} from './drawsheet-kubernetes.mjs';
 import {veeamFamilies} from './drawsheet-veeam.mjs';
+import {networkTopologyFamily} from './drawsheet-network-topologies.mjs';
 import {networkFamilies} from './drawsheet-network.mjs';
 import {rackFamilies} from './drawsheet-racks.mjs';
 import {openStackFamilies} from './drawsheet-openstack.mjs';
@@ -3712,7 +3713,7 @@ const diagramFamilies=[
  {...sitemapFamily,namespace:'sitemap',discipline:'Web design',category:'Sitemap',manufacturer:'',prefix:'WEB',package:'Sitemap diagram'},
  ...kubernetesFamilies.map(f=>({...f,namespace:'kubernetes',discipline:'Cloud',category:'Kubernetes',manufacturer:'',prefix:'K8S',package:'Kubernetes diagram'})),
  ...veeamFamilies.map(f=>({...f,namespace:'veeam',discipline:'IT infrastructure',category:'Veeam',manufacturer:'Veeam',prefix:'IT',package:'IT infrastructure diagram',fitLongSide:true})),
- ...networkFamilies.map(f=>({...f,namespace:'network',discipline:'Networking',category:'Network diagrams',manufacturer:'',prefix:'NET'})),
+ ...[...networkFamilies,networkTopologyFamily].map(f=>({...f,namespace:'network',discipline:'Networking',category:'Network diagrams',manufacturer:'',prefix:'NET'})),
  ...rackFamilies.map(f=>({...f,namespace:'rack',discipline:'IT infrastructure',category:'Rack equipment',manufacturer:f.slug==='general'?'':f.name,prefix:'RACK',package:'Rack diagram',fitLongSide:true})),
  ...openStackFamilies.map(f=>({...f,namespace:'openstack',discipline:'Cloud',category:'OpenStack',manufacturer:'OpenInfra Foundation',prefix:'CLD'})),
  ...officeFamilies.map(f=>({...f,namespace:'office',discipline:'IT infrastructure',category:'Microsoft Office',manufacturer:'Microsoft',prefix:'IT',package:'IT infrastructure diagram'})),
