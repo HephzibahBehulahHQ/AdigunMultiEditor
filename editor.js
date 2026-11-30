@@ -65,6 +65,7 @@ function element(type,attributes,parent=world){
  parent.append(node);return node;
 }
 const pathData=points=>points.map(({x,y},i)=>(i?'L':'M')+x+' '+y).join(' ');
+const isImageStencil=type=>type.startsWith('drawsheet:stencil-misc-images:');
 function symbol(parent,type,properties,active,simulationResult){
  const source=sourceParts[type];
  const group=source?.transform?element('g',{transform:source.transform},parent):parent;
@@ -107,6 +108,13 @@ function symbol(parent,type,properties,active,simulationResult){
    const artwork=source.renderArtwork?.(properties)??source.switchingArtwork?.[Number(properties?.switchingStep??1)-1]??source.artwork;
    for(const [tag,shape,content] of artwork){
      const attrs={...shape};
+     if(tag==='image'&&isImageStencil(type)){
+       const replacement=backgroundImageUrl(properties?.Image);
+       if(replacement){
+         attrs.href=replacement;
+         if(!type.endsWith(':variable-aspect'))attrs.preserveAspectRatio='xMidYMid meet';
+       }
+     }
      if(!source.logical&&tag!=='text'){
        attrs.fill??='none';
        attrs.stroke??='currentColor';
@@ -859,6 +867,30 @@ function updatePropertyPanel(){
    if(source.tolerance!=null){
    const tolerance=document.createElement('label'),input=document.createElement('input');
    tolerance.textContent='Tolerance (%)';input.name='tolerance';input.type='number';input.min=0;input.max=100;input.step='any';input.value=part.tolerance??source.tolerance;tolerance.append(input);propertyFields.append(tolerance);}
+   if(isImageStencil(part.type)){
+     const label=document.createElement('label'),input=document.createElement('input');
+     input.type='file';input.accept='image/png,image/jpeg,image/webp';
+     input.onchange=()=>{
+       const file=input.files?.[0];
+       if(!file)return;
+       if(file.size>1048576){notice('Choose an image up to 1 MiB');return}
+       const currentPage=doc,reader=new FileReader();
+       reader.onerror=()=>notice('Could not read the image');
+       reader.onload=()=>{
+         if(doc!==currentPage||displayedPart!==part||!input.isConnected||input.files?.[0]!==file)return;
+         const url=backgroundImageUrl(reader.result);
+         if(!url){notice('Choose a PNG, JPEG, or WebP image');return}
+         edit(()=>{part.properties={...part.properties,Image:url};displayedPart=null});
+       };
+       reader.readAsDataURL(file);
+     };
+     label.append('Replace image',input);propertyFields.append(label);
+     if(backgroundImageUrl(part.properties?.Image)){
+       const reset=document.createElement('button');reset.type='button';reset.textContent='Restore source image';
+       reset.onclick=()=>edit(()=>{delete part.properties.Image;displayedPart=null});
+       propertyFields.append(reset);
+     }
+   }
    for(const [key,schema] of Object.entries(source.fields||{})){
      if(!['string','choice','number'].includes(schema.type))continue;
      const label=document.createElement('label');
