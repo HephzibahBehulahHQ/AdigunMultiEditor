@@ -35,6 +35,35 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD grid compressor and pneumatic-control symbols.
+for(const [id,name,short,prefix,settings,standard] of [
+ ['compressor','Air compressor','Compressor','CP',{ratedLpm:120,running:false,loadFactor:1},'ISO 1217'],
+ ['frl','Filter regulator lubricator','FRL','FRL',{supplyBar:8,regulatorBar:6,dropBar:0.4},'ISO 4414']
+]){
+ const compressor=id==='compressor',key='electrocad:pneumatic.'+id;
+ const terminals=compressor?['L1','L2','L3','PE'].map(label=>({
+   id:label.toLowerCase(),label,kind:label==='PE'?'protective-earth':'power',direction:'bidirectional'
+ })): [
+   {id:'in',label:'IN',kind:'control',direction:'input'},
+   {id:'out',label:'OUT',kind:'control',direction:'output'},
+   {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
+ ];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Pneumatics',category:'Pneumatics & Hydraulics',family:'Air supply & preparation',
+   model:name,short,prefix,modelId:'pneumatic-'+id,terminals,pins:terminals.map(t=>t.label),
+   fields:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,typeof value==='boolean'
+     ?{type:'choice',default:String(value),choices:{false:'Stopped',true:'Running'}}
+     :{type:'number',default:value}])),
+   specifications:settings,evidence:[standard],circles:compressor?[[0,0,15]]:[],
+   labels:compressor?[['L1',-40,-48],['L2',0,-48],['L3',40,-48],['PE',58,14]]:[['IN',-46,-8],['OUT',46,-8],['COM',0,54]],
+   previewBounds:compressor?'-67 -59 142 91':'-74 -37 148 100',
+   documentation:'Simulation uses the configured operating inputs.'
+ };
+ const path=compressor
+   ?'M -45 -24 H 45 Q 48 -24 48 -21 V 21 Q 48 24 45 24 H -45 Q -48 24 -48 21 V -21 Q -48 -24 -45 -24 Z M -40 -40 V -24 M 0 -40 V -24 M 40 -40 V -24 M 60 0 H 48 M -8 9 L 9 0 -8 -9 Z'
+   :'M -36 -26 H 36 Q 39 -26 39 -23 V 23 Q 39 26 36 26 H -36 Q -39 26 -39 23 V -23 Q -39 -26 -36 -26 Z M -60 0 H -39 M 60 0 H 39 M 0 40 V 26 M -25 -12 H -11 V 12 H -25 Z M -7 -12 H 7 V 12 H -7 Z M 11 -12 H 25 V 12 H 11 Z M -18 -8 V 8 M 0 -8 V 8';
+ parts[key]=[name,'',path,compressor?[[-40,-40],[0,-40],[40,-40],[60,0]]:[[-60,0],[60,0],[0,40]]];
+}
 // ElectroCAD grid logic blocks and functional catalog.
 for(const [type,mark,inverted] of [['and','&',false],['or','≥1',false],['not','1',true],['nand','&',true],['nor','≥1',true],['xor','=1',false]]){
  const key='electrocad:logic.gate-'+type,short=type.toUpperCase(),name=short+' logic gate';
