@@ -193,6 +193,7 @@ import {bpmnCoreFamilies} from './drawsheet-bpmn-core.mjs';
 import {archimateFamilies} from './drawsheet-archimate.mjs';
 import {googleCloudCardFamilies} from './drawsheet-google-cloud-cards.mjs';
 import {googleCloudFamilies} from './drawsheet-google-cloud.mjs';
+import {openStackFamilies} from './drawsheet-openstack.mjs';
 import {officeFamilies} from './drawsheet-office.mjs';
 import {citrixFamilies} from './drawsheet-citrix.mjs';
 import {alliedTelesisFamilies} from './drawsheet-allied-telesis.mjs';
@@ -3582,6 +3583,7 @@ for(const entry of spsAnalogModules){
  parts[id]=[entry.name,'',path,points];
 }
 const diagramFamilies=[
+ ...openStackFamilies.map(f=>({...f,namespace:'openstack',discipline:'Cloud',category:'OpenStack',manufacturer:'OpenInfra Foundation',prefix:'CLD'})),
  ...officeFamilies.map(f=>({...f,namespace:'office',discipline:'IT infrastructure',category:'Microsoft Office',manufacturer:'Microsoft',prefix:'IT',package:'IT infrastructure diagram'})),
  ...[...googleCloudFamilies,...googleCloudCardFamilies].map(f=>({...f,discipline:'Cloud',category:f.namespace==='gcp2'?'Google Cloud 2':'Google Cloud',manufacturer:'Google',prefix:'GCP'})),
  ...citrixFamilies.map(f=>({...f,namespace:'citrix',discipline:'Networking',category:'Citrix',manufacturer:'Citrix',prefix:'NET'})),
