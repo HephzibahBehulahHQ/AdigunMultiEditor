@@ -12,10 +12,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=414';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=415';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=406';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=407';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -116,7 +116,11 @@ function symbol(parent,type,properties,active,simulationResult){
      const artworkShape=element(tag,attrs,group);
      if(tag==='text'){
        const value=content?.field?String(properties?.[content.field]??source.fields[content.field]?.default??''):content;
-       if(content?.wrap){
+       if(content?.baselinePath){
+         const pathId='stencil-text-path-'+id();
+         element('path',{id:pathId,d:content.baselinePath},element('defs',{},group));
+         element('textPath',{href:'#'+pathId,startOffset:'50%','text-anchor':'middle'},artworkShape).textContent=value;
+       }else if(content?.wrap){
          const lines=[];
          for(const paragraph of value.split('\n')){
            let line='';

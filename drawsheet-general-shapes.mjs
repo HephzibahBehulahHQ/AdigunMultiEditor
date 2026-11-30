@@ -82,6 +82,12 @@ const advancedContainer=['advanced-container','Advanced Container','Advanced Con
  [rect(200,200),detail('M0 40H200'),['text',{x:100,y:20,fill:'Text color','font-size':14,
   'font-family':'Arial, sans-serif','text-anchor':'middle','dominant-baseline':'central'},{field:'Caption'}]]
 ];
+const curvedTextRow=['curved-text','Curved Text','Curved Text',null,null,70,50,[[0,.5],[1,.5]],
+ [['Caption','Curved Text'],['Text color','#dceaff']],
+ [['rect',{width:70,height:50,fill:'transparent','pointer-events':'all'}],
+  ['text',{fill:'Text color','font-size':12,'font-family':'Arial, sans-serif'},
+   {field:'Caption',baselinePath:'M3.5 39Q35 -14 66.5 39'}]]
+];
 const annotationRows=[
  ...[['left','skewY(30)'],['right','skewY(-30)'],['top','matrix(.866 -.5 .866 .5 0 0)']].map(([side,transform])=>{
   const name='Slanted Text '+side[0].toUpperCase()+side.slice(1);
@@ -131,7 +137,7 @@ export const generalTextFamily={
  ...generalStencilFamily,slug:'general-text',name:'Text and list items',
  fieldOptions:{Caption:{multiline:true,maximumLength:2000}},
  renderArtwork:{variable:variableArtwork,timestamp:timestampArtwork},
- rows:[timestampRow,variableRow,advancedContainer,...listRows,...annotationRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
+ rows:[curvedTextRow,timestampRow,variableRow,advancedContainer,...listRows,...annotationRows,...labels.map(([id,name,width,height,caption,x,y,alignment,wrap])=>[
   id,name,name,null,null,width,height,[[0,.5],[1,.5]],
   [['Caption',caption],['Text color','#dceaff']],
   [['rect',{width,height,fill:'transparent','pointer-events':'all'}],
