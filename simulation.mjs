@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=107';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed} from './circuit.mjs?v=107';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -337,11 +337,17 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun){
    if(!Number.isFinite(input)||input<low||input>high)return {fault:'Invalid · input outside transmitter span'};
    return {current:4+16*(input-low)/(high-low)};
  };
- const readings=doc.parts.filter(part=>sensorModels.has(sourceParts[part.type]?.modelId)&&
-   !(safetyRun&&sourceParts[part.type].modelId==='safety-dual-relay')).map(part=>{
+ const readings=doc.parts.filter(part=>{
+   const source=sourceParts[part.type];
+   return source?.gridTie||(sensorModels.has(source?.modelId)&&!(safetyRun&&source.modelId==='safety-dual-relay'));
+ }).map(part=>{
    const source=sourceParts[part.type];
    const read=key=>readNumber(part,key);
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(source.gridTie){
+     const active=contactsClosed(source,part.properties);
+     return {id:part.id,designator:part.designator,active,state:active?'Both poles closed':'Both poles open'};
+   }
    if(source.modelId==='safety-dual-relay'){
      const active=relayStates?.get(part.id)===true;
      return {id:part.id,designator:part.designator,active,state:active?'Enabled':'Inhibited'};
