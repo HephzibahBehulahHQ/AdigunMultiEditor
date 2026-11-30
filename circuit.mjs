@@ -2771,6 +2771,20 @@ for(const entry of spsWiringTerminals){
  };
  parts[id]=[entry.name,'','M -60 0 H -20 M 20 0 H 60 M -14 0 H -6 L -1 -10 L 5 10 L 10 0 H 14',[[-60,0],[60,0]]];
 }
+{
+ const id='sps:thermocoupleTemperatureSource', name='Thermocouple temperature source · °C';
+ const pins=['SIG+','SIG−'];
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'Sensors',family:'Temperature sources',model:name,short:'Thermocouple',prefix:'B',
+   modelId:'sps-scalar-source',signalUnit:'°C',pins,
+   terminals:pins.map(id=>({id,label:id,kind:'signal',direction:'output'})),
+   fields:{signalValue:{type:'number',default:20,min:-273.15,label:'Temperature (°C)'}},
+   circles:[[0,0,20]],labels:[['TC',0,-26],['SIG+',-47,15],['SIG−',47,15]],previewBounds:'-72 -39 144 72',
+   documentation:'Outputs an ideal compensated temperature reading through the two signal terminals. Thermocouple voltage and cold-junction dynamics are outside this model.'
+ };
+ parts[id]=[name,'','M -60 0 H -20 M 20 0 H 60 M -12 0 H -6 L -2 -9 L 4 9 L 8 0 H 12',[[-60,0],[60,0]]];
+}
 for(const source of [true,false]){
  const id=source?'sps:analogVoltageSource':'sps:analogVoltageIndicator';
  const name=source?'Differential voltage source · volts':'Differential voltage indicator · volts';
