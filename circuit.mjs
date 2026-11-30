@@ -10,6 +10,7 @@ export const parts = {
  G:['Ground','','M0-20V14M-20 14H20M-14 21H14M-7 28H7',[[0,-20]]]
 };
 import {simulatorOmronSwitches} from './simulator-omron-switches.mjs';
+import {simulatorKingbrightDisplays} from './simulator-kingbright-displays.mjs';
 import {simulatorSamtecHeaders} from './simulator-samtec-headers.mjs';
 import {coilcraftAcModels} from './simulator-coilcraft-ac.mjs';
 import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
@@ -1787,6 +1788,29 @@ for(const entry of simulatorOmronSwitches){
      'Package drawing':entry.packageEvidence.drawing,Datasheet:entry.packageEvidence.sourceUrl},
    labels:points.map(([x,y],i)=>[pins[i],x*.86,y-7]),previewBounds:'-74 -39 148 77',
    documentation:'Terminals 1–2 and 3–4 are permanently paired. Pressing the spring-return actuator closes the circuit between the two pairs. The editor models ideal settled continuity.'
+ };
+ parts[id]=[name,order,path,points];
+}
+for(const entry of simulatorKingbrightDisplays){
+ const id='simulator:'+entry.id,order=entry.manufacturerPartNumber;
+ const pins=Object.keys(entry.symbolPinMap),segments=['7','6','4','2','1','9','10','5'];
+ const points=pins.map(pin=>pin==='3'?[80,-40]:pin==='8'?[80,40]:[-80,(segments.indexOf(pin)-4)*20]);
+ const path='M -39 -99 H 39 V 83 H -39 Z M -15 -34 H 15 M -15 -4 H 15 M -15 26 H 15 M -18 -29 V -9 M 18 -29 V -9 M -18 1 V 21 M 18 1 V 21 '+
+   points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*39).join(' ');
+ const forwardVoltage=entry.ratings.find(rating=>rating.name==='Typical forward voltage at 10 mA and 25 °C').value;
+ const name='Kingbright '+order+' · Seven-segment display';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',discipline:'Electronics',
+   category:'Displays',family:'Kingbright SA/SC56',manufacturer:entry.manufacturer,model:name,short:order,prefix:'DISP',
+   modelId:'simulator-kingbright-display',pins,terminals:pins.map(pin=>({id:pin,label:entry.symbolPinLabels[pin],name:entry.symbolPinMap[pin]})),
+   commonAnode:entry.symbolPinMap['3']==='Common anode',forwardVoltage,
+   wiring:[[pins.indexOf('3'),pins.indexOf('8')]],fields:{marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...Object.fromEntries(entry.ratings.map(r=>[r.name,{value:r.value,unit:r.unit}])),
+     'Series resistance for nominal test':{value:Number(((5-forwardVoltage)/.01).toFixed(6)),unit:'Ω'},
+     Datasheet:entry.datasheet.url,'Package drawing':entry.packageEvidence.drawing},
+   package:entry.package,circles:[[25,26,3,'currentColor']],
+   labels:points.map(([x,y],i)=>[entry.symbolPinLabels[pins[i]],x*.84,y-6]),previewBounds:'-94 -107 188 200',
+   documentation:'Run reads one wired segment at the nominal 5 V and 10 mA test point. Common pins share continuity. Brightness and multiplexing are outside this model.'
  };
  parts[id]=[name,order,path,points];
 }
