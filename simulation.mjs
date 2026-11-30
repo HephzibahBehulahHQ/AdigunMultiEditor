@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=77';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=78';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -39,7 +39,7 @@ const isRelay=p=>{
  const source=sourceParts[p.type];
  return Boolean(source?.changeover||(source?.switchedContacts&&!source.contactStateProperty));
 };
-const isMotor=p=>sourceParts[p.type]?.modelId==='six-terminal-windings';
+const isMotor=p=>['six-terminal-windings','catalog-induction-motor'].includes(sourceParts[p.type]?.modelId);
 const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1';
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
 const isControlDC=p=>sourceParts[p.type]?.modelId==='catalog-dc-control-supply';
@@ -114,7 +114,8 @@ export function evaluateMotors(doc,relayStates){
  };
  return motors.map(part=>{
    const {id,designator}=part;
-   const connection=windingConnection(doc,part.id,relayStates);
+   const fixedDelta=sourceParts[part.type].modelId==='catalog-induction-motor';
+   const connection=fixedDelta?'delta':windingConnection(doc,part.id,relayStates);
    if(connection!=='star'&&connection!=='delta')return {id,designator,state:'Windings: '+connection};
    const phases=phasePins(part),phaseSet=new Set(phases);
    const attached=supplies.filter(s=>s.phases.some(net=>net!==undefined&&phaseSet.has(net)));
@@ -128,6 +129,17 @@ export function evaluateMotors(doc,relayStates){
    }));
    if(!Number.isFinite(voltage)||voltage<=0||!Number.isFinite(frequencyHz)||frequencyHz<=0){
      throw Error(supply.part.designator+': enter positive line voltage and frequency');
+   }
+   if(fixedDelta){
+     const nominalVoltage=read(part,'nominalVoltageV'),nominalFrequency=read(part,'frequencyHz');
+     const currentA=read(part,'ratedCurrentA'),speed=read(part,'nominalSpeedRpm'),power=read(part,'ratedPowerKw');
+     if(![nominalVoltage,nominalFrequency,currentA,speed,power].every(value=>Number.isFinite(value)&&value>0)){
+       throw Error(designator+': enter positive nominal motor ratings');
+     }
+     if(Math.abs(voltage-nominalVoltage)>nominalVoltage*1e-6||Math.abs(frequencyHz-nominalFrequency)>nominalFrequency*1e-6){
+       return {id,designator,state:'Supply differs from the nominal delta operating point'};
+     }
+     return {id,designator,feeds,currentA,state:`${speed} rpm · ${power} kW · ${currentA} A nominal`};
    }
    let current;
    const equivalent=String(part.properties?.equivalentCircuitEnabled)==='true';
