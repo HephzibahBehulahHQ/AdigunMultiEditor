@@ -17,3 +17,19 @@ export const mockupPinFamily={
     artwork,['Head color','Shade','south']
   ])
 };
+
+const mobileArtwork=[
+  ['rect',{width:10,height:25,fill:'transparent'}],
+  ['path',{d:'M5 10V25',fill:'none',stroke:'Stem color','stroke-width':1.5}],
+  ['ellipse',{cx:5,cy:5,rx:5,ry:5,fill:'Head color',stroke:'Outline color',opacity:.9}],
+  ['ellipse',{cx:3.5,cy:3,rx:1.5,ry:1.5,fill:'Highlight',opacity:.5}]
+];
+export const mobilePinFamily={
+  ...mockupPinFamily,slug:'ios6',name:'Mobile icons',
+  rows:mockupPinFamily.rows.map(row=>{
+    const mobile=[...row];
+    mobile[2]='mobile wireframe '+row[1];
+    mobile[9]=mobileArtwork;
+    return mobile;
+  })
+};
