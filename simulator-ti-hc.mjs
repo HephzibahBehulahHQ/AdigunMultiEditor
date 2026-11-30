@@ -1,0 +1,12 @@
+// AdigunSimulator af52164a13a38ccab4f69950ea689ddda0e143ca native TI logic packages.
+export const simulatorTiHc=[
+  ["ti.sn74hc00n","SN74HC00N","NAND gate","PDIP-14","https://www.ti.com/lit/ds/symlink/sn74hc00.pdf",["1A","1B","1Y","2A","2B","2Y","GND","3Y","3A","3B","4Y","4A","4B","VCC"]],
+  ["ti.sn74hc74n","SN74HC74N","Dual D-type flip-flop","PDIP-14","https://www.ti.com/lit/ds/symlink/sn74hc74.pdf",["1CLR","1D","1CLK","1PRE","1Q","1QBAR","GND","2QBAR","2Q","2PRE","2CLK","2D","2CLR","VCC"]],
+  ["ti.sn74hc14n","SN74HC14N","Hex Schmitt-trigger inverter","PDIP-14","https://www.ti.com/lit/ds/symlink/sn74hc14.pdf",["1A","1Y","2A","2Y","3A","3Y","GND","4Y","4A","5Y","5A","6Y","6A","VCC"]],
+  ["ti.sn74hc08n","SN74HC08N","Quad 2-input AND gate","PDIP-14","https://www.ti.com/lit/ds/symlink/sn74hc08.pdf",["1A","1B","1Y","2A","2B","2Y","GND","3Y","3A","3B","4Y","4A","4B","VCC"]],
+  ["ti.sn74hc32n","SN74HC32N","Quad 2-input OR gate","PDIP-14","https://www.ti.com/lit/ds/symlink/sn74hc32.pdf",["1A","1B","1Y","2A","2B","2Y","GND","3Y","3A","3B","4Y","4A","4B","VCC"]],
+  ["ti.sn74hc86n","SN74HC86N","Quad 2-input XOR gate","PDIP-14","https://www.ti.com/lit/ds/symlink/sn74hc86.pdf",["1A","1B","1Y","2A","2B","2Y","GND","3Y","3A","3B","4Y","4A","4B","VCC"]],
+  ["ti.sn74hc138n","SN74HC138N","3-to-8 line decoder/demultiplexer with active-low outputs","PDIP-16","https://www.ti.com/lit/ds/symlink/sn74hc138.pdf",["A","B","C","G2A_N","G2B_N","G1","Y7_N","GND","Y6_N","Y5_N","Y4_N","Y3_N","Y2_N","Y1_N","Y0_N","VCC"]],
+  ["ti.sn74hc04n","SN74HC04N","Hex inverter","PDIP-14","https://www.ti.com/lit/ds/symlink/sn74hc04.pdf",["1A","1Y","2A","2Y","3A","3Y","GND","4Y","4A","5Y","5A","6Y","6A","VCC"]],
+  ["ti.sn74hc02n","SN74HC02N","Quad 2-input NOR gate","PDIP-14","https://www.ti.com/lit/ds/symlink/sn74hc02.pdf",["1Y","1A","1B","2Y","2A","2B","GND","3A","3B","3Y","4A","4B","4Y","VCC"]]
+];
