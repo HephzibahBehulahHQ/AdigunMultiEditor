@@ -304,6 +304,25 @@ for(const [id,name,short,prefix,mark,settings,standard] of [
    parts[key]=[name,'',housing+' '+path,points];
  }
 }
+// Panel thermal equipment uses the same source grid symbols as HVAC equipment.
+for(const [id,name,prefix] of [
+ ['heater','Panel heater','PH'],
+ ['cooling-fan','Panel cooling fan','PFN']
+]){
+ const baseKey='electrocad:hvac.'+id, key='electrocad:panel.'+id;
+ const base=sourceParts[baseKey];
+ const specifications={...base.specifications};
+ const fields={...base.fields};
+ if(id==='heater'){
+   specifications.ratedPowerW=150;
+   fields.ratedPowerW={...fields.ratedPowerW,default:150};
+ }
+ sourceParts[key]={
+   ...base,discipline:'Electrical',category:'Distribution & Panel Hardware',family:'Panel thermal equipment',
+   model:name,prefix,modelId:'panel-'+id,specifications,fields,evidence:['IEC 60204-1']
+ };
+ parts[key]=[name,...parts[baseKey].slice(1)];
+}
 // ElectroCAD grid signal converter symbols and functional catalog.
 for(const [id,name,mark,settings,inputLabel] of [
  ['adc','Analog to digital converter','A/D',{milliamp:12,requireWiredInput:false,faultOnOutOfRange:false}],
