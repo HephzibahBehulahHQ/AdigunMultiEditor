@@ -2740,6 +2740,25 @@ for(const entry of spsSensorContacts){
  };
  parts[type]=[entry.name,'',switchingPaths[0],[[-60,0],[60,0]]];
 }
+const spsWiringTerminals=[{"id":"terminal","name":"feed-through terminal block","category":"Terminals and wiring","prefix":"X","terminals":["1","2"],"kind":"pass-through"},{"id":"protectiveEarth","name":"Protective-earth terminal","category":"Terminals and wiring","prefix":"PE","terminals":["PE"],"kind":"earth"}];
+for(const entry of spsWiringTerminals){
+ const type='sps:'+entry.id,earth=entry.kind==='earth';
+ const path=earth?'M 0 -40 V 10 M -24 10 H 24 M -16 19 H 16 M -8 28 H 8':
+   'M -60 0 H -24 M 24 0 H 60 M -24 -14 H 24 V 14 H -24 Z M -24 0 H 24';
+ const points=earth?[[0,-40]]:[[-60,0],[60,0]];
+ sourceParts[type]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'Wiring & Cables',family:earth?'Protective earth':'Feed-through terminals',model:entry.name,
+   short:earth?'PE':'Feed-through',prefix:entry.prefix,modelId:'ideal-terminal-block',pins:entry.terminals,
+   terminals:entry.terminals.map(id=>({id,label:id,kind:'power',direction:'bidirectional'})),
+   wiring:earth?[]:[[0,1]],fields:{marking:{type:'string',default:'',maximumLength:40}},
+   labels:earth?[['PE',18,-15]]:[['1',-46,15],['2',46,15]],
+   previewBounds:earth?'-34 -50 68 88':'-72 -33 144 66',
+   documentation:earth?'Protective-earth connection point. Draw explicit bonds to connect it to other nets.':
+     'Both terminals share one electrical net.'
+ };
+ parts[type]=[entry.name,'',path,points];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
