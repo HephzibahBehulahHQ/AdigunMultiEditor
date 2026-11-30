@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=202';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=203';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -35,7 +35,7 @@ function solve(matrix){
  return values;
 }
 
-const isPlc=p=>['siemens-sm1223-terminal-map','sps-siemens-g2-cpu','sps-siemens-g2-digital-input','sps-digital-control','sps-analog-input-module','sps-analog-output-module'].includes(sourceParts[p.type]?.modelId);
+const isPlc=p=>['siemens-sm1223-terminal-map','sps-siemens-g2-cpu','sps-siemens-g2-digital-input','sps-digital-control','eplan-digital-io','sps-analog-input-module','sps-analog-output-module'].includes(sourceParts[p.type]?.modelId);
 const isHmi=p=>sourceParts[p.type]?.modelId==='sps-hmi-power';
 const isScalarSignal=p=>['sps-pressure-scalar','sps-scalar-source','sps-scalar-indicator'].includes(sourceParts[p.type]?.modelId);
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
@@ -1055,6 +1055,15 @@ function evaluateWiredControl(doc,devices,relayStates){
      const [positive,negative]=definition.terminals;
      const active=hasSupply(part,positive.id,negative.id,definition.loadSupply,true);
      return {id:part.id,designator:part.designator,active,state:active?'Panel powered':'DC supply incomplete or out of range'};
+   }
+   if(definition.modelId==='eplan-digital-io'){
+     const [positive,negative]=definition.ioRails.map(group=>group.find(pin=>terminal(pin)!==undefined));
+     const active=Boolean(positive&&negative&&hasSupply(part,positive,negative,g2DcRange,true));
+     const low=definition.lowSide;
+     const inputs=Object.fromEntries(definition.digitalInputs.map(pin=>[pin,active&&hasSupply(part,low?positive:pin,low?pin:negative,g2DcRange,true)]));
+     const outputs=Object.fromEntries(definition.digitalOutputs.map(pin=>[pin,active&&String(part.properties?.['force'+pin])==='true']));
+     const state=inputState(active,{...inputs,...outputs},definition.ioRails.length?'DC field supply incomplete or out of range':'Field connector only · side bus not modeled');
+     return {id:part.id,designator:part.designator,active,inputs,outputs,relay:definition.digitalOutputs.length>0,state};
    }
    if(definition.modelId==='sps-digital-control'){
      const powered=definition.pins.includes('L+')?hasSupply(part,'L+','M',g2DcRange,true):undefined;
