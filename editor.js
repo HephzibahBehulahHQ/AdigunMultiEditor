@@ -1,5 +1,5 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=82';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=83';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
 import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=82';
@@ -397,12 +397,13 @@ function renderSpecifications(source,title='Source specifications'){
  addSpecifications(source.specifications);
  return details;
 }
-function updateMotorReadout(){
- const readout=propertyFields.querySelector('[data-motor-readout]');
+function updateSimulationReadout(){
+ const readout=propertyFields.querySelector('[data-simulation-readout]');
  if(!readout)return;
  const result=run?dcResults.find(result=>result.id===displayedPart?.id):undefined;
- readout.hidden=!result;
- readout.textContent=result?.state??'';
+ const value=result?.state??(Number.isFinite(result?.voltage)?Number(result.voltage.toPrecision(4))+' V':'');
+ readout.hidden=!value;
+ if(readout.textContent!==value)readout.textContent=value;
 }
 function updatePropertyPanel(){
  if(propertyPanel.hidden)return;
@@ -411,7 +412,7 @@ function updatePropertyPanel(){
  if(part===displayedPart&&wire===displayedWire&&propertyFields.childElementCount&&(part||wire||displayedFormat===doc.format)){
    const winding=propertyFields.querySelector('[data-winding-connection]');
    if(winding)winding.textContent='Winding connection · '+windingConnection(doc,part.id,run?relayStates:undefined);
-   updateMotorReadout();
+   updateSimulationReadout();
    const momentary=propertyFields.querySelector('[data-momentary]');
    if(momentary)momentary.disabled=!run;
    const safety=propertyFields.querySelector('[data-safety-controls]');
@@ -503,6 +504,11 @@ function updatePropertyPanel(){
    return;
  }
  const heading=document.createElement('strong');heading.textContent=parts[part.type][0];propertyFields.append(heading);
+ const readout=document.createElement('output');
+ readout.dataset.simulationReadout='';
+ readout.setAttribute('aria-label','Simulation result');
+ propertyFields.append(readout);
+ updateSimulationReadout();
  const source=sourceParts[part.type];
  if(source){
    if(source.modelId==='catalog-safety-relay'){
@@ -557,12 +563,6 @@ function updatePropertyPanel(){
      winding.dataset.windingConnection='';
      winding.textContent='Winding connection · '+windingConnection(doc,part.id,run?relayStates:undefined);
      propertyFields.append(winding);
-   }
-   if(['six-terminal-windings','catalog-induction-motor'].includes(source.modelId)){
-     const readout=document.createElement('p');
-     readout.dataset.motorReadout='';
-     propertyFields.append(readout);
-     updateMotorReadout();
    }
    const specs=document.createElement('p');specs.textContent=[source.source,source.manufacturer,source.model,source.package].filter(Boolean).join(' · ');propertyFields.append(specs);
    if(source.secondarySource){const provenance=document.createElement('p');provenance.textContent='Catalog: '+source.secondarySource.name+' · Drawing and continuity: '+source.source;propertyFields.append(provenance)}
@@ -997,7 +997,7 @@ function toggleRun(value){
        transients.length?`${transients[0].speedRpm.toFixed(0)} rpm`:'Running';
      status.title=[...transients.map(result=>result.designator+' '+result.state),
        ...thermal.map(device=>device.designator+' '+(device.error??`${device.currentA.toFixed(2)} A · ${Math.round(device.state.level*100)}% heat`))].join(' · ');
-     if(!propertyPanel.hidden)updateMotorReadout();
+     if(!propertyPanel.hidden)updateSimulationReadout();
    };
    showResults();
    simulationTimer=setInterval(()=>{
@@ -1116,7 +1116,7 @@ const menuActions={
  Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportFile,'Export...':()=>openMenuPanel('Export formats'),
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{pages.push(clone(doc));setPage(pages.length-1)},
  'Export as / AdigunMultiEditor JSON':exportFile,'Export as / SVG':downloadSvg,'Export as / PDF':()=>window.print(),'Export as / URL':actions.Share,
- 'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':editSelected,
+ 'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':()=>{toggleProperties(true);$('showProperties').focus()},
  Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
  'Edit Data':editSelected,'Edit Geometry':editSelected,'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
  'Format Panel':()=>toggleProperties(),Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),

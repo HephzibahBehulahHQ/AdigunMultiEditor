@@ -212,12 +212,12 @@ export function evaluateSensors(doc){
    const fail=message=>{throw Error(part.designator+': '+message)};
    if(Object.hasOwn(renewableModels,source.modelId)){
      if(Object.keys(source.fields).some(key=>!Number.isFinite(read(key))))fail('Enter finite renewable model inputs');
-     return {designator:part.designator,state:renewableModels[source.modelId](read)};
+     return {id:part.id,designator:part.designator,state:renewableModels[source.modelId](read)};
    }
    if(source.modelId==='panel-busbar'){
      const current=read('currentA'),rating=read('ratedCurrentA');
      if(!Number.isFinite(current)||current<0||!Number.isFinite(rating)||rating<=0)fail('Enter a nonnegative current and a positive busbar rating');
-     return {designator:part.designator,state:`${(current/rating*100).toFixed(1)}% utilization`};
+     return {id:part.id,designator:part.designator,state:`${(current/rating*100).toFixed(1)}% utilization`};
    }
    if(Object.hasOwn(hydraulicModels,source.modelId)){
      const nonnegative=key=>{
@@ -225,43 +225,43 @@ export function evaluateSensors(doc){
        if(!Number.isFinite(value)||value<0)fail('Hydraulic inputs must be finite and nonnegative');
        return value;
      };
-     return {designator:part.designator,state:hydraulicModels[source.modelId](nonnegative)};
+     return {id:part.id,designator:part.designator,state:hydraulicModels[source.modelId](nonnegative)};
    }
    if(source.modelId==='catalog-control-transformer'){
      const primary=read('primaryVoltageV'),secondary=read('secondaryVoltageV'),load=read('loadPercent');
      if(!Number.isFinite(primary)||primary<=0||!Number.isFinite(secondary)||secondary<=0||
        !Number.isFinite(load)||load<0||load>100)fail('Enter positive winding voltages and load from 0 to 100%');
-     return {designator:part.designator,state:`${(secondary*(1-load/2000)).toFixed(1)} V AC from ${primary} V AC (ideal)`};
+     return {id:part.id,designator:part.designator,state:`${(secondary*(1-load/2000)).toFixed(1)} V AC from ${primary} V AC (ideal)`};
    }
    if(source.modelId==='catalog-proximity-sensor'){
      const detected=String(part.properties?.detected??source.fields.detected.default)==='true';
      const output=part.properties?.outputType??source.fields.outputType.default;
-     return {designator:part.designator,state:output+(detected?' ON':' OFF')};
+     return {id:part.id,designator:part.designator,state:output+(detected?' ON':' OFF')};
    }
    if(source.modelId==='sensor-pt100'||source.modelId==='sensor-thermocouple'){
      const temperature=read('temperatureC');
      const rtd=source.modelId==='sensor-pt100';
      try{
        const value=rtd?nominalPt100ResistanceOhm(temperature):typeKThermocoupleMillivolt(temperature,read('referenceJunctionC'));
-       return {designator:part.designator,state:value.toPrecision(5)+(rtd?' Ω':' mV')};
+       return {id:part.id,designator:part.designator,state:value.toPrecision(5)+(rtd?' Ω':' mV')};
      }catch(error){fail(error.message)}
    }
    if(source.modelId==='sensor-current-transformer'){
      const primary=read('primaryA'),rating=read('ratedPrimaryA');
      if(!Number.isFinite(primary)||primary<0||!Number.isFinite(rating)||rating<=0)fail('CT current must be nonnegative and the primary rating positive');
-     return {designator:part.designator,state:'S1 '+(primary/rating*5).toPrecision(5)+' A'};
+     return {id:part.id,designator:part.designator,state:'S1 '+(primary/rating*5).toPrecision(5)+' A'};
    }
    if(source.modelId==='sensor-encoder-frequency'){
      const rpm=Math.abs(read('shaftSpeedRpm')),resolution=read('pulsesPerRevolution'),limit=read('maxResponseHz');
      if(!Number.isFinite(rpm)||rpm>6000||!Number.isInteger(resolution)||resolution<1)fail('Encoder shaft speed or resolution is outside the model range');
      const index=rpm/60,phase=index*resolution;
      if(!Number.isFinite(limit)||limit<=0||phase>limit)fail('Encoder channel frequency exceeds its response limit');
-     return {designator:part.designator,state:`A/B ${phase.toPrecision(4)} Hz · Z ${index.toPrecision(4)} Hz`};
+     return {id:part.id,designator:part.designator,state:`A/B ${phase.toPrecision(4)} Hz · Z ${index.toPrecision(4)} Hz`};
    }
    const capacity=read('capacityN'),force=read('forceN'),sensitivity=read('sensitivityMvPerV'),excitation=read('excitationV');
    if(!Number.isFinite(capacity)||capacity<=0||!Number.isFinite(force)||force<0||force>capacity)fail('Load-cell force or capacity is outside the model range');
    if(!Number.isFinite(sensitivity)||sensitivity<=0||!Number.isFinite(excitation)||excitation<0.5||excitation>12)fail('Check load-cell sensitivity and excitation (0.5–12 V)');
-   return {designator:part.designator,state:`SIG+ ${(force/capacity*sensitivity*excitation).toPrecision(4)} mV`};
+   return {id:part.id,designator:part.designator,state:`SIG+ ${(force/capacity*sensitivity*excitation).toPrecision(4)} mV`};
  });
 }
 export function solveDC(doc,relayStates){
