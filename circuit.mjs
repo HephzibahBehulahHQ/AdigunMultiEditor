@@ -35,6 +35,30 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD modeledCatalog.ts on-delay timer family.
+{
+ const points=[[-60,-20],[-60,20],[0,40],[60,-20],[60,20]];
+ const pins=['A1','A2','15','16','18'];
+ const terminals=pins.map(label=>({id:label.toLowerCase(),label,kind:'control',direction:'bidirectional'}));
+ const path='M -60 -20 H -38 M -60 20 H -38 M -36 -24 H -24 Q -22 -24 -22 -22 V 22 Q -22 24 -24 24 H -36 Q -38 24 -38 22 V -22 Q -38 -24 -36 -24 Z M -35 -9 q 10 4 0 8 q -10 4 0 8 M -1 -10 V -16 M -1 -10 L 5 -7 M 0 40 V 5 H 8 M 60 -20 H 24 M 60 20 H 24';
+ for(let variant=1;variant<=32;variant++){
+   const index=String(variant).padStart(2,'0'),key='electrocad:iec.on-delay-timer.'+index;
+   const settings={nominalVoltageV:[24,48,110,230,400,480][(variant-1)%6],ratedCurrentA:Number((1.6+variant*2.5).toFixed(1)),
+     energized:false,elapsedSeconds:0,delaySeconds:Number((0.1+variant*0.4).toFixed(1))};
+   const name=`On-delay timer · ${settings.nominalVoltageV}V/${Math.round(settings.ratedCurrentA)}A`;
+   sourceParts[key]={
+     source:'AdigunElectroCAD',discipline:'Electrical',category:'Timers & Counters',family:'On-delay timers',
+     model:name,short:'TON '+index,prefix:'KT',modelId:'catalog-on-delay-timer',terminals,pins,
+     specifications:settings,evidence:['IEC 61812-1'],fields:Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,
+       typeof value==='boolean'?{type:'choice',default:String(value),choices:{false:'Off',true:'On'}}:{type:'number',default:value}])),
+     switchedContacts:{released:[[2,3]],energized:[[2,4]]},contactStateProperty:'timed',
+     contactPaths:{released:'M 8 5 L 24 -20',energized:'M 8 5 L 24 20'},circles:[[-1,-10,11]],
+     labels:[['A1',-46,-27],['A2',-46,14],['15',0,54],['16',47,-27],['18',47,14]],previewBounds:'-74 -38 148 100',
+     documentation:'The contact changes over when the configured coil is energized and elapsed time reaches the delay.'
+   };
+   parts[key]=[name,'',path,points];
+ }
+}
 // ElectroCAD grid dual-channel monitoring relay.
 {
  const key='electrocad:safety.dual-relay',name='Safety relay (dual channel)';
@@ -1349,6 +1373,12 @@ export function geometry(doc,w){
 }
 export const relayEnergized=properties=>String(properties?.energized)==='true';
 export function switchedContactState(source,properties,runtime){
+ if(source.modelId==='catalog-on-delay-timer'){
+   const elapsed=properties?.elapsedSeconds??source.fields.elapsedSeconds.default;
+   const delay=properties?.delaySeconds??source.fields.delaySeconds.default;
+   return String(properties?.energized??false)==='true'&&elapsed!==''&&delay!==''&&
+     Number.isFinite(Number(elapsed))&&Number.isFinite(Number(delay))&&Number(delay)>=0&&Number(elapsed)>=Number(delay);
+ }
  if(source.contactStateProperty)return runtime===true||String(properties?.[source.contactStateProperty])==='true';
  return runtime??relayEnergized(properties);
 }
