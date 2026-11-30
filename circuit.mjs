@@ -193,6 +193,7 @@ import {bpmnCoreFamilies} from './drawsheet-bpmn-core.mjs';
 import {archimateFamilies} from './drawsheet-archimate.mjs';
 import {googleCloudCardFamilies} from './drawsheet-google-cloud-cards.mjs';
 import {googleCloudFamilies} from './drawsheet-google-cloud.mjs';
+import {sitemapFamily} from './drawsheet-sitemap.mjs';
 import {kubernetesFamilies} from './drawsheet-kubernetes.mjs';
 import {veeamFamilies} from './drawsheet-veeam.mjs';
 import {networkFamilies} from './drawsheet-network.mjs';
@@ -3587,6 +3588,7 @@ for(const entry of spsAnalogModules){
  parts[id]=[entry.name,'',path,points];
 }
 const diagramFamilies=[
+ {...sitemapFamily,namespace:'sitemap',discipline:'Web design',category:'Sitemap',manufacturer:'',prefix:'WEB',package:'Sitemap diagram'},
  ...kubernetesFamilies.map(f=>({...f,namespace:'kubernetes',discipline:'Cloud',category:'Kubernetes',manufacturer:'',prefix:'K8S',package:'Kubernetes diagram'})),
  ...veeamFamilies.map(f=>({...f,namespace:'veeam',discipline:'IT infrastructure',category:'Veeam',manufacturer:'Veeam',prefix:'IT',package:'IT infrastructure diagram',fitLongSide:true})),
  ...networkFamilies.map(f=>({...f,namespace:'network',discipline:'Networking',category:'Network diagrams',manufacturer:'',prefix:'NET'})),
