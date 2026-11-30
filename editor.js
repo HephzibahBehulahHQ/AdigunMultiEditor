@@ -275,22 +275,28 @@ function atPin(a){
 }
 function atWire(w,a){
  const points=geometry(doc,w);let best=9/view.k,result;
+ const start=points[0],end=points.at(-1);
  for(let i=1;i<points.length;i++){
    const s=points[i-1],t=points[i],vertical=s.x===t.x;
    if(s.x===t.x&&s.y===t.y)continue;
    const between=(v,b,c)=>Math.max(Math.min(b,c),Math.min(Math.max(b,c),v));
    const close=vertical?{x:s.x,y:between(a.y,s.y,t.y)}:{x:between(a.x,s.x,t.x),y:s.y};
    const distance=Math.hypot(close.x-a.x,close.y-a.y);
-   if(distance<best){
-     best=distance;
-     const target=snapped(close);
-     if(s.x!==target.x||s.y!==target.y||i!==1)if(t.x!==target.x||t.y!==target.y||i!==points.length-1)result={target,i};
-   }
+   if(distance>=best)continue;
+   const target=snapped(close);
+   if((target.x===start.x&&target.y===start.y)||(target.x===end.x&&target.y===end.y))continue;
+   best=distance;
+   result={target,i,distance};
  }
  return result;
 }
 function wireTarget(a){
- for(const wire of doc.wires){const hit=atWire(wire,a);if(hit)return {wire,hit}}
+ let closest;
+ for(const wire of doc.wires){
+   const hit=atWire(wire,a);
+   if(hit&&(!closest||hit.distance<closest.hit.distance))closest={wire,hit};
+ }
+ return closest;
 }
 function join(w,hit){
  const points=geometry(doc,w),junction={...hit.target,j:id()};
