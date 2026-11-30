@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection} from './circuit.mjs?v=71';
+import {nets,sourceParts,relayEnergized,windingConnection} from './circuit.mjs?v=72';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
@@ -34,7 +34,10 @@ function solve(matrix){
 
 const isPlc=p=>sourceParts[p.type]?.modelId==='siemens-sm1223-terminal-map';
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
-const isRelay=p=>Boolean(sourceParts[p.type]?.changeover||sourceParts[p.type]?.switchedContacts);
+const isRelay=p=>{
+ const source=sourceParts[p.type];
+ return Boolean(source?.changeover||(source?.switchedContacts&&!source.contactStateProperty));
+};
 const isMotor=p=>sourceParts[p.type]?.modelId==='six-terminal-windings';
 const isThreePhase=p=>sourceParts[p.type]?.modelId==='three-phase-source-v1';
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';

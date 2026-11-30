@@ -36,6 +36,36 @@ import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
 // ElectroCAD dolCatalog.ts and FunctionalSymbol, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
+{
+ const key='electrocad:overload.thermal';
+ const name='Siemens SIRIUS 3RU2126-4AB0 · 11–16 A';
+ const xs=[-40,0,40];
+ const points=[...xs.map(x=>[x,-40]),...xs.map(x=>[x,40]),[-60,-20],[-60,20],[60,-20],[60,20]];
+ const pins=['1/L1','3/L2','5/L3','2/T1','4/T2','6/T3','95','96','97','98'];
+ const ids=['l1-in','l2-in','l3-in','t1','t2','t3','aux-95','aux-96','aux-97','aux-98'];
+ const path='M -49 -13 H 49 V 13 H -49 Z '+xs.map(x=>`M ${x} -40 V -12 l -5 5 10 5 -10 5 10 5 -5 4 V 40`).join(' ');
+ const aux=(side,closed)=>{
+   const x=side*60,blade=x-side*3;
+   const stem=`M ${x} -20 H ${blade}`;
+   return closed?`${stem} V 20 H ${x}`:`${stem} L ${x+side*5} -2 M ${blade} 3 V 20 H ${x}`;
+ };
+ const main=[[0,3],[1,4],[2,5]];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Protection Devices',family:'Thermal overload relays',
+   short:'3RU2126',prefix:'F',manufacturer:'Siemens',model:'3RU2126-4AB0',modelId:'ideal-terminal-block',pins,
+   terminals:ids.map((id,i)=>({id,label:pins[i],kind:i<6?'power':'control',direction:i<6?'bidirectional':i%2?'output':'input'})),
+   switchedContacts:{released:[...main,[6,7]],energized:[...main,[8,9]]},contactStateProperty:'tripped',
+   contactPaths:{released:aux(-1,true)+' '+aux(1,false),energized:aux(-1,false)+' '+aux(1,true)},
+   fields:{settingA:{type:'number',default:15.2},tripped:{type:'choice',label:'Trip state',default:'false',choices:{false:'Healthy',true:'Tripped'}}},
+   specifications:{settingA:15.2,settingMinA:11,settingMaxA:16,tripClass:10,auxiliaryNoContacts:1,auxiliaryNcContacts:1},
+   datasheet:'https://support.industry.siemens.com/teddatasheet/?caller=SIOS&format=pdf&language=en&mlfbs=3RU2126-4AB0',
+   evidence:['IEC 60947-4-1'],labels:points.map(([x,y],i)=>[pins[i],x,y+(y<0?-8:13)]),
+   previewBounds:'-75 -59 150 119',
+   documentation:'Trip opens 95–96 and closes 97–98; the main heater paths remain conductive. Automatic thermal timing is pending.'
+ };
+ parts[key]=[name,'11–16 A',path,points];
+}
+// ElectroCAD dolCatalog.ts and FunctionalSymbol, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
 for(const interlocked of [false,true]){
  const key='electrocad:contactor.three-pole'+(interlocked?'-no-nc':'');
  const name='Three-pole contactor'+(interlocked?' with NO/NC auxiliaries':'');
@@ -651,6 +681,10 @@ export function geometry(doc,w){
  return stops.slice(1).flatMap((b,i)=>route(stops[i],b,w.bend).slice(i?1:0));
 }
 export const relayEnergized=properties=>String(properties?.energized)==='true';
+export function switchedContactState(source,properties,runtime){
+ if(source.contactStateProperty)return String(properties?.[source.contactStateProperty])==='true';
+ return runtime??relayEnergized(properties);
+}
 export function nets(doc,relayStates){
  const parents=new Map();
  const root=k=>{if(!parents.has(k))parents.set(k,k);while(parents.get(k)!==k)k=parents.get(k);return k};
@@ -666,7 +700,7 @@ export function nets(doc,relayStates){
    const definition=sourceParts[part.type];
    if(definition?.knife&&!contactsClosed(definition,part.properties))continue;
    const relay=definition?.changeover;
-   const active=relayStates?.get(part.id)??relayEnergized(part.properties);
+   const active=definition&&switchedContactState(definition,part.properties,relayStates?.get(part.id));
    const groups=relay?[[relay.common,active?relay.normallyOpen:relay.normallyClosed]]:
      definition?.switchedContacts?.[active?'energized':'released']??definition?.wiring??[];
    for(const group of groups){
