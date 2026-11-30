@@ -49,8 +49,10 @@
 .library-panel header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .library-panel header button{padding:2px 8px}
 #componentPanel{left:18px}
-#propertyPanel{right:18px}
-#showProperties{position:absolute;right:18px;top:clamp(130px,19vh,184px)}
+#propertyPanel{right:18px;top:calc(clamp(130px,19vh,184px) + 38px);max-height:calc(100vh - clamp(130px,19vh,184px) - 114px);z-index:1}
+#showProperties{position:absolute;right:18px;top:clamp(130px,19vh,184px);z-index:1;font-weight:650}
+#showProperties[aria-expanded="true"]{border-color:var(--green);color:var(--green)}
+#flyout,#inspector,#notice{z-index:2}
 #componentSearch{width:100%}
 #componentGroups details summary{cursor:pointer;padding:6px 1px}
 .component-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
