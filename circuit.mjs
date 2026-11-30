@@ -2327,6 +2327,19 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
  };
  parts[key]=[entry.name,entry.partNumber,'',points];
 }
+// AdigunSPs electrical.js and electrical-ui.js · preset DC supplies.
+for(const voltage of [5,24]){
+ const id='sps:supply'+voltage+'vdc',name=voltage+' V DC supply';
+ const terminals=[{id:'+',label:'+',kind:'power',direction:'output'},{id:'−',label:'−',kind:'power',direction:'output'}];
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'Power Supply',family:'DC supplies',model:name,short:voltage+' V DC',prefix:'PS',
+   modelId:'sps-dc-supply',terminals,pins:terminals.map(pin=>pin.label),
+   specifications:{'Nominal voltage':{value:voltage,unit:'V DC'}},
+   circles:[[0,0,22]],labels:[['DC',0,5],['+',0,-11],['−',0,17]],previewBounds:'-66 -34 132 68'
+ };
+ parts[id]=[name,voltage+'V','M -60 0 H -22 M 22 0 H 60',[[-60,0],[60,0]]];
+}
 for(const entry of hmiPanels){
  const id='sps:'+entry.id;
  const points=entry.terminals.map((_,index)=>index===2?[0,60]:[index?60:-60,0]);
