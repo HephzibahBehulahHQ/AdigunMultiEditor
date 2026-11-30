@@ -2340,6 +2340,25 @@ for(const voltage of [5,24]){
  };
  parts[id]=[name,voltage+'V','M -60 0 H -22 M 22 0 H 60',[[-60,0],[60,0]]];
 }
+for(const threePhase of [false,true]){
+ const id=threePhase?'sps:supply3phase':'sps:singlePhaseSupply';
+ const name=threePhase?'Three-phase AC supply (educational)':'Single-phase AC supply · L/N/PE';
+ const pins=threePhase?['L1','L2','L3','PE']:['L','N','PE'];
+ const points=threePhase?[[-40,-60],[0,-60],[40,-60],[0,60]]:[[-60,0],[60,0],[0,60]];
+ const voltageV=threePhase?400:230;
+ const leads=threePhase?'M -40 -60 V -35 L -13 -18 M 0 -60 V -22 M 40 -60 V -35 L 13 -18':'M -60 0 H -22 M 22 0 H 60';
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'Power Supply',family:'AC supplies',model:name,short:voltageV+' V AC',prefix:'G',
+   modelId:threePhase?'three-phase-source-v1':'control-supply-v1',pins,
+   terminals:pins.map(id=>({id,label:id,kind:id==='PE'?'protective-earth':'power',direction:id==='PE'?'bidirectional':'output'})),
+   fields:{voltageV:{type:'number',default:voltageV,label:'Nominal voltage (V)'},frequencyHz:{type:'number',default:50,label:'Frequency (Hz)'}},
+   specifications:{'Nominal voltage':{value:voltageV,unit:'V AC'}},
+   circles:[[0,0,22]],labels:[[threePhase?'3~':'1~',0,-1],['AC',0,13],...points.map(([x,y],i)=>[pins[i],x,y-7])],
+   previewBounds:'-72 -75 144 145',documentation:'Ideal educational AC source. Protective earth remains a separate terminal.'
+ };
+ parts[id]=[name,voltageV+' V AC',leads+' M 0 22 V 60',points];
+}
 for(const entry of hmiPanels){
  const id='sps:'+entry.id;
  const points=entry.terminals.map((_,index)=>index===2?[0,60]:[index?60:-60,0]);
