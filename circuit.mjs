@@ -469,6 +469,20 @@ for(const [id,name,short,prefix,settings,standard] of [
  };
  parts[key]=[name,'','M -60 0 H 60 M -36 -14 H 36 M -36 14 H 36 M -24 -14 V 14 M -8 -14 V 14 M 8 -14 V 14 M 24 -14 V 14 M -47 12 H -36 M 0 14 V 40',[[-60,0],[60,0],[0,40]]];
 }
+// ElectroCAD physicalComponentCatalog.ts mechanical tray.
+{
+ const key='electrocad:panel.cable-tray-mechanical',name='Cable tray / trunking';
+ const dimensions={lengthMm:1000,widthMm:100,depthMm:50};
+ sourceParts[key]={
+   source:'AdigunElectroCAD',revision:'37add1103ff1146a39bd0e8f99eb82c0db34da5c',
+   discipline:'Electrical',category:'Wiring & Cables',family:'Cable routing hardware',
+   model:name,short:'Mech. tray',prefix:'CT',terminals:[],pins:[],
+   fields:Object.fromEntries(Object.entries(dimensions).map(([key,value])=>[key,{type:'number',default:value}])),
+   specifications:dimensions,evidence:['IEC 61537'],previewBounds:'-70 -28 140 56',
+   documentation:'Mechanical cable-routing hardware. Enter dimensions for the selected installation product.'
+ };
+ parts[key]=[name,'','M -60 0 H 60 M -36 -14 H 36 M -36 14 H 36 M -24 -14 V 14 M -8 -14 V 14 M 8 -14 V 14 M 24 -14 V 14 M -47 12 H -36',[]];
+}
 // ElectroCAD cable model grid symbols.
 for(const [id,name,short,art,standard] of [
  ['multicore','Multi-core cable','Multi-core','M -28 -8 H 28 M -28 0 H 28 M -28 8 H 28','IEC 60228'],
