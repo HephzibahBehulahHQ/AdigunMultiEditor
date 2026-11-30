@@ -185,6 +185,7 @@ import {finderRelay} from './electrocad-relay.mjs?v=1';
 import {panelHardware,panelDrawing} from './electrocad-panel.mjs?v=1';
 import {hydraulicDevices} from './electrocad-hydraulics.mjs?v=1';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
+import {siemensG2Controllers} from './sps-siemens-g2.mjs?v=1';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
@@ -2269,6 +2270,35 @@ for(const entry of industrialDevices){
    documentation:entry.electricalFunctions?.simulationNote
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,'',points];
+}
+for(const entry of siemensG2Controllers){
+ const layout=entry.terminalLayout,sideCount=Math.ceil(layout.length/2),halfHeight=sideCount*10;
+ const points=[],terminals=[],terminalArtwork=[];
+ for(const [index,id] of layout.entries()){
+   const left=index<sideCount,side=left?-1:1,slot=left?index:index-sideCount;
+   const x=side*180,y=20*slot-20*Math.floor(sideCount/2);
+   const connected=entry.terminals.includes(id);
+   if(connected){
+     points.push([x,y]);
+     terminals.push({id,label:id,name:entry.terminalNotes[id]});
+     terminalArtwork.push(['path',{d:`M ${x} ${y} H ${side*150}`}]);
+   }
+   terminalArtwork.push(['text',{x:side*142,y:y+3,'text-anchor':left?'start':'end','font-size':10,fill:'currentColor',stroke:'none'},
+     id+(connected?'':' · unassigned')]);
+ }
+ const key='sps:'+entry.id;
+ const glyph=entry.artwork.map(([tag,attrs,label])=>[tag,{...attrs,transform:`translate(-48 ${-halfHeight-58})`},label]);
+ sourceParts[key]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:'PLC & I/O',family:'S7-1200 G2 PLC CPUs',manufacturer:entry.manufacturer,
+   model:entry.name,short:entry.partNumber,prefix:entry.prefix,pins:terminals.map(pin=>pin.label),terminals,
+   artwork:[['rect',{x:-150,y:-halfHeight-62,width:300,height:halfHeight*2+82,rx:5}],...glyph,...terminalArtwork],
+   fields:{marking:{type:'string',default:'',maximumLength:40}},
+   specifications:entry.terminalNotes,evidence:entry.source,
+   documentation:'Verified schematic and terminal map. Powered I/O and tag execution from AdigunSPs require a separate simulation integration.',
+   previewBounds:`-195 ${-halfHeight-72} 390 ${halfHeight*2+102}`
+ };
+ parts[key]=[entry.name,entry.partNumber,'',points];
 }
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
