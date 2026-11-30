@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=246';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=247';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=239';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=240';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -54,8 +54,8 @@ const pathData=points=>points.map(({x,y},i)=>(i?'L':'M')+x+' '+y).join(' ');
 function symbol(parent,type,properties,active,simulationResult){
  const source=sourceParts[type];
  const group=source?.transform?element('g',{transform:source.transform},parent):parent;
- if(source?.nativeWindingArt){
-   const {path,shapes,transform}=source.nativeWindingArt;
+ if(source?.nativeSchematicArt){
+   const {path,shapes,transform}=source.nativeSchematicArt;
    const art=element('g',{transform},group);
    element('path',{d:path,stroke:'currentColor',fill:'none','stroke-width':2,'vector-effect':'non-scaling-stroke'},art);
    for(const [kind,cx,cy,...sizes] of shapes){

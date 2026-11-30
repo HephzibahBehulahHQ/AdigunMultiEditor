@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=239';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=240';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1209,7 +1209,7 @@ function evaluateWiredControl(doc,devices,relayStates){
      return {id:part.id,designator:part.designator,active,state:active?'Heating · '+power+' W':enabled?'Rated AC supply unavailable':'Disabled'};
    }
    if(isSimulatorBipolar(part)){
-     const emit=definition.terminals.find(pin=>pin.label==='E');
+     const emit=definition.terminals.find(pin=>pin.label==='E'||pin.label==='Emitter');
      const e=terminal(emit.id),c=definition.terminals.filter(pin=>pin.label.startsWith('C')).map(pin=>terminal(pin.id)).find(root=>root!==undefined);
      const result={id:part.id,designator:part.designator,active:false};
      if(e===undefined||c===undefined)return {...result,state:'Wire C and E to a DC source'};
