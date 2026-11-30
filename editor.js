@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=159';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=160';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=152';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=153';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -160,7 +160,7 @@ function symbol(parent,type,properties,active,simulationResult){
    source.pinLabels.forEach(([x,y],i)=>element('text',{x,y,fill:'currentColor',class:'source-pin-label'},group).textContent=String(i+1));
  }
  for(const [x,y,r,fill='none'] of panel?.circles??source?.circles??[])element('circle',{cx:x,cy:y,r,fill,stroke:'currentColor','stroke-width':1.4},group);
- for(const [label,x,y] of source?.labels||[])element('text',{x,y,'text-anchor':'middle',class:'source-pin-label'},group).textContent=label;
+ for(const [label,x,y,anchor='middle'] of source?.labels||[])element('text',{x,y,'text-anchor':anchor,class:'source-pin-label'},group).textContent=label;
  for(const [key,x,y] of source?.voltageLabels||[]){
    const voltage=Number(properties?.[key]??source.fields[key].default);
    if(Number.isFinite(voltage)&&voltage>0)element('text',{x,y,'text-anchor':'middle',class:'source-pin-label'},group).textContent=voltage+' V';
