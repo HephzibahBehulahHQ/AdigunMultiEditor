@@ -263,8 +263,11 @@ const drawsheetLineStyles={
  'drawsheet-manual-line':{name:'Manual Line',category:'DrawSheet',style:{endArrow:'manualLine',endFill:'1'}},
  'drawsheet-filled-edge':{name:'Filled Edge',category:'DrawSheet',width:10,style:{double:true,insetColor:'#ffffff',insetRatio:.8}}
 };
-const wireRelationships={...drawsheetLineStyles,...workzoneConnectors,...entityConnectors,...sapConnectors,...archimateRelationships,...bpmnConnectors,...drawsheetElbows,...aws18Arrows,...googleCloudPaths,...veeamConnectors,...ibmConnectors,...cumulusConnectors,...sysmlNoteConnectors};
-const relationshipShapes={manualLine:'M10 6L2 0L4.4 6L2 11.2Z',elbowHorizontal:'M10 6L1 2L3.5 6L1 10Z',elbowVertical:'M10 6L2 0L4.5 6L2 12Z',open:'M 2 2 L 10 6 L 2 10',openAsync:'M 2 2 L 10 6',block:'M 2 2 L 10 6 L 2 10 Z',
+import {umlConnectors} from './drawsheet-uml-connectors.mjs';
+const wireRelationships={...umlConnectors,...drawsheetLineStyles,...workzoneConnectors,...entityConnectors,...sapConnectors,...archimateRelationships,...bpmnConnectors,...drawsheetElbows,...aws18Arrows,...googleCloudPaths,...veeamConnectors,...ibmConnectors,...cumulusConnectors,...sysmlNoteConnectors};
+const relationshipShapes={umlOpen:'M4 2L10 6L4 10',
+ interfaceOval:'M2 6A4 4 0 1 0 10 6A4 4 0 1 0 2 6Z',
+ interfaceSocket:'M5 1A5 5 0 0 1 5 11',umlPort:'M2 2H10V10H2Z',manualLine:'M10 6L2 0L4.4 6L2 11.2Z',elbowHorizontal:'M10 6L1 2L3.5 6L1 10Z',elbowVertical:'M10 6L2 0L4.5 6L2 12Z',open:'M 2 2 L 10 6 L 2 10',openAsync:'M 2 2 L 10 6',block:'M 2 2 L 10 6 L 2 10 Z',
  openThin:'M 2 3 L 10 6 L 2 9',blockThin:'M 2 3 L 10 6 L 2 9 Z',dash:'M 4 2 L 8 10',
  diamond:'M 0 6 L 5 1 L 10 6 L 5 11 Z',diamondThin:'M 0 6 L 5 3 L 10 6 L 5 9 Z',oval:'M 3 6 A 3.5 3.5 0 1 0 10 6 A 3.5 3.5 0 1 0 3 6 Z'};
 const erMarkerShapes={
@@ -298,7 +301,7 @@ function applyRelationshipMarkers(line,style,defs){
    if(!defs.querySelector('#'+markerId)){
      const marker=element('marker',{id:markerId,viewBox:'0 0 12 12',refX:10,refY:6,
        markerWidth:size,markerHeight:size,markerUnits:'userSpaceOnUse',orient:'auto-start-reverse'},defs);
-     const closed=['block','blockThin','diamond','diamondThin','oval','elbowHorizontal','elbowVertical','manualLine'].includes(type);
+     const closed=['block','blockThin','diamond','diamondThin','oval','elbowHorizontal','elbowVertical','manualLine','interfaceOval','umlPort'].includes(type);
      if(caption){
        element('text',{x:6,y:4,fill:'context-stroke','font-size':6,'text-anchor':'middle'},marker).textContent=caption;
      }else{
@@ -421,6 +424,12 @@ function draw(){
        'stroke-dasharray':strokeDasharray,'vector-effect':'non-scaling-stroke','pointer-events':'none'});
    }
    drawMessageDecorator(line,decorator);
+   const caption=w.style?.caption??umlConnectors[w.style?.relationship]?.caption;
+   if(caption){
+     const {x,y}=line.getPointAtLength(line.getTotalLength()/2);
+     element('text',{x,y:y-7,fill:'var(--ink)','text-anchor':'middle','font-size':12,
+       'pointer-events':'none'}).textContent=caption;
+   }
    const hit=element('path',{d,class:'wire-hit','data-wire':w.id,'vector-effect':'non-scaling-stroke'});
    if(w.style?.relationship?.startsWith('sap-workzone:'))workzoneLines.push(line,hit);
    for(const a of [w.a,w.b,...(w.via||[])])if(a.j){const junction=junctions.get(a.j)||{point:a,wires:new Set()};junction.wires.add(w.id);junctions.set(a.j,junction);}
@@ -726,12 +735,24 @@ function updatePropertyPanel(){
      relation.add(new Option(caption+(count>1?' ('+count+')':''),key));
    }
    relation.value=wire.style?.relationship??'';
+   const wireCaption=document.createElement('input'),captionLabel=document.createElement('label');
+   wireCaption.name='wireCaption';wireCaption.maxLength=160;
+   function showCaption(value){
+     const preset=Object.hasOwn(umlConnectors,relation.value)?umlConnectors[relation.value]:null;
+     captionLabel.hidden=!preset;
+     wireCaption.disabled=!preset;
+     wireCaption.value=value??preset?.caption??'';
+   }
+   captionLabel.append('Wire caption',wireCaption);
+   showCaption(wire.style?.caption);
+   relation.onchange=()=>showCaption(relation.value===wire.style?.relationship?wire.style?.caption:undefined);
    color.type='color';color.name='wireColor';color.value=colorValue(wire.style?.color,'#09ed43');
    custom.type='checkbox';custom.name='wireCustomColor';custom.checked=Boolean(colorValue(wire.style?.color));
    color.oninput=()=>{custom.checked=true};
    for(const [caption,input] of [['Relationship',relation],['Line width (px)',width],['Line pattern',pattern],['Custom color',custom],['Line color',color]]){
      const label=document.createElement('label');label.append(caption,input);propertyFields.append(label);
    }
+   propertyFields.append(captionLabel);
    const apply=document.createElement('button');apply.textContent='Apply';propertyFields.append(apply);
    return;
  }
@@ -1034,6 +1055,7 @@ propertyPanel.addEventListener('submit',e=>{
      const style={};
      if(values.get('wireWidth'))style.width=Number(values.get('wireWidth'));
      if(Object.hasOwn(wireRelationships,values.get('wireRelationship')))style.relationship=values.get('wireRelationship');
+     if(Object.hasOwn(umlConnectors,style.relationship)&&values.has('wireCaption'))style.caption=String(values.get('wireCaption')).slice(0,160);
      if(values.get('wirePattern'))style.pattern=values.get('wirePattern');
      if(values.has('wireCustomColor'))style.color=colorValue(values.get('wireColor'));
      if(Object.keys(style).length)wire.style=style;
