@@ -222,6 +222,7 @@ import {mockupTableFamily} from './drawsheet-mockup-tables.mjs';
 import {mockupPinFamily,mobilePinFamily} from './drawsheet-mockup-pins.mjs?v=2';
 import {mockupChoiceFamily} from './drawsheet-mockup-choice.mjs';
 import {mockupWidgetFamily} from './drawsheet-mockup-widgets.mjs';
+import {sapProtocolLayoutFamily} from './drawsheet-sap-protocol-layouts.mjs';
 import {sapProtocolBadgeFamily} from './drawsheet-sap-protocol-badges.mjs';
 import {sapClientFamily} from './drawsheet-sap-clients.mjs';
 import {sapBrandMarkFamily} from './drawsheet-sap-brand-marks.mjs';
@@ -3699,7 +3700,7 @@ const diagramFamilies=[
  })),
  {namespace:'sysml',slug:'model-elements',name:'Model Elements',discipline:'Engineering',category:'SysML',
   manufacturer:'',prefix:'NOTE',package:'SysML model',rows:sysmlNoteRows},
- entityShapeFamily,entityTableFamily,dataFlowFamily,...sapAreaFamilies,...sapServiceFamilies,sapGenericFamily,...sapLabelFamilies,sapWorkzoneFamily,sapWorkzoneCellFamily,sapTextFamily,sapLegendFamily,sapComponentFrameFamily,sapSolutionFamily,sapEssentialsFamily,sapBrandMarkFamily,sapClientFamily,sapProtocolBadgeFamily,
+ entityShapeFamily,entityTableFamily,dataFlowFamily,...sapAreaFamilies,...sapServiceFamilies,sapGenericFamily,...sapLabelFamilies,sapWorkzoneFamily,sapWorkzoneCellFamily,sapTextFamily,sapLegendFamily,sapComponentFrameFamily,sapSolutionFamily,sapEssentialsFamily,sapBrandMarkFamily,sapClientFamily,sapProtocolBadgeFamily,sapProtocolLayoutFamily,
  ...[...mockupArtworkFamilies,mockupNavigationFamily,mockupFormFamily,mockupFormattingFamily,mockupProgressFamily,mockupRatingFamily,mockupRulerFamily,mockupTableFamily,mockupPinFamily,mockupChoiceFamily,mockupWidgetFamily,mockupInputFamily,...mockupTabFamilies,mockupGroupFamily,mockupDialogFamily,mockupVideoFamily,mockupPageFamily,mockupScrollbarFamily,mockupStepsFamily,mockupMapFamily,mockupChartFamily,mockupPointChartFamily,mockupGanttFamily,mockupSeriesChartFamily,mockupMarkupFamily,mockupCalloutFamily,...mockupTextFamilies,...mockupButtonFamilies,mockupIndicatorFamily,mockupMobileChoiceFamily,mobileFieldFamily,mobileListFamily,mobileToggleFamily,mobileDialogFamily,mobileProgressFamily,mobileMediaFamily,mobileScreenFamily,mobileBarFamily,mobileLocationFamily,mobileIconFamily,mobilePinFamily,mobileButtonGroupFamily,mobileBackgroundFamily,mobileFrameFamily,mobileKeyboardFamily,...iosUtilityFamilies,iosDeviceFrameFamily,iosWidgetFamily,iosBasicControlFamily,iosStatusFamily,iosSegmentedFamily,iosSearchFamily,iosMessageFamily,iosKeyboardFamily,iosIconFamily,androidNavigationFamily,androidDeviceFamily,androidControlFamily,androidSelectionFamily,androidProgressFamily,...androidMenuFamilies,androidActionBarFamily,androidSpinnerFamily,androidFinalControlFamily,androidWidgetFamily,androidDetailFamily].map(f=>({...f,namespace:'mockup',discipline:'Design',category:'Mockups',
   manufacturer:'',prefix:'UI',package:'Interface mockup'})),
  ...dynamics365Families.map(f=>({...f,namespace:'dynamics365',discipline:'IT infrastructure',category:'Dynamics 365',
