@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=82';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=83';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -196,6 +196,7 @@ const hydraulicModels={
 };
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 const renewableModels={
+ 'renewable-charge-controller':read=>`${Math.min(Math.max(0,read('maximumCurrentA')),Math.max(0,read('solarInputW'))/Math.max(1,read('batteryVoltageV'))).toFixed(2)} A`,
  'renewable-solar-panel':read=>`${(Math.max(0,read('irradianceWPerM2'))*Math.max(0,read('areaM2'))*clamp(read('efficiency'),0,1)).toFixed(1)} W DC`,
  'renewable-battery-bank':read=>`${clamp(read('previousPercent')+read('currentA')*Math.max(0,read('elapsedHours'))/Math.max(0.001,read('capacityAh'))*100,0,100).toFixed(1)}% state of charge`,
  'renewable-inverter':read=>`${Math.min(Math.max(0,read('ratedPowerW')),Math.max(0,read('dcPowerW'))*clamp(read('efficiency'),0,1)).toFixed(1)} W AC`
