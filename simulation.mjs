@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=86';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=87';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -208,9 +208,15 @@ const poweredSensorModels={
    :`${(4+clamp(read('levelPercent'),0,100)*0.16).toFixed(2)} mA`,
  'sensor-vibration':read=>`${Math.abs(read('acceleration')).toFixed(3)} m/s²`
 };
+const climateModels={
+ 'hvac-heater':read=>`${(read('temperatureC')<read('setpointC')?Math.max(0,read('ratedPowerW')):0).toFixed(0)} W`,
+ 'hvac-cooling-fan':read=>`${(Math.max(0,read('airflowM3PerHour'))/3*Math.max(0,read('temperatureRiseC'))).toFixed(1)} W`,
+ 'hvac-chiller':(read,properties)=>`${(String(properties?.compressorRunning??true)==='true'?Math.max(0,read('ratedCoolingW')):0).toFixed(0)} W`
+};
 const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer','catalog-proximity-sensor','catalog-control-transformer','panel-busbar',...Object.keys(hydraulicModels),...Object.keys(renewableModels),...Object.keys(poweredSensorModels)]);
 sensorModels.add('signal-adc');
 sensorModels.add('signal-dac');
+for(const model of Object.keys(climateModels))sensorModels.add(model);
 const transmitterRanges={
  'signal-resistance-transmitter':['resistanceOhm','lowerOhm','upperOhm','sensor-pt100'],
  'signal-current-transmitter':['inputAmps','lowerAmps','upperAmps','sensor-current-transformer']
@@ -300,9 +306,10 @@ export function evaluateSensors(doc,relayStates){
      }
      return result(String(Math.round(clamp((current-4)/16,0,1)*27648))+' raw');
    }
-   if(Object.hasOwn(poweredSensorModels,source.modelId)){
-     if(Object.entries(source.fields).some(([key,field])=>field.type==='number'&&!Number.isFinite(read(key))))fail('Enter finite sensor inputs');
-     return {id:part.id,designator:part.designator,state:poweredSensorModels[source.modelId](read,part.properties)};
+   const configuredModel=poweredSensorModels[source.modelId]??climateModels[source.modelId];
+   if(configuredModel){
+     if(Object.entries(source.fields).some(([key,field])=>field.type==='number'&&!Number.isFinite(read(key))))fail('Enter finite model inputs');
+     return {id:part.id,designator:part.designator,state:configuredModel(read,part.properties)};
    }
    if(Object.hasOwn(renewableModels,source.modelId)){
      if(Object.keys(source.fields).some(key=>!Number.isFinite(read(key))))fail('Enter finite renewable model inputs');
