@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed} from './circuit.mjs?v=158';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=159';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -944,10 +944,8 @@ function evaluateWiredControl(doc,devices,relayStates){
    }
    if(definition.modelId==='sps-siemens-g2-digital-input'){
      const spec=definition.inputModule;
-     const requested=String(part.properties?.backplaneCpu??'').trim();
-     const matches=requested?doc.parts.filter(cpu=>cpu.designator===requested):[];
-     const cpu=matches.length===1?matches[0]:null;
-     const linked=cpu&&spec.backplaneCpuTypes?.some(type=>cpu.type==='sps:'+type)&&cpuPowered(cpu);
+     const cpu=resolveBackplaneCpu(doc,part);
+     const linked=cpu&&cpuPowered(cpu);
      const board=spec.pushPullOutputSupply;
      const active=Boolean(linked&&(!board||hasSupply(part,board.positive,board.negative,spec.fieldSupply,true)));
      const positive=(spec.fixedInputCommonRail??part.properties?.inputCommonRail)==='positive';

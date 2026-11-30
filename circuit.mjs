@@ -2304,7 +2304,7 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
    ...(digitalInputs?{modelId:'sps-siemens-g2-digital-input',inputModule:entry}:{}),
    artwork:[['rect',{x:-150,y:-halfHeight-62,width:300,height:halfHeight*2+82,rx:5}],...glyph,...terminalArtwork],
    fields:{marking:{type:'string',default:'',maximumLength:40},...(digitalInputs?{
-     backplaneCpu:{type:'string',default:'',label:'Backplane CPU designator'},
+     backplaneCpu:{type:'string',default:'',label:'Backplane CPU'},
      ...(entry.selectableInputCommon?{inputCommonRail:{type:'choice',default:'negative',label:'Input common rail',
        choices:{negative:'Negative',positive:'Positive'}}}:{})
    }:{})},
@@ -2315,6 +2315,18 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
    previewBounds:`-195 ${-halfHeight-72} 390 ${halfHeight*2+102}`
  };
  parts[key]=[entry.name,entry.partNumber,'',points];
+}
+export function backplaneCpuCandidates(doc,module){
+ const compatible=sourceParts[module.type]?.inputModule?.backplaneCpuTypes??[];
+ return doc.parts.filter(part=>part.type.startsWith('sps:')&&compatible.includes(part.type.slice(4)));
+}
+export function resolveBackplaneCpu(doc,module){
+ const value=String(module.properties?.backplaneCpu??'').trim();
+ if(!value)return undefined;
+ const candidates=backplaneCpuCandidates(doc,module);
+ if(value.startsWith('id:'))return candidates.find(part=>part.id===value.slice(3));
+ const matches=doc.parts.filter(part=>part.designator===value);
+ return matches.length===1&&candidates.includes(matches[0])?matches[0]:undefined;
 }
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),

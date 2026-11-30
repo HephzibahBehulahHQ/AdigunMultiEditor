@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=165';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=166';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=158';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=159';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -671,13 +671,22 @@ function updatePropertyPanel(){
    for(const [key,schema] of Object.entries(source.fields||{})){
      if(!['string','choice','number'].includes(schema.type))continue;
      const label=document.createElement('label');
-     const field=document.createElement(schema.type==='choice'?'select':schema.multiline?'textarea':'input');
+     const cpuSelection=key==='backplaneCpu'&&source.inputModule;
+     const field=document.createElement(schema.type==='choice'||cpuSelection?'select':schema.multiline?'textarea':'input');
      if(schema.multiline){field.rows=5;field.spellcheck=false}
      const caption=key.replace(/[A-Z]/g,char=>' '+char.toLowerCase());
      label.textContent=schema.label??(caption[0].toUpperCase()+caption.slice(1));field.name='source:'+key;
      if(schema.type==='number'){field.type='number';field.step='any'}
      if(schema.type==='choice')for(const [value,text] of Object.entries(schema.choices))field.add(new Option(text,value));
-     field.value=part.properties?.[key]??schema.default??'';
+     if(cpuSelection){
+       field.add(new Option('Select compatible CPU',''));
+       for(const cpu of backplaneCpuCandidates(doc,part)){
+         field.add(new Option(cpu.designator+' · '+parts[cpu.type][1],'id:'+cpu.id));
+       }
+       const linked=resolveBackplaneCpu(doc,part),stored=part.properties?.backplaneCpu;
+       if(stored&&!linked)field.add(new Option('Unavailable CPU',stored));
+       field.value=linked?'id:'+linked.id:stored??'';
+     }else field.value=part.properties?.[key]??schema.default??'';
      if(Number.isInteger(schema.maximumLength))field.maxLength=schema.maximumLength;
      if(source.logical)field.pattern='(?:#[0-9a-fA-F]{3,8}|none|currentColor)';
      label.append(field);propertyFields.append(label);
@@ -950,6 +959,12 @@ function duplicate(offset={x:40,y:40}){
    const remap=new Map(),mapped=new Map(),key=k=>{if(!mapped.has(k))mapped.set(k,id());return mapped.get(k)};
    const names=new Set(doc.parts.map(p=>p.designator));selection.clear();
    for(const p of clipboard.parts){const next=id();remap.set(p.id,next);let n=1;const prefix=sourceParts[p.type]?.prefix||p.type;while(names.has(prefix+n))n++;const designator=prefix+n;names.add(designator);doc.parts.push({...p,id:next,x:p.x+offset.x,y:p.y+offset.y,designator});selection.add(next)}
+   for(const p of clipboard.parts){
+     if(!p.properties?.backplaneCpu)continue;
+     const cpu=resolveBackplaneCpu(doc,p);
+     const copy=doc.parts.find(part=>part.id===remap.get(p.id));
+     if(cpu&&remap.has(cpu.id))copy.properties={...copy.properties,backplaneCpu:'id:'+remap.get(cpu.id)};
+   }
    const shift=a=>a.part?{...a,part:remap.get(a.part)}:{x:a.x+offset.x,y:a.y+offset.y,...(a.j?{j:key(a.j)}:{})};
    for(const w of clipboard.wires){
       const next=id();doc.wires.push({...w,id:next,a:shift(w.a),b:shift(w.b),via:(w.via||[]).map(shift)});selection.add(next);
