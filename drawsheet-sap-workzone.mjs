@@ -1,4 +1,5 @@
 import {sapWorkzoneArtwork} from './drawsheet-sap-workzone-data.mjs';
+import {sapLogo} from './drawsheet-sap-frames.mjs?v=2';
 
 const artworkBase='https://raw.githubusercontent.com/jgraph/drawio/v31.4.2/src/main/webapp/img/lib/sap/';
 const color=(value,fallback)=>/^#[\da-f]{6}$/i.test(value)||value==='none'?value:fallback;
@@ -92,11 +93,24 @@ function arrow(tip,next,fill,artwork){
  const x=dx/length,y=dy/length,base=[tip[0]+x*5,tip[1]+y*5];
  artwork.push(['path',{d:'M'+tip.join(' ')+'L'+[base[0]-y*2,base[1]+x*2].join(' ')+'L'+[base[0]+y*2,base[1]-x*2].join(' ')+'Z',fill}]);
 }
+const solutionExample={
+ name:'Solution Diagram Example',width:920,height:659,edges:[],
+ vertices:[
+  {id:'frame',x:90,y:49,width:830,height:610,style:{fillColor:'#EBF8FF',strokeColor:'#0070F2',strokeWidth:'1.5',rounded:'1',arcSize:'12'}},
+  {id:'panel',x:100,y:99,width:810,height:430,style:{fillColor:'#FFFFFF',strokeColor:'#475E75',strokeWidth:'1.5',rounded:'1',arcSize:'12'}},
+  {id:'logo',x:110,y:69,width:37,height:19,style:{image:sapLogo}},
+  {id:'brand',x:143,y:69,width:55,height:19,label:'BTP',style:{text:true,align:'left',fontColor:'#002A86',fontSize:'16',fontStyle:'1'}},
+  {id:'subaccount',x:106,y:111,width:125,height:20,label:'Subaccount',style:{text:true,align:'left',fontColor:'#000000',fontSize:'16',fontStyle:'1'}},
+  {id:'cloud',x:106,y:127,width:110,height:20,label:'Multi-Cloud',style:{text:true,align:'left',fontColor:'#000000',fontSize:'12'}},
+  {id:'title',x:4,y:5,width:340,height:24,label:'Solution Diagram Example: Work Zone',style:{text:true,align:'left',fontColor:'#0070F2',fontSize:'16',fontStyle:'1'}}
+ ]
+};
+const templates=[...sapWorkzoneArtwork,solutionExample];
 export const sapWorkzoneFamily={
  namespace:'sap',slug:'workzone',name:'Build Work Zone',discipline:'IT infrastructure',category:'SAP',
  manufacturer:'SAP',prefix:'SAP',package:'SAP architecture diagram',minScale:1,fitLongSide:true,
- fieldOptions:Object.fromEntries(sapWorkzoneArtwork.flatMap(t=>t.vertices.filter(c=>c.label).map(c=>['Label '+c.id,{multiline:true,maximumLength:240}]))),
- rows:sapWorkzoneArtwork.map(makeRow)
+ fieldOptions:Object.fromEntries(templates.flatMap(t=>t.vertices.filter(c=>c.label).map(c=>['Label '+c.id,{multiline:true,maximumLength:240}]))),
+ rows:templates.map(makeRow)
 };
 export const sapWorkzoneCellFamily={...sapWorkzoneFamily,slug:'workzone-cells',hidden:true,rows:cellRows};
 export const workzoneAssemblies=assemblies;

@@ -231,7 +231,7 @@ import {sapSolutionFamily} from './drawsheet-sap-solution-panels.mjs';
 import {sapComponentFrameFamily} from './drawsheet-sap-frames.mjs';
 import {sapLegendFamily} from './drawsheet-sap-legends.mjs?v=2';
 import {sapTextFamily} from './drawsheet-sap-text.mjs';
-import {sapWorkzoneFamily,sapWorkzoneCellFamily} from './drawsheet-sap-workzone.mjs';
+import {sapWorkzoneFamily,sapWorkzoneCellFamily} from './drawsheet-sap-workzone.mjs?v=3';
 import {sapLabelFamilies} from './drawsheet-sap-labels.mjs';
 import {sapGenericFamily} from './drawsheet-sap-generic.mjs';
 import {sapServiceFamilies} from './drawsheet-sap-services.mjs';
