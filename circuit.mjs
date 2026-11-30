@@ -2197,16 +2197,16 @@ const panelControlFamilies={
  'rectifier-diode':['Semiconductors','Rectifier diodes'],
  'solenoid-coil':['Industrial Loads & Actuators','Solenoid coils']
 };
+const spsPushbuttons=[{"partNumber":"XB5AA31","source":{"title":"Schneider Electric XB5AA31 product data sheet","url":"https://iportal.se.com/Contents/docs/SQD-XB5AA31_DATA%20SHEET.PDF"},"normallyClosed":false,"simulationLimitations":"The source identifies a green flush spring-return pushbutton with one normally-open contact at terminals 13–14. The editor's binary manual input simulates only the contact state; spring mechanics, bounce, electrical ratings and life are not simulated."},{"partNumber":"XB5AA42","source":{"title":"Schneider Electric Harmony XB5AA42 product data","url":"https://shop.se.com/pro/us/en/product/push-button-harmony-xb5-plastic-flush-red-22mm-spring-return-unmarked-1nc/"},"normallyClosed":true,"simulationLimitations":"The source identifies a red flush spring-return pushbutton with one normally-closed contact at terminals 21–22. The editor's binary manual input simulates only the contact state; spring mechanics, bounce, electrical ratings and life are not simulated."}];
 for(const entry of panelControls){
  const [category,family]=panelControlFamilies[entry.family];
  const {pins,geometry}=entry.symbol;
  const points=pins.map(({x,y})=>[Math.sign(x)*60,y]);
  const circles=[];
+ const pushbutton=spsPushbuttons.find(profile=>profile.partNumber===entry.manufacturerPartNumber);
  let path;
  if(entry.family==='pushbutton'){
-   const normallyOpen=entry.electricalFunctions.pushButton.normalContactState==='open';
-   path='M -60 0 H -12 M 12 0 H 60 M -8 -31 H 8 V -26 H -8 Z '+
-     (normallyOpen?'M -8 -2 L 8 -14 M 0 -24 V -16':'M -8 -1 H 8 M 0 -2 V -24');
+   path='M -60 0 H -12 M 12 0 H 60 M -8 -31 H 8 V -26 H -8 Z';
    circles.push([-10,0,2.5],[10,0,2.5]);
  }else if(entry.family==='lamp'){
    path='M -60 0 H -13 M 13 0 H 60 M -8 -8 L 8 8 M 8 -8 L -8 8';
@@ -2228,7 +2228,12 @@ for(const entry of panelControls){
    pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:entry.symbol.id,fields:entry.instanceProperties,
    specifications:entry.specifications,evidence:entry.sources,circles,
    labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y-8]),previewBounds:'-72 -46 144 100',
-   documentation:entry.electricalFunctions.pushButton?.simulationNote??entry.electricalFunctions.simulationNote
+   documentation:pushbutton?.simulationLimitations??entry.electricalFunctions.simulationNote,
+   ...(pushbutton?{
+     modelId:'ideal-terminal-block',normallyClosed:pushbutton.normallyClosed,wiring:[[0,1]],
+     knife:{open:'M -8 -2 L 8 -14 M 0 -24 V -16',closed:'M -8 -1 H 8 M 0 -2 V -24'},
+     secondarySource:{name:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',source:pushbutton.source}
+   }:{})
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
 }
