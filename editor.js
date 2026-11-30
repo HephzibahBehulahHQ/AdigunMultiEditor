@@ -235,10 +235,17 @@ function applyView(){
 }
 const gridLayer=()=>canvas.querySelector(':scope > rect');
 const colorValue=(value,fallback='')=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
-const wireRelationships={...archimateRelationships,...bpmnConnectors,...googleCloudPaths,...veeamConnectors,...ibmConnectors,...cumulusConnectors,...sysmlNoteConnectors};
+import {entityConnectors} from "./drawsheet-entity-connectors.mjs";
+const wireRelationships={...entityConnectors,...archimateRelationships,...bpmnConnectors,...googleCloudPaths,...veeamConnectors,...ibmConnectors,...cumulusConnectors,...sysmlNoteConnectors};
 const relationshipShapes={open:'M 2 2 L 10 6 L 2 10',openAsync:'M 2 2 L 10 6',block:'M 2 2 L 10 6 L 2 10 Z',
  openThin:'M 2 3 L 10 6 L 2 9',blockThin:'M 2 3 L 10 6 L 2 9 Z',dash:'M 4 2 L 8 10',
  diamond:'M 0 6 L 5 1 L 10 6 L 5 11 Z',diamondThin:'M 0 6 L 5 3 L 10 6 L 5 9 Z',oval:'M 3 6 A 3.5 3.5 0 1 0 10 6 A 3.5 3.5 0 1 0 3 6 Z'};
+const erMarkerShapes={
+ ERmany:'M2 2L10 6L2 10',ERone:'M8 2V10',ERmandOne:'M5 2V10M9 2V10',
+ ERzeroToOne:'M2 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M9 2V10',
+ ERzeroToMany:'M0 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M5 2L10 6L5 10',
+ ERoneToMany:'M3 2V10M5 2L10 6L5 10'
+};
 const wirePatterns={Solid:'',Dashed:'8 5',Dotted:'2 5'};
 function wireAppearance(style={}){
  const preset=Object.hasOwn(wireRelationships,style.relationship)?wireRelationships[style.relationship]:null;
@@ -255,7 +262,9 @@ function applyRelationshipMarkers(line,style,defs){
  if(!style)return;
  for(const [end,position] of [['start','start'],['end','end']]){
    const type=style[end+'Arrow'];
-   if(!Object.hasOwn(relationshipShapes,type))continue;
+   const caption=type?.startsWith('er-label-')?type.slice(9):'';
+   const path=relationshipShapes[type]??erMarkerShapes[type];
+   if(!path&&!caption)continue;
    const filled=style[end+'Fill']==='1';
    const size=Math.max(4,Math.min(18,Number(style[end+'Size'])||12));
    const markerId='relation-'+type+'-'+Number(filled)+'-'+size;
@@ -263,9 +272,13 @@ function applyRelationshipMarkers(line,style,defs){
      const marker=element('marker',{id:markerId,viewBox:'0 0 12 12',refX:10,refY:6,
        markerWidth:size,markerHeight:size,markerUnits:'userSpaceOnUse',orient:'auto-start-reverse'},defs);
      const closed=['block','blockThin','diamond','diamondThin','oval'].includes(type);
-     const shape=element('path',{d:relationshipShapes[type],stroke:'context-stroke','stroke-width':1.25,
-       fill:closed?(filled?'context-stroke':'var(--canvas)'):'none'},marker);
-     shape.style.strokeLinejoin='round';
+     if(caption){
+       element('text',{x:6,y:4,fill:'context-stroke','font-size':6,'text-anchor':'middle'},marker).textContent=caption;
+     }else{
+       const shape=element('path',{d:path,stroke:'context-stroke','stroke-width':1.25,
+         fill:closed?(filled?'context-stroke':'var(--canvas)'):'none'},marker);
+       shape.style.strokeLinejoin='round';
+     }
    }
    line.setAttribute('marker-'+position,'url(#'+markerId+')');
  }
@@ -365,6 +378,12 @@ function draw(){
    applyRelationshipMarkers(line,relationship,relationshipDefs);
    line.style.setProperty('--wire-color',stroke);
    Object.assign(line.style,{strokeWidth,strokeDasharray});
+   if(relationship?.double){
+     const width=Math.max(3,Number(strokeWidth)||4);
+     line.style.strokeWidth=String(width);
+     element('path',{d,fill:'none',stroke:'var(--canvas)','stroke-width':width/3,
+       'stroke-dasharray':strokeDasharray,'vector-effect':'non-scaling-stroke','pointer-events':'none'});
+   }
    drawMessageDecorator(line,decorator);
    element('path',{d,class:'wire-hit','data-wire':w.id,'vector-effect':'non-scaling-stroke'});
    for(const a of [w.a,w.b,...(w.via||[])])if(a.j){const junction=junctions.get(a.j)||{point:a,wires:new Set()};junction.wires.add(w.id);junctions.set(a.j,junction);}
