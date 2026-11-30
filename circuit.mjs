@@ -196,6 +196,7 @@ import {eplanWagoMcsConnectors} from './eplan-wago-mcs-connectors.mjs';
 import {wagoWinstaConnectors} from './eplan-wago-winsta-connectors.mjs';
 import {eplanWagoRelays} from './eplan-wago-relays.mjs';
 import {eplanWagoBreakers} from './eplan-wago-breakers.mjs';
+import {eplanWagoSupplies} from './eplan-wago-supplies.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
@@ -3210,6 +3211,36 @@ for(const entry of eplanWagoBreakers){
    documentation:'Fixed internal links follow the terminal diagram. Properties manually switches the ideal output. Automatic tripping, S1 and S2 behavior are outside the model.'
  };
  parts[id]=[name,entry.orderCode,switchingPaths[0],points];
+}
+for(const entry of eplanWagoSupplies){
+ const order=entry.orderCode.replaceAll('/','_'),id='eplan:wago-'+order;
+ const name='WAGO '+entry.orderCode+' · AC/DC power supply';
+ const sections=[['in',entry.inputs],['out',entry.outputs],['signal',entry.signals]];
+ const terminals=sections.flatMap(([prefix,labels])=>labels.map((label,i)=>({id:prefix+(i+1),label,
+   kind:prefix==='signal'?'signal':'power',direction:prefix==='in'?'input':'output'})));
+ const points=terminals.map(({id},i)=>id.startsWith('in')?[-80,(i-Math.floor(entry.inputs.length/2))*20]:
+   [80,(i-entry.inputs.length-Math.floor((entry.outputs.length+entry.signals.length)/2))*20]);
+ const low=Math.min(...points.map(p=>p[1]))-20,high=Math.max(...points.map(p=>p[1]))+20;
+ const path='M -52 '+low+' H 52 V '+high+' H -52 Z M -52 '+high+' L 52 '+low+
+   ' M -41 -11 q 6 -10 12 0 t 12 0 M 17 12 H 37 M 17 18 H 37 '+
+   points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*52).join(' ');
+ const groups=['DC+','DC-'].map(label=>entry.outputs.flatMap((pin,i)=>pin===label?[i+entry.inputs.length]:[]));
+ const ranges=[...entry.inputRange.matchAll(/([0-9]+) … ([0-9]+) V(AC|DC)/g)].map(([,min,max,mode])=>({min:Number(min),max:Number(max),dc:mode==='DC'}));
+ sourceParts[id]={
+   source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'Electrical',
+   category:'Power Supplies',family:'WAGO AC/DC supplies',manufacturer:'WAGO',model:name,short:entry.orderCode,prefix:'PS',
+   modelId:'eplan-wired-supply',terminals,pins:terminals.map(pin=>pin.id),wiring:groups,
+   supplyProfile:{inputs:entry.inputs.flatMap((label,i)=>label==='PE'?[]:[i]),outputs:groups,
+     ranges,output:entry.nominalOutputVoltage},
+   fields:{marking:{type:'string',default:'',maximumLength:40},outputEnabled:{type:'choice',default:'true',choices:{true:'Enabled',false:'Disabled'}}},
+   specifications:{'Input range':entry.inputRange,'Nominal output':{value:entry.nominalOutputVoltage,unit:'V DC'},
+     'Rated current':{value:entry.nominalOutputCurrent,unit:'A'},Mounting:entry.mounting,
+     'Width (mm)':entry.widthMm,'Height (mm)':entry.heightMm,'Depth (mm)':entry.depthMm,
+     'Datasheet revision':entry.revision,Datasheet:'https://wago.priintcloud.com/datasheets/'+order+'/en'},
+   labels:points.map(([x,y],i)=>[terminals[i].label,x*.86,y-5]),previewBounds:'-101 '+(low-6)+' 202 '+(high-low+12),
+   documentation:'Ideal nominal DC output from a compatible wired input. Status signals, current limiting and DC input on three-phase models are outside this simulation.'
+ };
+ parts[id]=[name,entry.nominalOutputVoltage+' V DC',path,points];
 }
 for(const entry of eplanParts){
  const id='eplan:'+entry.id;

@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=201';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=202';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -59,7 +59,7 @@ const isDrive=p=>sourceParts[p.type]?.modelId==='catalog-variable-frequency-driv
 const driveFrequency=(command,maximum)=>Number.isFinite(command)&&Number.isFinite(maximum)&&maximum>=0
  ?Math.max(0,Math.min(command,maximum)):undefined;
 const isControlAC=p=>sourceParts[p.type]?.modelId==='control-supply-v1';
-const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter'].includes(sourceParts[p.type]?.modelId);
+const isControlDC=p=>['catalog-dc-control-supply','sps-sitop-converter','eplan-wired-supply'].includes(sourceParts[p.type]?.modelId);
 const isSpsDcLoad=p=>sourceParts[p.type]?.modelId==='sps-ideal-dc-load';
 const isIndicator=p=>sourceParts[p.type]?.modelId==='indicator-lamp-v1';
 const isSolenoid=p=>sourceParts[p.type]?.modelId==='catalog-solenoid-actuator';
@@ -919,6 +919,25 @@ function evaluateWiredControl(doc,devices,relayStates){
  for(const part of doc.parts.filter(isControlDC)){
    const definition=sourceParts[part.type],sps=definition.modelId==='sps-sitop-converter';
    const read=key=>part.properties?.[key]??definition.fields[key]?.default;
+   if(definition.modelId==='eplan-wired-supply'){
+     const profile=definition.supplyProfile;
+     const net=i=>terminals.get(part.id+':'+i);
+     const inputs=profile.inputs.map(net);
+     const connected=inputs.filter(input=>input!==undefined);
+     const inRange=(value,dc)=>profile.ranges.some(range=>range.dc===dc&&value>=range.min&&value<=range.max);
+     const valid=connected.length>=2&&new Set(connected).size===connected.length&&
+       (inputs.length===2?inputSources.some(s=>inRange(s.value,s.dc)&&connected.includes(s.positive)&&connected.includes(s.negative)&&s.positive!==s.negative):
+         doc.parts.filter(phaseSupplyEnabled).some(source=>{
+           const phases=[0,1,2].map(i=>terminals.get(source.id+':'+i));
+           const key=phaseVoltageKey(source),value=Number(source.properties?.[key]??sourceParts[source.type].fields[key].default);
+           return inRange(value,false)&&connected.every(input=>phases.includes(input));
+         }));
+     const enabled=String(read('outputEnabled'))==='true',active=enabled&&valid;
+     converters.set(part.id,{id:part.id,designator:part.designator,active,state:!enabled?'Output disabled':
+       active?profile.output+' V DC available':'Input incomplete or out of range'});
+     if(active)supplies.push({value:profile.output,dc:true,positive:profile.outputs[0].map(net).find(value=>value!==undefined),negative:profile.outputs[1].map(net).find(value=>value!==undefined)});
+     continue;
+   }
    const line=terminals.get(part.id+':0'),neutral=terminals.get(part.id+':1');
    const attached=inputSources.filter(s=>[line,neutral].some(net=>net!==undefined&&(net===s.positive||net===s.negative)));
    const supply=attached.length===1?attached[0]:null;
