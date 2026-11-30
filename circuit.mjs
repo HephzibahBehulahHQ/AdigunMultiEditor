@@ -16,6 +16,7 @@ import {longBodyNhLinks} from './autocad-eti-nh-xl.mjs?v=1';
 import {fuseBases as singlePoleFuseBases} from './autocad-eti-fuse-bases-1p.mjs?v=1';
 import {fuseBases as threePoleFuseBases} from './autocad-eti-fuse-bases-3p.mjs?v=1';
 import {fuseHolders} from './autocad-eti-fuse-holders.mjs?v=1';
+import {camSwitchVariants} from './autocad-eti-cam-switches.mjs?v=1';
 import {transformerVariants as standardCenterTap} from './autocad-eti-transformer-standard-center-tap.mjs?v=1';
 import {transformerVariants as euroCenterTap} from './autocad-eti-transformer-euro-center-tap.mjs?v=1';
 import {transformerVariants as euroDual} from './autocad-eti-transformer-euro-dual.mjs?v=1';
@@ -1912,6 +1913,34 @@ for(const {artwork,transformers} of [...standardCenterTap, ...euroCenterTap, ...
      documentation:'Static connectivity retains distinct terminals and primary-to-secondary isolation.'
    };
    parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
+ }
+}
+for(const {artwork,switches} of camSwitchVariants){
+ const {pins,paths,circles,sequence,groups}=artwork;
+ const scale=value=>Number((value*5/3).toFixed(3));
+ const points=pins.map(({x,y})=>[Math.round(x/12)*20,Math.round(y/12)*20]);
+ const coordinate=(x,y)=>{
+   const index=pins.findIndex(pin=>pin.x===x&&pin.y===y);
+   return index<0?[scale(x),scale(y)]:points[index];
+ };
+ const switchingPaths=paths.map(segments=>segments.map(([x,y,a,b])=>`M ${coordinate(x,y).join(' ')} L ${coordinate(a,b).join(' ')}`).join(' '));
+ const terminalIndex=id=>pins.findIndex(pin=>pin.id===id);
+ const wiring=groups.map(group=>group.map(terminalIndex));
+ const switchingSequence=sequence.map(step=>step.map(group=>group.map(terminalIndex)));
+ const extent=Math.max(60,...points.flat().map(Math.abs))+16;
+ for(const entry of switches){
+   const id='autocad:'+entry.id;
+   sourceParts[id]={
+     source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
+     category:'Switches & Pushbuttons',family:'Rotary cam switches',manufacturer:'ETI',model:entry.model,
+     short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
+     schematic:artwork.symbol,wiring,switchingSequence,switchingPaths,
+     fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
+     circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
+     labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y+Math.sign(y)*10]),
+     previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`
+   };
+   parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,switchingPaths[0],points];
  }
 }
 const diagramFamilies=[
