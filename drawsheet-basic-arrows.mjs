@@ -174,6 +174,15 @@ const blockArrows=[
  const anchors=[[0,50],[100,50]].map(orient).map(([x,y])=>[x/100,y/100]);
  return [name,width,height,anchors,[[1,1,null,null,'path',path]]];
 });
+const cubeDepth=90*Math.tan(15*Math.PI/200);
+const squareLift=75*Math.tan(Math.PI/6);
+const isometricShapes=[
+ ['Isometric Cube',90,100,[[.5,0],[1,.5],[.5,1],[0,.5]],
+  [[1,1,null,null,'path',`M45 0L90 ${cubeDepth}V${100-cubeDepth}L45 100L0 ${100-cubeDepth}V${cubeDepth}Z`],
+   [0,1,null,null,'path',`M0 ${cubeDepth}L45 ${2*cubeDepth}L90 ${cubeDepth}M45 ${2*cubeDepth}V100`]]],
+ ['Isometric Square',150,90,[[.5,(45-squareLift)/90],[1,.5],[.5,(45+squareLift)/90],[0,.5]],
+  [[1,1,null,null,'path',`M0 45L75 ${45-squareLift}L150 45L75 ${45+squareLift}Z`]]]
+];
 export const stencilFamilies=[
  {slug:'basic',name:'Basic',rows:[...basic,...partialRectangles]},
  {slug:'arrows',name:'Arrows',rows:arrows},
@@ -181,7 +190,8 @@ export const stencilFamilies=[
  {slug:'advanced',name:'Advanced outlines',rows:doubleOutlines},
  {slug:'advanced-profiles',name:'Advanced diagram shapes',rows:[...paths,...dividedEllipses]},
  {slug:'advanced-flow',name:'Advanced flow outlines',rows:flowOutlines},
- {slug:'advanced-arrows',name:'Advanced block arrows',rows:blockArrows}
+ {slug:'advanced-arrows',name:'Advanced block arrows',rows:blockArrows},
+ {slug:'isometric',name:'Isometric shapes',rows:isometricShapes}
 ].map(({slug,name,rows})=>({
  namespace:'stencil',slug,name,discipline:'Design',category:'Diagram shapes',
  manufacturer:'',prefix:'SH',package:'Diagram stencil',minScale:1,fitLongSide:true,
