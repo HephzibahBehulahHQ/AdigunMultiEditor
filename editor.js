@@ -6,10 +6,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=322';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=323';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=314';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=315';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -86,13 +86,13 @@ function symbol(parent,type,properties,active,simulationResult){
    if(source.gradient){
      const defs=element('defs',{},group);
      const gradients=Array.isArray(source.gradient[0])?source.gradient:[source.gradient];
-     for(const [from,to,direction] of gradients){
+     for(const [from,to,direction,coordinates,opacity=[1,1]] of gradients){
        const [x1,y1,x2,y2]={north:[0,1,0,0],south:[0,0,0,1],east:[0,0,1,0],west:[1,0,0,0]}[direction];
        const gradientId='stencil-gradient-'+id();
-       const gradient=element('linearGradient',{id:gradientId,x1,y1,x2,y2},defs);
+       const gradient=element('linearGradient',{id:gradientId,x1,y1,x2,y2,...coordinates},defs);
        for(const [offset,token] of [[0,from],[1,to]]){
          const color=paint(token);
-         element('stop',{offset,'stop-color':color==='none'?'#000000':color,'stop-opacity':color==='none'?0:1},gradient);
+         element('stop',{offset,'stop-color':color==='none'?'#000000':color,'stop-opacity':color==='none'?0:opacity[offset]},gradient);
        }
        gradientFills.set(from,'url(#'+gradientId+')');
      }
