@@ -1811,7 +1811,6 @@ export function demo(){
 export function importCircuit(input){
  if(Array.isArray(input?.parts))return normalizeCircuit(input);
  if(!Array.isArray(input?.components)||!Array.isArray(input.wires))throw Error('Invalid circuit');
- if(input.wires.some(wire=>wire.branchOfWireId))throw Error('ElectroCAD wire branches require a separate import');
  const terminalIndices=new Map();
  const imported=input.components.map(component=>{
    const type='electrocad:'+component.definitionId;
@@ -1835,8 +1834,58 @@ export function importCircuit(input){
    if(pin===undefined)throw Error('Unsupported ElectroCAD terminal: '+terminalId);
    return {part:componentId,pin};
  };
- const wires=input.wires.map(wire=>({id:wire.id,a:anchor(wire.from),b:anchor(wire.to),via:wire.points?.slice(1,-1)??[]}));
- return normalizeCircuit({parts:imported,wires,...(input.graphics===undefined?{}:{graphics:input.graphics})});
+ const doc=normalizeCircuit({parts:imported,wires:[],...(input.graphics===undefined?{}:{graphics:input.graphics})});
+ const originals=new Map(input.wires.map(wire=>[wire.id,wire]));
+ if(originals.size!==input.wires.length)throw Error('Duplicate ElectroCAD wire ID');
+ const importedWires=new Map(),visiting=new Set();
+ function importWire(wire){
+   if(importedWires.has(wire.id))return importedWires.get(wire.id);
+   if(visiting.has(wire.id))throw Error('Cyclic ElectroCAD wire branch');
+   visiting.add(wire.id);
+   let start;
+   if(wire.branchOfWireId){
+     const original=originals.get(wire.branchOfWireId);
+     if(!original)throw Error('Missing ElectroCAD branch parent');
+     const parent=importWire(original),points=geometry(doc,parent);
+     const segments=points.slice(1).map((end,index)=>{
+       const from=points[index],length=Math.abs(end.x-from.x)+Math.abs(end.y-from.y);
+       return {from,end,length,index};
+     }).filter(segment=>segment.length);
+     const fraction=wire.branchPosition;
+     if(!Number.isFinite(fraction)||fraction<=0||fraction>=1||!segments.length||
+        !['from','to'].includes(wire.branchSource))throw Error('Invalid ElectroCAD branch position');
+     const length=segments.reduce((sum,segment)=>sum+segment.length,0);
+     let distance=length*(wire.branchSource==='to'?1-fraction:fraction);
+     const segment=segments.find(segment=>{
+       if(distance<=segment.length)return true;
+       distance-=segment.length;
+       return false;
+     })??segments.at(-1);
+     const ratio=Math.min(1,distance/segment.length);
+     const point=snapped({x:segment.from.x+(segment.end.x-segment.from.x)*ratio,y:segment.from.y+(segment.end.y-segment.from.y)*ratio});
+     const earlier=[parent.a,...parent.via,parent.b].find(p=>p.j&&p.x===point.x&&p.y===point.y);
+     start=earlier??{...point,j:'electrocad-branch:'+wire.id};
+     if(!earlier){
+       const routePoints=points.slice(1,-1);
+       routePoints.splice(segment.index,0,start);
+       parent.via=routePoints;
+     }
+   }else start=anchor(wire.from);
+   const b=anchor(wire.to);
+   // ElectroCAD stores branch bends from the destination terminal toward the tap.
+   const bends=wire.points??[];
+   const via=wire.branchOfWireId?[...bends].reverse():[...bends];
+   if(!wire.branchOfWireId&&!via.length){
+     const from=endpoint(doc,start),to=endpoint(doc,b),middle=snap((from.x+to.x)/2);
+     if(from.x!==to.x&&from.y!==to.y)via.push({x:middle,y:from.y},{x:middle,y:to.y});
+   }
+   const result={id:wire.id,a:start,b,via};
+   visiting.delete(wire.id);
+   importedWires.set(wire.id,result);
+   return result;
+ }
+ doc.wires=input.wires.map(importWire);
+ return normalizeCircuit(doc);
 }
 
 function checkedGraphics(graphics){
