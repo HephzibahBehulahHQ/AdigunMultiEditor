@@ -35,6 +35,35 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD dolCatalog.ts and FunctionalSymbol, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
+for(const interlocked of [false,true]){
+ const key='electrocad:contactor.three-pole'+(interlocked?'-no-nc':'');
+ const name='Three-pole contactor'+(interlocked?' with NO/NC auxiliaries':'');
+ const xs=[-40,0,40];
+ const points=[...xs.map(x=>[x,-40]),...xs.map(x=>[x,40]),[-60,-20],[-60,20],[60,-20],[60,20]];
+ const pins=['1/L1','3/L2','5/L3','2/T1','4/T2','6/T3','A1','A2','13','14'];
+ const ids=['l1-in','l2-in','l3-in','l1-out','l2-out','l3-out','a1','a2','aux-13','aux-14'];
+ if(interlocked){points.push([80,-20],[80,20]);pins.push('21','22');ids.push('aux-21','aux-22')}
+ const path='M -60 -20 V -9 M -60 9 V 20 M -64 -9 H -56 V 9 H -64 Z';
+ const aux=(x,closed)=>`M ${x} -20 V -5 L ${x+(closed?0:-7)} 5 M ${x} 5 V 20`;
+ const contacts=active=>[
+   ...xs.map(x=>`M ${x} -40 V -12 L ${x+(active?0:9)} ${active?8:2} M ${x} 8 V 40`),
+   aux(60,active),...(interlocked?[aux(80,!active)]:[])
+ ].join(' ');
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Contactors & Starters',family:'Three-pole contactors',
+   short:interlocked?'3P NO/NC':'3P NO',prefix:'KM',model:name,modelId:'contactor-dol-v1',pins,
+   terminals:ids.map((id,i)=>({id,label:pins[i],kind:i<6?'power':'control',direction:'bidirectional'})),
+   switchedContacts:{released:interlocked?[[10,11]]:[],energized:[[0,3],[1,4],[2,5],[8,9]]},
+   contactPaths:{released:contacts(false),energized:contacts(true)},dashedPath:'M -40 -1 H 40',
+   fields:{coilVoltageV:{type:'number',default:230},ratedCurrentA:{type:'number',default:18}},
+   specifications:{coilVoltageV:230,ratedCurrentA:18,auxiliaryContacts:interlocked?'1 NO + 1 NC':'1 NO'},
+   evidence:['IEC 60947-4-1'],labels:points.map(([x,y],i)=>[pins[i],x,y+(y<0?-8:13)]),
+   previewBounds:'-75 -60 171 127',
+   documentation:'A1/A2 operate all three main poles and the auxiliary contacts together in the ideal AC coil model.'
+ };
+ parts[key]=[name,'',path,points];
+}
 {
  const key='electrocad:supply.control';
  const pinPoints=[[60,-60],[60,60]];
@@ -638,7 +667,8 @@ export function nets(doc,relayStates){
    if(definition?.knife&&!contactsClosed(definition,part.properties))continue;
    const relay=definition?.changeover;
    const active=relayStates?.get(part.id)??relayEnergized(part.properties);
-   const groups=relay?[[relay.common,active?relay.normallyOpen:relay.normallyClosed]]:definition?.wiring||[];
+   const groups=relay?[[relay.common,active?relay.normallyOpen:relay.normallyClosed]]:
+     definition?.switchedContacts?.[active?'energized':'released']??definition?.wiring??[];
    for(const group of groups){
      const first=part.id+':'+group[0];
      for(const pin of group.slice(1))parents.set(root(part.id+':'+pin),root(first));

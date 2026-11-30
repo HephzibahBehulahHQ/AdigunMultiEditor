@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors} from './simulation.mjs?v=70';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors} from './simulation.mjs?v=71';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection} from './circuit.mjs?v=70';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection} from './circuit.mjs?v=71';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -91,6 +91,7 @@ function symbol(parent,type,properties,active){
  let symbolPath=panel?.path??parts[type][2];
  if(source?.knife)symbolPath+=' '+source.knife[contactsClosed(source,properties)?'closed':'open'];
  if(source?.changeover)symbolPath+=` M 20 -2 L ${(active??relayEnergized(properties))?35:5} 17`;
+ if(source?.contactPaths)symbolPath+=' '+source.contactPaths[active?'energized':'released'];
  element('path',{d:symbolPath,stroke:'currentColor','stroke-width':2.5,'stroke-linejoin':'round',fill:'none'},group);
  if(source?.filledPath)element('path',{d:source.filledPath,fill:'currentColor'},group);
  if(source?.dashedPath)element('path',{d:source.dashedPath,stroke:'currentColor','stroke-width':2.5,'stroke-dasharray':'3 4',fill:'none'},group);
@@ -588,6 +589,11 @@ function updatePropertyPanel(){
      const {common,normallyClosed,normallyOpen}=source.changeover;
      connections.push(`Released: ${source.pins[common]} ↔ ${source.pins[normallyClosed]}`,
        `Energized: ${source.pins[common]} ↔ ${source.pins[normallyOpen]}`);
+   }
+   if(source.switchedContacts){
+     for(const [state,groups] of Object.entries(source.switchedContacts)){
+       for(const group of groups)connections.push(state+' · '+group.map(index=>source.pins[index]).join(' ↔ '));
+     }
    }
    if(connections.length){
      const specifications={paths:connections};
