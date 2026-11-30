@@ -193,6 +193,7 @@ import {bpmnCoreFamilies} from './drawsheet-bpmn-core.mjs';
 import {archimateFamilies} from './drawsheet-archimate.mjs';
 import {googleCloudCardFamilies} from './drawsheet-google-cloud-cards.mjs';
 import {googleCloudFamilies} from './drawsheet-google-cloud.mjs';
+import {ibmFamilies} from './drawsheet-ibm.mjs';
 import {salesforceComponentFamily} from './drawsheet-salesforce-components.mjs';
 import {salesforceFamilies} from './drawsheet-salesforce.mjs';
 import {sitemapFamily} from './drawsheet-sitemap.mjs';
@@ -3590,6 +3591,7 @@ for(const entry of spsAnalogModules){
  parts[id]=[entry.name,'',path,points];
 }
 const diagramFamilies=[
+ ...ibmFamilies.map(f=>({...f,namespace:'ibm',discipline:'Cloud',category:'IBM Cloud',manufacturer:'IBM',prefix:'IBM'})),
  ...[...salesforceFamilies,salesforceComponentFamily].map(f=>({...f,namespace:'salesforce',discipline:'Cloud',category:'Salesforce',manufacturer:'Salesforce',prefix:'CRM'})),
  {...sitemapFamily,namespace:'sitemap',discipline:'Web design',category:'Sitemap',manufacturer:'',prefix:'WEB',package:'Sitemap diagram'},
  ...kubernetesFamilies.map(f=>({...f,namespace:'kubernetes',discipline:'Cloud',category:'Kubernetes',manufacturer:'',prefix:'K8S',package:'Kubernetes diagram'})),
