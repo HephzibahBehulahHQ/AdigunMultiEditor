@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=236';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=237';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -6,11 +6,13 @@ import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
 export const isDcSource=part=>part.type==='V'||['sps-dc-supply','powerlab-dc-source'].includes(sourceParts[part.type]?.modelId);
+const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simulator-vishay-resistor';
+const isCapacitor=part=>part.type==='C'||sourceParts[part.type]?.modelId==='simulator-kemet-capacitor';
 function valueOf(part){
  const match=String(part.value??sourceParts[part.type]?.dcNominalVoltage).trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*([pnuµμmkKMG]?)\s*(?:Ω|ohms?|V|F|H)?$/i);
  if(!match||(match[2]&&!Object.hasOwn(multipliers,match[2])))throw Error('Invalid value for '+part.designator);
  const value=Number(match[1])*(multipliers[match[2]]??1);
- if(!Number.isFinite(value)||(part.type==='R'&&value<=0))throw Error('Invalid value for '+part.designator);
+ if(!Number.isFinite(value)||(isResistor(part)&&value<=0))throw Error('Invalid value for '+part.designator);
  return value;
 }
 
@@ -896,7 +898,7 @@ export function solveDC(doc,relayStates){
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorSmbj(p)||isSimulatorTriac(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['R','C','L','G'].includes(p.type)&&!isDcSource(p)&&!outsideDC(p)));
+   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
@@ -915,7 +917,7 @@ export function solveDC(doc,relayStates){
  const matrix=Array.from({length:size},()=>new Float64Array(size+1));
  const add=(row,col,value)=>{if(row!==undefined&&col!==undefined)matrix[row][col]+=value};
  for(const {p,a,b} of elements){
-   if(p.type!=='R')continue;
+   if(!isResistor(p))continue;
    const x=indices.get(a),y=indices.get(b),g=1/valueOf(p);
    add(x,x,g);add(y,y,g);add(x,y,-g);add(y,x,-g);
  }
@@ -971,7 +973,7 @@ function evaluateWiredControl(doc,devices,relayStates){
      const wiredNC=named('NC').some(root=>root!==undefined);
      const source=inputSources.find(s=>s.dc&&s.positive===input&&s.negative!==undefined&&s.negative!==input);
      const ground=source?.negative;
-     const resistors=doc.parts.filter(p=>p.type==='R');
+     const resistors=doc.parts.filter(isResistor);
      const resistance=(a,b)=>{
        if(a===undefined||b===undefined||a===b)return NaN;
        const matching=resistors.filter(r=>(netFor(r,0)===a&&netFor(r,1)===b)||(netFor(r,1)===a&&netFor(r,0)===b));
@@ -1238,7 +1240,7 @@ function evaluateWiredControl(doc,devices,relayStates){
      const reference=terminal('1'),gate=terminal('3');
      const result={id:part.id,designator:part.designator,active:false};
      if(reference===undefined||gate===undefined||reference===gate)return {...result,state:'Wire gate and A1 separately'};
-     const paths=doc.parts.filter(p=>p.type==='R').flatMap(r=>{
+     const paths=doc.parts.filter(isResistor).flatMap(r=>{
        const a=terminals.get(r.id+':0'),b=terminals.get(r.id+':1');
        const drive=a===gate?b:b===gate?a:undefined;
        const ohms=valueOf(r);
