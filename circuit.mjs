@@ -17,6 +17,9 @@ import {fuseBases as singlePoleFuseBases} from './autocad-eti-fuse-bases-1p.mjs?
 import {fuseBases as threePoleFuseBases} from './autocad-eti-fuse-bases-3p.mjs?v=1';
 import {fuseHolders} from './autocad-eti-fuse-holders.mjs?v=1';
 import {camSwitchVariants} from './autocad-eti-cam-switches.mjs?v=1';
+import {relays as finderSeries41} from './autocad-finder-series41.mjs?v=1';
+import {relays as finderSeries43} from './autocad-finder-series43.mjs?v=1';
+import {relays as finderSeries45} from './autocad-finder-series45.mjs?v=1';
 import {transformerVariants as standardCenterTap} from './autocad-eti-transformer-standard-center-tap.mjs?v=1';
 import {transformerVariants as euroCenterTap} from './autocad-eti-transformer-euro-center-tap.mjs?v=1';
 import {transformerVariants as euroDual} from './autocad-eti-transformer-euro-dual.mjs?v=1';
@@ -1941,6 +1944,52 @@ for(const {artwork,switches} of camSwitchVariants){
      previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`
    };
    parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,switchingPaths[0],points];
+ }
+}
+for(const [series,relays] of [[41,finderSeries41],[43,finderSeries43],[45,finderSeries45]]){
+ for(const entry of relays){
+   const {pins}=entry.symbol;
+   const points=pins.map(({x,y})=>[Math.round(x/15)*20,Math.round(y/15)*20]);
+   const point=id=>points[pins.findIndex(pin=>pin.id===id)];
+   const scale=value=>Number((value*4/3).toFixed(3));
+   const contacts=Array.isArray(entry.contact)?entry.contact:[entry.contact];
+   const paths=[`M ${scale(-42)} -24 H ${scale(-14)} V 24 H ${scale(-42)} Z`],circles=[];
+   const labels=[['K',scale(-28),5]];
+   const voltage=entry.specifications.nominalCoilVoltage;
+   if(voltage)labels.push([voltage.value+' '+voltage.unit,scale(-28),-35]);
+   for(const coil of ['coil-a2','coil-a1']){
+     const [x,y]=point(coil);
+     paths.push(`M ${x} ${y} H ${scale(-42)}`);
+     circles.push([x,y,3.5]);
+   }
+   const halfSpan=Math.max(...points.map(([,y])=>Math.abs(y)));
+   for(let y=-halfSpan;y<halfSpan;y+=8)paths.push(`M -7 ${y} v 4`);
+   for(const contact of contacts){
+     const [,commonY]=point(contact.common);
+     for(const [id,innerX] of [[contact.common,28],[contact.normallyClosed,50],[contact.normallyOpen,50]]){
+       if(!id)continue;
+       const [x,y]=point(id);
+       paths.push(`M ${x} ${y} H ${scale(innerX)}`);
+       circles.push([x,y,3.5],[scale(innerX),y,3.5]);
+     }
+     const targetY=point(contact.normallyClosed??contact.normallyOpen)[1];
+     paths.push(`M ${scale(28)} ${commonY} L ${scale(contact.normallyClosed?50:46)} ${targetY-(contact.normallyClosed?0:11)}`);
+   }
+   pins.forEach((pin,index)=>{
+     const [x,y]=points[index];
+     labels.push([pin.localNumber+(pin.polarity??''),x,y+(y>0?14:-8)]);
+   });
+   const id='autocad:'+entry.id,extent=Math.max(halfSpan,100)+20;
+   sourceParts[id]={
+     source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
+     category:'Relays',family:'Finder Series '+series,manufacturer:'Finder',model:entry.model,
+     short:entry.order,prefix:'K',pins:pins.map(pin=>pin.localNumber),terminals:pins,
+     schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,
+     fields:entry.fields,specifications:entry.specifications,evidence:entry.evidence,circles,labels,
+     previewBounds:`${-extent} ${-extent} ${extent*2} ${extent*2}`,
+     documentation:'The schematic shows the resting contact positions. Static connectivity preserves separately wired terminals.'
+   };
+   parts[id]=['Finder '+entry.model+' · '+entry.order,entry.order,paths.join(' '),points];
  }
 }
 const diagramFamilies=[
