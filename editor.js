@@ -1,8 +1,8 @@
 import {createLibraryGroups} from './catalog-template.mjs?v=38';
-import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=91';
+import {solveDC,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=92';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=88';
+import {parts,sourceParts,pin,snapped,route,endpoint,geometry,nets,normalizeCircuit,contactsClosed,relayEnergized,windingConnection,switchedContactState} from './circuit.mjs?v=89';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -1049,8 +1049,7 @@ function toggleRun(value){
        }
        if(dcResults.some(result=>result.moving)){
          damperRun.elapsedSeconds=0.1;
-         const readings=new Map(evaluateSensors(doc,relayStates,damperRun)
-           .filter(result=>result.positionPercent!==undefined).map(result=>[result.id,result]));
+         const readings=new Map(evaluateSensors(doc,relayStates,damperRun).map(result=>[result.id,result]));
          damperRun.elapsedSeconds=0;
          dcResults=dcResults.map(result=>readings.get(result.id)??result);
          draw();
