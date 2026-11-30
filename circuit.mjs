@@ -2700,6 +2700,23 @@ for(const entry of spsManualSwitches){
  };
  parts[id]=[entry.name,'',base,[[-60,0],[60,0]]];
 }
+{
+ const id='sps:selectorSwitch', entry={"name":"two-position selector switch · SPDT model","category":"Control devices","prefix":"SA","terminals":["11","12","14"],"kind":"selector-switch","positionPairs":{"I":["11","12"],"II":["11","14"]}};
+ const points=[[-60,0],[60,-20],[60,20]];
+ const base='M -60 0 H -27 M 27 -20 H 60 M 27 20 H 60 M -8 -19 V -33 M -19 -33 H 3';
+ const switchingPaths=[base+' M -27 0 L 27 -20',base+' M -27 0 L 27 20'];
+ sourceParts[id]={
+   source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
+   category:entry.category,family:'Maintained switches',model:entry.name,short:'Selector I/II',
+   prefix:entry.prefix,modelId:'ideal-terminal-block',pins:entry.terminals,
+   terminals:entry.terminals.map(id=>({id,label:id,kind:'power',direction:'bidirectional'})),
+   wiring:[],switchingPaths,switchingSequence:['I','II'].map(position=>[entry.positionPairs[position].map(pin=>entry.terminals.indexOf(pin))]),
+   fields:{switchingStep:{type:'choice',default:'1',label:'Selector position',choices:{1:'I · 11–12',2:'II · 11–14'}}},
+   circles:[[-27,0,3,'currentColor'],[27,-20,3,'currentColor'],[27,20,3,'currentColor']],
+   labels:[['11',-47,-7],['12',47,-27],['14',47,35]],previewBounds:'-72 -43 144 86'
+ };
+ parts[id]=[entry.name,'',switchingPaths[0],points];
+}
 const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
