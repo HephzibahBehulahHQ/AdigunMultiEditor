@@ -35,6 +35,29 @@ import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabRevision,powerLabFeedThrough} from './powerlab-terminals.mjs?v=28';
 const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
+// ElectroCAD modeledCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
+{
+ const key='electrocad:iec.dc-control-supply.01';
+ const name='Siemens SITOP PSU100C 6EP1332-5BA10';
+ const points=[[-60,-20],[-60,0],[-60,20],[60,-20],[60,0],[60,20]];
+ const pins=['L','N','PE','+24V','0V','0V'];
+ const ids=['line-in','neutral-in','pe','plus-out','zero-out','zero-out-2'];
+ const path='M -26 -27 H 26 Q 29 -27 29 -24 V 24 Q 29 27 26 27 H -26 Q -29 27 -29 24 V -24 Q -29 -27 -26 -27 Z M -16 3 H 16 M -8 -5 H 8 M 0 -11 V 1 '+points.map(([x,y])=>`M ${x} ${y} H ${Math.sign(x)*29}`).join(' ');
+ sourceParts[key]={
+   source:'AdigunElectroCAD',discipline:'Electrical',category:'Power Supply',family:'DC control supplies',
+   manufacturer:'Siemens',model:name,short:'PSU100C',prefix:'G',modelId:'catalog-dc-control-supply',
+   pins,terminals:ids.map((id,i)=>({id,label:pins[i],kind:i===2?'protective-earth':'control',direction:i<2?'input':i===2?'bidirectional':'output'})),
+   wiring:[[4,5]],fields:{
+     inputVoltageV:{type:'number',default:230},nominalVoltageV:{type:'number',default:24},ratedCurrentA:{type:'number',default:4},
+     outputEnabled:{type:'choice',default:'true',choices:{true:'Enabled',false:'Disabled'}}
+   },
+   specifications:{inputVoltageV:230,nominalVoltageV:24,ratedCurrentA:4},
+   datasheet:'https://mall.industry.siemens.com/mall/en/co/Catalog/Product/6EP1332-5BA10',
+   labels:[['DC',0,20],...points.map(([x,y],i)=>[pins[i],x,y-5])],
+   documentation:'An isolated nominal DC output is available when the configured AC input is present. Both 0 V terminals share the return. Regulation and overload protection are outside the model.'
+ };
+ parts[key]=[name,'24 V / 4 A',path,points];
+}
 // ElectroCAD userSymbolCatalog.ts, revision 37add1103ff1146a39bd0e8f99eb82c0db34da5c.
 {
  const key='electrocad:user.indicator-lamp',pins=['T1','T2'];
