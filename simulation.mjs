@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=83';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups} from './circuit.mjs?v=84';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
@@ -201,7 +201,14 @@ const renewableModels={
  'renewable-battery-bank':read=>`${clamp(read('previousPercent')+read('currentA')*Math.max(0,read('elapsedHours'))/Math.max(0.001,read('capacityAh'))*100,0,100).toFixed(1)}% state of charge`,
  'renewable-inverter':read=>`${Math.min(Math.max(0,read('ratedPowerW')),Math.max(0,read('dcPowerW'))*clamp(read('efficiency'),0,1)).toFixed(1)} W AC`
 };
-const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer','catalog-proximity-sensor','catalog-control-transformer','panel-busbar',...Object.keys(hydraulicModels),...Object.keys(renewableModels)]);
+const poweredSensorModels={
+ 'sensor-flow':read=>`${(Math.max(0,read('flowLpm'))*Math.max(0,read('pulsesPerLitre'))/60).toFixed(2)} Hz`,
+ 'sensor-level-4-20':(read,properties)=>String(properties?.simulateOpenLoop)==='true'
+   ?'Signal fault · 4–20 mA loop open'
+   :`${(4+clamp(read('levelPercent'),0,100)*0.16).toFixed(2)} mA`,
+ 'sensor-vibration':read=>`${Math.abs(read('acceleration')).toFixed(3)} m/s²`
+};
+const sensorModels=new Set(['sensor-encoder-frequency','sensor-load-cell','sensor-pt100','sensor-thermocouple','sensor-current-transformer','catalog-proximity-sensor','catalog-control-transformer','panel-busbar',...Object.keys(hydraulicModels),...Object.keys(renewableModels),...Object.keys(poweredSensorModels)]);
 const isSensor=p=>sensorModels.has(sourceParts[p.type]?.modelId);
 export function evaluateSensors(doc){
  return doc.parts.filter(isSensor).map(part=>{
@@ -211,6 +218,10 @@ export function evaluateSensors(doc){
      return value===''?NaN:Number(value);
    };
    const fail=message=>{throw Error(part.designator+': '+message)};
+   if(Object.hasOwn(poweredSensorModels,source.modelId)){
+     if(Object.entries(source.fields).some(([key,field])=>field.type==='number'&&!Number.isFinite(read(key))))fail('Enter finite sensor inputs');
+     return {id:part.id,designator:part.designator,state:poweredSensorModels[source.modelId](read,part.properties)};
+   }
    if(Object.hasOwn(renewableModels,source.modelId)){
      if(Object.keys(source.fields).some(key=>!Number.isFinite(read(key))))fail('Enter finite renewable model inputs');
      return {id:part.id,designator:part.designator,state:renewableModels[source.modelId](read)};
