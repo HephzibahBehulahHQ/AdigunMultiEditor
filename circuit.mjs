@@ -11,6 +11,7 @@ export const parts = {
 };
 import {simulatorOmronSwitches} from './simulator-omron-switches.mjs';
 import {simulatorKingbrightDisplays} from './simulator-kingbright-displays.mjs';
+import {simulatorRs485} from './simulator-rs485.mjs';
 import {simulatorSamtecHeaders} from './simulator-samtec-headers.mjs';
 import {coilcraftAcModels} from './simulator-coilcraft-ac.mjs';
 import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
@@ -1813,6 +1814,29 @@ for(const entry of simulatorKingbrightDisplays){
    documentation:'Run reads one wired segment at the nominal 5 V and 10 mA test point. Common pins share continuity. Brightness and multiplexing are outside this model.'
  };
  parts[id]=[name,order,path,points];
+}
+for(const entry of simulatorRs485){
+ const id='simulator:'+entry.id,order=entry.manufacturerPartNumber,pins=Object.keys(entry.symbolPinMap);
+ const half=pins.length/2,top=-Math.floor(half/2)*20,bottom=top+(half-1)*20;
+ const points=pins.map((_,i)=>[i<half?-100:100,top+(i<half?i:pins.length-1-i)*20]);
+ const path='M -62 '+(top-14)+' H 62 V '+(bottom+14)+' H -62 Z M -26 -20 L -26 6 L -4 -7 Z M 26 -6 L 26 20 L 4 7 Z '+
+   points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*62).join(' ');
+ const range=entry.ratings.find(r=>r.name==='operating supply voltage');
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',discipline:'Electronics',
+   category:'Interface ICs',family:'TI HVD308x RS-485',manufacturer:entry.manufacturer,model:'TI '+order+' · RS-485 transceiver',
+   short:order,prefix:'U',modelId:'simulator-hvd-rs485',pins,package:entry.package,
+   terminals:pins.map(pin=>({id:pin,label:entry.symbolPinMap[pin],name:entry.symbolPinMap[pin],kind:entry.pinElectricalTypes[pin]})),
+   rs485Range:{min:range.minimum,max:range.maximum},
+   fields:{marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...Object.fromEntries(entry.ratings.map(r=>[r.name,r.value!==undefined?{value:r.value,unit:r.unit}:
+     r.minimum!==undefined?r.minimum+'–'+r.maximum+' '+r.unit:r.maximum+' '+r.unit+' max'])),Datasheet:entry.datasheet.url,
+     'Pin diagram':entry.packageEvidence?.drawing??entry.package},
+   labels:points.map(([x,y],i)=>[pins[i]+' '+entry.symbolPinMap[pins[i]],x*.79,y-5]),
+   previewBounds:'-121 '+(top-23)+' 242 '+(bottom-top+46),
+   documentation:'Reports supply and driver/receiver enable state from wired logic levels. Bus signaling and timing are outside the model.'
+ };
+ parts[id]=[sourceParts[id].model,order,path,points];
 }
 for(const asset of simulatorSamtecHeaders){
  const order=asset.partId.slice('samtec.'.length).toUpperCase(),id='simulator:'+asset.partId;

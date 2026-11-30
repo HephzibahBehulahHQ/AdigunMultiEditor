@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=227';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=228';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -64,6 +64,7 @@ const isEvlink=p=>sourceParts[p.type]?.modelId==='powerlab-evlink';
 const isPowerLabMeter=p=>sourceParts[p.type]?.modelId==='powerlab-energy-meter';
 const isPowerLabDownlight=p=>sourceParts[p.type]?.modelId==='powerlab-downlight';
 const isPowerLabHeater=p=>sourceParts[p.type]?.modelId==='powerlab-ac-heater';
+const isSimulatorRs485=p=>sourceParts[p.type]?.modelId==='simulator-hvd-rs485';
 const isKingbrightDisplay=p=>sourceParts[p.type]?.modelId==='simulator-kingbright-display';
 const isSpsDcLoad=p=>sourceParts[p.type]?.modelId==='sps-ideal-dc-load';
 const isIndicator=p=>sourceParts[p.type]?.modelId==='indicator-lamp-v1';
@@ -879,7 +880,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>sourceParts[p.type]?.modelId==='simulator-xgl-impedance'||
    (!['R','C','L','G'].includes(p.type)&&!isDcSource(p)&&!outsideDC(p)));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
@@ -917,7 +918,7 @@ export function solveDC(doc,relayStates){
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -1151,6 +1152,20 @@ function evaluateWiredControl(doc,devices,relayStates){
      const enabled=String(part.properties?.enabled??definition.fields.enabled.default)==='true';
      const active=enabled&&hasSupply(part,first.id,second.id,{minimumVoltageV:voltage,maximumVoltageV:voltage},false,true);
      return {id:part.id,designator:part.designator,active,state:active?'Heating · '+power+' W':enabled?'Rated AC supply unavailable':'Disabled'};
+   }
+   if(isSimulatorRs485(part)){
+     const pins=name=>definition.terminals.filter(p=>p.name===name).map(p=>terminal(p.id));
+     const power=pins('VCC'),ground=pins('GND');
+     const nc=pins('NC').some(net=>net!==undefined);
+     const {min,max}=definition.rs485Range;
+     const supply=supplies.find(s=>s.dc&&s.value>=min&&s.value<=max&&s.positive!==undefined&&s.negative!==undefined&&
+       s.positive!==s.negative&&power.every(net=>net===s.positive)&&ground.every(net=>net===s.negative));
+     const level=net=>net===supply?.positive?'High':net===supply?.negative?'Low':'Unresolved';
+     const [driver,receiver]=[level(pins('DE')[0]),level(pins('RE_N')[0])];
+     const state=nc?'NC pin connected':!supply?'DC supply incomplete or out of range':
+       'Driver '+(driver==='High'?'enabled':driver==='Low'?'disabled':'unresolved')+
+       ' · Receiver '+(receiver==='Low'?'enabled':receiver==='High'?'disabled':'unresolved');
+     return {id:part.id,designator:part.designator,active:!nc&&Boolean(supply),state};
    }
    if(isKingbrightDisplay(part)){
      const commons=['3','8'].map(terminal),common=commons.find(net=>net!==undefined);
