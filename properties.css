@@ -1,9 +1,8 @@
-#propertyPanel{right:18px;top:clamp(130px,19vh,184px);max-height:max(100px,calc(100dvh - clamp(130px,19vh,184px) - 76px));grid-template-rows:auto minmax(0,1fr);overflow:hidden;z-index:1}
+#propertyPanel{right:18px;top:clamp(130px,19vh,184px);max-height:max(100px,calc(100dvh - clamp(130px,19vh,184px) - 76px));grid-template-rows:auto minmax(0,1fr);overflow:hidden;z-index:1;border-color:color-mix(in srgb,var(--edge) 65%,var(--ink))}
 #propertyPanel header{border-bottom:1px solid var(--edge);padding-bottom:8px}
-#showProperties{position:absolute;right:18px;top:calc(clamp(130px,19vh,184px) - 39px);z-index:1;font-weight:650}
+#showProperties{position:absolute;right:18px;top:calc(clamp(130px,19vh,184px) - 39px);z-index:1;font-weight:700;background:var(--control);border-color:color-mix(in srgb,var(--edge) 65%,var(--ink))}
 #showProperties[aria-expanded="true"]{border-color:var(--green)}
 #showProperties[aria-expanded="true"] span{display:inline-block;transform:rotate(180deg)}
-#showProperties[aria-expanded="true"]{visibility:visible}
 @media(max-width:1000px){
  #showProperties{top:164px}
  #propertyPanel{top:203px;max-height:max(75px,calc(100dvh - 279px))}
