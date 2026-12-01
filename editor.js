@@ -1617,6 +1617,13 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{if(e.code==='Space')space=false});
 addEventListener('blur',()=>{space=false;cancelDrag()});
 const hud=document.querySelector('.hud');
+const canvasControlsToggle=$('canvasControlsToggle');
+canvasControlsToggle.disabled=false;
+canvasControlsToggle.addEventListener('click',()=>{
+ const hidden=hud.classList.toggle('canvas-controls-hidden');
+ canvasControlsToggle.setAttribute('aria-pressed',String(hidden));
+ canvasControlsToggle.textContent=hidden?'Show canvas controls':'Hide canvas controls';
+});
 const permanentControls=[...hud.querySelectorAll(':scope > header,:scope > .account,#toolbar,#telemetry,#sidebar,#pages,#dock,#simulation')];
 function layoutHud(){
  hud.style.setProperty('--hud-scale','1');
