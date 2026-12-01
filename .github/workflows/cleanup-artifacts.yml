@@ -1,0 +1,49 @@
+name: Clean up old Actions artifacts
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview eligible artifacts without deleting them
+        type: boolean
+        default: true
+
+permissions:
+  actions: write
+
+concurrency:
+  group: cleanup-actions-artifacts
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Delete artifacts older than 24 hours
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cutoff="$(date -u -d '24 hours ago' '+%Y-%m-%dT%H:%M:%SZ')"
+          endpoint="repos/$GITHUB_REPOSITORY/actions/artifacts"
+          candidates="$(gh api --paginate "$endpoint?per_page=100" |
+            jq -r --arg cutoff "$cutoff" '.artifacts[] | select(.created_at < $cutoff) | .id')"
+
+          if [[ -z "$candidates" ]]; then
+            echo 'No artifacts older than 24 hours.'
+            exit 0
+          fi
+
+          while IFS= read -r artifact_id; do
+            if [[ "$DRY_RUN" == true ]]; then
+              echo "Would delete artifact $artifact_id"
+            else
+              gh api --method DELETE "$endpoint/$artifact_id"
+              echo "Deleted artifact $artifact_id"
+            fi
+          done <<< "$candidates"
