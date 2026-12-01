@@ -67,5 +67,5 @@
 #componentGroups details details{margin-left:10px}
 #propertyFields dl{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px}#propertyFields dd{margin:0;overflow-wrap:anywhere}
 
-#canvasControlsToggle{position:absolute;left:18px;bottom:78px;z-index:60;pointer-events:auto;padding:7px 10px;border:1px solid #2b465c;border-radius:8px;background:#0b192a;color:#e8f1ff}
+#studio .hud > #canvasControlsToggle{position:absolute;inset:auto auto 78px 18px;z-index:60;pointer-events:auto;padding:7px 10px;border:1px solid #2b465c;border-radius:8px;background:#0b192a;color:#e8f1ff}
 .hud.canvas-controls-hidden > :not(#canvasControlsToggle){visibility:hidden!important}
