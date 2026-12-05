@@ -2405,6 +2405,17 @@ for(const entry of [...simulatorNexperiaMosfet,{
    documentation:'Two independent ideal astable channels. Run reports each timing frequency and duty cycle from its wired resistors and timing capacitor.'};
  parts[type]=[name,'NE556-class',path,points];
 }
+{
+ const type='simulator:active.opamp-ideal',name='Ideal op-amp',pins=['VCC','VEE','+','-','OUT'];
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Active components',family:'Operational amplifiers',model:name,short:'Op-amp',prefix:'U',
+   modelId:'simulator-ideal-opamp',pins,terminals:pins.map(id=>({id,label:id,kind:['VCC','VEE'].includes(id)?'power':'signal'})),
+   labels:[['VCC',5,-55,'start'],['VEE',5,66,'start']],previewBounds:'-92 -92 184 184',
+   documentation:'Ideal small-signal AC model with dual supplies and negative feedback. Reports output amplitude and phase. Clipping and device bandwidth are outside the model.'};
+ parts[type]=[name,'Ideal op-amp, dual supply',
+   'M -80 -20 H -45 M -80 20 H -45 M -45 -44 L 53 0 L -45 44 Z M 53 0 H 80 M 0 -80 V -24 M 0 24 V 80 M -37 -20 H -23 M -30 -27 V -13 M -37 20 H -23',
+   [[0,-80],[0,80],[-80,-20],[-80,20],[80,0]]];
+}
 // Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
 for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
  ['st.lm358dt','STMicroelectronics','LM358DT','SO-8',['OUT1','IN1-','IN1+','VCC-','IN2+','IN2-','OUT2','VCC+'],3,30,
