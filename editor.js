@@ -16,14 +16,14 @@ import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=452';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
-import {menus} from './menus.mjs?v=11';
+import {menus} from './menus.mjs?v=12';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs';
 import {collectWiringNets} from './wiring-reference.mjs';
-import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=6';
+import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=7';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
 import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=458';
@@ -46,6 +46,7 @@ let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,
 let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
 let placementProperties,placementFragment;
 let refreshSimulationPanel;
+let measurement,measurementLayer;
 let editingGroup;
 let tagFilter='';
 let freehandBrush={color:'#22c55e',width:2,opacity:100,erase:false};
@@ -325,6 +326,7 @@ function applyView(){
  if(!Array.from(zoom.options).some(o=>o.value===value)){const option=new Option(value,value);option.dataset.current='';zoom.add(option)}
  zoom.value=value;
  updateOutlineViewport();
+ renderMeasurement();
 }
 function updateOutlineViewport(){
  const frame=flyout.querySelector('[data-outline-viewport]');
@@ -686,12 +688,36 @@ function draw({showAll=false}={}){
      element('path',{d:'M -17 -4 L -12 0 L -17 4 M 17 -4 L 12 0 L 17 4',transform:`translate(${a.x} ${a.y}) scale(${scale})`,class:'ring'});
    }
  }
- canvas.style.cursor=hover||placement||placementFragment||pending||mode==='Freehand'?'crosshair':mode==='Pan'?'grab':'';
+ canvas.style.cursor=hover||placement||placementFragment||pending||mode==='Freehand'||mode==='Measure Distance'?'crosshair':mode==='Pan'?'grab':'';
  $('partCount').textContent=doc.parts.length+' components';
  $('netCount').textContent=new Set(nets(doc,run?relayStates:undefined).values()).size+' nets';
  refreshSimulationPanel?.();
 }
 function point(e){return {x:(e.clientX-view.x)/view.k,y:(e.clientY-view.y)/view.k}}
+function measurementPoint(position){
+ const terminal=atPin(position);
+ return terminal?endpoint(doc,terminal):snapped(position);
+}
+function measurementText(a,b){
+ const dx=b.x-a.x,dy=b.y-a.y,distance=Number(Math.hypot(dx,dy).toFixed(2));
+ return `${distance} px · ΔX ${dx} · ΔY ${dy}`;
+}
+function renderMeasurement(){
+ if(!measurement){measurementLayer?.remove();measurementLayer=undefined;return}
+ if(!measurementLayer)measurementLayer=element('g',{'pointer-events':'none','aria-hidden':'true','data-measurement':''},canvas);
+ const screen=point=>({x:point.x*view.k+view.x,y:point.y*view.k+view.y});
+ const a=screen(measurement.start),b=screen(measurement.end);
+ measurementLayer.replaceChildren();
+ element('path',{d:`M${a.x} ${a.y}L${b.x} ${b.y}`,stroke:'var(--green)','stroke-width':2,'stroke-dasharray':'5 3'},measurementLayer);
+ for(const point of [a,b])element('circle',{cx:point.x,cy:point.y,r:4,fill:'var(--green)'},measurementLayer);
+ const label=element('text',{
+   x:Math.max(108,Math.min(canvas.clientWidth-108,(a.x+b.x)/2)),
+   y:Math.max(17,Math.min(canvas.clientHeight-12,(a.y+b.y)/2-12)),
+   'text-anchor':'middle','font-size':14,fill:'var(--ink)',stroke:'var(--canvas)','stroke-width':5,'stroke-linejoin':'round',
+   'paint-order':'stroke', 'data-measurement-label':''
+ },measurementLayer);
+ label.textContent=measurementText(measurement.start,measurement.end);
+}
 function atPin(a){
  let best=14/view.k,result;
  for(const p of visibleCanvasItems().parts)for(let i=0;i<pinOffsets(p).length;i++){
@@ -1402,6 +1428,13 @@ canvas.addEventListener('pointerdown',e=>{
  const linkedPart=(e.ctrlKey||e.metaKey)&&partId?doc.parts.find(p=>p.id===partId):null;
  const destination=linkedPart?.type===linkAnnotationType?linkedPart.properties?.Destination??defaultLinkUrl:linkedPart?.link;
  if(e.button===1||space||mode==='Pan'){e.preventDefault();drag={kind:'pan',x:e.clientX-view.x,y:e.clientY-view.y}}
+ else if(mode==='Measure Distance'){
+   const end=measurementPoint(a);
+   if(!measurement||measurement.complete){measurement={start:end,end,complete:false};notice('Click the second measurement point')}
+   else{measurement={...measurement,end,complete:true};notice(measurementText(measurement.start,end))}
+   renderMeasurement();
+   return;
+ }
  else if(mode==='Freehand'){
    e.preventDefault();
    drag={kind:'freehand',brush:freehandBrush,points:[],...(freehandBrush.erase?{erased:new Set()}:{})};
@@ -1457,6 +1490,10 @@ canvas.addEventListener('pointermove',e=>{
  if(drag&&e.pointerId!==drag.pointerId)return;
  cursor=point(e);
  if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();applyDiagramFormat();updateCanvasScrollbars();return}
+ if(mode==='Measure Distance'){
+   if(measurement&&!measurement.complete){measurement.end=measurementPoint(cursor);renderMeasurement()}
+   return;
+ }
  if(drag?.kind==='freehand'){sampleFreehand(drag,cursor);return}
  if(drag?.kind==='move'){
    const delta=snapped({x:cursor.x-drag.a.x,y:cursor.y-drag.a.y});
@@ -1530,7 +1567,7 @@ function openInspector(p,x,y){ pending=null;inspectId=p.id;form.elements.designa
  const a=point(e),hit=e.target.closest('[data-part]')?.dataset.part||atPin(a)?.part;
  const visible=visibleCanvasItems().parts;
  const p=visible.find(p=>p.id===hit)||visible.find(p=>Math.abs(p.x-a.x)<=40&&Math.abs(p.y-a.y)<=40);if(!p)return;
- if(mode!=='Freehand'&&form.hidden)openInspector(p,e.clientX,e.clientY);
+ if(!['Freehand','Measure Distance'].includes(mode)&&form.hidden)openInspector(p,e.clientX,e.clientY);
 });
 form.addEventListener('submit',e=>{
  e.preventDefault();const p=doc.parts.find(p=>p.id===inspectId);
@@ -1613,8 +1650,9 @@ function transform(key){
  }});
 }
 function selectMode(value){
+ if(value!=='Measure Distance'&&measurement){measurement=undefined;renderMeasurement()}
  mode=value;
- canvas.style.cursor=value==='Freehand'?'crosshair':'';
+ canvas.style.cursor=value==='Freehand'||value==='Measure Distance'?'crosshair':'';
  document.querySelectorAll('#toolbar button').forEach(b=>b.classList.toggle('active',b.dataset.action===value));
 }
 const shortcuts='F fit · R rotate · X/Y mirror · Space + drag pan · Click to place a wire waypoint · Space switches wire elbow · Ctrl+A select all · Ctrl+C/V copy/paste · Ctrl+D duplicate · Ctrl+Z/Y undo/redo';
@@ -1694,7 +1732,8 @@ const toolbarTools=[
  ['Bill of Materials','M4 3h12v14H4zM7 6h6m-6 4h6m-6 4h6'],
  ['Validate Circuit','M10 2 17 5v5c0 3-3 6-7 8-4-2-7-5-7-8V5zM7 10l2 2 4-4'],
  ['Wiring Reference','M5 10 14 5m-9 5 9 5M5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm13-6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z'],
- ['Simulation Results','M3 3v14h14M5 13l4-5 3 3 5-6']
+ ['Simulation Results','M3 3v14h14M5 13l4-5 3 3 5-6'],
+ ['Measure Distance','M2 13 13 2l5 5L7 18zM6 9l2 2m1-5 2 2m1-5 2 2']
 ];
 for(const [action,path] of toolbarTools)toolbarIcon(action,path);
 const overflowTrigger=toolbarIcon('More tools','m6 12 4-4 4 4',toolbar);
@@ -1710,7 +1749,7 @@ canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('applicatio
 function setPage(index,persist=true){if(run)toggleRun(false);
  simulationFailure='';
  if(['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();
- if(mode==='Freehand'){cancelDrag();selectMode('Select')}
+ if(mode==='Freehand'||mode==='Measure Distance'){cancelDrag();selectMode('Select')}
  placementFragment=null;
  tagFilter='';
  editingGroup=undefined;
@@ -2121,6 +2160,7 @@ function toggleRun(value){
 const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>setDiagramFormat('grid',doc.format?.grid===false),'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
  Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
  Wire:()=>{choose(null);selectMode('Wire');notice('Click a terminal to start a wire')},
+ 'Measure Distance':()=>{choose(null);selectMode('Measure Distance');notice('Click two points to measure distance')},
  Resistor:()=>choose('R'),Ground:()=>choose('G'),Fit:fit,'100%':()=>setZoom(1),
  Undo:()=>history(undo,redo),Redo:()=>history(redo,undo),Delete:remove,
  Copy:copy,Paste:()=>duplicate(),Duplicate:()=>{copy();duplicate()},
@@ -3925,7 +3965,7 @@ function renderOverflow(){
    ['Waypoint Routing','Orthogonal / Right-Angle','Switch elbow'],
    ['Arrange','To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate'],
    ['Layout','Horizontal Flow','Vertical Flow','Tree','Radial Tree','Circle','Organic','Mindmap','Org Chart'],
-   'Select all','Fit','Toggle grid','Clear Waypoints','Validate Circuit','Simulation Results','Fullscreen','Export circuit','Wiring Reference','Bill of Materials','Shortcuts',
+   'Select all','Fit','Toggle grid','Clear Waypoints','Measure Distance','Validate Circuit','Simulation Results','Fullscreen','Export circuit','Wiring Reference','Bill of Materials','Shortcuts',
    toolbarExpanded?'Hide toolbar tools':'Show toolbar tools'
  ]);
 } studio.addEventListener('click',e=>{
