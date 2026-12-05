@@ -1,3 +1,5 @@
+import {readDiagramZip} from './diagram-zip.mjs';
+
 const shapes=new Map([
  ['com.gliffy.shape.basic.basic_v1.default.rectangle','rectangle'],
  ['com.gliffy.shape.basic.basic_v1.default.square','square'],
@@ -7,6 +9,20 @@ const shapes=new Map([
  ['com.gliffy.shape.flowchart.flowchart_v1.default.preparation','hexagon'],
  ['com.gliffy.shape.flowchart.flowchart_v1.default.input_output','parallelogram']
 ]);
+export async function readGliffyFile(file){
+ const sizeLimit=8_000_000;
+ if(file.size>sizeLimit)throw Error('Choose a Gliffy diagram up to 8 MB.');
+ const header=new Uint8Array(await file.slice(0,4).arrayBuffer());
+ if(header[0]!==80||header[1]!==75)return readGliffy(JSON.parse(await file.text()));
+ const zip=readDiagramZip(await file.arrayBuffer());
+ const revisions=zip.names.flatMap(name=>{
+   const match=/^versions\/(\d+)(?:\.(?:gliffy|json))?$/i.exec(name);
+   return match?[{name,number:Number(match[1])}]:[];
+ });
+ revisions.sort((a,b)=>b.number-a.number);
+ if(!revisions.length)throw Error('The Gliffy archive contains no diagram versions.');
+ return readGliffy(JSON.parse(await zip.text(revisions[0].name,sizeLimit)));
+}
 const colors={fillColor:'Fill color',strokeColor:'Line color'};
 function plainLabel(graphic){
  const html=graphic?.Text?.html;
