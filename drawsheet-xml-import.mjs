@@ -1,16 +1,30 @@
 const stencil='drawsheet:stencil-general:';
-const shapes=new Map([
- ['rectangle','rectangle'],['ellipse','ellipse'],['rhombus','diamond'],
- ['cylinder','cylinder'],['cylinder2','cylinder']
-]);
 const exportShapes={
  rectangle:['shape=rectangle',120,60],
  'rounded-rectangle':['shape=rectangle;rounded=1',120,60],
+ square:['shape=rectangle;aspect=fixed',80,80],
  diamond:['shape=rhombus',80,80],
  ellipse:['shape=ellipse',120,80],
- cylinder:['shape=cylinder2',60,80]
+ circle:['shape=ellipse;aspect=fixed',80,80],
+ cylinder:['shape=cylinder3;boundedLbl=1;backgroundOutline=1',60,80],
+ triangle:['shape=triangle;perimeter=trianglePerimeter',60,80,[[0,0],[1,.5],[0,1],[0,.5]]],
+ hexagon:['shape=hexagon;perimeter=hexagonPerimeter2;fixedSize=1',120,80],
+ cloud:['shape=cloud;perimeter=cloudPerimeter',120,80],
+ parallelogram:['shape=parallelogram;perimeter=parallelogramPerimeter;fixedSize=1',120,60,[[.5,0],[11/12,.5],[.5,1],[1/12,.5]]],
+ trapezoid:['shape=trapezoid;perimeter=trapezoidPerimeter;fixedSize=1',120,60,[[.5,0],[11/12,.5],[.5,1],[1/12,.5]]],
+ step:['shape=step;perimeter=stepPerimeter;fixedSize=1',120,80,[[.5,0],[1,.5],[.5,1],[1/6,.5]]],
+ document:['shape=document;boundedLbl=1',120,80,[[.5,0],[1,.5],[.5,.85],[0,.5]]],
+ note:['shape=note;backgroundOutline=1;darkOpacity=0.05',80,100],
+ card:['shape=card',80,100],
+ cube:['shape=cube;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1',120,80],
+ 'internal-storage':['shape=internalStorage;backgroundOutline=1',80,80],
+ tape:['shape=tape',120,100,[[.5,.2],[1,.5],[.5,.8],[0,.5]]],
+ 'data-storage':['shape=dataStorage;shapeInside=1;fixedSize=1',100,80,[[.5,0],[.8,.5],[.5,1],[0,.5]]]
 };
 const ports=[[.5,0],[1,.5],[.5,1],[0,.5]];
+const shapes=new Map(Object.entries(exportShapes).reverse().map(([kind,[style]])=>[style.slice(6).split(';')[0],kind]));
+shapes.set('cylinder','cylinder');shapes.set('cylinder2','cylinder');
+const portsFor=type=>exportShapes[type.slice(stencil.length)]?.[3]??ports;
 
 export function writeDrawSheetXml(project,wireGeometry){
  const xml=document.implementation.createDocument(null,'mxfile');
@@ -48,19 +62,19 @@ export function writeDrawSheetXml(project,wireGeometry){
      if(part.fx===-1)style.push('flipH=1');
      if(part.fy===-1)style.push('flipV=1');
      const id='vertex-'+i;
-     partIds.set(part.id,id);
+     partIds.set(part.id,{id,ports:portsFor(part.type)});
      const node=append(root,'mxCell',{id,parent:layerFor(part),vertex:1,value:props.Caption??part.designator??'',style:style.join(';')+';'});
      append(node,'mxGeometry',{x:part.x-width/2,y:part.y-height/2,width,height,as:'geometry'});
    }
    for(const [i,wire] of page.wires.entries()){
-     const source=partIds.get(wire.a.part),target=partIds.get(wire.b.part),a=ports[wire.a.pin],b=ports[wire.b.pin];
+     const source=partIds.get(wire.a.part),target=partIds.get(wire.b.part),a=source?.ports[wire.a.pin],b=target?.ports[wire.b.pin];
      if(!source||!target||source===target||!a||!b||wire.via?.some(point=>point.j))fail('Unsupported connector or electrical junction.');
      const style=wire.style??{};
      if(style.relationship&&style.relationship!=='uml25-object-flow')fail('Unsupported connector style.');
      const attrs=['edgeStyle=orthogonalEdgeStyle','html=0','startArrow=none',style.relationship?'endArrow=classic':'endArrow=none',
        'exitX='+a[0],'exitY='+a[1],'entryX='+b[0],'entryY='+b[1]];
      if(style.pattern==='Dashed')attrs.push('dashed=1');
-     const edge=append(root,'mxCell',{id:'edge-'+i,parent:layerFor(wire),edge:1,source,target,value:style.caption??'',style:attrs.join(';')+';'});
+     const edge=append(root,'mxCell',{id:'edge-'+i,parent:layerFor(wire),edge:1,source:source.id,target:target.id,value:style.caption??'',style:attrs.join(';')+';'});
      const geometry=append(edge,'mxGeometry',{relative:1,as:'geometry'});
      const points=wireGeometry(page,wire).slice(1,-1);
      if(points.length){
@@ -144,9 +158,13 @@ export async function readDrawSheetXml(source){
      if(id===rootId||layerIds.has(id)||cell.getAttribute('edge')==='1')continue;
      if(cell.getAttribute('vertex')!=='1'||!layerIds.has(cell.getAttribute('parent')))fail('Only top-level flowchart shapes are supported.');
      const style=styles(cell),bare=(cell.getAttribute('style')||'').split(';')[0];
-     const shape=style.get('shape')||(['ellipse','rhombus','cylinder','cylinder2'].includes(bare)?bare:'rectangle');
-     const kind=shape==='rectangle'&&style.get('rounded')==='1'?'rounded-rectangle':shapes.get(shape);
-     if(!kind||(bare&&!bare.includes('=')&&!shapes.has(bare))||style.has('image')||style.get('html')==='1'||style.get('sketch')==='1')
+     const shape=style.get('shape')||(shapes.has(bare)?bare:'rectangle');
+     let kind=shapes.get(shape);
+     if(shape==='rectangle'&&style.get('rounded')==='1')kind='rounded-rectangle';
+     else if(style.get('aspect')==='fixed'&&shape==='rectangle')kind='square';
+     else if(style.get('aspect')==='fixed'&&shape==='ellipse')kind='circle';
+     if(!kind||(bare&&!bare.includes('=')&&!shapes.has(bare))||style.has('image')||style.get('html')==='1'||style.get('sketch')==='1'||
+       style.has('adigunStencil')||style.get('container')==='1'||style.has('direction')&&style.get('direction')!=='east')
        fail('Unsupported shape or rich text in cell '+id+'.');
      const bounds=cell.querySelector(':scope > mxGeometry');
      if(!bounds||bounds.getAttribute('relative')==='1')fail('Expected absolute shape geometry.');
@@ -173,7 +191,7 @@ export async function readDrawSheetXml(source){
      const via=[...(bounds?.querySelectorAll(':scope > Array[as="points"] > mxPoint')??[])].map(point=>({x:number(point,'x'),y:number(point,'y')}));
      const terminal=(part,target,prefix)=>{
        const px=style.get(prefix+'X'),py=style.get(prefix+'Y');
-       const explicit=px!==undefined&&py!==undefined?ports.findIndex(([x,y])=>x===Number(px)&&y===Number(py)):-1;
+       const explicit=px!==undefined&&py!==undefined?portsFor(part.type).findIndex(([x,y])=>Math.abs(x-Number(px))<.001&&Math.abs(y-Number(py))<.001):-1;
        if(explicit>=0)return explicit;
        const angle=part.r*Math.PI/180,dx=target.x-part.x,dy=target.y-part.y;
        const x=(dx*Math.cos(angle)+dy*Math.sin(angle))*part.fx;
