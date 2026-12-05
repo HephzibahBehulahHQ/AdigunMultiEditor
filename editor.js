@@ -2290,7 +2290,7 @@ const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k
  'Export circuit':exportFile,'Import circuit':importFile,
  Run:()=>toggleRun(!run),Reset:()=>{dcResults=[];toggleRun(false);notice('Simulation reset')},
  Share:shareCircuit,
- Account:()=>notice('Work is saved in this browser')
+ Account:openBrowserWorkspace
 };
 function selectOnly(items){
  const visible=visibleCanvasItems(),ids=new Set([...visible.parts,...visible.wires].map(item=>item.id));
@@ -2802,6 +2802,33 @@ function openMenuPanel(name){
  }
  const anchor=document.getElementById('menus').firstElementChild.getBoundingClientRect();
  popover(flyout,anchor.left,anchor.bottom+5);
+}
+function panelButton(label,onClick){
+ const control=document.createElement('button');
+ control.type='button';control.textContent=label;control.onclick=onClick;
+ flyout.append(control);
+ return control;
+}
+function openBrowserWorkspace(){
+ flyout.replaceChildren();flyout.dataset.name='Account';
+ const heading=document.createElement('strong'),status=document.createElement('p');
+ heading.textContent='Browser workspace';
+ const updateStatus=()=>{
+   status.textContent=workspaceDirty?'You have unsaved changes.':
+     projectKey?'This project is saved in this browser.':'No saved project is open.';
+ };
+ status.setAttribute('role','status');
+ updateStatus();
+ flyout.append(heading,status);
+ const open=panelButton('Open saved project',()=>openMenuPanel('Saved projects'));
+ const save=panelButton('Save current project',()=>{if(store())updateStatus()});
+ save.disabled=!workspaceActive;
+ const download=panelButton('Download project backup',exportProject);
+ download.disabled=!workspaceActive;
+ panelButton(autosaveEnabled?'Autosave on · Settings':'Autosave off · Settings',openAutosave);
+ const anchor=studio.querySelector('.account [data-action="Account"]').getBoundingClientRect();
+ popover(flyout,anchor.left,anchor.bottom+5);
+ open.focus();
 }
 function renderGridSettings(){
  const heading=document.createElement('strong');heading.textContent='Engineering grid';flyout.append(heading);
@@ -3828,6 +3855,16 @@ function openSupport(){
  };
  flyout.append(guidance,issues,diagnostics);
 }
+function openAbout(){
+ openMenuPanel('About');
+ const heading=document.createElement('strong'),version=document.createElement('p');
+ heading.textContent='AdigunMultiEditor';
+ version.textContent='Studio build '+new URL(import.meta.url).searchParams.get('v');
+ flyout.append(heading,version);
+ const docs=panelButton('Studio quickstart',openQuickstart);
+ panelButton('Studio support',openSupport);
+ docs.focus();
+}
 function openDesktopInstall(){
  openMenuPanel('Install MultiEditor');
  const install=document.createElement('button'),status=document.createElement('p');
@@ -4068,7 +4105,7 @@ const menuActions={
  Tags:openTags,
  'Edit Diagram':editDiagramSource,Configuration:()=>openMenuPanel('Settings'),'Keyboard Shortcuts':()=>openMenuPanel('Shortcuts'),
  Search:searchCommands,'User Manual':openUserManual,
- Quickstart:openQuickstart,Support:openSupport,'Download Desktop App':openDesktopInstall,'About AdigunMultiEditor':()=>notice('AdigunMultiEditor · Circuit workspace')
+ Quickstart:openQuickstart,Support:openSupport,'Download Desktop App':openDesktopInstall,'About AdigunMultiEditor':openAbout
 };
 for(const [type,[label]] of Object.entries(parts))menuActions['Insert / '+label]??=()=>choose(type);
 for(const action of ['To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate']){
@@ -4143,7 +4180,10 @@ function renderOverflow(){
 addEventListener('keydown',e=>{
  if(e.key==='Escape'){cancelDrag();closePanels();choose(null);selection.clear();draw();return}
  if(e.target.matches('input,select,textarea'))return;
- if(e.code==='Space'){e.preventDefault();if(pending){if(!e.repeat){bend=!bend;draw()}}else space=true;return}
+ if(e.code==='Space'){
+   if(!pending&&e.target.closest?.('button:focus-visible,a[href]:focus-visible,summary:focus-visible'))return;
+   e.preventDefault();if(pending){if(!e.repeat){bend=!bend;draw()}}else space=true;return;
+ }
  const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey; if(ctrl&&key==='s'){e.preventDefault();if(e.shiftKey)exportProject();else menuActions.Save();return}
  if(ctrl&&key==='p'&&!e.altKey&&document.documentElement.dataset.route==='studio'){
    e.preventDefault();printCircuit();return;
