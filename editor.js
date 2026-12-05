@@ -1722,10 +1722,10 @@ $('page').onchange=e=>setPage(Number(e.target.value),false);
 $('title').onchange=()=>{if(!persistWorkspace())updatePagePicker()};
 $('theme').onchange=e=>appearance(e.target.value);
 function projectData(){return {title:$('title').value,pages}}
-function downloadBlob(blob,extension){
+function downloadBlob(blob,extension,title=$('title').value||'Circuit'){
  const url=URL.createObjectURL(blob);
  const a=document.createElement('a');
- a.href=url;a.download=($('title').value||'Circuit')+'.'+extension;a.click();
+ a.href=url;a.download=title+'.'+extension;a.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function exportFile(value=doc){
@@ -2788,6 +2788,112 @@ function openLibraryFromDevice(){
  };
  input.click();
 }
+const pluginStorageKey='adigunmultieditor:plugins';
+function readPlugins(){
+ const plugins=JSON.parse(localStorage.getItem(pluginStorageKey)??'[]');
+ if(!Array.isArray(plugins))throw Error('Saved plugins could not be read.');
+ return plugins;
+}
+function pluginName(value){
+ if(typeof value!=='string'||!value.trim()||value.trim().length>80)throw Error('Use a name of 1–80 characters.');
+ return value.trim();
+}
+function validatePlugin(value){
+ if(value?.format!=='adigunmultieditor-plugin'||value.version!==1||
+   !Array.isArray(value.commands)||!value.commands.length||value.commands.length>20)
+   throw Error('Choose a MultiEditor plugin with 1–20 circuit commands.');
+ const name=pluginName(value.name),names=new Set();
+ const commands=value.commands.map(command=>{
+   const label=pluginName(command?.label),key=label.toLowerCase(),fragment=command.fragment;
+   if(names.has(key)||!Array.isArray(fragment?.parts)||!fragment.parts.length||fragment.parts.length>200||
+     !Array.isArray(fragment.wires)||fragment.wires.length>300)
+     throw Error('Each command needs a unique label and a circuit with up to 200 components and 300 wires.');
+   names.add(key);
+   const circuit=normalizeCircuit(fragment);
+   return {label,fragment:{parts:circuit.parts,wires:circuit.wires}};
+ });
+ const plugin={format:value.format,version:value.version,name,commands};
+ if(new Blob([JSON.stringify(plugin)]).size>500_000)throw Error('The plugin exceeds 500 KB.');
+ return plugin;
+}
+function placePluginCommand(command){
+ closePanels();choose(null);placementFragment=command.fragment;draw();
+ notice('Click the canvas to place '+command.label);
+}
+function openPlugins(){
+ openMenuPanel('Manage plugins');
+ const selected=captureSelection();
+ const instructions=document.createElement('p'),list=document.createElement('div'),status=document.createElement('p');
+ instructions.textContent='Install a MultiEditor plugin file to add reusable circuit commands to this browser.';
+ status.setAttribute('role','status');
+ const install=document.createElement('button');install.type='button';install.textContent='Install plugin file';
+ flyout.append(instructions,install,list,status);
+ const update=change=>{
+   try{
+     const plugins=change(readPlugins());
+     localStorage.setItem(pluginStorageKey,JSON.stringify(plugins));
+     render();
+     status.textContent='';
+     return true;
+   }catch(error){status.textContent=error.message||'Could not update plugins';return false}
+ };
+ const save=manifest=>{
+   const plugin=validatePlugin(manifest);
+   return update(plugins=>{
+     if(plugins.length>=20)throw Error('Remove a plugin to make room for a new one.');
+     if(plugins.some(entry=>entry.name.toLowerCase()===plugin.name.toLowerCase()))
+       throw Error('A plugin with this name is already installed.');
+     return [...plugins,plugin];
+   });
+ };
+ function render(){
+   list.replaceChildren();
+   const plugins=readPlugins();
+   if(!plugins.length)list.textContent='No plugins installed.';
+   for(const plugin of plugins){
+     const group=document.createElement('details'),summary=document.createElement('summary');
+     summary.textContent=plugin.name;group.append(summary);list.append(group);
+     for(const command of plugin.commands){
+       const insert=document.createElement('button');insert.textContent='Insert '+command.label;
+       insert.onclick=()=>placePluginCommand(command);group.append(insert);
+     }
+     const download=document.createElement('button'),remove=document.createElement('button');
+     download.textContent='Download '+plugin.name;
+     download.onclick=()=>downloadBlob(new Blob([JSON.stringify(plugin)],{type:'application/json'}),'adigun-plugin.json',plugin.name);
+     remove.textContent='Uninstall '+plugin.name;
+     remove.onclick=()=>{if(update(plugins=>plugins.filter(entry=>entry.name!==plugin.name)))install.focus()};
+     group.append(download,remove);
+   }
+ }
+ install.onclick=()=>{
+   const input=document.createElement('input');input.type='file';input.accept='.json,application/json';
+   input.onchange=async()=>{
+     const file=input.files[0];
+     if(!file)return;
+     try{
+       if(file.size>500_000)throw Error('Choose a plugin file up to 500 KB.');
+       const manifest=JSON.parse(await file.text());
+       if(status.isConnected&&save(manifest))status.textContent='Plugin installed.';
+     }catch(error){if(status.isConnected)status.textContent=error.message||'Could not read the plugin'}
+   };
+   input.click();
+ };
+ if(selected.parts.length){
+   const form=document.createElement('form'),name=document.createElement('input'),create=document.createElement('button');
+   name.required=true;name.maxLength=80;name.setAttribute('aria-label','Plugin name');
+   create.type='submit';create.textContent='Create from selection';
+   form.append(name,create);flyout.insertBefore(form,list);
+   form.onsubmit=event=>{
+     event.preventDefault();
+     try{
+       if(save({format:'adigunmultieditor-plugin',version:1,name:name.value,commands:[{label:name.value,fragment:selected}]})){
+         name.value='';status.textContent='Plugin created.';
+       }
+     }catch(error){status.textContent=error.message}
+   };
+ }
+ try{render()}catch(error){status.textContent=error.message}
+}
 function newComponentLibrary(){
  openMenuPanel('Create component library');
  const selected=captureSelection();
@@ -3267,11 +3373,21 @@ function searchCommands(){
    }
  }
  for(const [menu,items] of Object.entries(menus))collect(menu,items);
+ try{
+   for(const plugin of readPlugins())for(const item of plugin.commands){
+     const label='Plugins / '+plugin.name+' / Insert '+item.label;
+     commands.push({label,original:label,pluginCommand:item});
+   }
+ }catch{}
  function render(){
    const words=search.value.toLowerCase().trim().split(/\s+/);
    const matches=commands.filter(({label,original})=>words.every(word=>label.toLowerCase().includes(word)||original.toLowerCase().includes(word)));
    results.replaceChildren();
-   for(const {command,label} of matches.slice(0,30)){
+   for(const {command,label,pluginCommand} of matches.slice(0,30)){
+     if(pluginCommand){
+       const item=document.createElement('button');item.textContent=label;
+       item.onclick=()=>placePluginCommand(pluginCommand);results.append(item);continue;
+     }
      const item=button(results,label,command);
      item.setAttribute('aria-label',label);
    }
@@ -3569,6 +3685,7 @@ const menuActions={
    if(enabled)notice('While wiring, Alt-click empty canvas to connect to a copy');
  },
  Autosave:openAutosave,
+ Plugins:openPlugins,
  Tags:openTags,
  'Edit Diagram':editDiagramSource,Configuration:()=>openMenuPanel('Settings'),'Keyboard Shortcuts':()=>openMenuPanel('Shortcuts'),
  Search:searchCommands,'User Manual':openUserManual,
