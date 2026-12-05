@@ -16,9 +16,9 @@ import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=452';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
-import {menus} from './menus.mjs?v=6';
+import {menus} from './menus.mjs?v=7';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
-import {studioLanguages,menuWords} from './studio-menu-language.mjs';
+import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=2';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
 import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=458';
@@ -887,8 +887,8 @@ function renderLibrary(){
  }
  if(!target.childElementCount)target.textContent='No matching components';
 }
-function toggleLibrary(){
- componentPanel.hidden=!componentPanel.hidden;
+function toggleLibrary(open=componentPanel.hidden){
+ componentPanel.hidden=!open;
  if(!componentPanel.hidden){renderLibrary();componentSearch.focus()}
 }
 function renderSpecifications(source,title='Source specifications'){
@@ -1631,6 +1631,7 @@ function setStudioLanguage(value,persist=true){
  if(persist){
    try{localStorage.setItem(languagePreference,language)}catch{}
    closePanels();
+   layoutHud();
  }
 }
 for(const name of Object.keys(menus))button($('menus'),name,name);
@@ -1638,8 +1639,11 @@ languageControl.replaceChildren(...Object.entries(studioLanguages).map(([code,la
 languageControl.onchange=()=>setStudioLanguage(languageControl.value);
 try{setStudioLanguage(localStorage.getItem(languagePreference)??'en',false)}catch{setStudioLanguage('en',false)}
 const toolbar=$('toolbar');
-function toolbarIcon(action,path){
- const control=button(toolbar,'',action);
+const toolbarStrip=document.createElement('div');
+toolbarStrip.className='toolbar-strip';
+toolbar.append(toolbarStrip);
+function toolbarIcon(action,path,parent=toolbarStrip){
+ const control=button(parent,'',action);
  const icon=element('svg',{viewBox:'0 0 20 20','aria-hidden':'true',fill:'none',stroke:'currentColor','stroke-width':'1.45','stroke-linecap':'round','stroke-linejoin':'round'},control);
  element('path',{d:path},icon);
  return control;
@@ -1649,7 +1653,7 @@ const toolbarZoom=document.createElement('select');
 toolbarZoom.id='toolbarZoom'; toolbarZoom.replaceChildren(...[25,50,75,100,125,150,200].map(value=>new Option(value+'%',value+'%')));
 toolbarZoom.setAttribute('aria-label','Toolbar zoom');
 toolbarZoom.onchange=e=>setZoom(parseInt(e.target.value,10)/100);
-toolbar.append(toolbarZoom);
+toolbarStrip.append(toolbarZoom);
 const toolbarTools=[
  ['Zoom in','M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM6 10h8m-4-4v8'],
  ['Zoom out','M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM6 10h8'],
@@ -1674,10 +1678,14 @@ const toolbarTools=[
  ['Ground','M10 2v8m-7 0h14m-11 3h8m-6 3h4'],
  ['Duplicate','M7 7h10v10H7zM13 7V3H3v10h4'],
  ['Shortcuts','M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM7 7a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3v.2'],
- ['Settings','M8 2h4l1 3 3 1 2 3-2 3-3 1-1 3H8l-1-3-3-1-2-3 2-3 3-1zM12 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0z']
+ ['Settings','M8 2h4l1 3 3 1 2 3-2 3-3 1-1 3H8l-1-3-3-1-2-3 2-3 3-1zM12 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0z'],
+ ['Insert / Text','M4 5h12m-6 0v11m-3 0h6M4 5v2m12-2v2'],
+ ['Insert / Capacitor','M2 10h6m4 0h6M8 4v12m4-12v12'],
+ ['Insert / Voltage source','M2 10h3m10 0h3m-3 0a5 5 0 1 1-10 0 5 5 0 1 1 10 0zm-7 0h4m-2-2v4'],
+ ['Clear Waypoints','M3 15h5V5h9m-3-2 3 2-3 2']
 ];
 for(const [action,path] of toolbarTools)toolbarIcon(action,path);
-const overflowTrigger=toolbarIcon('More tools','m6 12 4-4 4 4');
+const overflowTrigger=toolbarIcon('More tools','m6 12 4-4 4 4',toolbar);
 overflowTrigger.setAttribute('aria-expanded','false');overflowTrigger.setAttribute('aria-controls','flyout');
 function partButton(parent,type){
  const b=button(parent,parent===$('dock')?'':parts[type][0],parts[type][0]);b.dataset.partType=type;b.draggable=true;
@@ -3409,6 +3417,8 @@ const menuActions={
  'Insert / Rhombus':()=>choose('drawsheet:stencil-general:diamond'),
  'Insert / Text':()=>insertAnnotation(),'Insert / Link':()=>insertAnnotation(true),
  'Insert / Freehand':freehandOptions,'Insert / Template':openTemplates,
+ 'Find Components':()=>toggleLibrary(true),
+ 'Run or Stop':actions.Run,'Reset Simulation':actions.Reset,
  'Insert / From Text':()=>openInsertForm('From Text','Diagram text',form=>{
    form.querySelector('textarea').placeholder='Start -> Review -> Finish';
    form.querySelector('textarea').maxLength=18000;
@@ -3501,11 +3511,11 @@ function setToolbarExpanded(expanded){
 }
 function renderOverflow(){
  renderMenu(flyout,[
-   ['Insert','Resistor','Capacitor','Inductor','Diode','Voltage source','Transistor','AND gate','Integrated circuit','Ground'],
+   ['Insert','Resistor','Capacitor','Inductor','Diode','Voltage source','Transistor','AND gate','Integrated circuit','Ground','Text'],
    ['Waypoint Routing','Orthogonal / Right-Angle','Switch elbow'],
    ['Arrange','To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate'],
    ['Layout','Horizontal Flow','Vertical Flow','Tree','Radial Tree','Circle','Organic','Mindmap','Org Chart'],
-   'Select all','Fit','Toggle grid','Fullscreen','Export circuit','Shortcuts',
+   'Select all','Fit','Toggle grid','Clear Waypoints','Fullscreen','Export circuit','Shortcuts',
    toolbarExpanded?'Hide toolbar tools':'Show toolbar tools'
  ]);
 } studio.addEventListener('click',e=>{
@@ -3545,6 +3555,8 @@ const hud=document.querySelector('.hud');
 const permanentControls=[...hud.querySelectorAll(':scope > header,:scope > .account,#toolbar,#telemetry,#sidebar,#pages,#dock,#simulation')];
 function layoutHud(){
  hud.style.setProperty('--hud-scale','1');
+ const account=hud.querySelector(':scope > .account');
+ hud.style.setProperty('--account-width',account.offsetWidth+'px');
  const area=element=>{const bounds=element.getBoundingClientRect();return bounds.width*bounds.height};
  const detachedMenu=document.getElementById('menus');
  const menuArea=getComputedStyle(detachedMenu).position==='absolute'?area(detachedMenu):0;

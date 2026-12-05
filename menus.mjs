@@ -110,6 +110,12 @@ export const menus = {
       "Zoom Out",
       "Fullscreen"
     ],
+    "Draw": [
+      "Find Components",
+      "Wire",
+      ["Insert", "Resistor", "Capacitor", "Inductor", "Diode", "Voltage source", "Transistor", "AND gate", "Integrated circuit", "Ground", "Text", "Freehand"]
+    ],
+    "Simulation": ["Run or Stop", "Reset Simulation"],
     "Arrange": [
       "To Front",
       "To Back",
