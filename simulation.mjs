@@ -1002,10 +1002,10 @@ function wiredTerminals(doc,relayStates){
  return (part,pin)=>terminals.get(key(part.id,pin))||'terminal:'+key(part.id,pin);
 }
 
-function solveLinearAc(doc,relayStates,sources){
+function solveLinearAc(doc,relayStates,sources,sweepFrequency){
  const frequencies=sources.map(p=>Number(p.properties?.frequencyHz??sourceParts[p.type].fields.frequencyHz.default));
- const frequency=frequencies[0];
- if(!Number.isFinite(frequency)||frequency<=0||frequencies.some(value=>value!==frequency))
+ const frequency=sweepFrequency??frequencies[0];
+ if(!Number.isFinite(frequency)||frequency<=0||(sweepFrequency===undefined&&frequencies.some(value=>value!==frequency)))
    throw Error('Use the same positive frequency for AC sources on this circuit.');
  const omega=2*Math.PI*frequency,terminal=wiredTerminals(doc,relayStates);
  const grounds=new Set(doc.parts.filter(p=>p.type==='G').map(p=>terminal(p,0)));
@@ -1061,6 +1061,28 @@ function solveLinearAc(doc,relayStates,sources){
      'Connect both meter terminals to solved nodes';
    return {id:p.id,designator:p.designator,voltage,phase,frequency,state};
  });
+}
+
+export function solveAcSweep(doc,{start,stop,count=25,referenceId}){
+ if(!Number.isFinite(start)||!Number.isFinite(stop)||start<=0||stop<=start)
+   throw Error('Enter positive start and stop frequencies, with stop above start.');
+ if(!Number.isInteger(count)||count<2||count>100)throw Error('Choose 2 to 100 samples.');
+ const sources=doc.parts.filter(isLinearAcSource);
+ const reference=referenceId===undefined?sources[0]:sources.find(p=>p.id===referenceId);
+ if(!reference)throw Error('Select an AC voltage source for the sweep.');
+ const amplitude=Math.abs(valueOf(reference));
+ if(!amplitude)throw Error('Use a non-zero reference source amplitude.');
+ const results=new Map();
+ const lower=Math.log(start),upper=Math.log(stop);
+ for(let index=0;index<count;index++){
+   const frequency=index===0?start:index===count-1?stop:Math.exp(lower+(upper-lower)*index/(count-1));
+   for(const reading of solveLinearAc(doc,undefined,sources,frequency)){
+     if(!results.has(reading.id))results.set(reading.id,{id:reading.id,designator:reading.designator,samples:[]});
+     const {voltage,phase}=reading;
+     results.get(reading.id).samples.push({frequency,voltage,phase,gainDb:20*Math.log10(voltage/amplitude)});
+   }
+ }
+ return [...results.values()];
 }
 
 export function solveDC(doc,relayStates,transient,sourceOverrides){
