@@ -328,6 +328,7 @@ import {aws17Infrastructure} from './drawsheet-aws17-infrastructure.mjs?v=33';
 import {aws17Tools} from './drawsheet-aws17-tools.mjs?v=34';
 import {aws17Operations} from './drawsheet-aws17-operations.mjs?v=35';
 import {aws17Platform} from './drawsheet-aws17-platform.mjs?v=36';
+import {azureFamilies} from './drawsheet-azure.mjs';
 import {sm1223} from './electrocad-plc.mjs?v=24';
 import {switchgear} from './electrocad-switchgear.mjs?v=2';
 import {omronEncoderCatalog,hbkLoadCellCatalog,encoderGridTerminalPosition,loadCellBridgeGridLeads} from './electrocad-sensors.mjs?v=1';
@@ -4076,7 +4077,9 @@ const diagramFamilies=[
  ...[{slug:'security',name:'Security Icons',rows:securityIcons},...ciscoSafeFamilies].map(f=>({...f,namespace:'cisco-safe',discipline:'Cybersecurity',category:'Cisco SAFE'})),
  ...ciscoNetworkingFamilies.map(f=>({...f,namespace:'cisco',discipline:'Networking',category:'Cisco'})),
  {slug:'cloud',name:'Services',namespace:'alibaba',discipline:'Cloud',category:'Alibaba Cloud',manufacturer:'Alibaba Cloud',prefix:'CLD',rows:alibabaCloudRows},
- ...[...aws17Families,...aws17Infrastructure,...aws17Tools,...aws17Operations,...aws17Platform].map(f=>({...f,namespace:'aws17',discipline:'Cloud',category:'AWS17',manufacturer:'Amazon Web Services',prefix:'AWS'}))
+ ...[...aws17Families,...aws17Infrastructure,...aws17Tools,...aws17Operations,...aws17Platform].map(f=>({...f,namespace:'aws17',discipline:'Cloud',category:'AWS17',manufacturer:'Amazon Web Services',prefix:'AWS'})),
+ ...azureFamilies.map(f=>({...f,namespace:'azure',discipline:'Cloud',category:'Microsoft Azure',
+   manufacturer:'Microsoft',prefix:'AZ',revision:'e8bc1b9d230a6b411371b996d92d0394957fc632'}))
 ];
 for(const family of [...diagramFamilies,csvTableFamily,sqlTableFamily])for(const [key,name,keywords,,,width,height,anchors,palette,artwork,gradient,image,label] of family.rows){
  const id='drawsheet:'+family.namespace+'-'+family.slug+':'+key;
@@ -4091,7 +4094,7 @@ for(const family of [...diagramFamilies,csvTableFamily,sqlTableFamily])for(const
  const colors=Object.fromEntries(palette);
  const fields=Object.fromEntries(palette.map(([key,value])=>[key,{type:'string',default:value,maximumLength:32,...family.fieldOptions?.[key]}]));
  sourceParts[id]={
-   source:'AdigunDrawSheet',revision:'986aa7e70908670d5ef85be11cba886088572b41',
+   source:'AdigunDrawSheet',revision:family.revision??'986aa7e70908670d5ef85be11cba886088572b41',
    discipline:family.discipline,category:family.category,family:family.name,
    model:name,short:name.length<=14?name:name.split(/\s+/).map(word=>word[0]).join(''),
    manufacturer:family.manufacturer??'Cisco',prefix:family.prefix||(family.discipline==='Networking'?'NET':'SEC'),package:family.package??(family.discipline==='Cloud'?'Cloud diagram':'Network diagram'),
