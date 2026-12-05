@@ -17,6 +17,7 @@ import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=449';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
+import {studioLanguages,menuWords} from './studio-menu-language.mjs';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
 import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=455';
@@ -1589,7 +1590,30 @@ const shortcuts='F fit · R rotate · X/Y mirror · Space + drag pan · Click to
 function button(parent,label,action){
  const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.action=action;b.title=action;b.setAttribute('aria-label',action);parent.append(b);return b;
 }
+const languageControl=$('language'),languagePreference='adigun-multi-editor:language';
+let language='en';
+const translateMenu=label=>menuWords[label]?.[['de','yo','pcm'].indexOf(language)]??label;
+const translateCommand=command=>command.split(' / ').map(translateMenu).join(' / ');
+function setStudioLanguage(value,persist=true){
+ language=Object.hasOwn(studioLanguages,value)?value:'en';
+ studio.lang=language;
+ languageControl.value=language;
+ languageControl.setAttribute('aria-label',translateMenu('Language'));
+ const share=studio.querySelector('.account [data-action="Share"]');
+ share.textContent=translateMenu('Share');
+ for(const control of $('menus').querySelectorAll('button')){
+   const label=translateMenu(control.dataset.action);
+   control.textContent=label;control.title=label;control.setAttribute('aria-label',label);
+ }
+ if(persist){
+   try{localStorage.setItem(languagePreference,language)}catch{}
+   closePanels();
+ }
+}
 for(const name of Object.keys(menus))button($('menus'),name,name);
+languageControl.replaceChildren(...Object.entries(studioLanguages).map(([code,label])=>new Option(label,code)));
+languageControl.onchange=()=>setStudioLanguage(languageControl.value);
+try{setStudioLanguage(localStorage.getItem(languagePreference)??'en',false)}catch{setStudioLanguage('en',false)}
 const toolbar=$('toolbar');
 function toolbarIcon(action,path){
  const control=button(toolbar,'',action);
@@ -3063,7 +3087,7 @@ function parseSqlSchema(source){
 function searchCommands(){
  openMenuPanel('Search commands');
  const search=document.createElement('input'),results=document.createElement('div');
- search.type='search';search.placeholder='Search commands';search.setAttribute('aria-label','Search commands');
+ search.type='search';search.placeholder=translateMenu('Search commands');search.setAttribute('aria-label',search.placeholder);
  flyout.append(search,results);
  const commands=[];
  function collect(menu,items,prefix=''){
@@ -3074,20 +3098,20 @@ function searchCommands(){
      }
      const command=prefix+(Array.isArray(entry)?entry[0]:entry);
      if(command!=='Search'&&(Object.hasOwn(actions,command)||Object.hasOwn(menuActions,command))){
-       commands.push({command,label:menu+' / '+command});
+       commands.push({command,label:translateCommand(menu+' / '+command),original:menu+' / '+command});
      }
    }
  }
  for(const [menu,items] of Object.entries(menus))collect(menu,items);
  function render(){
    const words=search.value.toLowerCase().trim().split(/\s+/);
-   const matches=commands.filter(({label})=>words.every(word=>label.toLowerCase().includes(word)));
+   const matches=commands.filter(({label,original})=>words.every(word=>label.toLowerCase().includes(word)||original.toLowerCase().includes(word)));
    results.replaceChildren();
    for(const {command,label} of matches.slice(0,30)){
      const item=button(results,label,command);
      item.setAttribute('aria-label',label);
    }
-   if(!matches.length)results.textContent='No matching commands';
+   if(!matches.length)results.textContent=translateMenu('No matching commands');
  }
  search.oninput=render;
  search.onkeydown=event=>{
@@ -3361,6 +3385,7 @@ const menuActions={
  'Appearance / Dark':()=>appearance('Dark'),'Appearance / Light':()=>appearance('Light'),'Appearance / Automatic':()=>appearance('Automatic'),
  'Theme / Classic':()=>setStudioTheme('classic'),'Theme / Simple':()=>setStudioTheme('simple'),
  'Theme / Minimal':()=>setStudioTheme('minimal'),'Theme / Sketch':()=>setStudioTheme('sketch'),
+ ...Object.fromEntries(Object.entries(studioLanguages).map(([code,label])=>['Language / '+label,()=>setStudioLanguage(code)])),
  'Collapse/Expand':()=>studio.classList.toggle('compact-header'),
  'Copy on Connect':()=>{
    const enabled=doc.format?.copyOnConnect!==true;
@@ -3391,12 +3416,14 @@ function renderMenu(parent,items,prefix=''){
  for(const entry of items){
    if(Array.isArray(entry)&&entry.length>1){
      const details=document.createElement('details'),summary=document.createElement('summary');
-     summary.textContent=entry[0];details.append(summary);parent.append(details);renderMenu(details,entry.slice(1),prefix+entry[0]+' / ');
+     summary.textContent=translateMenu(entry[0]);details.append(summary);parent.append(details);renderMenu(details,entry.slice(1),prefix+entry[0]+' / ');
      continue;
    }
    const label=Array.isArray(entry)?entry[0]:entry;
    const command=prefix+label;
-   const item=button(parent,label+(label==='Save'?'    Ctrl+S':label==='Print...'?'    Ctrl+P':''),command);
+   const item=button(parent,translateMenu(label)+(label==='Save'?'    Ctrl+S':label==='Print...'?'    Ctrl+P':''),command);
+   const accessible=translateCommand(command);
+   item.title=accessible;item.setAttribute('aria-label',accessible);
    item.disabled=!Object.hasOwn(actions,command)&&!Object.hasOwn(menuActions,command);
    if(command==='Ruler'||command==='Shadow')item.setAttribute('aria-pressed',String(doc.format?.[command.toLowerCase()]===true));
    if(command==='Copy on Connect')item.setAttribute('aria-pressed',String(doc.format?.copyOnConnect===true));
