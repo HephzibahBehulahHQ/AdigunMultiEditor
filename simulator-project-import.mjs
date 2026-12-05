@@ -1,10 +1,11 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=488';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=489';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
  'passive.resistor':['R',['1','2']],
  'passive.capacitor':['C',['1','2']],
  'passive.inductor':['L',['1','2']],
+ 'relay.omron-g5v1-dc12-coil':['simulator:relay.omron-g5v1-dc12-coil-only',['COIL1','COIL2']],
  'ground.signal':['G',['0']]
 };
 // Logical pin names in AdigunSimulator core.mjs mapped to physical package pins.
@@ -95,7 +96,9 @@ export function readSimulatorSchematic(project){
  const sourceLight=lightSensors.length===1?String(lightSensors[0].value??'').match(/(?:^|;)\s*light\s+(\d+(?:\.\d+)?)\s*%/i)?.[1]:undefined;
  const components=project.components.map(component=>{
    const nativeType='simulator:'+component?.libraryId;
-   const [type,pinNames]=Object.hasOwn(standardParts,component?.libraryId)?standardParts[component.libraryId]:
+   const packageRelay=component?.libraryId==='relay.omron-g5v1-dc12-coil'&&project.nets.some(net=>
+     net.endpoints?.some(endpoint=>sourceParts[nativeType].pins.some(pin=>endpoint===component.instanceId+':'+pin)));
+   const [type,pinNames]=!packageRelay&&Object.hasOwn(standardParts,component?.libraryId)?standardParts[component.libraryId]:
      [nativeType,sourceParts[nativeType]?.pins];
    if(!pinNames||!parts[type])throw Error('Unsupported AdigunSimulator component '+(component?.reference||component?.libraryId||''));
    const [x,y]=component.position?.schematic??[];

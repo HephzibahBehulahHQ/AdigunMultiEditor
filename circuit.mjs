@@ -2746,6 +2746,17 @@ for(const [sourceId,voltage,resistance] of [
  parts[id]=[name,order,path,points];
 }
 {
+ const type='simulator:relay.omron-g5v1-dc12-coil-only',name='Omron G5V-1 DC12 coil';
+ const pins=['COIL1','COIL2'];
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Relays and contactors',family:'Omron G5V-1 signal relays',manufacturer:'Omron',
+   model:name,short:'DC12 coil',prefix:'K',modelId:'simulator-dc12-coil',pins,
+   terminals:pins.map(id=>({id,label:id,kind:'power'})),previewBounds:'-70 -45 140 90',
+   documentation:'Coil-only source symbol. Edit nominal voltage, resistance and optional inductance in Value. DC reports pickup at 80% of nominal voltage. RLC analysis models inductive current decay.'};
+ parts[type]=[name,'12 V; 960 Ω; L 1.63 H',
+   'M -60 0 H -28 M 28 0 H 60 M -28 -20 H 28 V 20 H -28 Z M -21 9 L 21 -9',[[-60,0],[60,0]]];
+}
+{
  const id='simulator:diode.rectifier-1n4007',name='Vishay 1N4007 · Axial rectifier';
  const pins=['1','2'];
  sourceParts[id]={
