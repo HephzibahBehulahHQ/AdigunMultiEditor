@@ -2533,6 +2533,22 @@ for(const entry of simulatorEeprom){
  parts[id]=[name,'LM2577-ADJ',path,points];
 }
 {
+ const id='simulator:diode.rectifier-1n4007',name='Vishay 1N4007 · Axial rectifier';
+ const pins=['1','2'];
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Diodes',family:'General-purpose rectifiers',
+   manufacturer:'Vishay',model:name,short:'1N4007',prefix:'D',package:'DO-41 (DO-204AL)',
+   modelId:'simulator-1n4007',pins,terminals:[{id:'1',label:'A',name:'Anode'},{id:'2',label:'K',name:'Cathode'}],
+   labels:[['A',-49,-9],['K',49,-9]],
+   fields:{forwardDrop:{type:'number',default:0.7,min:0.1,max:1.5,label:'Model forward drop (V)'}},
+   specifications:{'Repetitive reverse voltage':'1000 V','Average rectified current':'1 A',
+     Datasheet:'https://www.vishay.com/docs/88503/1n4001.pdf'},
+   documentation:'Run checks direct reverse bias or estimates forward current with one series resistor. This fixed-drop model covers steady-state wiring. Flyback transients and reverse recovery are outside its scope.'
+ };
+ parts[id]=[name,'1N4007',parts.D[2],[[-60,0],[60,0]]];
+}
+{
  const id='simulator:onsemi.1n5821-boost',name='onsemi 1N5821 · Schottky rectifier';
  const pins=['1','2'];
  sourceParts[id]={
