@@ -5131,9 +5131,11 @@ export function conductiveGroups(part,relayStates){
 export function nets(doc,relayStates){
  const parents=new Map();
  const root=k=>{if(!parents.has(k))parents.set(k,k);while(parents.get(k)!==k)k=parents.get(k);return k};
- const key=a=>a.part ? a.part+':'+a.pin : a.j || null;
+ const wireKey=id=>'wire:'+id;
+ const terminalKey=(id,pin)=>'terminal:'+id+':'+pin;
+ const key=a=>a.part ? terminalKey(a.part,a.pin) : a.j?'junction:'+a.j:null;
  for(const w of doc.wires){
-   const id=root(w.id);
+   const id=root(wireKey(w.id));
    for(const a of [w.a,w.b,...(w.via||[])]){
      const k=key(a);
      if(k)parents.set(root(k),root(id));
@@ -5141,11 +5143,16 @@ export function nets(doc,relayStates){
  }
  for(const part of doc.parts){
    for(const group of conductiveGroups(part,relayStates)){
-     const first=part.id+':'+group[0];
-     for(const pin of group.slice(1))parents.set(root(part.id+':'+pin),root(first));
+     const first=terminalKey(part.id,group[0]);
+     for(const pin of group.slice(1))parents.set(root(terminalKey(part.id,pin)),root(first));
    }
  }
- return new Map(doc.wires.map(w=>[w.id,root(w.id)]));
+ const representatives=new Map();
+ return new Map(doc.wires.map(w=>{
+   const group=root(wireKey(w.id));
+   if(!representatives.has(group))representatives.set(group,w.id);
+   return [w.id,representatives.get(group)];
+ }));
 }
 export function windingConnection(doc,motorId,relayStates){
  const roots=nets(doc,relayStates),pinNets=new Map();
