@@ -33,7 +33,7 @@ function store(){
  try{
    localStorage.setItem(key,JSON.stringify({pages,title:$('title').value}));
    projectKey=key;
-   $('page').hidden=false;
+   updatePagePicker();
    return true;
  }catch{notice('Could not save this project in the browser');return false}
 }
@@ -1326,8 +1326,18 @@ canvas.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('applica
 canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('application/x-adigun-part');if(!Object.hasOwn(parts,type))return;e.preventDefault();place(type,point(e));choose(null)});
 function setPage(index,persist=true){if(run)toggleRun(false);
  page=index;doc=pages[page];selection.clear();pending=null;hover=null;undo=[];redo=[];
- $('page').replaceChildren(...pages.map((_,i)=>new Option('Page-'+(i+1),i)));$('page').value=page;
- if(persist)store(); document.getElementById('page').hidden=!projectKey; draw();
+ if(!persist||!store())updatePagePicker();
+ draw();
+}
+function updatePagePicker(){
+ const picker=$('page'),active=$('activePageName');
+ picker.replaceChildren(...pages.map((_,i)=>new Option('Page-'+(i+1),i)));
+ picker.value=page;
+ active.textContent=picker.selectedOptions[0].textContent;
+ active.hidden=!projectKey;
+ $('pagePicker').hidden=!projectKey;
+ $('pageCount').textContent=pages.length+' ▾';
+ picker.setAttribute('aria-label','Open pages ('+pages.length+')');
 }
 $('page').onchange=e=>setPage(Number(e.target.value));
 $('title').onchange=store;

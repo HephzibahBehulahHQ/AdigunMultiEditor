@@ -69,3 +69,10 @@
 
 #studio .hud > #canvasControlsToggle{position:absolute;inset:auto auto 78px 18px;z-index:60;pointer-events:auto;padding:7px 10px;border:1px solid #2b465c;border-radius:8px;background:#0b192a;color:#e8f1ff}
 .hud.canvas-controls-hidden > :not(#canvasControlsToggle){visibility:hidden!important}
+
+#activePageName,#pagePicker{padding:7px 9px;white-space:nowrap}
+#activePageName{color:var(--green)}
+#pagePicker{position:relative;display:inline-flex;border:1px solid var(--edge);border-radius:8px}
+#pagePicker[hidden]{display:none}
+#pagePicker:focus-within{outline:2px solid currentColor;outline-offset:2px}
+#pagePicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}

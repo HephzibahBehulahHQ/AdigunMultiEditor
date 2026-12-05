@@ -1,4 +1,4 @@
-<!doctype html><html lang="en" data-route="landing"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AdigunMultiEditor</title><link rel="stylesheet" href="editor.css?v=30"><link rel="stylesheet" href="properties.css?v=5">
+<!doctype html><html lang="en" data-route="landing"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AdigunMultiEditor</title><link rel="stylesheet" href="editor.css?v=31"><link rel="stylesheet" href="properties.css?v=5">
 <link rel="stylesheet" href="landing.css?v=1">
 <div id="landing">
  <header class="landing-header">
@@ -33,7 +33,7 @@
 <div id="toolbar" class="glass"></div>
 <div id="telemetry"><span id="simStatus">Ready</span><span id="partCount"></span><span id="netCount"></span></div>
 <button id="sidebar" data-action="Projects" title="Saved projects" aria-label="Saved projects">›</button>
-<div id="pages" class="glass"><button data-action="New page" title="New page">＋</button><select id="page" aria-label="Active page" hidden></select></div>
+<div id="pages" class="glass"><button data-action="New page" title="New page">＋</button><span id="activePageName" hidden></span><label id="pagePicker" hidden><span id="pageCount" aria-hidden="true"></span><select id="page" aria-label="Open pages"></select></label></div>
 <div id="dock" class="glass" aria-label="Component palette"></div>
 <div id="simulation" class="glass"><button class="green" id="run" data-action="Run">▶ Run</button><button data-action="Reset">⟳ Reset</button></div>
 <section id="componentPanel" class="glass library-panel" aria-label="Component library" hidden>
@@ -49,4 +49,4 @@
 <div id="flyout" class="glass" hidden></div>
 <form id="inspector" class="glass" hidden><label>Designator <input name="designator" required></label><label>Value <input name="value"></label><button>Apply</button></form>
 <output id="notice" hidden></output>
-</div></div><script type="module" src="landing.js?v=420"></script></html>
+</div></div><script type="module" src="landing.js?v=421"></script></html>
