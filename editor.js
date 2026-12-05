@@ -16,13 +16,14 @@ import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=452';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
-import {menus} from './menus.mjs?v=9';
+import {menus} from './menus.mjs?v=10';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs';
-import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=4';
+import {collectWiringNets} from './wiring-reference.mjs';
+import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=5';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
 import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=458';
@@ -1688,7 +1689,8 @@ const toolbarTools=[
  ['Insert / Voltage source','M2 10h3m10 0h3m-3 0a5 5 0 1 1-10 0 5 5 0 1 1 10 0zm-7 0h4m-2-2v4'],
  ['Clear Waypoints','M3 15h5V5h9m-3-2 3 2-3 2'],
  ['Bill of Materials','M4 3h12v14H4zM7 6h6m-6 4h6m-6 4h6'],
- ['Validate Circuit','M10 2 17 5v5c0 3-3 6-7 8-4-2-7-5-7-8V5zM7 10l2 2 4-4']
+ ['Validate Circuit','M10 2 17 5v5c0 3-3 6-7 8-4-2-7-5-7-8V5zM7 10l2 2 4-4'],
+ ['Wiring Reference','M5 10 14 5m-9 5 9 5M5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm13-6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z']
 ];
 for(const [action,path] of toolbarTools)toolbarIcon(action,path);
 const overflowTrigger=toolbarIcon('More tools','m6 12 4-4 4 4',toolbar);
@@ -2635,6 +2637,32 @@ function openMenuPanel(name){
  }
  const anchor=document.getElementById('menus').firstElementChild.getBoundingClientRect();
  popover(flyout,anchor.left,anchor.bottom+5);
+}
+function openWiringReference(){
+ openMenuPanel('Electrical nets');
+ const entries=collectWiringNets(doc,{nets,sourceParts}),summary=document.createElement('p'),download=document.createElement('button');
+ summary.setAttribute('role','status');
+ summary.textContent=entries.length?`${entries.length} ${entries.length===1?'net':'nets'} on the current sheet`:'No wired electrical terminals on this sheet.';
+ download.type='button';download.textContent='Export Netlist JSON';download.disabled=!entries.length;
+ download.onclick=()=>{
+   const data={format:'adigunmultieditor-netlist',version:1,sheet:doc.name||'Page-'+(page+1),nets:entries};
+   downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'netlist.json');
+ };
+ flyout.append(summary,download);
+ for(const entry of entries){
+   const details=document.createElement('details'),heading=document.createElement('summary'),list=document.createElement('ul'),locate=document.createElement('button');
+   heading.textContent=entry.name+' · '+[...new Set(entry.terminals.map(terminal=>terminal.designator))].join(', ');
+   for(const {designator,label} of entry.terminals){
+     const item=document.createElement('li');item.textContent=designator+' · '+label;list.append(item);
+   }
+   for(const {x,y} of entry.looseEnds){
+     const item=document.createElement('li');item.textContent=`Loose end at (${x}, ${y})`;list.append(item);
+   }
+   const ids=new Set(entry.wireIds);
+   locate.type='button';locate.textContent='Select '+entry.name+' wires';
+   locate.onclick=()=>{closePanels();selectOnly(doc.wires.filter(wire=>ids.has(wire.id)))};
+   details.append(heading,list,locate);flyout.append(details);
+ }
 }
 function openCircuitValidation(){
  openMenuPanel('Schematic validation');
@@ -3751,6 +3779,7 @@ const menuActions={
  },
  Autosave:openAutosave,
  'Validate Circuit':openCircuitValidation,
+ 'Wiring Reference':openWiringReference,
  'Bill of Materials':openBillOfMaterials,
  Plugins:openPlugins,
  Tags:openTags,
@@ -3804,7 +3833,7 @@ function renderOverflow(){
    ['Waypoint Routing','Orthogonal / Right-Angle','Switch elbow'],
    ['Arrange','To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate'],
    ['Layout','Horizontal Flow','Vertical Flow','Tree','Radial Tree','Circle','Organic','Mindmap','Org Chart'],
-   'Select all','Fit','Toggle grid','Clear Waypoints','Validate Circuit','Fullscreen','Export circuit','Bill of Materials','Shortcuts',
+   'Select all','Fit','Toggle grid','Clear Waypoints','Validate Circuit','Fullscreen','Export circuit','Wiring Reference','Bill of Materials','Shortcuts',
    toolbarExpanded?'Hide toolbar tools':'Show toolbar tools'
  ]);
 } studio.addEventListener('click',e=>{

@@ -182,6 +182,7 @@ export const menus = {
     ],
     "Extras": [
       "Bill of Materials",
+      "Wiring Reference",
       [
         "Language",
         "English",
