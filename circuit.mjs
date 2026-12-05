@@ -4812,8 +4812,10 @@ for(const record of powerLabFeedThrough){
  const match=sourceParts[id];
  const groups=new Set(record.terminals.map(pin=>pin.group));
  if(!match||match.manufacturer!==record.manufacturer||match.model!==record.model||
-    match.terminals.length!==record.terminals.length||groups.size!==match.wiring.length||
-    match.wiring[0].length!==record.terminals.length)throw Error('PowerLab terminal drawing mismatch: '+record.orderCode);
+    match.terminals.length!==record.terminals.length||groups.size!==1||match.wiring.length!==1||
+    match.wiring[0].length!==record.terminals.length||!record.terminals.every((_,index)=>match.wiring[0].includes(index))){
+   throw Error('PowerLab terminal drawing mismatch: '+record.orderCode);
+ }
  match.secondarySource={
    name:'AdigunPowerLab',revision:powerLabRevision,
    source:record.source,readiness:record.readiness,terminals:record.terminals
@@ -4825,6 +4827,13 @@ for(const record of powerLabFeedThrough){
    standard:{value:record.conditions.connectionStandard},color:{value:record.conditions.color},
    connection:{value:record.connection}
  }};
+ const alias='powerlab:phoenix-contact:'+record.orderCode;
+ sourceParts[alias]={
+   ...match,source:'AdigunPowerLab',revision:powerLabRevision,libraryAliasOf:id,
+   secondarySource:undefined,datasheet:record.source.url,
+   terminals:record.terminals.map((terminal,index)=>({...match.terminals[index],...terminal}))
+ };
+ parts[alias]=parts[id];
 }
 export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
