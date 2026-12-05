@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=484';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=485';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -117,7 +117,8 @@ export function readSimulatorSchematic(project){
    let value=type==='G'?'':component.value??parts[type][1];
    if(type==='simulator:power.solar-cell'&&sourceLight!==undefined&&!/(?:^|;)\s*light\s/i.test(value))
      value+='; Light '+sourceLight+'%';
-   const properties=type==='simulator:input.pushbutton'?
+   const properties=type==='simulator:active.comparator-dual-ideal'&&/\bVin\s*[<>]/i.test(value)?{equality:'low'}:
+     type==='simulator:input.pushbutton'?
      {pressed:String(/^(closed|on|pressed|normally-closed)$/i.test(String(value).trim()))}:
      type==='simulator:input.spdt-switch'?
        {switchingStep:/\(B\)|^(?:Position\s+)?B$|discharge/i.test(String(value).trim())?'2':'1'}:undefined;

@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=484';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=485';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1004,6 +1004,7 @@ function wiredTerminals(doc,relayStates){
 
 const isIdealOpamp=part=>sourceParts[part.type]?.modelId==='simulator-ideal-opamp';
 const isSchmitt=part=>sourceParts[part.type]?.modelId==='simulator-ideal-schmitt';
+const isWindowAnd=part=>sourceParts[part.type]?.modelId==='simulator-hc08-first-gate';
 const isComparator=part=>isSchmitt(part)||sourceParts[part.type]?.modelId==='simulator-ideal-comparator';
 const isBridge=part=>sourceParts[part.type]?.modelId==='simulator-diode-bridge';
 
@@ -1183,7 +1184,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealNmos(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
+   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isWindowAnd(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealNmos(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  const unsupportedTransient=transient&&doc.parts.find(p=>(p.type==='L'&&!transient.inductors.has(p.id))||
    (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
@@ -1197,12 +1198,15 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const elements=doc.parts.filter(p=>p.type!=='G'&&!isVoltmeter(p)&&!outsideDC(p)).flatMap(p=>{
    const a=terminal(p,0);
    if(isIdealOpamp(p))return [idealOpampBranch(doc,p,terminal,grounds,Boolean(transient))];
-   if(isComparator(p)){
-     const low=terminal(p,1),plus=terminal(p,2),minus=terminal(p,3),out=terminal(p,4);
-     if(a===low||out===a||out===low||[a,low,plus,minus,out].some(net=>!net.startsWith('wire:')))
+   if(isComparator(p)||isWindowAnd(p)){
+     const and=isWindowAnd(p);
+     const [high,low,plus,minus,out]=(and?[10,5,0,1,2]:[0,1,2,3,4]).map(pin=>terminal(p,pin));
+     if(and&&[3,4,6,7,8,9].some(pin=>terminal(p,pin)!==low))
+       throw Error('Tie unused inputs to the supply return of '+p.designator);
+     if(high===low||out===high||out===low||[high,low,plus,minus,out].some(net=>!net.startsWith('wire:')))
        throw Error('Wire supply, inputs and output of '+p.designator);
      const active=isSchmitt(p)&&(relayStates?.get(p.id)??p.properties?.initialOutput==='high');
-     return [{p,a:out,b:low,comparator:{high:a,low,plus,minus,active}}];
+     return [{p,a:out,b:low,comparator:{high,low,plus,minus,active,and}}];
    }
    if(isBridge(p))return [[0,2],[1,2],[3,0],[3,1]].map(([from,to])=>
      ({p,a:terminal(p,from),b:terminal(p,to),leg:Symbol()}));
@@ -1291,10 +1295,17 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
    result=solve(system);
    let stable=true;
    for(const {p,comparator} of comparators){
-     const {high,low,plus,minus,active}=comparator;
-     if(!(voltage(high)>voltage(low)))throw Error('Use a positive supply for '+p.designator);
-     const difference=voltage(plus)-voltage(minus);
-     const next=isSchmitt(p)&&Math.abs(difference)<1e-10?active:difference>=0;
+     const {high,low,plus,minus,active,and}=comparator;
+     const supply=voltage(high)-voltage(low);
+     if(!(supply>0))throw Error('Use a positive supply for '+p.designator);
+     let next;
+     if(and){
+       if(supply<2||supply>6)throw Error('Use a 2–6 V supply for '+p.designator);
+       next=Math.min(voltage(plus),voltage(minus))-voltage(low)>=0.7*supply;
+     }else{
+       const difference=voltage(plus)-voltage(minus);
+       next=Math.abs(difference)<1e-10?(isSchmitt(p)?active:p.properties?.equality!=='low'):difference>0;
+     }
      if(next!==active){comparator.active=next;stable=false}
    }
    for(const device of switches){
