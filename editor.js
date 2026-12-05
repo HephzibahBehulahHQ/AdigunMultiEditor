@@ -97,7 +97,29 @@ function element(type,attributes,parent=world){
 }
 const pathData=points=>points.map(({x,y},i)=>(i?'L':'M')+x+' '+y).join(' ');
 const isImageStencil=type=>type.startsWith('drawsheet:stencil-misc-images:');
-function symbol(parent,type,properties,active,simulationResult){
+const equationSymbols={alpha:'α',beta:'β',gamma:'γ',delta:'δ',Delta:'Δ',theta:'θ',lambda:'λ',mu:'μ',pi:'π',rho:'ρ',
+ sigma:'σ',Sigma:'Σ',tau:'τ',phi:'φ',omega:'ω',Omega:'Ω',cdot:'·',times:'×',pm:'±',le:'≤',ge:'≥',neq:'≠',infty:'∞'};
+function setCanvasText(node,value,typeset){
+ if(!typeset||typeof value!=='string'||!value.includes('\\(')){node.textContent=value;return}
+ const translate=text=>text.replace(/\\([A-Za-z]+)/g,(command,key)=>Object.hasOwn(equationSymbols,key)?equationSymbols[key]:command);
+ let offset=0;
+ for(const match of value.matchAll(/\\\((.*?)\\\)/g)){
+   const [full,equation]=match;
+   node.append(value.slice(offset,match.index));
+   const formula=element('tspan',{'aria-label':equation},node);
+   let start=0;
+   for(const script of equation.matchAll(/([_^])(?:\{([^{}]*)\}|(\\[A-Za-z]+|[\p{L}\d]))/gu)){
+     formula.append(translate(equation.slice(start,script.index)));
+     element('tspan',{'baseline-shift':script[1]==='^'?'super':'sub','font-size':'72%'},formula)
+       .textContent=translate(script[2]??script[3]);
+     start=script.index+script[0].length;
+   }
+   formula.append(translate(equation.slice(start)));
+   offset=match.index+full.length;
+ }
+ node.append(value.slice(offset));
+}
+function symbol(parent,type,properties,active,simulationResult,typeset=false){
  const source=sourceParts[type];
  const group=source?.transform?element('g',{transform:source.transform},parent):parent;
  if(source?.image){
@@ -168,12 +190,12 @@ function symbol(parent,type,properties,active,simulationResult){
        if(content?.baselinePath){
          const pathId='stencil-text-path-'+id();
          element('path',{id:pathId,d:content.baselinePath},element('defs',{},group));
-         element('textPath',{href:'#'+pathId,startOffset:'50%','text-anchor':'middle'},artworkShape).textContent=value;
+         setCanvasText(element('textPath',{href:'#'+pathId,startOffset:'50%','text-anchor':'middle'},artworkShape),value,typeset);
        }else if(content?.wrap){
          const lines=[];
          for(const paragraph of value.split('\n')){
            let line='';
-           const words=paragraph.split(/\s+/);
+           const words=typeset?(paragraph.match(/\\\(.*?\\\)|\S+/g)??[]):paragraph.split(/\s+/);
            for(let word of words){
              if(line&&line.length+word.length+1>content.wrap){lines.push(line);line='';}
              while(content.breakLongWords&&word.length>content.wrap){
@@ -186,9 +208,9 @@ function symbol(parent,type,properties,active,simulationResult){
          const visible=lines.slice(0,content.maxLines);
          visible.forEach((line,index)=>{
            const offset=index-(content.center?(visible.length-1)/2:0);
-           element('tspan',{x:attrs.x,y:attrs.y+offset*content.leading},artworkShape).textContent=line;
+           setCanvasText(element('tspan',{x:attrs.x,y:attrs.y+offset*content.leading},artworkShape),line,typeset);
          });
-       }else artworkShape.textContent=value;
+       }else setCanvasText(artworkShape,value,typeset);
        artworkShape.style.fontSize=attrs['font-size']+'px';
        artworkShape.style.fill=attrs.fill;
      }
@@ -619,7 +641,7 @@ function draw({showAll=false}={}){
      const artwork=element('g',{class:'part-symbol'},shape);
      drawGraphics(p.customSymbolGraphics,artwork);
    }else{
-     symbol(shape,p.type,p.properties,active,simulationResult);
+     symbol(shape,p.type,p.properties,active,simulationResult,doc.format?.mathematicalTypesetting===true);
      shape.firstChild.setAttribute('class','part-symbol');
    }
    if(doc.format?.shadow===true)shape.style.filter='drop-shadow(3px 4px 2px #00000080)';
@@ -3386,6 +3408,11 @@ const menuActions={
  'Theme / Classic':()=>setStudioTheme('classic'),'Theme / Simple':()=>setStudioTheme('simple'),
  'Theme / Minimal':()=>setStudioTheme('minimal'),'Theme / Sketch':()=>setStudioTheme('sketch'),
  ...Object.fromEntries(Object.entries(studioLanguages).map(([code,label])=>['Language / '+label,()=>setStudioLanguage(code)])),
+ 'Mathematical Typesetting':()=>{
+   const enabled=doc.format?.mathematicalTypesetting!==true;
+   setDiagramFormat('mathematicalTypesetting',enabled);
+   if(enabled)notice('Wrap inline equations in \\( ... \\), for example \\(P=I^2R\\).');
+ },
  'Collapse/Expand':()=>studio.classList.toggle('compact-header'),
  'Copy on Connect':()=>{
    const enabled=doc.format?.copyOnConnect!==true;
@@ -3428,6 +3455,7 @@ function renderMenu(parent,items,prefix=''){
    if(command==='Ruler'||command==='Shadow')item.setAttribute('aria-pressed',String(doc.format?.[command.toLowerCase()]===true));
    if(command==='Copy on Connect')item.setAttribute('aria-pressed',String(doc.format?.copyOnConnect===true));
    if(command==='Autosave')item.setAttribute('aria-pressed',String(autosaveEnabled));
+   if(command==='Mathematical Typesetting')item.setAttribute('aria-pressed',String(doc.format?.mathematicalTypesetting===true));
  }
 }
 let toolbarExpanded=true;
