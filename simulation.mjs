@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=475';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=476';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -10,6 +10,7 @@ const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simul
 const isFixedDiode=part=>['simulator-led-dc','simulator-schottky-dc'].includes(sourceParts[part.type]?.modelId);
 const isIdealNmos=part=>sourceParts[part.type]?.modelId==='simulator-ideal-nmos';
 const isPwmSource=part=>sourceParts[part.type]?.modelId==='simulator-pwm-source';
+const isClampDiode=part=>sourceParts[part.type]?.modelId==='simulator-clamp-diode';
 const isLightResistor=part=>sourceParts[part.type]?.modelId==='simulator-light-resistor';
 const isLinearSolar=part=>sourceParts[part.type]?.modelId==='simulator-linear-solar';
 const isColdPtc=part=>sourceParts[part.type]?.modelId==='simulator-cold-ptc';
@@ -87,6 +88,14 @@ function variableResistance(part){
  const resistance=r25*Math.exp(beta*(1/(temperature+273.15)-1/298.15));
  if(!Number.isFinite(resistance)||resistance<=0)throw Error('NTC resistance exceeds the numerical range for '+part.designator);
  return resistance;
+}
+function clampSettings(part){
+ const settings=namedValues(part),tvs=part.type==='simulator:protection.tvs-ideal';
+ const threshold=valueOf({...part,value:settings.get(tvs?'vclamp':'vz')});
+ const power=valueOf({...part,value:settings.get('pmax')?.replace(/\s*W$/i,'')});
+ const energy=tvs?valueOf({...part,value:settings.get('emax')?.replace(/\s*J$/i,'')}):undefined;
+ if(threshold<=0||power<=0||(tvs&&energy<=0))throw Error('Enter positive clamp voltage and ratings for '+part.designator);
+ return {threshold,power,energy};
 }
 
 function solve(matrix){
@@ -983,9 +992,14 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
  }
  return readings;
 }
-export function solveDC(doc,relayStates,transient,pwmVoltages){
+export function solveDC(doc,relayStates,transient,sourceOverrides){
  const pwm=doc.parts.filter(isPwmSource);
- if(pwm.length&&!pwmVoltages){
+ const pulse=doc.parts.filter(part=>isDcSource(part)&&/\bidle\b|\bpulse\b/i.test(String(part.value)));
+ if(pulse.length&&!sourceOverrides){
+   if(pwm.length||pulse.length!==1||transient)throw Error('Use one rectangular pulse source for the resistive surge estimate.');
+   return solveSurgePulse(doc,relayStates,pulse[0]);
+ }
+ if(pwm.length&&!sourceOverrides){
    if(transient)throw Error('PWM sources use period-average analysis in Run.');
    return solvePwmAverage(doc,relayStates,pwm);
  }
@@ -993,13 +1007,13 @@ export function solveDC(doc,relayStates,transient,pwmVoltages){
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealNmos(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
+   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isClampDiode(p)&&!isIdealNmos(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  const unsupportedTransient=transient&&doc.parts.find(p=>(p.type==='L'&&!transient.inductors.has(p.id))||
    (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
  if(unsupportedTransient)throw Error('Transient mode does not support '+unsupportedTransient.designator);
- const unsupportedPwm=pwmVoltages&&doc.parts.find(p=>outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p));
- if(unsupportedPwm)throw Error('PWM average mode does not support '+unsupportedPwm.designator);
+ const unsupportedPulse=sourceOverrides&&doc.parts.find(p=>outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p));
+ if(unsupportedPulse)throw Error('Switching estimate does not support '+unsupportedPulse.designator);
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
@@ -1056,15 +1070,16 @@ export function solveDC(doc,relayStates,transient,pwmVoltages){
      currentBranches.set(p.id,branch);
    }else{
      if(resistance===0)currentBranches.set(p.id,branch);
-     const dc=isDcSource(p)?(transient?.sourceVoltages?.get(p.id)??valueOf(p)):0;
-     add(branch,size,pwmVoltages?.get(p.id)??dc);
+     const override=sourceOverrides?.get(p.id)??transient?.sourceVoltages?.get(p.id);
+     add(branch,size,override??(isDcSource(p)?valueOf(p):0));
    }
  });
- const switches=elements.filter(({p})=>isFixedDiode(p)||isIdealNmos(p)).map(({p,a,b,gate})=>{
+ const switches=elements.filter(({p})=>isFixedDiode(p)||isClampDiode(p)||isIdealNmos(p)).map(({p,a,b,gate})=>{
    const nmos=isIdealNmos(p);
-   const threshold=valueOf({...p,value:String(p.value??'').replace(/^\s*(?:Vf|Vth)\s+/i,'')});
+   const clamp=isClampDiode(p)?clampSettings(p):undefined;
+   const threshold=clamp?.threshold??valueOf({...p,value:String(p.value??'').replace(/^\s*(?:Vf|Vth)\s+/i,'')});
    if(threshold<0||(!nmos&&threshold===0))throw Error('Invalid switching voltage for '+p.designator);
-   return {id:p.id,x:indices.get(a),y:indices.get(b),gate:indices.get(gate),nmos,threshold,drop:nmos?0:threshold,on:false};
+   return {id:p.id,x:indices.get(a),y:indices.get(b),gate:indices.get(gate),nmos,threshold,clamp,drop:nmos?0:threshold,mode:0};
  });
  const forwardConductance=1000,reverseConductance=1e-10;
  let result;
@@ -1072,17 +1087,18 @@ export function solveDC(doc,relayStates,transient,pwmVoltages){
  else for(let iteration=0;iteration<=32;iteration++){
    const system=matrix.map(row=>row.slice());
    const stamp=(row,col,value)=>{if(row!==undefined&&col!==undefined)system[row][col]+=value};
-   for(const {x,y,drop,on} of switches){
-     const conductance=on?forwardConductance:reverseConductance;
+   for(const {x,y,drop,mode} of switches){
+     const conductance=mode?forwardConductance:reverseConductance;
      stamp(x,x,conductance);stamp(y,y,conductance);stamp(x,y,-conductance);stamp(y,x,-conductance);
-     if(on){stamp(x,size,conductance*drop);stamp(y,size,-conductance*drop)}
+     if(mode){stamp(x,size,conductance*drop);stamp(y,size,-conductance*drop)}
    }
    result=solve(system);
    let stable=true;
    for(const device of switches){
      const measured=(result[device.nmos?device.gate:device.x]??0)-(result[device.y]??0);
-     const on=measured>device.threshold+(device.on?-1e-9:1e-9);
-     if(on!==device.on){device.on=on;stable=false}
+     const mode=measured>device.threshold+(device.mode===1?-1e-9:1e-9)?1:
+       device.clamp&&measured<-.7+(device.mode===-1?1e-9:-1e-9)?-1:0;
+     if(mode!==device.mode){device.mode=mode;device.drop=device.nmos?0:mode===-1?-.7:device.threshold;stable=false}
    }
    if(stable)break;
    if(iteration===32)throw Error('Semiconductor states did not settle');
@@ -1118,10 +1134,12 @@ export function solveDC(doc,relayStates,transient,pwmVoltages){
    }
    if(switchStates.has(p.id)){
      const device=switchStates.get(p.id),forwardCurrent=(drop-device.drop)*forwardConductance;
-     const active=device.on&&(device.nmos||forwardCurrent>1e-8);
+     const active=Boolean(device.mode)&&(device.nmos||forwardCurrent*device.mode>1e-8);
      const currentA=active?forwardCurrent:0;
-     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,active,
-       state:active?`${Number(drop.toPrecision(4))} V · ${Number((currentA*1000).toPrecision(4))} mA`:'Off · 0 mA'});
+     const powerW=drop*currentA;
+     const state=active?`${Number(drop.toPrecision(4))} V · ${Number((currentA*1000).toPrecision(4))} mA`:'Off · 0 mA';
+     const warning=device.clamp&&powerW>device.clamp.power?' · Above power limit':'';
+     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,active,powerW,state:state+warning});
      continue;
    }
    if(isLinearSolar(p)||isLightResistor(p)){
@@ -1153,6 +1171,28 @@ export function solveDC(doc,relayStates,transient,pwmVoltages){
    readings.set(part.id,{id:part.id,designator:part.designator,voltage:drop,state});
  }
  return [...readings.values()];
+}
+
+function solveSurgePulse(doc,relayStates,source){
+ if(doc.parts.some(part=>part.type==='L'||isCapacitor(part)))
+   throw Error('The rectangular surge estimate requires a circuit without capacitors or inductors.');
+ const fields=String(source.value).match(/^\s*([\d.]+)\s*V\s*idle\s*;\s*([\d.]+)\s*V\s*pulse\s*,\s*([\d.]+)\s*ms\s*$/i);
+ const [idleVoltage,pulseVoltage,widthMs]=fields?.slice(1).map(Number)??[];
+ if(![idleVoltage,pulseVoltage,widthMs].every(Number.isFinite)||pulseVoltage<=idleVoltage||widthMs<=0)
+   throw Error('Enter idle voltage, a higher pulse voltage and positive pulse width for '+source.designator);
+ const run=voltage=>solveDC(doc,relayStates,undefined,new Map([[source.id,voltage]]));
+ const idle=new Map(run(idleVoltage).map(reading=>[reading.id,reading]));
+ const format=value=>Number(value.toPrecision(4));
+ return run(pulseVoltage).map(reading=>{
+   const part=doc.parts.find(item=>item.id===reading.id);
+   if(!Number.isFinite(reading.voltage))return reading;
+   const before=idle.get(reading.id)?.voltage;
+   const state=(Number.isFinite(before)?format(before)+' V idle · ':'')+format(reading.voltage)+' V pulse';
+   if(!isClampDiode(part))return {...reading,state};
+   const energyJ=reading.powerW*widthMs/1000,limits=clampSettings(part);
+   const warnings=[reading.powerW>limits.power?'Above power limit':'',energyJ>limits.energy?'Above energy limit':''].filter(Boolean);
+   return {...reading,energyJ,state:[state,format(reading.powerW)+' W',format(energyJ*1000)+' mJ',...warnings].join(' · ')};
+ });
 }
 
 function solvePwmAverage(doc,relayStates,sources){

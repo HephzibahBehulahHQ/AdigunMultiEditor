@@ -5188,6 +5188,18 @@ export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
 registerEplanSymbols(parts,sourceParts,snap);
 // AdigunSimulator core.mjs and schematic-primitive-svg.mjs, revision 35e9dee2a628e47568270b56251c8bd4d6b07563.
+for(const [id,name,prefix,category,value] of [
+ ['diode.zener-ideal','Zener shunt diode','DZ','Diodes','Vz 5.1 V; Pmax 0.5 W'],
+ ['protection.tvs-ideal','TVS clamp diode','D','Protection and related devices','Vclamp 18 V; Pmax 12 W; Emax 0.01 J']
+]){
+ const type='simulator:'+id,pins=['K','A'];
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category,family:'Voltage clamps',model:name,short:name,prefix,
+   modelId:'simulator-clamp-diode',pins,terminals:[{id:'K',label:'Cathode',kind:'power'},{id:'A',label:'Anode',kind:'power'}],
+   previewBounds:'-70 -42 140 84',
+   documentation:'Piecewise voltage clamp with forward conduction and reverse breakdown. Power and energy limits report warnings; heating and damage are outside the model.'};
+ parts[type]=[name,value,'M -60 0 H -18 M 18 0 H 60 M 18 -22 V 22 L -18 0 Z M -28 -24 H -18 V 24 H -8',[[-60,0],[60,0]]];
+}
 for(const [id,name,prefix,category,modelId,value,pins,path,documentation] of [
  ['passive.ntc-thermistor','NTC thermistor','TH','Sensors','simulator-ntc-beta','R25 10 kΩ; B 3950 K; temp 25 °C',['1','2'],
    'M -60 0 H -24 M 24 0 H 60 M -24 -12 H 24 V 12 H -24 Z M -40 18 H -30 L 35 -24',
