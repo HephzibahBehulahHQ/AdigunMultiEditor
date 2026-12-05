@@ -362,6 +362,7 @@ import {eplanWagoDigitalIo} from './eplan-wago-digital-io.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
 import {eplanParts} from './eplan-mapped-components.mjs?v=27';
 import {powerLabEatonPvFuses} from './powerlab-eaton-pv-fuses.mjs';
+import {powerLabSpacialEnclosures} from './powerlab-spacial-enclosures.mjs';
 import {powerLabLappCables} from './powerlab-lapp-cables.mjs';
 import {powerLabTransformers} from './powerlab-transformers.mjs';
 import {powerLabResidualAndSwitches} from './powerlab-residual-and-switches.mjs';
@@ -4326,6 +4327,30 @@ for(const entry of panelAccessories){
    previewBounds:`${-halfWidth} ${-h/2-25} ${halfWidth*2} ${h+55}`,
    fields:entry.instanceProperties,specifications:entry.specifications,
    datasheet:entry.sources[0].url,evidence:entry.sources,documentation:entry.symbol.numberingNote
+ };
+ parts[id]=[name,orderCode,path,[]];
+}
+for(const entry of powerLabSpacialEnclosures){
+ const id='powerlab:'+entry.id,orderCode=entry.orderCode;
+ const {widthMm,heightMm,depthMm}=entry.ratings;
+ const w=widthMm*.4,h=heightMm*.4;
+ const left=-w/2,right=w/2,top=-h/2,bottom=h/2;
+ const roof=top+8,doorTop=roof+6,doorBottom=bottom-6;
+ const path=`M ${left} ${top} H ${right} V ${roof} H ${left} Z
+   M ${left+3} ${roof} V ${bottom} H ${right-3} V ${roof}
+   M ${left+9} ${doorTop} H ${right-9} V ${doorBottom} H ${left+9} Z
+   M ${right-17} -10 V 10`;
+ const name=entry.manufacturer+' '+orderCode+' · Spacial S3HD wall enclosure';
+ const halfWidth=Math.max(w/2+12,82);
+ sourceParts[id]={
+   source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Mechanical',
+   category:'Panel Hardware',family:'Spacial S3HD enclosures',manufacturer:entry.manufacturer,
+   model:name,short:orderCode,prefix:'ENC',pins:[],terminals:[],
+   labels:[[orderCode,0,top-12],[`${widthMm} × ${heightMm} × ${depthMm} mm`,0,bottom+17]],
+   previewBounds:`${-halfWidth} ${top-25} ${halfWidth*2} ${h+55}`,
+   fields:{location:{type:'string',default:'',maximumLength:80},marking:{type:'string',default:'',maximumLength:40}},
+   specifications:{...entry.ratings,...entry.conditions},datasheet:entry.source.url,evidence:entry.source,
+   documentation:'Scaled front view of the wall enclosure and rain cover. Bonding points and enclosure thermal behavior are outside the source model.'
  };
  parts[id]=[name,orderCode,path,[]];
 }
