@@ -1662,7 +1662,7 @@ function updatePagePicker(){
 }
 $('page').onchange=e=>setPage(Number(e.target.value),false);
 $('title').onchange=()=>{if(!persistWorkspace())updatePagePicker()};
-$('theme').onchange=e=>studio.classList.toggle('light',e.target.value==='Light');
+$('theme').onchange=e=>appearance(e.target.value);
 function projectData(){return {title:$('title').value,pages}}
 function downloadBlob(blob,extension){
  const url=URL.createObjectURL(blob);
@@ -2405,9 +2405,17 @@ function organicLayoutTargets(keys,edges,spacing,center){
  }
  return centerLayout(points,center);
 }
+const systemAppearance=matchMedia('(prefers-color-scheme: light)');
+let studioAppearance='Dark';
 function appearance(value){
- const light=value==='Light'||(value==='Automatic'&&matchMedia('(prefers-color-scheme: light)').matches);
+ studioAppearance=value;
+ const light=value==='Light'||(value==='Automatic'&&systemAppearance.matches);
  studio.classList.toggle('light',light);document.getElementById('theme').value=light?'Light':'Dark';
+}
+systemAppearance.addEventListener('change',()=>{if(studioAppearance==='Automatic')appearance('Automatic')});
+function setStudioTheme(theme){
+ if(theme==='classic')delete studio.dataset.studioTheme;
+ else studio.dataset.studioTheme=theme;
 }
 function renderSavedProjects(){
  for(const key of Object.keys(localStorage)){
@@ -3295,6 +3303,8 @@ const menuActions={
  },source=>insertConnectedDiagram(parseSqlSchema(source))),
  'Insert / Image':insertLocalImage,
  'Appearance / Dark':()=>appearance('Dark'),'Appearance / Light':()=>appearance('Light'),'Appearance / Automatic':()=>appearance('Automatic'),
+ 'Theme / Classic':()=>setStudioTheme('classic'),'Theme / Simple':()=>setStudioTheme('simple'),
+ 'Theme / Minimal':()=>setStudioTheme('minimal'),'Theme / Sketch':()=>setStudioTheme('sketch'),
  'Collapse/Expand':()=>studio.classList.toggle('compact-header'),
  'Copy on Connect':()=>{
    const enabled=doc.format?.copyOnConnect!==true;

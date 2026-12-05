@@ -71,6 +71,11 @@
 .hud.canvas-controls-hidden > :not(#canvasControlsToggle){visibility:hidden!important}
 .hud > .canvas-scrollbar{position:absolute;margin:0;padding:0;accent-color:var(--green);height:12px;bottom:2px;left:15%;width:70%}
 .hud > .canvas-scrollbar.y{writing-mode:vertical-lr;left:auto;right:2px;bottom:auto;top:24%;height:52%;width:12px}
+#studio[data-studio-theme="simple"] .glass{background:var(--surface);box-shadow:none}
+#studio[data-studio-theme="minimal"] .glass{background:color-mix(in srgb,var(--surface) 72%,transparent);box-shadow:none}
+#studio[data-studio-theme="minimal"] .glass, #studio[data-studio-theme="minimal"] .hud :is(button,input,select){border-radius:3px}
+#studio[data-studio-theme="sketch"] .glass{box-shadow:2px 2px 0 var(--edge);border-style:dashed}
+#studio[data-studio-theme="sketch"] .hud button{border-style:dashed}
 
 #activePageName,#pagePicker{padding:7px 9px;white-space:nowrap}
 #activePageName{color:var(--green);max-width:12rem;overflow:hidden;text-overflow:ellipsis}
