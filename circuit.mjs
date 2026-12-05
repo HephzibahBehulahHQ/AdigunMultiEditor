@@ -2427,6 +2427,15 @@ for(const entry of [...simulatorNexperiaMosfet,{
    'M -80 -20 H -45 M -80 20 H -45 M -45 -44 L 53 0 L -45 44 Z M 53 0 H 80 M 0 -80 V -24 M 0 24 V 80 M -37 -20 H -23 M -30 -27 V -13 M -37 20 H -23 M -12 7 H -4 V -7 H 8',
    [[0,-80],[0,80],[-80,-20],[-80,20],[80,0]]];
 }
+{
+ const type='simulator:active.schmitt-trigger-ideal',name='Ideal Schmitt trigger';
+ const comparator='simulator:active.comparator-dual-ideal';
+ sourceParts[type]={...sourceParts[comparator],model:name,short:'Schmitt',modelId:'simulator-ideal-schmitt',
+   fields:{initialOutput:{type:'choice',label:'Initial output',default:'low',choices:{low:'Low',high:'High'}}},
+   documentation:'DC Schmitt trigger with external positive feedback. The initial output applies at Run. Adjust a DC source during Run to observe hysteresis.'};
+ const [, ,path,points]=parts[comparator];
+ parts[type]=[name,name,path.replace('M -12 7 H -4 V -7 H 8','M -12 10 H 2 L 10 -10 H -4 Z'),points];
+}
 // Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
 for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
  ['st.lm358dt','STMicroelectronics','LM358DT','SO-8',['OUT1','IN1-','IN1+','VCC-','IN2+','IN2-','OUT2','VCC+'],3,30,

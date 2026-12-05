@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=483';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=484';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1003,7 +1003,8 @@ function wiredTerminals(doc,relayStates){
 }
 
 const isIdealOpamp=part=>sourceParts[part.type]?.modelId==='simulator-ideal-opamp';
-const isComparator=part=>sourceParts[part.type]?.modelId==='simulator-ideal-comparator';
+const isSchmitt=part=>sourceParts[part.type]?.modelId==='simulator-ideal-schmitt';
+const isComparator=part=>isSchmitt(part)||sourceParts[part.type]?.modelId==='simulator-ideal-comparator';
 const isBridge=part=>sourceParts[part.type]?.modelId==='simulator-diode-bridge';
 
 function acSourceSettings(part){
@@ -1200,7 +1201,8 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      const low=terminal(p,1),plus=terminal(p,2),minus=terminal(p,3),out=terminal(p,4);
      if(a===low||out===a||out===low||[a,low,plus,minus,out].some(net=>!net.startsWith('wire:')))
        throw Error('Wire supply, inputs and output of '+p.designator);
-     return [{p,a:out,b:low,comparator:{high:a,low,plus,minus,active:false}}];
+     const active=isSchmitt(p)&&(relayStates?.get(p.id)??p.properties?.initialOutput==='high');
+     return [{p,a:out,b:low,comparator:{high:a,low,plus,minus,active}}];
    }
    if(isBridge(p))return [[0,2],[1,2],[3,0],[3,1]].map(([from,to])=>
      ({p,a:terminal(p,from),b:terminal(p,to),leg:Symbol()}));
@@ -1291,7 +1293,8 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
    for(const {p,comparator} of comparators){
      const {high,low,plus,minus,active}=comparator;
      if(!(voltage(high)>voltage(low)))throw Error('Use a positive supply for '+p.designator);
-     const next=voltage(plus)>=voltage(minus);
+     const difference=voltage(plus)-voltage(minus);
+     const next=isSchmitt(p)&&Math.abs(difference)<1e-10?active:difference>=0;
      if(next!==active){comparator.active=next;stable=false}
    }
    for(const device of switches){
@@ -1307,6 +1310,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const readings=new Map();
  for(const {p,a,b,resistance,label,hold,photocurrent,leg,comparator,inputs,positiveRail,negativeRail} of elements){
    if(comparator){
+     if(isSchmitt(p))relayStates?.set(p.id,comparator.active);
      const output=voltage(a)-voltage(b);
      const state=(comparator.active?'High':'Low')+' · '+Number(output.toPrecision(4))+' V';
      readings.set(p.id,{id:p.id,designator:p.designator,active:comparator.active,voltage:output,state});
