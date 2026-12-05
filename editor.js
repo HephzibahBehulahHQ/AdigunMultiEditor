@@ -4285,7 +4285,7 @@ const menuActions={
  'Lock/Unlock':togglePositionLock,
  'Select All':()=>selectOnly([...doc.parts,...doc.wires]),
  'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
- 'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:openOutline,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),Scratchpad:openScratchpad,
+ 'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:openOutline,'Search Shapes':()=>toggleLibrary(true),Shapes:()=>openMenuPanel('Library'),Scratchpad:openScratchpad,
  Grid:actions['Toggle grid'],Scrollbars:toggleCanvasScrollbars,Layers:openLayers,
  'Page View':()=>setDiagramFormat('pageView',doc.format?.pageView!==true),
  'Page Scale':editPageScale,Ruler:()=>setDiagramFormat('ruler',doc.format?.ruler!==true),
