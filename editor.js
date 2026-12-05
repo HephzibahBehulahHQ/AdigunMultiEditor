@@ -17,6 +17,7 @@ import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=449';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
+import {readGliffy} from './gliffy-import.mjs';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
@@ -1737,6 +1738,7 @@ function openProjectData(value){
  return true;
 }
 function openCircuit(value){
+ if(value?.contentType==='application/gliffy+json')return openProjectData(readGliffy(value));
  if(value&&Object.hasOwn(value,'pages'))return openProjectData(value);
  if(value&&Object.hasOwn(value,'sheets'))return openProjectData(importElectroCadProject(value));
  const next=importCircuit(value);
@@ -1786,11 +1788,15 @@ function openSharedCircuit(){
    if(openProjectData(JSON.parse(decodeURIComponent(payload))))notice('Shared circuit opened');
  }catch(error){notice(error.message||'Could not open shared circuit')}
 }
-function importFile(){
- const input=document.createElement('input');input.type='file';input.accept='.json';
+function importFile({gliffy=false}={}){
+ const input=document.createElement('input');input.type='file';input.accept=gliffy?'.gliffy,.json':'.json,.gliffy';
  input.onchange=async()=>{
   try{
-   if(input.files[0])openCircuit(JSON.parse(await input.files[0].text()));
+   const file=input.files[0];
+   if(!file)return;
+   if(gliffy&&file.size>8_000_000)throw Error('Choose a Gliffy JSON diagram up to 8 MB.');
+   const value=JSON.parse(await file.text());
+   if(gliffy)openProjectData(readGliffy(value));else openCircuit(value);
   }catch(error){notice(error.message||'Could not read this circuit file')}
  };
  input.click();
@@ -3358,6 +3364,7 @@ async function printCircuit(){
 const menuActions={
  'New Library':newComponentLibrary,'Open Library from / Device':openLibraryFromDevice,
  'Import from / XML':importDrawSheetXml,
+ 'Import from / Gliffy':()=>importFile({gliffy:true}),
  'Export as / XML':exportDrawSheetXml,
  'Open Library from / Browser':openScratchpad,'Open Library from / URL':()=>importUrl({library:true}),
  'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':importFile,
