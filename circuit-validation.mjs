@@ -52,7 +52,10 @@ export function validateSchematic(sheet,{nets,normalizeCircuit,pinOffsets,source
  for(const [name,ids] of designators)if(ids.length>1)add('Error','Duplicate reference designator '+name+'.',ids);
  for(const wire of circuit.wires){
    if(!wiredNets.has(roots.get(wire.id)))continue;
-   const open=[wire.a,wire.b].some(anchor=>!anchor.part&&(!anchor.j||junctions.get(anchor.j).size<2));
+   const open=['a','b'].some(side=>{
+     const anchor=wire[side];
+     return !wire.continuations?.some(link=>link.side===side)&&!anchor.part&&(!anchor.j||junctions.get(anchor.j).size<2);
+   });
    if(open)add('Warning','A wire on an electrical net has a loose end.',[wire.id]);
  }
  const sources=electrical.filter(isDcSource);

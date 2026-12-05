@@ -5486,6 +5486,13 @@ export function normalizeCircuit(input){
  const wires=input.wires.map(wire=>{
    checkedId(wire);
    if(wire.via!==undefined&&!Array.isArray(wire.via))throw Error('Invalid wire waypoints');
+   if(wire.continuations!==undefined&&(!Array.isArray(wire.continuations)||wire.continuations.length>2||
+     new Set(wire.continuations.map(item=>item?.side)).size!==wire.continuations.length||
+     wire.continuations.some(item=>!item||typeof item.id!=='string'||!item.id.trim()||
+       typeof item.name!=='string'||!item.name.trim()||item.name.length>160||!['a','b'].includes(item.side)||
+       !['left','right'].includes(item.direction)||
+       (item.targetRef!==undefined&&(typeof item.targetRef!=='string'||item.targetRef.length>80)))))
+     throw Error('Invalid cross-sheet wire connection');
    return checkedLayer({...wire,a:anchor(wire.a,true),b:anchor(wire.b,true),via:(wire.via||[]).map(point=>anchor(point,false))});
  });
  return {...input,parts:normalizedParts,wires};

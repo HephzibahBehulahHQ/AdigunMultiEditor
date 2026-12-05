@@ -15,21 +15,21 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=40';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=456';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=457';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
-import {menus} from './menus.mjs?v=14';
+import {menus} from './menus.mjs?v=15';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
-import {readAutoCadProject} from './autocad-project-import.mjs?v=2';
+import {readAutoCadProject} from './autocad-project-import.mjs?v=3';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
-import {validateSchematic} from './circuit-validation.mjs';
-import {collectWiringNets} from './wiring-reference.mjs';
+import {validateSchematic} from './circuit-validation.mjs?v=2';
+import {collectWiringNets,collectCrossSheetLinks} from './wiring-reference.mjs?v=2';
 import {wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs';
-import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=9';
+import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=10';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=462';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=463';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -658,6 +658,14 @@ function draw({showAll=false}={}){
    const hit=element('path',{d,class:'wire-hit','data-wire':w.id,'vector-effect':'non-scaling-stroke'});
    if(w.style?.relationship?.startsWith('sap-workzone:'))workzoneLines.push(line,hit);
    for(const a of [w.a,w.b,...(w.via||[])])if(a.j){const junction=junctions.get(a.j)||{point:a,wires:new Set()};junction.wires.add(w.id);junctions.set(a.j,junction);}
+   for(const link of w.continuations??[]){
+     const {x,y}=endpoint(doc,w[link.side]),direction=link.direction==='left'?-1:1;
+     const mark=element('g',{'pointer-events':'none','data-cross-sheet-link':link.id});
+     element('path',{d:`M${x} ${y}h${direction*14}m${-direction*5} -4 ${direction*5} 4 ${-direction*5} 4`,
+       fill:'none',stroke:'var(--green)','stroke-width':2,'vector-effect':'non-scaling-stroke'},mark);
+     element('text',{x:x+direction*19,y:y-7,fill:'var(--ink)','font-size':14,'text-anchor':direction<0?'end':'start'},mark).textContent=
+       link.targetRef?link.name+' · '+link.targetRef:link.name;
+   }
  }
  for(const {point:a,wires} of junctions.values())if(wires.size>1)element('circle',{cx:a.x,cy:a.y,r:4.5,class:'junction'});
  for(const p of [...orderedContainers(visible.parts),...visible.parts.filter(p=>!isContainer(p))]){
@@ -1708,7 +1716,8 @@ function duplicate(offset={x:40,y:40},fragment=clipboard){
    }
    const shift=a=>a.part?{...a,part:remap.get(a.part)}:{x:a.x+offset.x,y:a.y+offset.y,...(a.j?{j:key(a.j)}:{})};
    for(const w of fragment.wires){
-      const next=id(),wire={...w,id:next,a:shift(w.a),b:shift(w.b),via:(w.via||[]).map(shift)};
+      const {continuations,...template}=w;
+      const next=id(),wire={...template,id:next,a:shift(w.a),b:shift(w.b),via:(w.via||[]).map(shift)};
       if(!layers.has(wire.layerId))delete wire.layerId;
       doc.wires.push(wire);selection.add(next);
    }
@@ -2174,6 +2183,10 @@ function safetyInput(part,key){
 }
 function toggleRun(value){
  simulationFailure='';
+ if(value&&doc.wires.some(wire=>wire.continuations?.length)){
+   simulationFailure='This sheet has cross-sheet links. The simulator currently runs one sheet at a time.';
+   refreshSimulationPanel?.();notice(simulationFailure);return;
+ }
  let thermal=[],motors=[];
  const damperRun={positions:new Map(),elapsedSeconds:0};
  const plcRun={scans:new Map(),elapsedSeconds:undefined};
@@ -2871,6 +2884,38 @@ function openSimulationResults(){
    }
  };
  refreshSimulationPanel();start.focus();
+}
+function openCrossSheetConnections(){
+ openMenuPanel('Off-page wiring');
+ const links=collectCrossSheetLinks(pages,{nets,sourceParts});
+ const status=document.createElement('p');status.setAttribute('role','status');
+ status.textContent=links.length?`${links.length} cross-sheet ${links.length===1?'connection':'connections'}`:'No cross-sheet connections in this project.';
+ flyout.append(status);
+ for(const link of links){
+   const entry=document.createElement('details'),heading=document.createElement('summary');
+   heading.textContent=link.name;entry.append(heading);flyout.append(entry);
+   if(new Set(link.endpoints.map(end=>end.index)).size<2){
+     const warning=document.createElement('p');warning.textContent='Other sheet endpoint is missing.';entry.append(warning);
+   }
+   for(const end of link.endpoints){
+     const locate=document.createElement('button');locate.type='button';
+     const refs=[...new Set(end.net.terminals.map(terminal=>terminal.designator))];
+     locate.textContent=end.sheet+' · '+end.net.name+(refs.length?' · '+refs.join(', '):'');
+     locate.style.whiteSpace='normal';
+     locate.onclick=()=>{
+       closePanels();
+       if(page!==end.index)setPage(end.index);
+       const ids=new Set(end.net.wireIds);
+       const active=doc.wires.find(wire=>wire.id===end.wireId);
+       if(active){
+         const {x,y}=endpoint(doc,active[end.side]);
+         view.x=innerWidth/2-x*view.k;view.y=innerHeight/2-y*view.k;
+       }
+       selectOnly(doc.wires.filter(wire=>ids.has(wire.id)));
+     };
+     entry.append(locate);
+   }
+ }
 }
 function openWiringReference(){
  openMenuPanel('Electrical nets');
@@ -3929,7 +3974,10 @@ const menuActions={
  ...Object.fromEntries(Object.keys(cloudProjectProviders).map(provider=>['Open from / '+provider,()=>openCloudProject(provider)])),
  'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Saved projects'),
  Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportProject,'Export...':()=>openMenuPanel('Export formats'),
- 'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{pages.push(clone(doc));setPage(pages.length-1)},
+ 'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{
+   const copy=clone(doc);for(const wire of copy.wires)delete wire.continuations;
+   pages.push(copy);setPage(pages.length-1);
+ },
  'Export as / AdigunMultiEditor JSON':exportFile,'Export as / SVG':downloadSvg,'Export as / PDF':printCircuit,'Export as / URL':actions.Share,
  'Export as / PNG':()=>downloadImage('png'),'Export as / JPEG':()=>downloadImage('jpg'),
  'Export as / HTML':downloadHtml,'Embed / HTML':()=>embedCircuit('HTML'),'Embed / SVG':()=>embedCircuit('SVG'),'Embed / IFrame':()=>embedCircuit('IFrame'),
@@ -4014,6 +4062,7 @@ const menuActions={
  Autosave:openAutosave,
  'Validate Circuit':openCircuitValidation,
  'Wiring Reference':openWiringReference,
+ 'Cross-sheet Connections':openCrossSheetConnections,
  'Simulation Results':openSimulationResults,
  'Bill of Materials':openBillOfMaterials,
  Plugins:openPlugins,
@@ -4069,7 +4118,7 @@ function renderOverflow(){
    'Edit Waypoints',
    ['Arrange','To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate'],
    ['Layout','Horizontal Flow','Vertical Flow','Tree','Radial Tree','Circle','Organic','Mindmap','Org Chart'],
-   'Select all','Fit','Toggle grid','Clear Waypoints','Measure Distance','Add Dimension','Validate Circuit','Simulation Results','Fullscreen','Export circuit','Wiring Reference','Bill of Materials','Shortcuts',
+   'Select all','Fit','Toggle grid','Clear Waypoints','Measure Distance','Add Dimension','Validate Circuit','Simulation Results','Fullscreen','Export circuit','Wiring Reference','Cross-sheet Connections','Bill of Materials','Shortcuts',
    toolbarExpanded?'Hide toolbar tools':'Show toolbar tools'
  ]);
 } studio.addEventListener('click',e=>{

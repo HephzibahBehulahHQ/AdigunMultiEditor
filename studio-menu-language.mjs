@@ -12,6 +12,7 @@ export const menuWords={
  "Validate Circuit":["Schaltung prüfen","Ṣàyẹ̀wò àyíká iná","Check circuit"],
  "Bill of Materials":["Stückliste","Àtòjọ àwọn ẹ̀yà","Bill of materials"],
  "Wiring Reference":["Verdrahtungsübersicht","Àtọ́kasí ìsopọ̀","Wiring reference"],
+ "Cross-sheet Connections":["Blattübergreifende Verbindungen","Ìsopọ̀ láàárín àwọn ojú ìwé","Cross-sheet connections"],
  "Find Components":["Bauteile suchen","Wá àwọn ẹ̀yà","Find components"],
  "Run or Stop":["Starten oder stoppen","Bẹ̀rẹ̀ tàbí dá dúró","Run or stop"],
  "Reset Simulation":["Simulation zurücksetzen","Tún ìfarawé bẹ̀rẹ̀","Reset simulation"],
