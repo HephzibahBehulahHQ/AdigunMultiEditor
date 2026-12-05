@@ -2659,9 +2659,10 @@ for(const [sourceId,order,type,pack,datasheet,terminals,layoutIndex] of simulato
  const id='simulator:'+sourceId,layout=simulatorCoilcraftTransformers.layouts[layoutIndex];
  const [left,top,width,height]=layout.view,cx=left+width/2,cy=top+height/2;
  const pins=terminals.map(([id])=>id),coords=pins.map(id=>layout.coords[id]);
+ const twoTerminal=coords.length===2;
  const scale=Math.max(1.4,...coords.flatMap(([x,y],i)=>coords.slice(i+1).map(([otherX,otherY])=>{
    const distance=Math.max(Math.abs(x-otherX),Math.abs(y-otherY));
-   return distance>0?20/distance:1.4;
+   return distance>0?(twoTerminal?120:20)/distance:1.4;
  })));
  const native=coords.map(([x,y])=>[(x-cx)*scale,(y-cy)*scale]);
  const points=native.map(([x,y],i)=>[(coords[i][0]<coords[i][2]?Math.floor(x/20):Math.ceil(x/20))*20,Math.round(y/20)*20]);
