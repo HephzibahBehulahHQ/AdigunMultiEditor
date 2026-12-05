@@ -2025,6 +2025,18 @@ function clearWaypoints(){
  if(!wires.length)return;
  edit(()=>{for(const wire of wires)wire.via=wire.via.filter(point=>point.j)});
 }
+function autosizeSelectedText(){
+ const textTypes=['drawsheet:stencil-general-text:text','drawsheet:stencil-general-text:textbox'];
+ const selected=doc.parts.filter(part=>selection.has(part.id)&&!part.locked&&textTypes.includes(part.type));
+ if(!selected.length){notice('Select editable Text or Textbox items to autosize.');return}
+ edit(()=>{
+   for(const part of selected){
+     const fields=sourceParts[part.type].fields;
+     part.properties={Caption:fields.Caption.default,'Text color':fields['Text color'].default,...part.properties};
+     part.type=autosizeTextType;
+   }
+ });
+}
 function editSelected(){
  const part=doc.parts.find(p=>selection.has(p.id));
  if(part)openInspector(part,view.x+part.x*view.k,view.y+part.y*view.k);
@@ -3247,7 +3259,7 @@ const menuActions={
  'Distribute / Horizontal':()=>distribute('x'),'Distribute / Vertical':()=>distribute('y'),'Navigation / Home':fit,
  Group:groupSelection,Ungroup:()=>ungroupSelection(),'Remove from Group':()=>ungroupSelection(true),
  'Navigation / Enter Group':enterGroup,'Navigation / Exit Group':exitGroup,
- 'Clear Waypoints':clearWaypoints,
+ 'Clear Waypoints':clearWaypoints,Autosize:autosizeSelectedText,
  'Insert / Rectangle':()=>choose('drawsheet:stencil-general:rectangle'),
  'Insert / Ellipse':()=>choose('drawsheet:stencil-general:ellipse'),
  'Insert / Rhombus':()=>choose('drawsheet:stencil-general:diamond'),
