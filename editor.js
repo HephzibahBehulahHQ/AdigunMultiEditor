@@ -1345,9 +1345,14 @@ $('page').onchange=e=>setPage(Number(e.target.value));
 $('title').onchange=store;
 $('theme').onchange=e=>studio.classList.toggle('light',e.target.value==='Light');
 function projectData(){return {title:$('title').value,pages}}
+function downloadBlob(blob,extension){
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+ a.href=url;a.download=($('title').value||'Circuit')+'.'+extension;a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function exportFile(value=doc){
- const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));
- const a=document.createElement('a');a.href=url;a.download=($('title').value||'Circuit')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ downloadBlob(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),'json');
 }
 function exportProject(){exportFile(projectData())}
 function openProjectData(value){
@@ -1606,7 +1611,7 @@ function openMenuPanel(name){
  const anchor=document.getElementById('menus').firstElementChild.getBoundingClientRect();
  popover(flyout,anchor.left,anchor.bottom+5);
 }
-function downloadSvg(){
+function circuitSvg(){
  const copy=canvas.cloneNode(true);
  copy.setAttribute('xmlns',svgNS);copy.setAttribute('width',innerWidth);copy.setAttribute('height',innerHeight);
  copy.querySelectorAll('[hidden],.wire-hit,.wire-preview,.ring,#marquee').forEach(node=>node.remove());
@@ -1624,8 +1629,25 @@ function downloadSvg(){
  style.textContent='svg{color:var(--ink)}.part text{fill:var(--ink);stroke:none;font:24px system-ui,sans-serif}.part .source-pin-label{font-size:10px;fill:currentColor}.wire{stroke:var(--wire-color,var(--green));fill:none;stroke-width:3}.junction{fill:var(--green)}';
  copy.prepend(style,background);
  copy.style.removeProperty('background-color');copy.style.removeProperty('cursor');
- const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml'}));
- const a=document.createElement('a');a.href=url;a.download=(document.getElementById('title').value||'Circuit')+'.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ return new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml'});
+}
+function downloadSvg(){downloadBlob(circuitSvg(),'svg')}
+async function downloadImage(extension){
+ const url=URL.createObjectURL(circuitSvg());
+ try{
+   const image=new Image();
+   image.src=url;
+   await image.decode();
+   const output=document.createElement('canvas');
+   output.width=image.naturalWidth;
+   output.height=image.naturalHeight;
+   output.getContext('2d').drawImage(image,0,0);
+   const type=extension==='jpg'?'image/jpeg':'image/png';
+   const blob=await new Promise(resolve=>output.toBlob(resolve,type,.95));
+   if(!blob||blob.type!==type)throw Error('Image encoding failed');
+   downloadBlob(blob,extension);
+ }catch(error){notice(error.message||'Could not export the circuit image')}
+ finally{URL.revokeObjectURL(url)}
 }
 const menuActions={
  'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':importFile,
@@ -1633,6 +1655,7 @@ const menuActions={
  Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportProject,'Export...':()=>openMenuPanel('Export formats'),
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{pages.push(clone(doc));setPage(pages.length-1)},
  'Export as / AdigunMultiEditor JSON':exportFile,'Export as / SVG':downloadSvg,'Export as / PDF':()=>window.print(),'Export as / URL':actions.Share,
+ 'Export as / PNG':()=>downloadImage('png'),'Export as / JPEG':()=>downloadImage('jpg'),
  'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
  Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
  'Edit Data':editSelected,'Edit Geometry':editSelected,'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
