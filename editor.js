@@ -1797,10 +1797,13 @@ function layoutSelection(mode){
    }
  }
  const spacing=radius*2+40;
- if(mode!=='circle')roots.sort((a,b)=>a[mode]-b[mode]);
+ if(mode==='x'||mode==='y')roots.sort((a,b)=>a[mode]-b[mode]);
+ const linear=mode==='circle'||mode==='x'||mode==='y';
+ const targets=linear?null:connectedLayoutTargets(mode,roots,members,spacing,center);
  const offsets=roots.map((root,index)=>{
    let target;
-   if(mode==='circle'){
+   if(targets)target=snapped(targets.get(root.id));
+   else if(mode==='circle'){
      const ring=spacing/(2*Math.sin(Math.PI/roots.length));
      const angle=2*Math.PI*index/roots.length-Math.PI/2;
      target=snapped({x:center.x+ring*Math.cos(angle),y:center.y+ring*Math.sin(angle)});
@@ -1810,11 +1813,126 @@ function layoutSelection(mode){
    return {root,dx:target.x-root.x,dy:target.y-root.y};
  });
  if(offsets.some(({dx,dy})=>dx||dy))edit(()=>{
+   const movement=new Map();
    for(const {root,dx,dy} of offsets)for(const id of members.get(root.id)){
      const part=byId.get(id);
      part.x+=dx;part.y+=dy;
+     movement.set(id,{dx,dy});
+   }
+   for(const wire of doc.wires){
+     const a=movement.get(wire.a.part),b=movement.get(wire.b.part);
+     if(!a||!b||a.dx!==b.dx||a.dy!==b.dy||wire.via?.some(point=>point.j))continue;
+     for(const point of wire.via??[]){point.x+=a.dx;point.y+=a.dy}
    }
  });
+}
+function graphRanks(keys,edges){
+ const ranks=new Map(),incoming=new Map(keys.map(key=>[key,0])),outgoing=new Map(keys.map(key=>[key,[]]));
+ for(const {from,to} of edges){incoming.set(to,incoming.get(to)+1);outgoing.get(from).push(to)}
+ const visit=roots=>{
+   const queue=roots.slice();
+   for(const key of roots)ranks.set(key,0);
+   for(let i=0;i<queue.length;i++){
+     const key=queue[i];
+     for(const to of outgoing.get(key)){
+       if(ranks.has(to))continue;
+       ranks.set(to,ranks.get(key)+1);queue.push(to);
+     }
+   }
+ };
+ visit(keys.filter(key=>incoming.get(key)===0));
+ for(const key of keys)if(!ranks.has(key))visit([key]);
+ return ranks;
+}
+function connectedLayoutTargets(mode,roots,members,spacing,center){
+ const owner=new Map(),keys=roots.map(root=>root.id),edges=[];
+ for(const [root,group] of members)for(const id of group)owner.set(id,root);
+ const seen=new Set(),junctions=new Map();
+ const connect=(from,to)=>{
+   if(!from||!to||from===to||seen.has(from+':'+to))return;
+   edges.push({from,to});seen.add(from+':'+to);
+ };
+ for(const wire of doc.wires){
+   const from=owner.get(wire.a.part),to=owner.get(wire.b.part);
+   connect(from,to);
+   for(const point of [wire.a,wire.b,...(wire.via??[])])if(point.j){
+     if(!junctions.has(point.j))junctions.set(point.j,new Set());
+     const owners=junctions.get(point.j);
+     if(from)owners.add(from);
+     if(to)owners.add(to);
+   }
+ }
+ for(const [first,...rest] of junctions.values())for(const other of rest)connect(first,other);
+ if(mode==='organic')return organicLayoutTargets(keys,edges,spacing,center);
+ const ranks=edges.length?graphRanks(keys,edges):new Map(keys.map((key,index)=>[key,index]));
+ const layers=new Map(),parents=new Map(),positions=new Map(),sides=new Map(),branches=new Map();
+ for(const key of keys){
+   const rank=ranks.get(key);
+   if(!layers.has(rank))layers.set(rank,[]);
+   layers.get(rank).push(key);
+ }
+ for(const {from,to} of edges)if(ranks.get(from)<ranks.get(to)&&!parents.has(to))parents.set(to,from);
+ let ring=0;
+ for(const [rank,layer] of [...layers].sort(([a],[b])=>a-b)){
+   const count=layer.length,lanes=new Map();
+   let last=-Infinity;
+   if(mode==='radial'){
+     const minimum=count>1?spacing/(2*Math.sin(Math.PI/count)):0;
+     ring=Math.max(minimum,rank>0?ring+spacing:0);
+   }
+   for(const [index,key] of layer.entries()){
+     let x=(index-(count-1)/2)*spacing,y=rank*spacing;
+     const parent=parents.get(key);
+     if(mode==='radial'){
+       const angle=2*Math.PI*index/count-Math.PI/2;
+       x=ring*Math.cos(angle);y=ring*Math.sin(angle);
+     }else if(mode==='mindmap'){
+       const branch=branches.get(parent)??0;
+       const side=rank===0?0:sides.get(parent)||(branch%2?-1:1);
+       branches.set(parent,branch+1);sides.set(key,side);
+       const lane=lanes.get(side)??0;lanes.set(side,lane+1);
+       x=rank*spacing*side;y=lane*spacing;
+     }else if(mode==='org'){
+       x=Math.max(positions.get(parent)?.x??x,last+spacing);
+       last=x;y=rank*spacing*1.25;
+     }
+     positions.set(key,{x,y});
+   }
+ }
+ return centerLayout(positions,center);
+}
+function centerLayout(positions,center){
+ const average=[...positions.values()].reduce((sum,p)=>({x:sum.x+p.x/positions.size,y:sum.y+p.y/positions.size}),{x:0,y:0});
+ return new Map([...positions].map(([key,p])=>[key,{x:center.x+p.x-average.x,y:center.y+p.y-average.y}]));
+}
+function organicLayoutTargets(keys,edges,spacing,center){
+ const columns=Math.ceil(Math.sqrt(keys.length));
+ const points=new Map(keys.map((key,index)=>[key,{x:(index%columns)*spacing,y:Math.floor(index/columns)*spacing}]));
+ for(let iteration=0;iteration<30;iteration++){
+   const changes=new Map(keys.map(key=>[key,{x:0,y:0}])),cells=new Map();
+   const force=(from,to,pull)=>{
+     const a=points.get(from),b=points.get(to),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1;
+     const amount=pull?(length-spacing*1.35)*.09/length:-Math.max(0,spacing-length)*.45/length;
+     const x=(dx||(!dy?1:0))*amount,y=dy*amount;
+     changes.get(from).x+=x;changes.get(from).y+=y;changes.get(to).x-=x;changes.get(to).y-=y;
+   };
+   for(const [key,p] of points){
+     const col=Math.floor(p.x/spacing),row=Math.floor(p.y/spacing);
+     for(let i=col-1;i<=col+1;i++)for(let j=row-1;j<=row+1;j++){
+       for(const other of cells.get(i+','+j)??[])force(key,other,false);
+     }
+     const cell=col+','+row;
+     if(!cells.has(cell))cells.set(cell,[]);
+     cells.get(cell).push(key);
+   }
+   for(const {from,to} of edges)force(from,to,true);
+   const limit=spacing*(30-iteration)/120;
+   for(const [key,p] of points){
+     const change=changes.get(key);
+     p.x+=Math.max(-limit,Math.min(limit,change.x));p.y+=Math.max(-limit,Math.min(limit,change.y));
+   }
+ }
+ return centerLayout(points,center);
 }
 function appearance(value){
  const light=value==='Light'||(value==='Automatic'&&matchMedia('(prefers-color-scheme: light)').matches);
@@ -1992,23 +2110,7 @@ function parseMermaidFlowchart(text){
  return {nodes,edges,direction};
 }
 function insertConnectedDiagram({nodes,edges,direction,gapX=200,gapY=140}){
- const ranks=new Map(),incoming=new Map(),outgoing=new Map();
- for(const key of nodes.keys()){incoming.set(key,0);outgoing.set(key,[])}
- for(const {from,to} of edges){incoming.set(to,incoming.get(to)+1);outgoing.get(from).push(to)}
- const visit=roots=>{
-   const queue=roots.slice();
-   for(const key of roots)ranks.set(key,0);
-   for(let i=0;i<queue.length;i++){
-     const key=queue[i];
-     for(const to of outgoing.get(key)){
-       if(ranks.has(to))continue;
-       ranks.set(to,ranks.get(key)+1);
-       queue.push(to);
-     }
-   }
- };
- visit([...nodes.keys()].filter(key=>incoming.get(key)===0));
- for(const key of nodes.keys())if(!ranks.has(key))visit([key]);
+ const ranks=graphRanks([...nodes.keys()],edges);
  const last=Math.max(...ranks.values()),lanes=new Map(),annotations=new Map();
  const horizontal=direction==='LR'||direction==='RL',reverse=direction==='RL'||direction==='BT';
  const start=snapped({x:(innerWidth*.26-view.x)/view.k,y:(innerHeight*.44-view.y)/view.k});
@@ -2460,6 +2562,9 @@ menuActions['Waypoint Routing / Orthogonal / Right-Angle']=actions.Wire;
 menuActions['Layout / Horizontal Flow']=()=>layoutSelection('x');
 menuActions['Layout / Vertical Flow']=()=>layoutSelection('y');
 menuActions['Layout / Circle']=()=>layoutSelection('circle');
+for(const [label,mode] of [['Tree','tree'],['Radial Tree','radial'],['Organic','organic'],['Mindmap','mindmap'],['Org Chart','org']]){
+ menuActions['Layout / '+label]=()=>layoutSelection(mode);
+}
 function renderMenu(parent,items,prefix=''){
  for(const entry of items){
    if(Array.isArray(entry)&&entry.length>1){
