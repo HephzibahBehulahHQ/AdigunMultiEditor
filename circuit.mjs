@@ -2292,6 +2292,26 @@ for(const [sourceId,manufacturer,order,pack,supplyLabel,minimumVoltageV,maximumV
  const path='M -34 -27 H 32 V 27 H -34 Z M 0 -60 V -27 M 32 0 H 60 M 0 27 V 60 M -13 8 V -13 A 4 4 0 0 1 -5 -13 V 8 A 8 8 0 1 1 -13 8 Z M -9 -6 V 13';
  parts[id]=[name,order,path,points];
 }
+{
+ const id='simulator:passive.bourns-4606x-bussed',name='Bourns 4606X-101 · Five-resistor bussed network';
+ const pins=['1','2','3','4','5','6'],labels=['C','R0','R1','R2','R3','R4'];
+ const points=pins.map((_,index)=>[-100+40*index,60]);
+ const branches=points.slice(1).map(([x])=>'M '+x+' -28 v 10 l -6 4 12 6 -12 6 12 6 -12 6 12 6 -6 4 V 60');
+ const path='M -117 -40 H 117 V 44 H -117 Z M -100 60 V -28 H 100 '+branches.join(' ');
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Resistors',family:'Bussed resistor networks',
+   manufacturer:'Bourns',model:name,short:'4606X-101',prefix:'RN',package:'SIP-6',
+   modelId:'simulator-bourns-bussed-resistors',pins,
+   terminals:pins.map((id,i)=>({id,label:labels[i],name:i===0?'Common bus':'Resistor branch '+(i-1)})),
+   labels:points.map(([x],i)=>[pins[i]+' '+labels[i],x,78,'middle']),
+   fields:{resistanceOhm:{type:'number',default:1000,min:10,max:10000000,label:'Resistance per branch (Ω)'}},
+   previewBounds:'-124 -48 248 132',
+   specifications:{Topology:'Five equal resistors with pin 1 common',Datasheet:'https://www.bourns.com/data/global/pdfs/4600X.pdf'},
+   documentation:'The resistance setting applies to all five branches. DC analysis reports branch currents from the common pin to each branch pin.'
+ };
+ parts[id]=[name,'4606X-101',path,points];
+}
 for(const [sourceId,order,type,pack,datasheet,names,revision='af52164a13a38ccab4f69950ea689ddda0e143ca',supplyRange] of simulatorTiHc){
  const id='simulator:'+sourceId,half=names.length/2,top=-Math.floor(half/2)*20,bottom=top+(half-1)*20;
  const points=names.map((_,i)=>[i<half?-100:100,top+20*(i<half?i:names.length-1-i)]);
