@@ -2379,9 +2379,14 @@ for(const entry of [...simulatorNexperiaMosfet,{
    specifications:{'Operating supply':'4.5–16 V',Datasheet:'https://www.ti.com/lit/ds/symlink/lm555.pdf'},
    labels:points.map(([x,y],i)=>[pins[i]+' '+names[i],x<0?-43:x>0?43:10,y+(x===0?-4:4),x>0?'end':'start']),
    previewBounds:'-92 -73 184 146',
-   documentation:'Run calculates ideal astable frequency and duty cycle from two wired resistors and a timing capacitor. Transient waveform and other timer modes are outside this model.'
+   documentation:'Run calculates ideal astable frequency and duty cycle from two wired resistors and a timing capacitor. Run also estimates monostable pulse width. Continuous timer waveforms are outside this model.'
  };
  parts[id]=[name,'LM555',path,points];
+ const native='simulator:active.ne555',nativeName='NE555 · 555 timer';
+ sourceParts[native]={...sourceParts[id],revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   model:nativeName,short:'NE555',manufacturer:undefined,package:undefined,specifications:undefined,
+   documentation:'Ideal astable timing and monostable pulse-width estimates from wired timing parts. A pressed trigger represents one pulse event.'};
+ parts[native]=[nativeName,'NE555-class',path,points];
 }
 // Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
 for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
