@@ -92,16 +92,21 @@ export function writeDrawSheetXml(project,wireGeometry,electricalShape){
      const source=wire.a.j?junctions.get(wire.a.j):partIds.get(wire.a.part);
      const target=wire.b.j?junctions.get(wire.b.j):partIds.get(wire.b.part);
      const a=source?.ports[source.junction?0:wire.a.pin],b=target?.ports[target.junction?0:wire.b.pin];
-     if(!source||!target||source===target||!a||!b)fail('Unsupported connector.');
+     const free=point=>!point.part&&!point.j&&Number.isFinite(point.x)&&Number.isFinite(point.y);
+     if((!a&&!free(wire.a))||(!b&&!free(wire.b))||(source&&source===target))fail('Unsupported connector.');
      const style=wire.style??{};
      if(style.relationship&&style.relationship!=='uml25-object-flow')fail('Unsupported connector style.');
      const attrs=['edgeStyle=orthogonalEdgeStyle','html=0','startArrow=none',style.relationship?'endArrow=classic':'endArrow=none',
-       'exitX='+a[0],'exitY='+a[1],'entryX='+b[0],'entryY='+b[1]];
+       ...(a?['exitX='+a[0],'exitY='+a[1]]:[]),...(b?['entryX='+b[0],'entryY='+b[1]]:[])];
      if(style.pattern==='Dashed')attrs.push('dashed=1');
-     const edge=append(root,'mxCell',{id:'edge-'+i,parent:layerFor(wire),edge:1,source:source.id,target:target.id,value:style.caption??'',style:attrs.join(';')+';',
-       ...(source.electrical?{'adigun-source-pin':wire.a.pin}:{}),
-       ...(target.electrical?{'adigun-target-pin':wire.b.pin}:{})});
+     const edge=append(root,'mxCell',{id:'edge-'+i,parent:layerFor(wire),edge:1,value:style.caption??'',style:attrs.join(';')+';',
+       ...(source?{source:source.id}:{}),...(target?{target:target.id}:{}),
+       ...(wire.continuations?.length?{'adigun-continuations':JSON.stringify(wire.continuations)}:{}),
+       ...(source?.electrical?{'adigun-source-pin':wire.a.pin}:{}),
+       ...(target?.electrical?{'adigun-target-pin':wire.b.pin}:{})});
      const geometry=append(edge,'mxGeometry',{relative:1,as:'geometry'});
+     if(!source)append(geometry,'mxPoint',{x:wire.a.x,y:wire.a.y,as:'sourcePoint'});
+     if(!target)append(geometry,'mxPoint',{x:wire.b.x,y:wire.b.y,as:'targetPoint'});
      const points=wireGeometry(page,wire).slice(1,-1);
      if(points.length){
        const array=append(geometry,'Array',{as:'points'});
@@ -225,10 +230,15 @@ export async function readDrawSheetXml(source,electricalPins){
    }
    for(const [id,cell] of cells){
      if(cell.getAttribute('edge')!=='1')continue;
-     const vertex=id=>vertices.get(id)??junctions.get(id);
-     const a=vertex(cell.getAttribute('source')),b=vertex(cell.getAttribute('target'));
-     if(!a||!b||a===b||!layerIds.has(cell.getAttribute('parent')))fail('Only connectors between supported shapes are accepted.');
      const style=styles(cell),bounds=cell.querySelector(':scope > mxGeometry');
+     const vertex=(attribute,pointName)=>{
+       const id=cell.getAttribute(attribute);
+       if(id!==null)return vertices.get(id)??junctions.get(id);
+       const point=bounds?.querySelector(':scope > mxPoint[as="'+pointName+'"]');
+       if(point?.hasAttribute('x')&&point.hasAttribute('y'))return {x:number(point,'x'),y:number(point,'y')};
+     };
+     const a=vertex('source','sourcePoint'),b=vertex('target','targetPoint');
+     if(!a||!b||a===b||!layerIds.has(cell.getAttribute('parent')))fail('Invalid connector endpoint on edge '+id+'.');
      if(style.get('curved')==='1'||style.get('html')==='1')fail('Curved connectors and rich text are unsupported.');
      const via=[...(bounds?.querySelectorAll(':scope > Array[as="points"] > mxPoint')??[])].map(point=>{
        const ref=point.getAttribute('adigun-junction-ref');
@@ -256,9 +266,15 @@ export async function readDrawSheetXml(source,electricalPins){
        return anchors.reduce((best,anchor,index)=>score(anchor)>score(anchors[best])?index:best,0);
      };
      const caption=cell.getAttribute('value');
-     const anchor=(vertex,near,prefix)=>vertex.j?vertex:{part:vertex.id,pin:terminal(vertex,near,prefix)};
+     const anchor=(vertex,near,prefix)=>vertex.id?{part:vertex.id,pin:terminal(vertex,near,prefix)}:vertex;
+     let continuations;
+     const continuationData=cell.getAttribute('adigun-continuations');
+     if(continuationData!==null){
+       try{continuations=JSON.parse(continuationData)}catch{fail('Invalid cross-sheet connection on edge '+id+'.')}
+       if(!Array.isArray(continuations))fail('Invalid cross-sheet connection on edge '+id+'.');
+     }
      wires.push({id,a:anchor(a,via[0]??b,'exit'),b:anchor(b,via.at(-1)??a,'entry'),
-       via,layerId:layerFor(cell),style:{...(style.get('endArrow')!=='none'?{relationship:'uml25-object-flow'}:{}),
+       via,layerId:layerFor(cell),...(continuations?{continuations}:{}),style:{...(style.get('endArrow')!=='none'?{relationship:'uml25-object-flow'}:{}),
          ...(style.get('dashed')==='1'?{pattern:'Dashed'}:{}),...(caption?{caption}:{})}});
    }
    pages.push({name:entry.getAttribute('name')||'Page-'+(index+1),parts,wires,layers:layers.filter(layer=>layer!==baseLayer)});
