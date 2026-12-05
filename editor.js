@@ -93,7 +93,7 @@ function newProject(){
  view={x:innerWidth/2,y:innerHeight/2,k:1};
  setPage(0,false);
 }
-function replace(next){if(run)toggleRun(false);if(flyout.dataset.name==='Canvas layers')closePanels();editingGroup=undefined;doc=next;pages[page]=doc;if(tagFilter&&!doc.parts.some(part=>componentTags(part).includes(tagFilter)))tagFilter='';if(!persistWorkspace())updatePagePicker();draw()}
+function replace(next){if(run)toggleRun(false);if(['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();editingGroup=undefined;doc=next;pages[page]=doc;if(tagFilter&&!doc.parts.some(part=>componentTags(part).includes(tagFilter)))tagFilter='';if(!persistWorkspace())updatePagePicker();draw()}
 function record(before){if(run)toggleRun(false);undo.push(before);redo=[];if(!persistWorkspace())updatePagePicker();draw()}
 function edit(fn){const before=clone(doc);fn();record(before)}
 function history(from,to){if(!from.length)return;to.push(clone(doc));selection.clear();pending=null;hover=null;replace(from.pop())}
@@ -319,7 +319,7 @@ function applyView(){
  setDot(minor[1],.25,.75);
  setDot(minor[2],.75,.75);
  grid.setAttribute('x',x-size/4);grid.setAttribute('y',y-size/4);
- $('minor').setAttribute('opacity',Math.max(0,Math.min(1,(k-.35)/.65)));
+ $('minor').setAttribute('opacity',doc.format?.minorGrid===false?0:Math.max(0,Math.min(1,(k-.35)/.65)));
  const zoom=toolbarZoom,value=Math.round(k*100)+'%';
  zoom.querySelector('[data-current]')?.remove();
  if(!Array.from(zoom.options).some(o=>o.value===value)){const option=new Option(value,value);option.dataset.current='';zoom.add(option)}
@@ -1012,7 +1012,7 @@ function updatePropertyPanel(){
    const hint=document.createElement('p');
    hint.textContent='Select a component or wire to edit its properties.';
    propertyFields.append(hint);
-   for(const [key,caption,defaultValue] of [['grid','Grid',true],['connectionPoints','Connection points',true],['connectionArrows','Connection arrows',false],['guides','Routing guides',false],['pageView','Page view',false]]){
+   for(const [key,caption,defaultValue] of [['grid','Grid',true],['minorGrid','Minor grid dots',true],['connectionPoints','Connection points',true],['connectionArrows','Connection arrows',false],['guides','Routing guides',false],['pageView','Page view',false]]){
      const label=document.createElement('label'),input=document.createElement('input');
      input.type='checkbox';input.checked=doc.format?.[key]??defaultValue;
      input.onchange=()=>setDiagramFormat(key,input.checked);
@@ -1709,7 +1709,7 @@ canvas.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('applica
 canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('application/x-adigun-part');if(!Object.hasOwn(parts,type))return;e.preventDefault();place(type,point(e));choose(null)});
 function setPage(index,persist=true){if(run)toggleRun(false);
  simulationFailure='';
- if(flyout.dataset.name==='Canvas layers')closePanels();
+ if(['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();
  if(mode==='Freehand'){cancelDrag();selectMode('Select')}
  placementFragment=null;
  tagFilter='';
@@ -2647,6 +2647,47 @@ function openMenuPanel(name){
  }
  const anchor=document.getElementById('menus').firstElementChild.getBoundingClientRect();
  popover(flyout,anchor.left,anchor.bottom+5);
+}
+function renderGridSettings(){
+ const heading=document.createElement('strong');heading.textContent='Engineering grid';flyout.append(heading);
+ const visibility=[];
+ for(const [key,text] of [['grid','Show grid'],['minorGrid','Show minor grid dots']]){
+   const label=document.createElement('label'),input=document.createElement('input');
+   input.type='checkbox';input.checked=doc.format?.[key]!==false;
+   input.onchange=()=>{
+     setDiagramFormat(key,input.checked);
+     visibility[1].disabled=!visibility[0].checked;
+   };
+   label.append(input,' '+text);flyout.append(label);visibility.push(input);
+ }
+ visibility[1].disabled=!visibility[0].checked;
+ const label=document.createElement('label'),color=document.createElement('input');
+ color.type='color';color.value=colorValue(doc.format?.gridColor,'#49718b');
+ color.onchange=()=>setDiagramFormat('gridColor',color.value);
+ label.append('Grid color ',color);flyout.append(label);
+ const reset=document.createElement('button');reset.type='button';reset.textContent='Reset grid color';
+ reset.onclick=()=>{
+   if(Object.hasOwn(doc.format??{},'gridColor')){
+     edit(()=>{doc.format={...doc.format};delete doc.format.gridColor});
+   }
+   color.value='#49718b';
+ };
+ const note=document.createElement('p');note.textContent='Snap spacing is 20 px. Minor dots mark 10 px.';
+ flyout.append(reset,note);
+}
+function renderEditorSettings(){
+ const heading=document.createElement('strong');heading.textContent='Editor settings';flyout.append(heading);
+ const appearanceControl=geometryOption(flyout,'Color mode',[['Dark','Dark'],['Light','Light'],['Automatic','Automatic']],studioAppearance);
+ appearanceControl.onchange=()=>appearance(appearanceControl.value);
+ const themeControl=geometryOption(flyout,'Interface style',[['Classic','classic'],['Simple','simple'],['Minimal','minimal'],['Sketch','sketch']],studio.dataset.studioTheme??'classic');
+ themeControl.onchange=()=>setStudioTheme(themeControl.value);
+ const languageField=geometryOption(flyout,'Menu language',Object.entries(studioLanguages).map(([code,text])=>[text,code]),language);
+ languageField.onchange=()=>setStudioLanguage(languageField.value);
+ for(const [label,action] of [['Grid settings','Grid settings'],['Autosave','Autosave'],['Page Setup','Page Setup...'],
+   ['Fit to Screen','Fit'],['Reset zoom to 100%','100%']]){
+   const control=button(flyout,label,action);
+   control.title=label;control.setAttribute('aria-label',label);
+ }
 }
 function openSimulationResults(){
  openMenuPanel('Live readings');
@@ -3899,7 +3940,10 @@ function renderOverflow(){
    flyout.replaceChildren();flyout.dataset.name=action;
    if(action==='Library')for(const type of Object.keys(parts))partButton(flyout,type);
    else if(action==='Projects')renderSavedProjects(); else if(action==='Shortcuts')flyout.textContent=shortcuts;
-   else if(action==='More tools'){renderOverflow();overflowTrigger.setAttribute('aria-expanded','true')} else if(action==='Layout tools'){renderMenu(flyout,menus.Arrange.find(entry=>Array.isArray(entry)&&entry[0]==='Layout').slice(1),'Layout / ')} else if(action==='Grid settings'){button(flyout,'Toggle grid','Toggle grid');button(flyout,'100%','100%')} else if(action==='Settings'){button(flyout,'100%','100%');button(flyout,'Fit to Screen','Fit')}
+   else if(action==='More tools'){renderOverflow();overflowTrigger.setAttribute('aria-expanded','true')}
+   else if(action==='Layout tools')renderMenu(flyout,menus.Arrange.find(entry=>Array.isArray(entry)&&entry[0]==='Layout').slice(1),'Layout / ');
+   else if(action==='Grid settings')renderGridSettings();
+   else if(action==='Settings')renderEditorSettings();
    else renderMenu(flyout,menus[action]);
    const r=b.getBoundingClientRect();popover(flyout,r.left,r.bottom+5);
  }else (actions[action]||menuActions[action])?.();
