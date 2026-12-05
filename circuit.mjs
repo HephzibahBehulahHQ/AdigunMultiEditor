@@ -2548,6 +2548,26 @@ for(const entry of simulatorEeprom){
  };
  parts[id]=[name,'1N5821','M -60 0 H -16 M -16 -18 V 18 L 16 0 Z M 16 -18 H 23 M 16 -18 V 18 H 9 M 16 0 H 60',[[-60,0],[60,0]]];
 }
+{
+ const id='simulator:connector.boost-output-2';
+ const name='Phoenix Contact MSTBA 2,5/2-G-5,08 · Boost output header';
+ const pins=['1','2'];
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Connectors',family:'Phoenix Contact MSTBA PCB headers',
+   manufacturer:'Phoenix Contact',model:name,short:'1757242',prefix:'J',package:'MSTBA 2,5/2-G-5,08',
+   modelId:'ideal-terminal-block',pins,wiring:[],
+   terminals:[{id:'1',label:'VOUT',name:'Boost output'},{id:'2',label:'GND',name:'Output return'}],
+   labels:[['1 VOUT',-30,-35],['2 GND',30,-35]],previewBounds:'-70 -48 140 90',
+   specifications:{'Order number':'1757242','Pitch':'5.08 mm','Nominal current':'12 A',
+     'Rated voltage (III/2)':'320 V',
+     Datasheet:'https://www.phoenixcontact.com/en-us/products/pcb-header-mstba-25-2-g-508-1757242'},
+   documentation:'The Simulator boost reference assigns pin 1 to VOUT and pin 2 to GND. Each pin joins only wires attached to its own contact.'
+ };
+ parts[id]=[name,'1757242',
+   'M -45 -23 H 45 V 23 H -45 Z M -45 -13 H 45 M -60 0 H -24 M 24 0 H 60 M -30 0 a 6 6 0 1 0 12 0 a 6 6 0 1 0 -12 0 M 18 0 a 6 6 0 1 0 12 0 a 6 6 0 1 0 -12 0',
+   [[-60,0],[60,0]]];
+}
 for(const asset of simulatorSamtecHeaders){
  const order=asset.partId.slice('samtec.'.length).toUpperCase(),id='simulator:'+asset.partId;
  const name='Samtec '+order+' · Single-row header';
