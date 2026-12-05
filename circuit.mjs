@@ -5188,6 +5188,24 @@ export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
 registerEplanSymbols(parts,sourceParts,snap);
 // AdigunSimulator core.mjs and schematic-primitive-svg.mjs, revision 35e9dee2a628e47568270b56251c8bd4d6b07563.
+for(const [id,name,prefix,category,modelId,value,pins,path,documentation] of [
+ ['passive.ntc-thermistor','NTC thermistor','TH','Sensors','simulator-ntc-beta','R25 10 kΩ; B 3950 K; temp 25 °C',['1','2'],
+   'M -60 0 H -24 M 24 0 H 60 M -24 -12 H 24 V 12 H -24 Z M -40 18 H -30 L 35 -24',
+   'Beta-law resistance at the temperature in Value. Self-heating, tolerance and thermal response are outside this model.'],
+ ['passive.potentiometer','Two-terminal rheostat','RP','Passive components','simulator-rheostat','Rmax 10 kΩ; position 50%',['1','2'],
+   parts.R[2]+' M -23 28 L 23 -18 M 23 -18 L 10 -16 M 23 -18 L 21 -5',
+   'Effective resistance is Rmax times position. Edit both in Value.'],
+ ['instrument.voltmeter','DC voltmeter','M','Instruments','simulator-dc-voltmeter','DC',['+','-'],
+   'M -60 0 H -29 M 29 0 H 60 M 29 0 A29 29 0 1 0 -29 0 A29 29 0 1 0 29 0 M -12 -13 L 0 13 L 12 -13',
+   'Ideal voltmeter. Reads the difference between its two terminals without loading the circuit.']
+]){
+ const type='simulator:'+id;
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',discipline:'Electronics',
+   category,family:category,model:name,short:name,prefix,modelId,pins,
+   terminals:pins.map(id=>({id,label:id,kind:'passive',direction:'bidirectional'})),
+   previewBounds:'-70 -45 140 90',documentation};
+ parts[type]=[name,value,path,[[-60,0],[60,0]]];
+}
 {
  const type='simulator:power.pwm-source',pins=['+','-'];
  sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',

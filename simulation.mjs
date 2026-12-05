@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=474';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=475';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -13,6 +13,9 @@ const isPwmSource=part=>sourceParts[part.type]?.modelId==='simulator-pwm-source'
 const isLightResistor=part=>sourceParts[part.type]?.modelId==='simulator-light-resistor';
 const isLinearSolar=part=>sourceParts[part.type]?.modelId==='simulator-linear-solar';
 const isColdPtc=part=>sourceParts[part.type]?.modelId==='simulator-cold-ptc';
+const isRheostat=part=>sourceParts[part.type]?.modelId==='simulator-rheostat';
+const isNtc=part=>sourceParts[part.type]?.modelId==='simulator-ntc-beta';
+const isVoltmeter=part=>sourceParts[part.type]?.modelId==='simulator-dc-voltmeter';
 const isBussedResistorNetwork=part=>sourceParts[part.type]?.modelId==='simulator-bourns-bussed-resistors';
 const isTrimmer=part=>sourceParts[part.type]?.modelId==='simulator-bourns-trimmer';
 const isPolarizedCapacitor=part=>sourceParts[part.type]?.modelId==='simulator-polarized-capacitor';
@@ -65,6 +68,25 @@ function lightDeviceSettings(part){
  const bright=valueOf({...part,value:values.get('rbright')}),dark=valueOf({...part,value:values.get('rdark')});
  if(bright<=0||dark<bright)throw Error('Enter ordered, positive Rbright and Rdark for '+part.designator);
  return {resistance:Math.exp(light*Math.log(bright)+(1-light)*Math.log(dark))};
+}
+function variableResistance(part){
+ const settings=namedValues(part);
+ if(isRheostat(part)){
+   const maximum=valueOf({...part,value:settings.get('rmax')});
+   const position=settings.get('position')?.match(/^((?:\d+(?:\.\d*)?|\.\d+))\s*%$/);
+   const percent=Number(position?.[1]);
+   if(maximum<=0||!Number.isFinite(percent)||percent<0||percent>100)
+     throw Error('Enter positive Rmax and a position from 0% to 100% for '+part.designator);
+   return maximum*percent/100;
+ }
+ const r25=valueOf({...part,value:settings.get('r25')});
+ const beta=Number(settings.get('b')?.match(/^([\d.]+)\s*K$/i)?.[1]);
+ const temperature=Number(settings.get('temp')?.match(/^([+-]?[\d.]+)\s*°?C$/i)?.[1]);
+ if(r25<=0||!Number.isFinite(beta)||beta<=0||!Number.isFinite(temperature)||temperature<=-273.15)
+   throw Error('Enter positive R25 and Beta and a temperature above absolute zero for '+part.designator);
+ const resistance=r25*Math.exp(beta*(1/(temperature+273.15)-1/298.15));
+ if(!Number.isFinite(resistance)||resistance<=0)throw Error('NTC resistance exceeds the numerical range for '+part.designator);
+ return resistance;
 }
 
 function solve(matrix){
@@ -972,7 +994,7 @@ export function solveDC(doc,relayStates,transient,pwmVoltages){
  const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
    (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealNmos(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
-    !isColdPtc(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
+    !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  const unsupportedTransient=transient&&doc.parts.find(p=>(p.type==='L'&&!transient.inductors.has(p.id))||
    (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
  if(unsupportedTransient)throw Error('Transient mode does not support '+unsupportedTransient.designator);
@@ -987,11 +1009,12 @@ export function solveDC(doc,relayStates,transient,pwmVoltages){
  const terminal=(p,i)=>terminals.get(terminalKey(p.id,i))||'terminal:'+terminalKey(p.id,i);
  const grounds=new Set(doc.parts.filter(p=>p.type==='G').map(p=>terminal(p,0)));
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
- const elements=doc.parts.filter(p=>p.type!=='G'&&!outsideDC(p)).flatMap(p=>{
+ const elements=doc.parts.filter(p=>p.type!=='G'&&!isVoltmeter(p)&&!outsideDC(p)).flatMap(p=>{
    const a=terminal(p,0);
    if(isIdealNmos(p))return [{p,a:terminal(p,1),b:terminal(p,2),gate:a}];
    if(isLinearSolar(p)||isLightResistor(p))return [{p,a,b:terminal(p,1),...lightDeviceSettings(p)}];
    if(isColdPtc(p))return [{p,a,b:terminal(p,1),...coldPtcSettings(p)}];
+   if(isRheostat(p)||isNtc(p))return [{p,a,b:terminal(p,1),resistance:variableResistance(p)}];
    if(isTrimmer(p)){
      const field=sourceParts[p.type].fields.positionPercent;
      const position=Number(p.properties?.positionPercent??field.default);
@@ -1009,7 +1032,7 @@ export function solveDC(doc,relayStates,transient,pwmVoltages){
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
  const nodeIds=[...new Set(elements.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
- const sources=elements.filter(({p,resistance})=>isDcSource(p)||isPwmSource(p)||p.type==='L'||isColdPtc(p)&&resistance===0);
+ const sources=elements.filter(({p,resistance})=>isDcSource(p)||isPwmSource(p)||p.type==='L'||resistance===0);
  const size=nodeIds.length+sources.length;
  const matrix=Array.from({length:size},()=>new Float64Array(size+1));
  const add=(row,col,value)=>{if(row!==undefined&&col!==undefined)matrix[row][col]+=value};
@@ -1023,7 +1046,7 @@ export function solveDC(doc,relayStates,transient,pwmVoltages){
    if(photocurrent){add(x,size,photocurrent);add(y,size,-photocurrent)}
  }
  const currentBranches=new Map();
- sources.forEach(({p,a,b},i)=>{
+ sources.forEach(({p,a,b,resistance},i)=>{
    const x=indices.get(a),y=indices.get(b),branch=nodeIds.length+i;
    add(x,branch,1);add(branch,x,1);add(y,branch,-1);add(branch,y,-1);
    const inductor=transient?.inductors.get(p.id);
@@ -1032,7 +1055,7 @@ export function solveDC(doc,relayStates,transient,pwmVoltages){
      add(branch,branch,-resistance);add(branch,size,-resistance*inductor.currentA);
      currentBranches.set(p.id,branch);
    }else{
-     if(isColdPtc(p))currentBranches.set(p.id,branch);
+     if(resistance===0)currentBranches.set(p.id,branch);
      const dc=isDcSource(p)?(transient?.sourceVoltages?.get(p.id)??valueOf(p)):0;
      add(branch,size,pwmVoltages?.get(p.id)??dc);
    }
@@ -1076,6 +1099,12 @@ export function solveDC(doc,relayStates,transient,pwmVoltages){
      readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,state});
      continue;
    }
+   if(isRheostat(p)||isNtc(p)){
+     const currentA=resistance===0?result[currentBranches.get(p.id)]:drop/resistance;
+     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,
+       state:Number(resistance.toPrecision(4))+' Ω · '+Number(drop.toPrecision(4))+' V'});
+     continue;
+   }
    if(currentBranches.has(p.id)){
      readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA:result[currentBranches.get(p.id)]});
      continue;
@@ -1117,6 +1146,11 @@ export function solveDC(doc,relayStates,transient,pwmVoltages){
  }
  for(const reading of readings.values())if(reading.branchCurrents){
    reading.state=Object.entries(reading.branchCurrents).map(([label,amps])=>label+' '+Number((amps*1000).toPrecision(4))+' mA').join(' · ');
+ }
+ for(const part of doc.parts.filter(isVoltmeter)){
+   const drop=voltage(terminal(part,0))-voltage(terminal(part,1));
+   const state=Number.isFinite(drop)?Number(drop.toPrecision(4))+' V':'Connect both meter terminals to solved nodes';
+   readings.set(part.id,{id:part.id,designator:part.designator,voltage:drop,state});
  }
  return [...readings.values()];
 }
