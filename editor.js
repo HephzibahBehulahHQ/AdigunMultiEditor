@@ -1346,15 +1346,51 @@ function exportFile(){
  const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}));
  const a=document.createElement('a');a.href=url;a.download=($('title').value||'Circuit')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-async function importFile(){
+function openCircuit(value){
+ const next=importCircuit(value);
+ const before=clone(doc);
+ selection.clear();hover=null;pending=null;
+ replace(next);record(before);fit();
+}
+function importFile(){
  const input=document.createElement('input');input.type='file';input.accept='.json';
  input.onchange=async()=>{
   try{
-   const value=importCircuit(JSON.parse(await input.files[0].text()));
-   const before=clone(doc);selection.clear();hover=null;pending=null;replace(value);record(before);fit();
+   if(input.files[0])openCircuit(JSON.parse(await input.files[0].text()));
   }catch(error){notice(error.message||'Could not read this circuit file')}
  };
  input.click();
+}
+function importUrl(){
+ openMenuPanel('Open circuit from URL');
+ const form=document.createElement('form');
+ const input=document.createElement('input');
+ input.type='url';input.required=true;
+ input.setAttribute('aria-label','Circuit JSON URL');
+ const submit=document.createElement('button');
+ submit.type='submit';submit.textContent='Open circuit';
+ form.append(input,submit);flyout.append(form);input.focus();
+ form.onsubmit=async event=>{
+   event.preventDefault();
+   const target=doc;
+   const project=projectKey;
+   submit.disabled=true;
+   try{
+     const url=new URL(input.value);
+     if(!['https:','http:'].includes(url.protocol)||url.username||url.password){
+       throw Error('Enter an HTTP or HTTPS circuit URL without credentials');
+     }
+     const response=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(15000)});
+     if(!response.ok)throw Error('Could not open circuit: HTTP '+response.status);
+     const value=await response.json();
+     if(!form.isConnected||flyout.hidden||target!==doc||project!==projectKey)return;
+     openCircuit(value);
+     flyout.hidden=true;
+     notice('Circuit opened from URL');
+   }catch(error){
+     if(form.isConnected)notice(error.message||'Could not read this circuit URL');
+   }finally{submit.disabled=false}
+ };
 }
 let dcResults=[],relayStates,simulationTimer,recalculateRun;
 const safetyInputs=new Map(),safetyMemory=new Map();
@@ -1549,7 +1585,7 @@ function downloadSvg(){
  const a=document.createElement('a');a.href=url;a.download=(document.getElementById('title').value||'Circuit')+'.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 const menuActions={
- 'New...':newProject,'Open from / Device':importFile,'Import from / Device':importFile,
+ 'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':importFile,
  'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Saved projects'),
  Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportFile,'Export...':()=>openMenuPanel('Export formats'),
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{pages.push(clone(doc));setPage(pages.length-1)},
