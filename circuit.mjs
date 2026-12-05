@@ -1699,6 +1699,32 @@ const measurementSymbols={
    path:'M -60 0 H -25 L 0 22 L 25 0 H 60',circles:[[0,22,3]]
  }
 };
+// ElectroCAD functionalCatalog and FunctionalSymbol temperature transmitters.
+for(const [id,name,modelId,short,path,decoration,propertiesSchema,standard] of [
+ ['sensor.pt100','RTD / PT100 temperature sensor','sensor-pt100','Pt100 RTD',
+   'M -22 -12 H 22 Q 25 -12 25 -9 V 9 Q 25 12 22 12 H -22 Q -25 12 -25 9 V -9 Q -25 -12 -22 -12 Z',
+   {labels:[['PT',0,5]]},{temperatureC:20},'IEC 60751'],
+ ['sensor.thermocouple','Type K thermocouple','sensor-thermocouple','Type K',
+   'M -24 -12 V 12 M 24 -12 V 12 M -16 -12 L 16 12',
+   {circles:[[0,0,4]]},{temperatureC:20,referenceJunctionC:0},'IEC 60584']
+]){
+ const key='electrocad:'+id;
+ const pinPoints=[[-60,-20],[60,0],[-60,20]];
+ const terminals=[
+   {id:'supply',label:'+24 V',kind:'control',direction:'input'},
+   {id:'signal',label:'SIG',kind:'control',direction:'output'},
+   {id:'common',label:'0 V',kind:'control',direction:'bidirectional'}
+ ];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',revision:'37add1103ff1146a39bd0e8f99eb82c0db34da5c',
+   discipline:'Engineering',category:'Advanced Sensors & Instrumentation',family:'Temperature sensors',
+   model:name,short,prefix:'B',modelId,terminals,pins:terminals.map(terminal=>terminal.label),
+   fields:Object.fromEntries(Object.entries(propertiesSchema).map(([field,value])=>[field,{type:'number',default:value}])),
+   evidence:[standard],previewBounds:'-70 -45 140 90',...decoration,
+   labels:[...(decoration.labels??[]),['+24 V',-48,-28],['SIG',48,-8],['0 V',-48,34]]
+ };
+ parts[key]=[name,short,path+' M -60 -20 H -34 V -8 H -24 M -60 20 H -34 V 8 H -24 M 24 0 H 60',pinPoints];
+}
 for(const record of physicalMeasurements){
  const {id,name,symbolId,terminals,propertiesSchema,simulationModelId}=record;
  const {short,pinPoints,path,circles,previewBounds,labels=[],family}=measurementSymbols[symbolId];
