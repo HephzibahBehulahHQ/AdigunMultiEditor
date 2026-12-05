@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=487';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=488';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1084,11 +1084,24 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
  const grounds=new Set(doc.parts.filter(p=>p.type==='G').map(p=>terminal(p,0)));
  if(!grounds.size)throw Error('Place a ground to run AC analysis.');
  const branches=[],meters=[];
+ const bias=doc.parts.some(isSourceNpn)?
+   new Map(solveDC(doc,relayStates,undefined,new Map(sources.map(part=>[part.id,0]))).map(reading=>[reading.id,reading])):
+   undefined;
  for(const p of doc.parts){
    const definition=sourceParts[p.type];
    if(p.type==='G'||definition?.logical||definition?.panelSymbol||definition?.modelId==='ideal-terminal-block')continue;
    const a=terminal(p,0),b=terminal(p,1);
    if(isVoltmeter(p)){meters.push({p,a,b});continue}
+   if(isSourceNpn(p)){
+     const point=bias.get(p.id);
+     const settings=namedValues(p),beta=Number(settings.get('β')??settings.get('beta'));
+     const saturation=valueOf({...p,value:settings.get('vcesat')});
+     if(!point.active||point.saturated||point.currentA<=0||point.voltage<=saturation)
+       throw Error('Bias '+p.designator+' in forward-active operation for small-signal AC analysis.');
+     const gm=point.currentA/0.02585;
+     branches.push({p,a,b:terminal(p,2),collector:b,real:gm/beta,imaginary:0,gm,point,saturation});
+     continue;
+   }
    if(isIdealOpamp(p)){
      branches.push(idealOpampBranch(doc,p,terminal,grounds,true));
      continue;
@@ -1105,7 +1118,7 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    if(resistance===undefined)throw Error('Linear AC mode does not support '+p.designator);
    branches.push(resistance===0?{p,a,b,voltage:0}:{p,a,b,real:1/resistance,imaginary:0});
  }
- const nodeIds=[...new Set(branches.flatMap(({a,b,inputs})=>[a,b,...(inputs??[])]))].filter(id=>!grounds.has(id));
+ const nodeIds=[...new Set(branches.flatMap(({a,b,inputs,collector})=>[a,b,...(inputs??[]),...(collector===undefined?[]:[collector])]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
  const voltageBranches=branches.filter(branch=>branch.voltage!==undefined);
  const size=nodeIds.length+voltageBranches.length;
@@ -1115,11 +1128,15 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    matrix[row][col]+=re;matrix[row][col+size]-=im;
    matrix[row+size][col]+=im;matrix[row+size][col+size]+=re;
  };
- for(const {a,b,real,imaginary} of branches){
+ for(const {a,b,real,imaginary,gm,collector} of branches){
    if(real===undefined)continue;
    const x=indices.get(a),y=indices.get(b);
    stamp(x,x,real,imaginary);stamp(y,y,real,imaginary);
    stamp(x,y,-real,-imaginary);stamp(y,x,-real,-imaginary);
+   if(gm!==undefined){
+     const c=indices.get(collector);
+     stamp(c,x,gm,0);stamp(c,y,-gm,0);stamp(y,x,-gm,0);stamp(y,y,gm,0);
+   }
  }
  for(const [index,{a,b,voltage,inputs}] of voltageBranches.entries()){
    const x=indices.get(a),y=indices.get(b),branch=nodeIds.length+index;
@@ -1134,13 +1151,17 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
  });
  const format=value=>Number(value.toPrecision(4));
  const peakFactor=sources.some(p=>acSourceSettings(p).rms)?Math.SQRT2:1;
- return [...branches,...meters].map(({p,a,b,positiveRail,negativeRail})=>{
-   const [re,im]=drop(a,b),voltage=Math.hypot(re,im);
+ return [...branches,...meters].map(({p,a,b,positiveRail,negativeRail,collector,gm,point,saturation})=>{
+   const [re,im]=drop(collector??a,b),voltage=Math.hypot(re,im);
    const phase=voltage>1e-12?Math.atan2(im,re)*180/Math.PI:0;
    const state=Number.isFinite(voltage)?format(voltage)+' V AC · '+format(phase)+'° · '+frequency+' Hz':
      'Connect both meter terminals to solved nodes';
-   const warning=voltage*peakFactor>Math.min(positiveRail,-negativeRail)?' · Exceeds supply swing':'';
-   return {id:p.id,designator:p.designator,voltage,phase,frequency,state:state+warning};
+   const overdrive=point&&(voltage*peakFactor>=point.voltage-saturation||
+     Math.hypot(...drop(a,b))*gm*peakFactor>=point.currentA);
+   const warning=overdrive?' · Exceeds forward-active swing':
+     voltage*peakFactor>Math.min(positiveRail,-negativeRail)?' · Exceeds supply swing':'';
+   const biasState=point?' · DC VCE '+format(point.voltage)+' V · IC '+format(point.currentA*1000)+' mA':'';
+   return {id:p.id,designator:p.designator,voltage,phase,frequency,state:state+biasState+warning};
  });
 }
 
