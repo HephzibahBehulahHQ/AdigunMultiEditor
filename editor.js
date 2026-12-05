@@ -1468,9 +1468,22 @@ function editSelected(){
  const part=doc.parts.find(p=>selection.has(p.id));
  if(part)openInspector(part,view.x+part.x*view.k,view.y+part.y*view.k);
 }
-function reorder(front){
- if(!doc.parts.some(p=>selection.has(p.id)))return;
- edit(()=>{const selected=doc.parts.filter(p=>selection.has(p.id)),rest=doc.parts.filter(p=>!selection.has(p.id));doc.parts=front?[...rest,...selected]:[...selected,...rest]});
+function reorder(front,oneStep=false){
+ const isSelected=part=>selection.has(part.id);
+ let ordered=[...doc.parts];
+ if(oneStep){
+  const step=front?1:-1;
+  for(let i=front?ordered.length-2:1;i>=0&&i<ordered.length;i-=step){
+   const next=ordered[i+step];
+   if(next&&isSelected(ordered[i])&&!isSelected(next)){
+    [ordered[i],ordered[i+step]]=[next,ordered[i]];
+   }
+  }
+ }else{
+  const selected=ordered.filter(isSelected),rest=ordered.filter(part=>!isSelected(part));
+  ordered=front?[...rest,...selected]:[...selected,...rest];
+ }
+ if(ordered.some((part,index)=>part!==doc.parts[index]))edit(()=>{doc.parts=ordered});
 }
 function align(axis,mode){
  const selected=doc.parts.filter(p=>selection.has(p.id));if(selected.length<2)return;
@@ -1552,7 +1565,7 @@ const menuActions={
  Guides:()=>setDiagramFormat('guides',doc.format?.guides!==true),
  Fullscreen:()=>{if(document.fullscreenElement)document.exitFullscreen();else studio.requestFullscreen?.()},
  'Zoom In':actions['Zoom in'],'Zoom Out':actions['Zoom out'],
- 'To Front':()=>reorder(true),'To Back':()=>reorder(false),'Bring Forward':()=>reorder(true),'Send Backward':()=>reorder(false),
+ 'To Front':()=>reorder(true),'To Back':()=>reorder(false),'Bring Forward':()=>reorder(true,true),'Send Backward':()=>reorder(false,true),
  'Direction / Flip Horizontal':()=>transform('x'),'Direction / Flip Vertical':()=>transform('y'),'Direction / Rotate 90°':()=>transform('r'),
  'Align / Left':()=>align('x','min'),'Align / Center':()=>align('x','mean'),'Align / Right':()=>align('x','max'),
  'Align / Top':()=>align('y','min'),'Align / Middle':()=>align('y','mean'),'Align / Bottom':()=>align('y','max'),
