@@ -5369,7 +5369,10 @@ for(const [id,name,prefix,category,modelId,value,pins,offsets,path,documentation
    'Piecewise DC forward-drop estimate. Set Vf in Value.'],
  ['active.nmos-switch','N-channel MOSFET switch','Q','Transistors','simulator-ideal-nmos','Vth 2.0 V',['G','D','S'],[[-60,0],[60,-40],[60,40]],
    'M -60 0 H -12 M -12 -24 V 24 M 0 -25 V -12 M 0 -6 V 6 M 0 12 V 25 M 0 -18 H 28 V -40 H 60 M 0 18 H 28 V 40 H 60 M 0 0 H 18 L 11 -6 M 18 0 L 11 6',
-   'Ideal DC switch controlled by gate-to-source voltage. Set Vth in Value.']
+   'Ideal DC switch controlled by gate-to-source voltage. Set Vth and optional RdsOn in Value.'],
+ ['active.pmos-high-side-ideal','P-channel high-side MOSFET','Q','Transistors','simulator-ideal-pmos','Vth 2.0 V; RdsOn 0.1 Ω; |VGS|max 20 V',['G','D','S'],[[-60,0],[60,40],[60,-40]],
+   'M -60 0 H -24 M -12 -24 V 24 M -12 0 A6 6 0 1 0 -24 0 A6 6 0 1 0 -12 0 M 0 -25 V -12 M 0 -6 V 6 M 0 12 V 25 M 0 -18 H 28 V -40 H 60 M 0 18 H 28 V 40 H 60 M 0 0 H 18 M 0 0 L 7 -6 M 0 0 L 7 6',
+   'Ideal DC high-side switch controlled by source-to-gate voltage. Edit the threshold, on-resistance, and gate-source limit in Value.']
 ]){
  const type='simulator:'+id;
  sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',discipline:'Electronics',

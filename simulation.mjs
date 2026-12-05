@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=485';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=486';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -8,7 +8,8 @@ const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,
 export const isDcSource=part=>part.type==='V'||['sps-dc-supply','powerlab-dc-source','simulator-fixed-dc-source'].includes(sourceParts[part.type]?.modelId);
 const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simulator-vishay-resistor';
 const isFixedDiode=part=>['simulator-led-dc','simulator-schottky-dc'].includes(sourceParts[part.type]?.modelId);
-const isIdealNmos=part=>sourceParts[part.type]?.modelId==='simulator-ideal-nmos';
+const isIdealPmos=part=>sourceParts[part.type]?.modelId==='simulator-ideal-pmos';
+const isIdealMosfet=part=>isIdealPmos(part)||sourceParts[part.type]?.modelId==='simulator-ideal-nmos';
 const isPwmSource=part=>sourceParts[part.type]?.modelId==='simulator-pwm-source';
 const isLinearAcSource=part=>sourceParts[part.type]?.modelId==='simulator-linear-ac-source';
 const isClampDiode=part=>sourceParts[part.type]?.modelId==='simulator-clamp-diode';
@@ -1184,7 +1185,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isWindowAnd(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealNmos(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
+   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isWindowAnd(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  const unsupportedTransient=transient&&doc.parts.find(p=>(p.type==='L'&&!transient.inductors.has(p.id))||
    (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
@@ -1210,7 +1211,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
    }
    if(isBridge(p))return [[0,2],[1,2],[3,0],[3,1]].map(([from,to])=>
      ({p,a:terminal(p,from),b:terminal(p,to),leg:Symbol()}));
-   if(isIdealNmos(p))return [{p,a:terminal(p,1),b:terminal(p,2),gate:a}];
+   if(isIdealMosfet(p))return [{p,a:terminal(p,1),b:terminal(p,2),gate:a}];
    if(isLinearSolar(p)||isLightResistor(p))return [{p,a,b:terminal(p,1),...lightDeviceSettings(p)}];
    if(isColdPtc(p))return [{p,a,b:terminal(p,1),...coldPtcSettings(p)}];
    if(isRheostat(p)||isNtc(p))return [{p,a,b:terminal(p,1),resistance:variableResistance(p)}];
@@ -1269,22 +1270,27 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      add(branch,size,override??(isDcSource(p)?valueOf(p):0));
    }
  });
- const switches=elements.filter(({p,leg})=>leg||isFixedDiode(p)||isClampDiode(p)||isIdealNmos(p)).map(({p,a,b,gate,leg})=>{
-   const nmos=isIdealNmos(p);
+ const switches=elements.filter(({p,leg})=>leg||isFixedDiode(p)||isClampDiode(p)||isIdealMosfet(p)).map(({p,a,b,gate,leg})=>{
+   const mosfet=isIdealMosfet(p),polarity=isIdealPmos(p)?-1:1;
    const clamp=isClampDiode(p)?clampSettings(p):undefined;
-   const threshold=clamp?.threshold??valueOf({...p,value:String(p.value??'').replace(/^\s*(?:Vf|Vth)\s+/i,'')});
-   if(threshold<0||(!nmos&&threshold===0))throw Error('Invalid switching voltage for '+p.designator);
-   return {id:leg??p.id,x:indices.get(a),y:indices.get(b),gate:indices.get(gate),nmos,threshold,clamp,drop:nmos?0:threshold,mode:0};
+   const values=mosfet?namedValues(p):undefined;
+   const threshold=clamp?.threshold??valueOf({...p,value:values?.get('vth')??String(p.value??'').replace(/^\s*Vf\s+/i,'')});
+   const resistance=values?.has('rdson')?valueOf({...p,value:values.get('rdson')}):.001;
+   const gateLimit=values?.has('|vgs|max')?valueOf({...p,value:values.get('|vgs|max')}):Infinity;
+   if(threshold<0||(!mosfet&&threshold===0)||resistance<=0||gateLimit<=0)
+     throw Error('Invalid switching parameters for '+p.designator);
+   return {id:leg??p.id,x:indices.get(a),y:indices.get(b),gate,source:b,mosfet,polarity,gateLimit,
+     threshold,clamp,conductance:1/resistance,drop:mosfet?0:threshold,mode:0};
  });
- const forwardConductance=1000,reverseConductance=1e-10;
+ const reverseConductance=1e-10;
  let result;
  const voltage=id=>grounds.has(id)?0:result[indices.get(id)];
  if(!switches.length&&!comparators.length)result=solve(matrix);
  else for(let iteration=0;iteration<=32;iteration++){
    const system=matrix.map(row=>row.slice());
    const stamp=(row,col,value)=>{if(row!==undefined&&col!==undefined)system[row][col]+=value};
-   for(const {x,y,drop,mode} of switches){
-     const conductance=mode?forwardConductance:reverseConductance;
+   for(const {x,y,drop,mode,conductance:onConductance} of switches){
+     const conductance=mode?onConductance:reverseConductance;
      stamp(x,x,conductance);stamp(y,y,conductance);stamp(x,y,-conductance);stamp(y,x,-conductance);
      if(mode){stamp(x,size,conductance*drop);stamp(y,size,-conductance*drop)}
    }
@@ -1309,10 +1315,13 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      if(next!==active){comparator.active=next;stable=false}
    }
    for(const device of switches){
-     const measured=(result[device.nmos?device.gate:device.x]??0)-(result[device.y]??0);
-     const mode=measured>device.threshold+(device.mode===1?-1e-9:1e-9)?1:
+     const measured=device.mosfet?device.polarity*(voltage(device.gate)-voltage(device.source)):
+       (result[device.x]??0)-(result[device.y]??0);
+     if(device.mosfet&&!Number.isFinite(measured))throw Error('Connect a DC gate drive to '+doc.parts.find(p=>p.id===device.id).designator);
+     const mode=device.mosfet?Number(measured>=device.threshold-1e-9):
+       measured>device.threshold+(device.mode===1?-1e-9:1e-9)?1:
        device.clamp&&measured<-.7+(device.mode===-1?1e-9:-1e-9)?-1:0;
-     if(mode!==device.mode){device.mode=mode;device.drop=device.nmos?0:mode===-1?-.7:device.threshold;stable=false}
+     if(mode!==device.mode){device.mode=mode;device.drop=device.mosfet?0:mode===-1?-.7:device.threshold;stable=false}
    }
    if(stable)break;
    if(iteration===32)throw Error('Semiconductor states did not settle');
@@ -1368,12 +1377,14 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      continue;
    }
    if(switchStates.has(p.id)){
-     const device=switchStates.get(p.id),forwardCurrent=(drop-device.drop)*forwardConductance;
-     const active=Boolean(device.mode)&&(device.nmos||forwardCurrent*device.mode>1e-8);
+     const device=switchStates.get(p.id),forwardCurrent=(drop-device.drop)*device.conductance;
+     const active=Boolean(device.mode)&&(device.mosfet||forwardCurrent*device.mode>1e-8);
      const currentA=active?forwardCurrent:0;
      const powerW=drop*currentA;
      const state=active?`${Number(drop.toPrecision(4))} V · ${Number((currentA*1000).toPrecision(4))} mA`:'Off · 0 mA';
-     const warning=device.clamp&&powerW>device.clamp.power?' · Above power limit':'';
+     const gateVoltage=device.mosfet?voltage(device.gate)-voltage(device.source):undefined;
+     const warning=Math.abs(gateVoltage)>device.gateLimit?' · Above gate-source limit':
+       device.clamp&&powerW>device.clamp.power?' · Above power limit':'';
      readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,active,powerW,state:state+warning});
      continue;
    }
