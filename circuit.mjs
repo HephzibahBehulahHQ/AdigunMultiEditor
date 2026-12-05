@@ -2437,20 +2437,26 @@ for(const entry of [...simulatorNexperiaMosfet,{
  const [, ,path,points]=parts[comparator];
  parts[type]=[name,name,path.replace('M -12 7 H -4 V -7 H 8','M -12 10 H 2 L 10 -10 H -4 Z'),points];
 }
-{
- const type='simulator:active.sn74hc08n-first-gate',name='SN74HC08N · Gate 1';
+for(const [code,logic,symbol] of [
+ ['08','AND','M -49 -38 H 8 A38 38 0 0 1 8 38 H -49 Z'],
+ ['32','OR','M -49 -38 Q 15 -38 46 0 Q 15 38 -49 38 Q -25 0 -49 -38 Z'],
+ ['86','XOR','M -49 -38 Q 15 -38 46 0 Q 15 38 -49 38 Q -25 0 -49 -38 Z M -60 -38 Q -36 0 -60 38']
+]){
+ const order='SN74HC'+code+'N';
+ const type='simulator:active.sn74hc'+code+'n-first-gate',name=order+' · Gate 1';
  const pins=['A','B','Y','2A','2B','GND','3A','3B','4A','4B','VCC'];
  const points=[[-100,-20],[-100,20],[100,0],[-100,-60],[-100,-40],[0,80],
    [-100,40],[-100,60],[100,-60],[100,-40],[0,-80]];
- const path='M -49 -38 H 8 A38 38 0 0 1 8 38 H -49 Z M -100 -20 H -49 M -100 20 H -49 M 46 0 H 100 '+
+ const inputEdge=logic==='AND'?-49:logic==='OR'?-39:-50;
+ const path=symbol+' M -100 -20 H '+inputEdge+' M -100 20 H '+inputEdge+' M 46 0 H 100 '+
    'M 0 -80 V -38 M 0 38 V 80 M -100 -60 H -74 M -100 -40 H -74 M -100 40 H -74 M -100 60 H -74 M 100 -60 H 74 M 100 -40 H 74';
  sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
-   discipline:'Electronics',category:'Active components',family:'Logic gates',model:name,short:'HC08 gate 1',prefix:'U',
-   modelId:'simulator-hc08-first-gate',pins,terminals:pins.map(id=>({id,label:id,kind:['VCC','GND'].includes(id)?'power':'signal'})),
+   discipline:'Electronics',category:'Active components',family:'Logic gates',model:name,short:'HC'+code+' gate 1',prefix:'U',
+   modelId:code==='08'?'simulator-hc08-first-gate':'simulator-hc'+code+'-first-gate',dcGate:logic,pins,terminals:pins.map(id=>({id,label:id,kind:['VCC','GND'].includes(id)?'power':'signal'})),
    labels:points.map(([x,y],index)=>[pins[index],x<0?-70:x>0?70:6,y+(x===0?0:4),x>0?'end':'start']),
    previewBounds:'-112 -89 224 178',
-   documentation:'Simulates gate 1 of the source SN74HC08N symbol. Tie unused inputs 2A through 4B to the supply return. Uses ideal logic and a 2–6 V supply.'};
- parts[type]=[name,'SN74HC08N',path,points];
+   documentation:'Simulates the first '+logic+' gate. Tie unused inputs 2A through 4B to the supply return. Uses ideal logic and a 2–6 V supply.'};
+ parts[type]=[name,order,path,points];
 }
 // Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
 for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
