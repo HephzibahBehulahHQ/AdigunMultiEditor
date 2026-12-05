@@ -1,5 +1,6 @@
-// AdigunSimulator af52164a13a38ccab4f69950ea689ddda0e143ca native TI logic packages.
+// Native TI logic packages from AdigunSimulator.
 export const simulatorTiHc=[
+  ["active.cd4532be-encoder","CD4532BE","8-input priority encoder","PDIP-16","https://www.ti.com/lit/ds/symlink/cd4532b.pdf",["D4","D5","D6","D7","EI","Q2","Q1","GND","Q0","D0","D1","D2","D3","GS","EO","VCC"],"35e9dee2a628e47568270b56251c8bd4d6b07563",[3,18]],
   ["active.sn74hc153n-mux","SN74HC153N","Dual 4-to-1 multiplexer","PDIP-16","https://www.ti.com/lit/ds/symlink/sn74hc153.pdf",["1G_N","B","1C3","1C2","1C1","1C0","1Y","GND","2Y","2C0","2C1","2C2","2C3","A","2G_N","VCC"],"35e9dee2a628e47568270b56251c8bd4d6b07563"],
   ["ti.sn74hc00n","SN74HC00N","NAND gate","PDIP-14","https://www.ti.com/lit/ds/symlink/sn74hc00.pdf",["1A","1B","1Y","2A","2B","2Y","GND","3Y","3A","3B","4Y","4A","4B","VCC"]],
   ["ti.sn74hc74n","SN74HC74N","Dual D-type flip-flop","PDIP-14","https://www.ti.com/lit/ds/symlink/sn74hc74.pdf",["1CLR","1D","1CLK","1PRE","1Q","1QBAR","GND","2QBAR","2Q","2PRE","2CLK","2D","2CLR","VCC"]],
