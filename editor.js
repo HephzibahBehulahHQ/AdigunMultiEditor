@@ -32,6 +32,7 @@ let projectKey=null,pages=[emptyPage()];
 let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectId;
 let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
 let placementProperties;
+let freehandBrush={color:'#22c55e',width:2,opacity:100,erase:false};
 function store(){
  const key=projectKey||projectPrefix+id();
  try{
@@ -406,7 +407,9 @@ function drawGraphics(graphics,artwork){
     const {kind,x1,y1,x2,y2}=graphic;
     const width=Math.abs(x2-x1),height=Math.abs(y2-y1);
     const style={stroke:colorValue(graphic.color,'currentColor'),fill:colorValue(graphic.fillColor,'none'),
-      'stroke-width':Number.isFinite(graphic.strokeWidth)&&graphic.strokeWidth>0?graphic.strokeWidth:2};
+      'stroke-width':Number.isFinite(graphic.strokeWidth)&&graphic.strokeWidth>0?graphic.strokeWidth:2,
+      ...(graphic.freehand===true?{'stroke-linecap':'round','stroke-linejoin':'round',
+        'stroke-opacity':Number.isFinite(graphic.opacity)?Math.max(0,Math.min(1,graphic.opacity)):1}:{})};
     if(kind==='line')element('line',{...style,x1,y1,x2,y2},artwork);
     else if(kind==='rectangle')element('rect',{...style,x:Math.min(x1,x2),y:Math.min(y1,y2),width,height},artwork);
     else if(kind==='ellipse')element('ellipse',{...style,cx:(x1+x2)/2,cy:(y1+y2)/2,rx:width/2,ry:height/2},artwork);
@@ -416,7 +419,8 @@ function drawGraphics(graphics,artwork){
 function draw(){
  updatePropertyPanel();
  world.replaceChildren();applyView();applyDiagramFormat();
- if(doc.graphics?.length)drawGraphics(doc.graphics,element('g',{'pointer-events':'none'}));
+ if(doc.graphics?.length)drawGraphics(doc.graphics.filter((_,index)=>!drag?.erased?.has(index)),element('g',{'pointer-events':'none'}));
+ if(drag?.kind==='freehand'&&!drag.erased)renderFreehandPreview(drag);
  const containerLayer=element('g',{});
  const junctions=new Map(),relationshipDefs=element('defs',{}),workzoneLines=[];
  for(const w of doc.wires){
@@ -1120,6 +1124,43 @@ function popover(el,x,y){
  el.hidden=false;el.style.left=Math.max(4,Math.min(innerWidth-el.offsetWidth-6,x))+'px';
  el.style.top=Math.max(4,Math.min(innerHeight-el.offsetHeight-6,y))+'px';
 }
+function renderFreehandPreview(stroke){
+ const {points,brush}=stroke;
+ if(!stroke.preview?.isConnected){
+   stroke.preview=element('polyline',{fill:'none',stroke:brush.color,'stroke-width':brush.width,
+     'stroke-opacity':brush.opacity/100,'stroke-linecap':'round','stroke-linejoin':'round','pointer-events':'none',
+     'data-freehand-preview':''});
+ }
+ stroke.preview.setAttribute('points',points.map(({x,y})=>x+','+y).join(' '));
+}
+function sampleFreehand(stroke,position){
+ const point={x:Math.round(position.x*10)/10,y:Math.round(position.y*10)/10};
+ if(stroke.erased){
+   const last=stroke.last??point;
+   const distance=Math.hypot(point.x-last.x,point.y-last.y);
+   const steps=Math.max(1,Math.min(64,Math.ceil(distance*view.k/6)));
+   const previousCount=stroke.erased.size;
+   for(const [index,graphic] of (doc.graphics??[]).entries()){
+     if(graphic.freehand!==true||stroke.erased.has(index))continue;
+     const radius=7/view.k+(graphic.strokeWidth??2)/2,points=graphic.points??[];
+     for(let step=0;step<=steps&&!stroke.erased.has(index);step++){
+       const x=last.x+(point.x-last.x)*step/steps,y=last.y+(point.y-last.y)*step/steps;
+       for(let i=1;i<points.length;i++){
+         const a=points[i-1],b=points[i],dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy;
+         const t=length?Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/length)):0;
+         if(Math.hypot(x-a.x-t*dx,y-a.y-t*dy)<=radius){stroke.erased.add(index);break}
+       }
+     }
+   }
+   stroke.last=point;
+   if(stroke.erased.size!==previousCount)draw();
+ }else{
+   const last=stroke.points.at(-1);
+   if(last&&Math.hypot(point.x-last.x,point.y-last.y)*view.k<1)return;
+   if(stroke.points.length>=2048)return;
+   stroke.points.push(point);renderFreehandPreview(stroke);
+ }
+}
 canvas.addEventListener('pointerdown',e=>{
  if(drag||(e.button!==0&&e.button!==1))return;
  closePanels();
@@ -1127,6 +1168,11 @@ canvas.addEventListener('pointerdown',e=>{
  const linkedPart=(e.ctrlKey||e.metaKey)&&partId?doc.parts.find(p=>p.id===partId):null;
  const destination=linkedPart?.type===linkAnnotationType?linkedPart.properties?.Destination??defaultLinkUrl:linkedPart?.link;
  if(e.button===1||space||mode==='Pan'){e.preventDefault();drag={kind:'pan',x:e.clientX-view.x,y:e.clientY-view.y}}
+ else if(mode==='Freehand'){
+   e.preventDefault();
+   drag={kind:'freehand',brush:freehandBrush,points:[],...(freehandBrush.erase?{erased:new Set()}:{})};
+   sampleFreehand(drag,a);
+ }
  else if(placement){place(placement,a,placementProperties);choose(null);return}
  else if(pending){
    const destination=atPin(a),target=wireTarget(a);
@@ -1168,6 +1214,7 @@ canvas.addEventListener('pointermove',e=>{
  if(drag&&e.pointerId!==drag.pointerId)return;
  cursor=point(e);
  if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();applyDiagramFormat();return}
+ if(drag?.kind==='freehand'){sampleFreehand(drag,cursor);return}
  if(drag?.kind==='move'){
    const delta=snapped({x:cursor.x-drag.a.x,y:cursor.y-drag.a.y});
    for(const p of doc.parts)if(drag.members.has(p.id)){
@@ -1184,6 +1231,22 @@ canvas.addEventListener('pointermove',e=>{
 });
 function finish(e){
  if(!drag||e.pointerId!==drag.pointerId)return;
+ if(drag.kind==='freehand'){
+   const stroke=drag;
+   sampleFreehand(stroke,point(e));drag=null;
+   if(stroke.erased?.size){
+     edit(()=>{doc.graphics=doc.graphics.filter((_,index)=>!stroke.erased.has(index))});
+   }else if(!stroke.erased&&stroke.points.length>1){
+     const [first]=stroke.points,last=stroke.points.at(-1);
+     edit(()=>{
+       doc.graphics??=[];
+       doc.graphics.push({kind:'polyline',freehand:true,points:stroke.points,
+         x1:first.x,y1:first.y,x2:last.x,y2:last.y,color:stroke.brush.color,
+         opacity:stroke.brush.opacity/100,strokeWidth:stroke.brush.width});
+     });
+   }else draw();
+   return;
+ }
  if(drag?.kind==='move'&&drag.moved){
    lastPartClick=null;
    for(const p of doc.parts)if(drag.members.has(p.id)&&!drag.members.has(p.containerId))assignContainer(doc.parts,p);
@@ -1216,7 +1279,7 @@ canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.pointerI
 canvas.addEventListener('pointerleave',()=>{hover=null;draw()});
 function openInspector(p,x,y){ pending=null;inspectId=p.id;form.elements.designator.value=p.designator;form.elements.value.value=p.value;popover(form,x+12,y+8);form.elements.designator.focus();draw(); } canvas.addEventListener('dblclick',e=>{
  const a=point(e), hit=e.target.closest('[data-part]')?.dataset.part||atPin(a)?.part; const p=doc.parts.find(p=>p.id===hit)||doc.parts.find(p=>Math.abs(p.x-a.x)<=40&&Math.abs(p.y-a.y)<=40);if(!p)return;
- if(form.hidden)openInspector(p,e.clientX,e.clientY);
+ if(mode!=='Freehand'&&form.hidden)openInspector(p,e.clientX,e.clientY);
 });
 form.addEventListener('submit',e=>{
  e.preventDefault();const p=doc.parts.find(p=>p.id===inspectId);
@@ -1268,12 +1331,13 @@ function copy(){
  const selectedWires=doc.wires.filter(w=>selection.has(w.id)||(w.a.part&&w.b.part&&canCopy(w.a)&&canCopy(w.b))).map(w=>({...w,a:detach(w.a),b:detach(w.b)}));
  clipboard=clone({parts:selectedParts,wires:selectedWires});
 }
-function remove(){
- if(!selection.size)return;
+function remove(clearGraphics=false){
+ if(!selection.size&&!(clearGraphics&&doc.graphics?.length))return;
  edit(()=>{
   doc.parts=doc.parts.filter(p=>!selection.has(p.id));
   for(const p of doc.parts)if(selection.has(p.containerId))delete p.containerId;
   doc.wires=doc.wires.filter(w=>![w.id,w.a.part,w.b.part].some(k=>selection.has(k)));
+  if(clearGraphics)delete doc.graphics;
   selection.clear();pending=null;hover=null;
  });
 }
@@ -1287,6 +1351,7 @@ function transform(key){
 }
 function selectMode(value){
  mode=value;
+ canvas.style.cursor=value==='Freehand'?'crosshair':'';
  document.querySelectorAll('#toolbar button').forEach(b=>b.classList.toggle('active',b.dataset.action===value));
 }
 const shortcuts='F fit · R rotate · X/Y mirror · Space + drag pan · Click to place a wire waypoint · Space switches wire elbow · Ctrl+A select all · Ctrl+C/V copy/paste · Ctrl+D duplicate · Ctrl+Z/Y undo/redo';
@@ -1345,6 +1410,7 @@ for(const type of Object.keys(parts).slice(0,7))partButton($('dock'),type);
 canvas.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('application/x-adigun-part'))e.preventDefault()});
 canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('application/x-adigun-part');if(!Object.hasOwn(parts,type))return;e.preventDefault();place(type,point(e));choose(null)});
 function setPage(index,persist=true){if(run)toggleRun(false);
+ if(mode==='Freehand'){cancelDrag();selectMode('Select')}
  page=index;doc=pages[page];selection.clear();pending=null;hover=null;undo=[];redo=[];
  if(!persist||!store())updatePagePicker();
  draw();
@@ -1797,6 +1863,33 @@ function openInsertForm(name,label,configure,submit,{preserveWhitespace=false}={
      submit(preserveWhitespace?caption.value:value,read?.());flyout.hidden=true;
    }catch(error){status.textContent=error.message}
  };
+}
+function freehandOptions(){
+ openMenuPanel('Freehand');
+ const form=document.createElement('form');
+ const input=(caption,type,value)=>{
+   const label=document.createElement('label'),field=document.createElement('input');
+   label.textContent=caption;field.type=type;
+   if(type==='checkbox')field.checked=value;
+   else{field.value=value;field.required=true}
+   label.append(field);form.append(label);
+   return field;
+ };
+ const color=input('Brush color','color',freehandBrush.color);
+ const width=input('Brush width','number',freehandBrush.width);
+ const opacity=input('Brush opacity (%)','number',freehandBrush.opacity);
+ Object.assign(width,{min:1,max:50,step:'any'});Object.assign(opacity,{min:1,max:100,step:'any'});
+ const erase=input('Erase strokes','checkbox',freehandBrush.erase);
+ const apply=document.createElement('button'),stop=document.createElement('button');
+ apply.textContent='Apply';stop.type='button';stop.textContent='Stop Drawing';stop.disabled=mode!=='Freehand';
+ form.append(apply,stop);flyout.append(form);
+ form.onsubmit=event=>{
+   event.preventDefault();
+   freehandBrush={color:color.value,width:width.valueAsNumber,opacity:opacity.valueAsNumber,erase:erase.checked};
+   choose(null);selectMode('Freehand');selection.clear();flyout.hidden=true;draw();
+   notice(freehandBrush.erase?'Drag across a stroke to erase it · Esc to finish':'Drag on the canvas to draw · Esc to finish');
+ };
+ stop.onclick=()=>{choose(null);flyout.hidden=true};
 }
 function insertAnnotation(link=false){
  openInsertForm(link?'Link':'Text',link?'Link caption':'Text',link?form=>{
@@ -2297,7 +2390,7 @@ const menuActions={
  'Export as / HTML':downloadHtml,'Embed / HTML':()=>embedCircuit('HTML'),'Embed / SVG':()=>embedCircuit('SVG'),'Embed / IFrame':()=>embedCircuit('IFrame'),
  'Publish / Share link':actions.Share,'Publish / Portable HTML':downloadHtml,'Print...':printCircuit,'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
  'Page Setup...':openPageSetup,Close:newProject,
- Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
+ Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove(true)},
  'Copy as Image':copyCircuitImage,
  'Edit Data':editSelected,'Edit Geometry':editSelected,'Edit Style':editStyle,'Edit Tooltip':()=>editAnnotation('tooltip'),'Edit Link':()=>editAnnotation('link'),
  'Lock/Unlock':togglePositionLock,
@@ -2322,6 +2415,7 @@ const menuActions={
  'Insert / Ellipse':()=>choose('drawsheet:stencil-general:ellipse'),
  'Insert / Rhombus':()=>choose('drawsheet:stencil-general:diamond'),
  'Insert / Text':()=>insertAnnotation(),'Insert / Link':()=>insertAnnotation(true),
+ 'Insert / Freehand':freehandOptions,
  'Insert / From Text':()=>openInsertForm('From Text','Diagram text',form=>{
    form.querySelector('textarea').placeholder='Start -> Review -> Finish';
    form.querySelector('textarea').maxLength=18000;
