@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=477';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=478';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1002,8 +1002,50 @@ function wiredTerminals(doc,relayStates){
  return (part,pin)=>terminals.get(key(part.id,pin))||'terminal:'+key(part.id,pin);
 }
 
+const isBridge=part=>sourceParts[part.type]?.modelId==='simulator-diode-bridge';
+
+function acSourceSettings(part){
+ const [voltage,embeddedFrequency]=String(part.value).split(',');
+ const rms=/\bRMS\b/i.test(voltage);
+ const amplitude=valueOf({...part,value:voltage.replace(/\bRMS\b/i,'').trim()});
+ const frequency=Number(part.properties?.frequencyHz??(embeddedFrequency?
+   embeddedFrequency.trim().replace(/\s*Hz$/i,''):sourceParts[part.type].fields.frequencyHz.default));
+ return {amplitude,rms,frequency};
+}
+
+function solveBridgeWaveform(doc,relayStates,sources){
+ const ac=sources.map(part=>({id:part.id,...acSourceSettings(part)}));
+ const frequency=ac[0].frequency;
+ if(!Number.isFinite(frequency)||frequency<=0||ac.some(source=>source.frequency!==frequency))
+   throw Error('Use the same positive frequency for AC sources on this circuit.');
+ const samplesPerCycle=160,step=1/(samplesPerCycle*frequency);
+ const capacitors=new Map(doc.parts.filter(isCapacitor).map(p=>[p.id,{farads:reactiveValue(p,false),voltage:0}]));
+ const inductors=new Map(doc.parts.filter(p=>p.type==='L').map(p=>[p.id,{henries:reactiveValue(p,true),currentA:0}]));
+ const stats=new Map();
+ for(let sample=1;sample<=samplesPerCycle*6;sample++){
+   const sine=Math.sin(2*Math.PI*sample/samplesPerCycle);
+   const overrides=new Map(ac.map(({id,amplitude,rms})=>[id,amplitude*(rms?Math.SQRT2:1)*sine]));
+   for(const reading of solveDC(doc,relayStates,{capacitors,inductors,step},overrides)){
+     if(capacitors.has(reading.id))capacitors.get(reading.id).voltage=reading.voltage;
+     if(inductors.has(reading.id))inductors.get(reading.id).currentA=reading.currentA;
+     if(sample<=samplesPerCycle*5||!Number.isFinite(reading.voltage))continue;
+     const entry=stats.get(reading.id)??{reading,min:Infinity,max:-Infinity,sum:0};
+     entry.min=Math.min(entry.min,reading.voltage);
+     entry.max=Math.max(entry.max,reading.voltage);
+     entry.sum+=reading.voltage;
+     stats.set(reading.id,entry);
+   }
+ }
+ const format=value=>Number(value.toPrecision(4));
+ return [...stats.values()].map(({reading,min,max,sum})=>{
+   const peak=Math.max(Math.abs(min),Math.abs(max)),average=sum/samplesPerCycle,ripple=max-min;
+   return {id:reading.id,designator:reading.designator,voltage:average,peak,average,ripple,
+     state:`${format(peak)} V peak · ${format(average)} V avg · ${format(ripple)} V ripple`};
+ });
+}
+
 function solveLinearAc(doc,relayStates,sources,sweepFrequency){
- const frequencies=sources.map(p=>Number(p.properties?.frequencyHz??sourceParts[p.type].fields.frequencyHz.default));
+ const frequencies=sources.map(p=>acSourceSettings(p).frequency);
  const frequency=sweepFrequency??frequencies[0];
  if(!Number.isFinite(frequency)||frequency<=0||(sweepFrequency===undefined&&frequencies.some(value=>value!==frequency)))
    throw Error('Use the same positive frequency for AC sources on this circuit.');
@@ -1017,7 +1059,7 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    const a=terminal(p,0),b=terminal(p,1);
    if(isVoltmeter(p)){meters.push({p,a,b});continue}
    if(isLinearAcSource(p)||isDcSource(p)){
-     branches.push({p,a,b,voltage:isLinearAcSource(p)?valueOf(p):0});continue;
+     branches.push({p,a,b,voltage:isLinearAcSource(p)?acSourceSettings(p).amplitude:0});continue;
    }
    if(isCapacitor(p)||p.type==='L'){
      const value=reactiveValue(p,p.type==='L');
@@ -1070,7 +1112,7 @@ export function solveAcSweep(doc,{start,stop,count=25,referenceId}){
  const sources=doc.parts.filter(isLinearAcSource);
  const reference=referenceId===undefined?sources[0]:sources.find(p=>p.id===referenceId);
  if(!reference)throw Error('Select an AC voltage source for the sweep.');
- const amplitude=Math.abs(valueOf(reference));
+ const amplitude=Math.abs(acSourceSettings(reference).amplitude);
  if(!amplitude)throw Error('Use a non-zero reference source amplitude.');
  const results=new Map();
  const lower=Math.log(start),upper=Math.log(stop);
@@ -1087,9 +1129,9 @@ export function solveAcSweep(doc,{start,stop,count=25,referenceId}){
 
 export function solveDC(doc,relayStates,transient,sourceOverrides){
  const ac=doc.parts.filter(isLinearAcSource);
- if(ac.length){
-   if(transient||sourceOverrides)throw Error('Use Run for single-frequency AC analysis.');
-   return solveLinearAc(doc,relayStates,ac);
+ if(ac.length&&!sourceOverrides){
+   if(transient)throw Error('Use Run for single-frequency AC analysis.');
+   return doc.parts.some(isBridge)?solveBridgeWaveform(doc,relayStates,ac):solveLinearAc(doc,relayStates,ac);
  }
  const pwm=doc.parts.filter(isPwmSource);
  const pulse=doc.parts.filter(part=>isDcSource(part)&&/\bidle\b|\bpulse\b/i.test(String(part.value)));
@@ -1105,7 +1147,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isClampDiode(p)&&!isIdealNmos(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
+   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealNmos(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  const unsupportedTransient=transient&&doc.parts.find(p=>(p.type==='L'&&!transient.inductors.has(p.id))||
    (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
@@ -1118,6 +1160,8 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
  const elements=doc.parts.filter(p=>p.type!=='G'&&!isVoltmeter(p)&&!outsideDC(p)).flatMap(p=>{
    const a=terminal(p,0);
+   if(isBridge(p))return [[0,2],[1,2],[3,0],[3,1]].map(([from,to])=>
+     ({p,a:terminal(p,from),b:terminal(p,to),leg:Symbol()}));
    if(isIdealNmos(p))return [{p,a:terminal(p,1),b:terminal(p,2),gate:a}];
    if(isLinearSolar(p)||isLightResistor(p))return [{p,a,b:terminal(p,1),...lightDeviceSettings(p)}];
    if(isColdPtc(p))return [{p,a,b:terminal(p,1),...coldPtcSettings(p)}];
@@ -1139,7 +1183,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
  const nodeIds=[...new Set(elements.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
- const sources=elements.filter(({p,resistance})=>isDcSource(p)||isPwmSource(p)||p.type==='L'||resistance===0);
+ const sources=elements.filter(({p,resistance})=>isDcSource(p)||isLinearAcSource(p)||isPwmSource(p)||p.type==='L'||resistance===0);
  const size=nodeIds.length+sources.length;
  const matrix=Array.from({length:size},()=>new Float64Array(size+1));
  const add=(row,col,value)=>{if(row!==undefined&&col!==undefined)matrix[row][col]+=value};
@@ -1167,12 +1211,12 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      add(branch,size,override??(isDcSource(p)?valueOf(p):0));
    }
  });
- const switches=elements.filter(({p})=>isFixedDiode(p)||isClampDiode(p)||isIdealNmos(p)).map(({p,a,b,gate})=>{
+ const switches=elements.filter(({p,leg})=>leg||isFixedDiode(p)||isClampDiode(p)||isIdealNmos(p)).map(({p,a,b,gate,leg})=>{
    const nmos=isIdealNmos(p);
    const clamp=isClampDiode(p)?clampSettings(p):undefined;
    const threshold=clamp?.threshold??valueOf({...p,value:String(p.value??'').replace(/^\s*(?:Vf|Vth)\s+/i,'')});
    if(threshold<0||(!nmos&&threshold===0))throw Error('Invalid switching voltage for '+p.designator);
-   return {id:p.id,x:indices.get(a),y:indices.get(b),gate:indices.get(gate),nmos,threshold,clamp,drop:nmos?0:threshold,mode:0};
+   return {id:leg??p.id,x:indices.get(a),y:indices.get(b),gate:indices.get(gate),nmos,threshold,clamp,drop:nmos?0:threshold,mode:0};
  });
  const forwardConductance=1000,reverseConductance=1e-10;
  let result;
@@ -1199,7 +1243,12 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const voltage=id=>grounds.has(id)?0:result[indices.get(id)];
  const switchStates=new Map(switches.map(device=>[device.id,device]));
  const readings=new Map();
- for(const {p,a,b,resistance,label,hold,photocurrent} of elements){
+ for(const {p,a,b,resistance,label,hold,photocurrent,leg} of elements){
+   if(leg){
+     if(!readings.has(p.id))readings.set(p.id,{id:p.id,designator:p.designator,
+       voltage:voltage(terminal(p,2))-voltage(terminal(p,3))});
+     continue;
+   }
    const drop=voltage(a)-voltage(b);
    if(isColdPtc(p)){
      const currentA=resistance===0?result[currentBranches.get(p.id)]:drop/resistance;
