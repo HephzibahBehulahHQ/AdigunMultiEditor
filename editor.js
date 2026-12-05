@@ -293,6 +293,39 @@ function applyView(){
  if(!Array.from(zoom.options).some(o=>o.value===value)){const option=new Option(value,value);option.dataset.current='';zoom.add(option)}
  zoom.value=value;
 }
+let canvasScrollbars;
+function updateCanvasScrollbars(){
+ if(!canvasScrollbars||canvasScrollbars[0].hidden)return;
+ const bounds=world.getBBox();
+ for(const [index,axis,size] of [[0,'x','width'],[1,'y','height']]){
+   const input=canvasScrollbars[index];
+   const half=canvas.getBoundingClientRect()[size]/2;
+   const origin=(half-view[axis])/view.k;
+   const inset=half/view.k;
+   input.min=Math.min(origin,bounds[axis]-inset);
+   input.max=Math.max(origin,bounds[axis]+bounds[size]+inset);
+   input.value=origin;
+ }
+}
+function toggleCanvasScrollbars(){
+ if(!canvasScrollbars){
+   canvasScrollbars=['x','y'].map((axis,index)=>{
+     const input=document.createElement('input');
+     input.type='range';input.step='any';input.className='canvas-scrollbar '+axis;
+     input.setAttribute('aria-label',index?'Scroll canvas vertically':'Scroll canvas horizontally');
+     input.oninput=()=>{
+       const size=canvas.getBoundingClientRect()[index?'height':'width'];
+       view[axis]=size/2-input.valueAsNumber*view.k;
+       applyView();applyDiagramFormat();
+     };
+     input.hidden=true;studio.querySelector('.hud').append(input);
+     return input;
+   });
+ }
+ const show=canvasScrollbars[0].hidden;
+ for(const input of canvasScrollbars)input.hidden=!show;
+ updateCanvasScrollbars();
+}
 const gridLayer=()=>canvas.querySelector(':scope > rect');
 const colorValue=(value,fallback='')=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
 import {entityConnectors} from "./drawsheet-entity-connectors.mjs";
@@ -551,6 +584,7 @@ function draw({showAll=false}={}){
    }
  }
  world.append(...workzoneLines);
+ updateCanvasScrollbars();
  if(pending&&cursor){
    const target=hover?.part?null:wireTarget(cursor);
    const end=hover?.part?endpoint(doc,hover):target?.hit.target||snapped(cursor);
@@ -1318,7 +1352,7 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointermove',e=>{
  if(drag&&e.pointerId!==drag.pointerId)return;
  cursor=point(e);
- if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();applyDiagramFormat();return}
+ if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();applyDiagramFormat();updateCanvasScrollbars();return}
  if(drag?.kind==='freehand'){sampleFreehand(drag,cursor);return}
  if(drag?.kind==='move'){
    const delta=snapped({x:cursor.x-drag.a.x,y:cursor.y-drag.a.y});
@@ -2978,7 +3012,7 @@ const menuActions={
  'Select All':()=>selectOnly([...doc.parts,...doc.wires]),
  'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
  'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),Scratchpad:openScratchpad,
- Grid:actions['Toggle grid'],
+ Grid:actions['Toggle grid'],Scrollbars:toggleCanvasScrollbars,
  'Page View':()=>setDiagramFormat('pageView',doc.format?.pageView!==true),
  'Page Scale':editPageScale,Ruler:()=>setDiagramFormat('ruler',doc.format?.ruler!==true),
  Shadow:()=>setDiagramFormat('shadow',doc.format?.shadow!==true),
