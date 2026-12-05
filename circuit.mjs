@@ -2130,6 +2130,27 @@ for(const entry of [...simulatorNexperiaMosfet,{
  };
  parts[id]=[name,entry.order,paths.join(' '),points];
 }
+{
+ const id='simulator:active.2n7000-d74z',name='onsemi 2N7000-D74Z · N-channel MOSFET';
+ const pins=['1','2','3'],labels=['S','G','D'],points=[[60,40],[-60,0],[60,-40]];
+ const path='M -60 0 H -23 M -23 -22 V 22 M 60 -40 H 10 V -20 H -13 M 60 40 H 10 V 20 H -13'+
+   ' M -13 -27 V -13 M -13 -7 V 7 M -13 13 V 27 M -13 0 H 10 V 20 M -10 0 L -2 -5 V 5 Z'+
+   ' M 38 -40 V -11 M 30 -11 H 46 M 38 -10 L 30 9 H 46 Z M 38 9 V 40';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Transistors',family:'onsemi N-channel MOSFETs',
+   manufacturer:'onsemi',model:name,short:'2N7000-D74Z',prefix:'Q',package:'TO-92',
+   modelId:'simulator-onsemi-pwm-mosfet',pins,
+   terminals:pins.map((id,i)=>({id,label:labels[i],name:['Source','Gate','Drain'][i]})),
+   labels:[['1 S',48,34],['2 G',-46,-5],['3 D',48,-46]],
+   fields:{thresholdVoltage:{type:'number',default:2,min:0.1,max:10,label:'Ideal gate threshold (V)'},
+     dutyPercent:{type:'number',default:100,min:0,max:100,label:'Gate duty cycle (%)'}},
+   previewBounds:'-75 -55 150 110',
+   specifications:{'Maximum drain–source voltage':'60 V',Datasheet:'https://www.onsemi.com/pdf/datasheet/nds7002a-d.pdf'},
+   documentation:'Ideal low-side fixture with a directly wired DC gate high reference and a DC load supply sharing source return. One series resistor sets peak current and gate duty sets average current. Body-diode current, switching losses and heating are outside this model.'
+ };
+ parts[id]=[name,'2N7000-D74Z',path,points];
+}
 // SchmalzTech Rev A pad-to-header map documented in the Simulator Vishay evidence.
 {
  const id='simulator:schmalztech.st-0603-4',name='SchmalzTech ST-0603-4 · Four-site 0603 to DIP adapter';
