@@ -1770,6 +1770,92 @@ function editSelected(){
  const part=doc.parts.find(p=>selection.has(p.id));
  if(part)openInspector(part,view.x+part.x*view.k,view.y+part.y*view.k);
 }
+function geometryCoordinate(parent,label,value){
+ const row=document.createElement('label'),input=document.createElement('input');
+ row.textContent=label;input.type='number';input.step='any';input.min=-1000000;input.max=1000000;
+ input.required=true;input.value=value;
+ row.append(input);parent.append(row);
+ return input;
+}
+function geometryOption(parent,label,options,value){
+ const row=document.createElement('label'),select=document.createElement('select');
+ row.textContent=label;select.setAttribute('aria-label',label);
+ for(const [name,option] of options)select.add(new Option(name,option));
+ select.value=value;
+ row.append(select);parent.append(row);
+ return select;
+}
+function editGeometry(){
+ const part=doc.parts.find(item=>selection.has(item.id));
+ const wire=doc.wires.find(item=>selection.has(item.id));
+ if(selection.size!==1||(!part&&!wire)){notice('Select one component or wire to edit its geometry');return}
+ if(part?.locked){notice('Unlock the component before editing its geometry');return}
+ openMenuPanel(part?'Component geometry':'Wire geometry');
+ const form=document.createElement('form'),apply=document.createElement('button');
+ apply.textContent='Apply';
+ if(part){
+   const x=geometryCoordinate(form,'X (px)',part.x),y=geometryCoordinate(form,'Y (px)',part.y);
+   const angles=[...new Set([0,90,180,270,part.r??0])];
+   const rotation=geometryOption(form,'Rotation',angles.map(angle=>[angle+'°',angle]),part.r??0);
+   const mirrors=['fx','fy'].map((key,index)=>geometryOption(form,
+     'Mirror symbol '+(index===0?'horizontally':'vertically'),[['Off','1'],['On','-1']],part[key]??1));
+   form.onsubmit=event=>{
+     event.preventDefault();
+     if(!doc.parts.includes(part)||part.locked){flyout.hidden=true;return}
+     const target=snapped({x:x.valueAsNumber,y:y.valueAsNumber});
+     const dx=target.x-part.x,dy=target.y-part.y;
+     const [fx,fy]=mirrors.map(input=>Number(input.value)),r=Number(rotation.value);
+     const members=movableGroupMembers();
+     if(dx||dy||r!==(part.r??0)||fx!==(part.fx??1)||fy!==(part.fy??1)){
+       if(!members.has(part.id)){notice('Unlock the components before editing their geometry');return}
+       edit(()=>{
+         for(const member of doc.parts)if(members.has(member.id)){
+           member.x+=dx;member.y+=dy;
+         }
+         for(const connection of doc.wires){
+           if(!members.has(connection.a.part)||!members.has(connection.b.part)||connection.via?.some(point=>point.j))continue;
+           for(const point of connection.via??[]){point.x+=dx;point.y+=dy}
+         }
+         Object.assign(part,{r,fx,fy});
+         if(dx||dy)for(const member of doc.parts)if(members.has(member.id)&&!members.has(member.containerId))assignContainer(doc.parts,member);
+       });
+     }
+     flyout.hidden=true;
+   };
+ }else{
+   const bendChoice=geometryOption(form,'Route first',[
+     ['Horizontal','false'],['Vertical','true']
+   ],String(Boolean(wire.bend)));
+   const vertices=document.createElement('div'),add=document.createElement('button'),rows=new Map();
+   add.type='button';add.textContent='Add waypoint';form.append(vertices,add);
+   const addRow=point=>{
+     const row=document.createElement('fieldset'),heading=document.createElement('legend');
+     heading.textContent=point.j?'Shared junction':'Waypoint';row.append(heading);vertices.append(row);
+     const x=geometryCoordinate(row,'X (px)',point.x),y=geometryCoordinate(row,'Y (px)',point.y);
+     rows.set(row,()=>point.j?point:snapped({x:x.valueAsNumber,y:y.valueAsNumber}));
+     if(point.j){x.readOnly=true;y.readOnly=true;return}
+     const remove=document.createElement('button');
+     remove.type='button';remove.textContent='Remove waypoint';row.append(remove);
+     remove.onclick=()=>{rows.delete(row);row.remove()};
+   };
+   for(const point of wire.via??[])addRow(point);
+   add.onclick=()=>{
+     if(rows.size>=100){notice('This wire already has 100 waypoints');return}
+     const last=[...rows.values()].at(-1)?.()??endpoint(doc,wire.a),end=endpoint(doc,wire.b);
+     addRow(snapped({x:(last.x+end.x)/2,y:(last.y+end.y)/2}));
+   };
+   form.onsubmit=event=>{
+     event.preventDefault();
+     if(!doc.wires.includes(wire)){flyout.hidden=true;return}
+     const via=[...rows.values()].map(point=>point()),bend=bendChoice.value==='true';
+     if(JSON.stringify(via)!==JSON.stringify(wire.via??[])||bend!==Boolean(wire.bend))
+       edit(()=>Object.assign(wire,{via,bend}));
+     flyout.hidden=true;
+   };
+ }
+ form.append(apply);flyout.append(form);
+ form.querySelector('input,select')?.focus();
+}
 function editStyle(){
  if(!selection.size){notice('Select a component or wire to edit its style');return}
  toggleProperties(true);
@@ -2575,7 +2661,7 @@ const menuActions={
  'Page Setup...':openPageSetup,Close:newProject,
  Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove(true)},
  'Copy as Image':copyCircuitImage,
- 'Edit Data':editSelected,'Edit Geometry':editSelected,'Edit Style':editStyle,'Edit Tooltip':()=>editAnnotation('tooltip'),'Edit Link':()=>editAnnotation('link'),
+ 'Edit Data':editSelected,'Edit Geometry':editGeometry,'Edit Style':editStyle,'Edit Tooltip':()=>editAnnotation('tooltip'),'Edit Link':()=>editAnnotation('link'),
  'Lock/Unlock':togglePositionLock,
  'Select All':()=>selectOnly([...doc.parts,...doc.wires]),
  'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
