@@ -292,6 +292,56 @@ function applyView(){
  zoom.querySelector('[data-current]')?.remove();
  if(!Array.from(zoom.options).some(o=>o.value===value)){const option=new Option(value,value);option.dataset.current='';zoom.add(option)}
  zoom.value=value;
+ updateOutlineViewport();
+}
+function updateOutlineViewport(){
+ const frame=flyout.querySelector('[data-outline-viewport]');
+ if(!frame||flyout.hidden)return;
+ const {width,height}=canvas.getBoundingClientRect();
+ for(const [name,value] of Object.entries({x:-view.x/view.k,y:-view.y/view.k,width:width/view.k,height:height/view.k}))
+   frame.setAttribute(name,value);
+}
+function renderOutline(){
+ const map=flyout.querySelector('[data-outline-map]');
+ if(!map||flyout.hidden)return;
+ const box=world.getBBox();
+ const {width,height}=canvas.getBoundingClientRect();
+ const left=Math.min(box.x,-view.x/view.k),top=Math.min(box.y,-view.y/view.k);
+ const right=Math.max(box.x+box.width,(width-view.x)/view.k),bottom=Math.max(box.y+box.height,(height-view.y)/view.k);
+ map.setAttribute('viewBox',`${left-24} ${top-24} ${right-left+48} ${bottom-top+48}`);
+ map.replaceChildren();
+ const items=visibleCanvasItems();
+ for(const wire of items.wires)element('path',{d:pathData(geometry(doc,wire)),stroke:'var(--green)',fill:'none','vector-effect':'non-scaling-stroke'},map);
+ for(const part of items.parts){
+   const points=pinOffsets(part).map((_,index)=>pin(part,index));
+   const left=Math.min(part.x-30,...points.map(point=>point.x)),right=Math.max(part.x+30,...points.map(point=>point.x));
+   const top=Math.min(part.y-20,...points.map(point=>point.y)),bottom=Math.max(part.y+20,...points.map(point=>point.y));
+   element('rect',{x:left,y:top,width:right-left,height:bottom-top,fill:'var(--edge)'},map);
+ }
+ element('rect',{'data-outline-viewport':'',fill:'none',stroke:'var(--ink)','vector-effect':'non-scaling-stroke'},map);
+ updateOutlineViewport();
+}
+function openOutline(){
+ openMenuPanel('Canvas outline');
+ const map=element('svg',{'data-outline-map':'',width:230,height:150,tabindex:0,role:'group','aria-label':'Diagram overview'},flyout);
+ map.style.touchAction='none';
+ const move=(x,y)=>{view.x=x;view.y=y;applyView();applyDiagramFormat();updateCanvasScrollbars()};
+ const navigate=event=>{
+   const matrix=map.getScreenCTM();
+   if(!matrix)return;
+   const point=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+   const {width,height}=canvas.getBoundingClientRect();
+   move(width/2-point.x*view.k,height/2-point.y*view.k);
+ };
+ map.onpointerdown=event=>{if(event.button===0){map.setPointerCapture(event.pointerId);navigate(event)}};
+ map.onpointermove=event=>{if(map.hasPointerCapture(event.pointerId))navigate(event)};
+ map.onkeydown=event=>{
+   const delta={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]}[event.key];
+   if(!delta)return;
+   event.preventDefault();event.stopPropagation();move(view.x+delta[0],view.y+delta[1]);
+ };
+ const fitButton=document.createElement('button');fitButton.textContent='Fit to Screen';fitButton.onclick=fit;
+ flyout.append(fitButton);renderOutline();map.focus();
 }
 let canvasScrollbars;
 function updateCanvasScrollbars(){
@@ -585,6 +635,7 @@ function draw({showAll=false}={}){
  }
  world.append(...workzoneLines);
  updateCanvasScrollbars();
+ if(!showAll)renderOutline();
  if(pending&&cursor){
    const target=hover?.part?null:wireTarget(cursor);
    const end=hover?.part?endpoint(doc,hover):target?.hit.target||snapped(cursor);
@@ -3041,7 +3092,7 @@ const menuActions={
  'Lock/Unlock':togglePositionLock,
  'Select All':()=>selectOnly([...doc.parts,...doc.wires]),
  'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
- 'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),Scratchpad:openScratchpad,
+ 'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:openOutline,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),Scratchpad:openScratchpad,
  Grid:actions['Toggle grid'],Scrollbars:toggleCanvasScrollbars,
  'Page View':()=>setDiagramFormat('pageView',doc.format?.pageView!==true),
  'Page Scale':editPageScale,Ruler:()=>setDiagramFormat('ruler',doc.format?.ruler!==true),
