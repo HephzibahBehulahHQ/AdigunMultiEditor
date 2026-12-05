@@ -2458,6 +2458,24 @@ for(const [code,logic,symbol] of [
    documentation:'Simulates the first '+logic+' gate. Tie unused inputs 2A through 4B to the supply return. Uses ideal logic and a 2–6 V supply.'};
  parts[type]=[name,order,path,points];
 }
+{
+ const type='simulator:active.sn74hc02n-latch',name='SN74HC02N · NOR latch';
+ const pins=['1Y','1A','1B','2Y','2A','2B','GND','3A','3B','4A','4B','VCC'];
+ const points=[[120,-40],[-120,-60],[-120,-20],[120,40],[-120,20],[-120,60],[0,100],
+   [-120,-100],[-120,100],[120,-100],[120,100],[0,-100]];
+ const gate=y=>'M -70 '+(y-28)+' Q 4 '+(y-29)+' 49 '+y+' Q 4 '+(y+29)+' -70 '+(y+28)+
+   ' Q -44 '+y+' -70 '+(y-28)+' Z M 61 '+y+' A6 6 0 1 0 49 '+y+' A6 6 0 1 0 61 '+y;
+ const path=gate(-40)+' '+gate(40)+' M -120 -60 H -62 M -120 -20 H -62 M -120 20 H -62 M -120 60 H -62'+
+   ' M 61 -40 H 120 M 61 40 H 120 M 0 -100 V -64 M 0 100 V 64 M -120 -100 H -94 M -120 100 H -94 M 120 -100 H 94 M 120 100 H 94';
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Active components',family:'Logic gates',model:name,short:'NOR latch',prefix:'U',
+   modelId:'simulator-hc02-latch',pins,terminals:pins.map(id=>({id,label:id,kind:['VCC','GND'].includes(id)?'power':'signal'})),
+   labels:points.map(([x,y],index)=>[pins[index],x<0?-91:x>0?91:7,y+4,x>0?'end':'start']),
+   fields:{initialOutput:{type:'choice',label:'Initial Q',default:'low',choices:{low:'Low',high:'High'}}},
+   previewBounds:'-134 -114 268 228',
+   documentation:'Cross-coupled NOR latch. 1A is Set, 2A is Reset, and 2Y is Q. Simultaneous Set and Reset drives both outputs low. Releasing both together restores the last valid state in this ideal model.'};
+ parts[type]=[name,'SN74HC02N',path,points];
+}
 // Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
 for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
  ['st.lm358dt','STMicroelectronics','LM358DT','SO-8',['OUT1','IN1-','IN1+','VCC-','IN2+','IN2-','OUT2','VCC+'],3,30,
