@@ -15,11 +15,11 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=40';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=494';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=495';
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
-import {readSimulatorSchematic} from './simulator-project-import.mjs?v=30';
+import {readSimulatorSchematic} from './simulator-project-import.mjs?v=31';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=20';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
@@ -33,7 +33,7 @@ import {wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=10';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=5';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=494';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=495';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -2261,9 +2261,11 @@ function toggleRun(value){
    const signals=[...control,...readSensors(),...motors];
    const dcPresent=simulationDoc.parts.some(part=>isDcSource(part)||['R','C','L'].includes(part.type));
    const hasGround=simulationDoc.parts.some(part=>part.type==='G');
-   const boundedFixture=simulationDoc.parts.some(part=>['simulator-kingbright-display','simulator-lm2577-boost'].includes(sourceParts[part.type]?.modelId));
+   const clockedDecade=simulationDoc.parts.some(part=>part.type==='simulator:active.cd4026be-decade'&&String(part.properties?.clocked)==='true');
+   const boundedFixture=simulationDoc.parts.some(part=>sourceParts[part.type]?.modelId==='simulator-lm2577-boost'||
+     (!clockedDecade&&sourceParts[part.type]?.modelId==='simulator-kingbright-display'));
    dcResults=boundedFixture||(signals.length||thermal.length)&&(!hasGround||((motors.length||thermal.length)&&!dcPresent))
-     ?signals:[...solveDC(simulationDoc,relayStates),...signals];
+     ?signals:[...solveDC(simulationDoc,relayStates),...signals.filter(result=>!clockedDecade||!simulationDoc.parts.some(part=>part.id===result.id&&sourceParts[part.type]?.modelId==='simulator-kingbright-display'))];
  };
  if(value){
    try{
@@ -2283,7 +2285,7 @@ function toggleRun(value){
  status.removeAttribute('title');
  run=value;status.textContent=run?'Running':'Ready';$('run').textContent=run?'■ Stop':'▶ Run';
  recalculateRun=run?calculate:undefined;
- setRunVoltage=run&&simulationDoc.parts.some(part=>part.type==='simulator:active.sn74hc161n-counter'&&String(part.properties?.clocked)==='true'||['simulator-ideal-schmitt','simulator-hc08-first-gate','simulator-hc32-first-gate','simulator-hc86-first-gate','simulator-hc02-latch','simulator-hc74-register','simulator-cd4027-clocked','simulator-ideal-nmos','simulator-ideal-pmos','simulator-source-npn'].includes(sourceParts[part.type]?.modelId))
+ setRunVoltage=run&&simulationDoc.parts.some(part=>['simulator:active.sn74hc161n-counter','simulator:active.cd4026be-decade'].includes(part.type)&&String(part.properties?.clocked)==='true'||['simulator-ideal-schmitt','simulator-hc08-first-gate','simulator-hc32-first-gate','simulator-hc86-first-gate','simulator-hc02-latch','simulator-hc74-register','simulator-cd4027-clocked','simulator-ideal-nmos','simulator-ideal-pmos','simulator-source-npn'].includes(sourceParts[part.type]?.modelId))
    ?(id,voltage)=>{
      const previous=simulationDoc;
      simulationDoc={...previous,parts:previous.parts.map(part=>part.id===id?{...part,value:voltage+' V'}:part)};

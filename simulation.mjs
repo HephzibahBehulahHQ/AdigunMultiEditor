@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=494';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=495';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -167,7 +167,8 @@ const isSimulatorIr=p=>sourceParts[p.type]?.modelId==='simulator-vishay-ir';
 const isSimulator555=p=>['simulator-lm555','simulator-ne556'].includes(sourceParts[p.type]?.modelId);
 const isSimulatorOpamp=p=>sourceParts[p.type]?.modelId==='simulator-dual-opamp';
 const isSimulatorAnalogTemperature=p=>sourceParts[p.type]?.modelId==='simulator-analog-temperature';
-const isClockedCounter=p=>p.type==='simulator:active.sn74hc161n-counter'&&String(p.properties?.clocked)==='true';
+const isClockedCounter=p=>['simulator:active.sn74hc161n-counter','simulator:active.cd4026be-decade'].includes(p.type)&&String(p.properties?.clocked)==='true';
+const isDecadeCounter=p=>p.type==='simulator:active.cd4026be-decade'&&isClockedCounter(p);
 const isSimulatorTiHc=p=>sourceParts[p.type]?.modelId==='simulator-ti-hc'&&!isClockedCounter(p);
 const isSimulatorTriac=p=>sourceParts[p.type]?.modelId==='simulator-st-triac';
 const isSimulatorNexperiaDiode=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-diode';
@@ -1219,7 +1220,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isJkFlipFlop(p)&&!isClockedCounter(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
+   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isJkFlipFlop(p)&&!isClockedCounter(p)&&!isKingbrightDisplay(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  const unsupportedTransient=transient&&doc.parts.find(p=>(p.type==='L'&&!transient.inductors.has(p.id))||
    (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
@@ -1233,6 +1234,31 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const elements=doc.parts.filter(p=>p.type!=='G'&&!isVoltmeter(p)&&!outsideDC(p)).flatMap(p=>{
    const a=terminal(p,0);
    if(isIdealOpamp(p))return [idealOpampBranch(doc,p,terminal,grounds,Boolean(transient))];
+   if(isKingbrightDisplay(p)){
+     const definition=sourceParts[p.type],commons=['3','8'].map(pin=>terminal(p,definition.pins.indexOf(pin)));
+     const common=commons.find(net=>net.startsWith('wire:'));
+     if(!common)throw Error('Connect a display common terminal on '+p.designator);
+     const threshold=/^\s*Vf\b/i.test(p.value)?valueOf({...p,value:p.value.replace(/^\s*Vf\s*/i,'')}):definition.forwardVoltage;
+     return definition.terminals.flatMap(({id,label},index)=>{
+       const signal=terminal(p,index);
+       if(id==='3'||id==='8'||!signal.startsWith('wire:'))return [];
+       const [a,b]=definition.commonAnode?[common,signal]:[signal,common];
+       return [{p,a,b,leg:Symbol(),segment:label,junction:{threshold}}];
+     });
+   }
+   if(isDecadeCounter(p)){
+     const [clock,inhibit,enable,displayEnable,carry,f,g,low,d,aSegment,e,b,c,ungated,reset,high]=
+       Array.from({length:16},(_,pin)=>terminal(p,pin));
+     if(high===low||[clock,inhibit,enable,low,reset,high].some(net=>!net.startsWith('wire:')))
+       throw Error('Wire the clock, inhibit, reset and display enable of '+p.designator);
+     const previous=relayStates?.get(p.id),stored=previous?.count??Number(p.properties?.count??0);
+     if(!Number.isInteger(stored)||stored<0||stored>9)throw Error('Use an initial count of 0–9 for '+p.designator);
+     const counter={decade:true,clock,inhibit,enable,reset,stored,previousClock:previous?.clock};
+     const outputs=[aSegment,b,c,d,e,f,g,carry,displayEnable,ungated];
+     if(outputs.some(net=>net===high||net===low)||new Set(outputs).size!==outputs.length)
+       throw Error('Connect distinct counter outputs on '+p.designator);
+     return outputs.map((out,bit)=>({p,a:out,b:low,comparator:{high,low,counter,bit,active:false}}));
+   }
    if(isClockedCounter(p)){
      const [clear,clock,bitA,bitB,bitC,bitD,enp,low,load,ent,qd,qc,qb,qa,carry,high]=
        Array.from({length:16},(_,pin)=>terminal(p,pin));
@@ -1397,7 +1423,16 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      const supply=voltage(high)-voltage(low);
      if(!(supply>0))throw Error('Use a positive supply for '+p.designator);
      let next;
-     if(counter){
+     if(counter?.decade){
+       if(supply<3||supply>18)throw Error('Use a 3–18 V supply for '+p.designator);
+       const threshold=voltage(low)+0.5*supply,highAt=pin=>voltage(pin)>=threshold;
+       counter.clockHigh=highAt(counter.clock)&&!highAt(counter.inhibit);
+       const rising=counter.clockHigh&&counter.previousClock===false;
+       counter.count=highAt(counter.reset)?0:rising?(counter.stored+1)%10:counter.stored;
+       const segments=['ABCDEF','BC','ABDEG','ABCDG','BCFG','ACDFG','ACDEFG','ABC','ABCDEFG','ABCDFG'][counter.count];
+       const enabled=highAt(counter.enable);
+       next=bit===7?counter.count<5:bit===8?enabled:bit===9?segments.includes('C'):enabled&&segments.includes('ABCDEFG'[bit]);
+     }else if(counter){
        if(supply<2||supply>6)throw Error('Use a 2–6 V supply for '+p.designator);
        const threshold=voltage(low)+0.5*supply,highAt=pin=>voltage(pin)>=threshold;
        counter.clockHigh=highAt(counter.clock);
@@ -1484,7 +1519,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      readings.set(p.id,{id:p.id,designator:p.designator,active:comparator.active,voltage:output,state});
      continue;
    }
-   if(leg&&isSourceNpn(p))continue;
+   if(leg&&(isSourceNpn(p)||isKingbrightDisplay(p)))continue;
    if(leg){
      if(!readings.has(p.id))readings.set(p.id,{id:p.id,designator:p.designator,
        voltage:voltage(terminal(p,2))-voltage(terminal(p,3))});
@@ -1564,12 +1599,18 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      readings.get(p.id).branchCurrents[label]=drop/resistance;
    }
  }
- const transistors=new Map();
- for(const {p,a,b,leg,junction} of elements){
+ const displays=new Map(),transistors=new Map();
+ for(const {p,a,b,leg,junction,segment} of elements){
    if(!junction)continue;
-   const reading=transistors.get(p.id)??{id:p.id,designator:p.designator,baseCurrentA:0,currentA:0};
    const device=switchStates.get(leg);
    const current=device.mode?Math.max(0,(voltage(a)-voltage(b)-device.drop)*device.conductance):0;
+   if(segment){
+     const outputs=displays.get(p.id)??{};
+     outputs[segment]=current>1e-8;
+     displays.set(p.id,outputs);
+     continue;
+   }
+   const reading=transistors.get(p.id)??{id:p.id,designator:p.designator,baseCurrentA:0,currentA:0};
    reading.baseCurrentA+=current;
    reading.currentA+=junction.beta?junction.beta*current:-current;
    if(!junction.beta)reading.saturated=current>1e-8;
@@ -1578,6 +1619,12 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      reading.emitterVoltage=voltage(b);
    }
    transistors.set(p.id,reading);
+ }
+ for(const p of doc.parts.filter(isKingbrightDisplay)){
+   const outputs=displays.get(p.id)??{};
+   const lit=Object.keys(outputs).filter(segment=>outputs[segment]).sort();
+   readings.set(p.id,{id:p.id,designator:p.designator,outputs,active:lit.length>0,
+     state:lit.length?'Segments '+lit.join(', '):'No active segments'});
  }
  for(const reading of transistors.values()){
    const active=reading.baseCurrentA>1e-8;

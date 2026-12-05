@@ -2616,7 +2616,7 @@ for(const [sourceId,order,type,pack,datasheet,names,revision='af52164a13a38ccab4
    family:({'4026':'CMOS display drivers','4027':'CMOS flip-flops','4532':'CMOS encoders'})[op]??'TI SN74HC logic',
    manufacturer:'Texas Instruments',model:name,short:order,prefix:'U',modelId:'simulator-ti-hc',
    pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),package:pack,op,
-   fields:op==='161'?{...fields,clocked:{type:'choice',default:'false',choices:{false:'Single evaluation',true:'Track clock during Run'},label:'Counter mode'}}:fields,supplyRange,
+   fields:['161','4026'].includes(op)?{...fields,clocked:{type:'choice',default:'false',choices:{false:'Single evaluation',true:'Track clock during Run'},label:'Counter mode'}}:fields,supplyRange,
    specifications:{Datasheet:datasheet,...(supplyRange&&{'Operating supply':supplyRange.join('–')+' V'})},labels:points.map(([x,y],i)=>[pins[i]+' '+names[i],x<0?-66:66,y+4,x<0?'start':'end']),
    previewBounds:[-116,top-24,232,bottom-top+48].join(' '),
    documentation:'Ideal logic uses direct DC rail levels for inputs. Intermediate voltages, timing, loading and Schmitt hysteresis are outside this model.'+
