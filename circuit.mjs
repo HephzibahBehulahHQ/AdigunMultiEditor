@@ -1578,6 +1578,35 @@ for(const record of hydraulicDevices){
  };
  parts[key]=[name,short,path,pinPoints];
 }
+// ElectroCAD FunctionalSymbol artwork for the calculation models with electrical terminals.
+for(const [id,name,short,prefix,settings,path,circles] of [
+ ['pump','Hydraulic pump','Pump calc.','HP',{displacementCcPerRev:10,rpm:1000},
+   'M -8 9 L 9 0 L -8 -9 Z M -60 -40 H -38 M -60 -20 H -38 M -60 0 H -38 M 60 40 H 38',[[0,0,15]]],
+ ['cylinder','Hydraulic cylinder','Cylinder calc.','HC',{pressureBar:100,boreDiameterMm:50},
+   'M -24 -12 H 10 V 12 H -24 Z M 10 0 H 28 M -24 0 H 2 M -60 0 H -24 M 28 0 H 60 M 0 60 V 12',[]],
+ ['relief-valve','Pressure relief valve','Relief calc.','RV',{pressureBar:100,settingBar:180},
+   'M -60 0 H -9 M 9 0 H 60 M -9 -10 L 9 10 M -14 -15 L -7 -9 L -14 -3 L -7 3 M 0 60 V 26',[]]
+]){
+ const pump=id==='pump',key='electrocad:hydraulic.'+id;
+ const pinPoints=pump?[[-60,-40],[-60,-20],[-60,0],[60,40]]:[[-60,0],[60,0],[0,60]];
+ const terminals=pump?['L1','L2','L3','PE'].map((label,index)=>({
+   id:label.toLowerCase(),label,kind:index===3?'protective-earth':'power',direction:'bidirectional'
+ })):[
+   {id:'in',label:'IN',kind:'control',direction:'input'},
+   {id:'out',label:'OUT',kind:'control',direction:'output'},
+   {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
+ ];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',revision:'37add1103ff1146a39bd0e8f99eb82c0db34da5c',
+   discipline:'Hydraulics',category:'Pneumatics & Hydraulics',family:'Hydraulic calculation models',
+   model:name,short,prefix,terminals,pins:terminals.map(terminal=>terminal.label),modelId:'hydraulic-'+id,
+   fields:Object.fromEntries(Object.entries(settings).map(([field,value])=>[field,{type:'number',default:value,min:0}])),
+   evidence:['ISO 4413'],documentation:'The result is calculated from the configured engineering inputs.',
+   circles,previewBounds:'-75 -58 150 136',
+   labels:pinPoints.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*10,y-(x===0?10:7)])
+ };
+ parts[key]=[name,short,path,pinPoints];
+}
 for(const record of panelHardware){
  const {id,name,symbolId,manufacturerRecord,propertiesSchema}=record;
  const rail=symbolId==='panel-din-rail';
