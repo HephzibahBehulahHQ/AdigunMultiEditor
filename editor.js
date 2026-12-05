@@ -1683,7 +1683,7 @@ async function embedCircuit(format){
  };
  flyout.append(field,copy);field.focus();field.select();
 }
-async function downloadImage(extension){
+async function circuitImage(extension){
  const url=URL.createObjectURL(circuitSvg());
  try{
    const image=new Image();
@@ -1696,20 +1696,50 @@ async function downloadImage(extension){
    const type=extension==='jpg'?'image/jpeg':'image/png';
    const blob=await new Promise(resolve=>output.toBlob(resolve,type,.95));
    if(!blob||blob.type!==type)throw Error('Image encoding failed');
-   downloadBlob(blob,extension);
- }catch(error){notice(error.message||'Could not export the circuit image')}
- finally{URL.revokeObjectURL(url)}
+   return blob;
+ }finally{URL.revokeObjectURL(url)}
+}
+async function downloadImage(extension){
+ try{downloadBlob(await circuitImage(extension),extension)}
+ catch(error){notice(error.message||'Could not export the circuit image')}
+}
+async function copyCircuitImage(){
+ const image=circuitImage('png');
+ try{
+   await navigator.clipboard.write([new ClipboardItem({'image/png':image})]);
+   notice('Circuit image copied');
+ }catch{
+   try{downloadBlob(await image,'png');notice('Circuit image downloaded')}
+   catch(error){notice(error.message||'Could not copy the circuit image')}
+ }
+}
+async function printCircuit(){
+ const svg=await circuitSvg().text();
+ const frame=document.createElement('iframe');
+ frame.title='Print circuit';
+ frame.style.cssText='position:fixed;width:0;height:0;border:0';
+ frame.onload=async()=>{
+   try{
+     const printable=frame.contentWindow;
+     await printable.document.querySelector('img').decode();
+     printable.addEventListener('afterprint',()=>frame.remove(),{once:true});
+     printable.print();
+   }catch(error){frame.remove();notice(error.message||'Could not print the circuit')}
+ };
+ frame.srcdoc=circuitHtml(svg);
+ document.body.append(frame);
 }
 const menuActions={
  'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':importFile,
  'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Saved projects'),
  Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportProject,'Export...':()=>openMenuPanel('Export formats'),
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{pages.push(clone(doc));setPage(pages.length-1)},
- 'Export as / AdigunMultiEditor JSON':exportFile,'Export as / SVG':downloadSvg,'Export as / PDF':()=>window.print(),'Export as / URL':actions.Share,
+ 'Export as / AdigunMultiEditor JSON':exportFile,'Export as / SVG':downloadSvg,'Export as / PDF':printCircuit,'Export as / URL':actions.Share,
  'Export as / PNG':()=>downloadImage('png'),'Export as / JPEG':()=>downloadImage('jpg'),
  'Export as / HTML':downloadHtml,'Embed / HTML':()=>embedCircuit('HTML'),'Embed / SVG':()=>embedCircuit('SVG'),'Embed / IFrame':()=>embedCircuit('IFrame'),
- 'Publish / Share link':actions.Share,'Publish / Portable HTML':downloadHtml,'Print...':()=>window.print(),'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
+ 'Publish / Share link':actions.Share,'Publish / Portable HTML':downloadHtml,'Print...':printCircuit,'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
  Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
+ 'Copy as Image':copyCircuitImage,
  'Edit Data':editSelected,'Edit Geometry':editSelected,'Select All':()=>selectOnly([...doc.parts,...doc.wires]),
  'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
  'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
@@ -1790,6 +1820,9 @@ addEventListener('keydown',e=>{
  if(e.target.matches('input,select,textarea'))return;
  if(e.code==='Space'){e.preventDefault();if(pending){if(!e.repeat){bend=!bend;draw()}}else space=true;return}
  const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey; if(ctrl&&key==='s'){e.preventDefault();if(e.shiftKey)exportProject();else menuActions.Save();return}
+ if(ctrl&&key==='p'&&!e.altKey&&document.documentElement.dataset.route==='studio'){
+   e.preventDefault();printCircuit();return;
+ }
  if(ctrl&&key==='a'&&!e.altKey&&document.documentElement.dataset.route==='studio'){
    e.preventDefault();menuActions['Select All']();return;
  }
