@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=476';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=477';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -10,6 +10,7 @@ const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simul
 const isFixedDiode=part=>['simulator-led-dc','simulator-schottky-dc'].includes(sourceParts[part.type]?.modelId);
 const isIdealNmos=part=>sourceParts[part.type]?.modelId==='simulator-ideal-nmos';
 const isPwmSource=part=>sourceParts[part.type]?.modelId==='simulator-pwm-source';
+const isLinearAcSource=part=>sourceParts[part.type]?.modelId==='simulator-linear-ac-source';
 const isClampDiode=part=>sourceParts[part.type]?.modelId==='simulator-clamp-diode';
 const isLightResistor=part=>sourceParts[part.type]?.modelId==='simulator-light-resistor';
 const isLinearSolar=part=>sourceParts[part.type]?.modelId==='simulator-linear-solar';
@@ -992,7 +993,82 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
  }
  return readings;
 }
+function wiredTerminals(doc,relayStates){
+ const wireNets=nets(doc,relayStates),terminals=new Map();
+ const key=(part,pin)=>part+':'+pin;
+ for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
+   if(end.part)terminals.set(key(end.part,end.pin),'wire:'+wireNets.get(wire.id));
+ }
+ return (part,pin)=>terminals.get(key(part.id,pin))||'terminal:'+key(part.id,pin);
+}
+
+function solveLinearAc(doc,relayStates,sources){
+ const frequencies=sources.map(p=>Number(p.properties?.frequencyHz??sourceParts[p.type].fields.frequencyHz.default));
+ const frequency=frequencies[0];
+ if(!Number.isFinite(frequency)||frequency<=0||frequencies.some(value=>value!==frequency))
+   throw Error('Use the same positive frequency for AC sources on this circuit.');
+ const omega=2*Math.PI*frequency,terminal=wiredTerminals(doc,relayStates);
+ const grounds=new Set(doc.parts.filter(p=>p.type==='G').map(p=>terminal(p,0)));
+ if(!grounds.size)throw Error('Place a ground to run AC analysis.');
+ const branches=[],meters=[];
+ for(const p of doc.parts){
+   const definition=sourceParts[p.type];
+   if(p.type==='G'||definition?.logical||definition?.panelSymbol||definition?.modelId==='ideal-terminal-block')continue;
+   const a=terminal(p,0),b=terminal(p,1);
+   if(isVoltmeter(p)){meters.push({p,a,b});continue}
+   if(isLinearAcSource(p)||isDcSource(p)){
+     branches.push({p,a,b,voltage:isLinearAcSource(p)?valueOf(p):0});continue;
+   }
+   if(isCapacitor(p)||p.type==='L'){
+     const value=reactiveValue(p,p.type==='L');
+     branches.push({p,a,b,real:0,imaginary:p.type==='L'?-1/(omega*value):omega*value});continue;
+   }
+   const resistance=isResistor(p)?valueOf(p):isColdPtc(p)?coldPtcSettings(p).resistance:
+     isLightResistor(p)?lightDeviceSettings(p).resistance:isNtc(p)||isRheostat(p)?variableResistance(p):undefined;
+   if(resistance===undefined)throw Error('Linear AC mode does not support '+p.designator);
+   branches.push(resistance===0?{p,a,b,voltage:0}:{p,a,b,real:1/resistance,imaginary:0});
+ }
+ const nodeIds=[...new Set(branches.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
+ const indices=new Map(nodeIds.map((id,index)=>[id,index]));
+ const voltageBranches=branches.filter(branch=>branch.voltage!==undefined);
+ const size=nodeIds.length+voltageBranches.length;
+ const matrix=Array.from({length:2*size},()=>new Float64Array(2*size+1));
+ const stamp=(row,col,re,im)=>{
+   if(row===undefined||col===undefined)return;
+   matrix[row][col]+=re;matrix[row][col+size]-=im;
+   matrix[row+size][col]+=im;matrix[row+size][col+size]+=re;
+ };
+ for(const {a,b,real,imaginary} of branches){
+   if(real===undefined)continue;
+   const x=indices.get(a),y=indices.get(b);
+   stamp(x,x,real,imaginary);stamp(y,y,real,imaginary);
+   stamp(x,y,-real,-imaginary);stamp(y,x,-real,-imaginary);
+ }
+ for(const [index,{a,b,voltage}] of voltageBranches.entries()){
+   const x=indices.get(a),y=indices.get(b),branch=nodeIds.length+index;
+   stamp(x,branch,1,0);stamp(branch,x,1,0);stamp(y,branch,-1,0);stamp(branch,y,-1,0);
+   matrix[branch][2*size]=voltage;
+ }
+ const solution=solve(matrix),drop=(a,b)=>a===b?[0,0]:[0,size].map(offset=>{
+   const potential=id=>grounds.has(id)?0:solution[indices.get(id)+offset];
+   return potential(a)-potential(b);
+ });
+ const format=value=>Number(value.toPrecision(4));
+ return [...branches,...meters].map(({p,a,b})=>{
+   const [re,im]=drop(a,b),voltage=Math.hypot(re,im);
+   const phase=voltage>1e-12?Math.atan2(im,re)*180/Math.PI:0;
+   const state=Number.isFinite(voltage)?format(voltage)+' V AC · '+format(phase)+'° · '+frequency+' Hz':
+     'Connect both meter terminals to solved nodes';
+   return {id:p.id,designator:p.designator,voltage,phase,frequency,state};
+ });
+}
+
 export function solveDC(doc,relayStates,transient,sourceOverrides){
+ const ac=doc.parts.filter(isLinearAcSource);
+ if(ac.length){
+   if(transient||sourceOverrides)throw Error('Use Run for single-frequency AC analysis.');
+   return solveLinearAc(doc,relayStates,ac);
+ }
  const pwm=doc.parts.filter(isPwmSource);
  const pulse=doc.parts.filter(part=>isDcSource(part)&&/\bidle\b|\bpulse\b/i.test(String(part.value)));
  if(pulse.length&&!sourceOverrides){
@@ -1015,12 +1091,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const unsupportedPulse=sourceOverrides&&doc.parts.find(p=>outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p));
  if(unsupportedPulse)throw Error('Switching estimate does not support '+unsupportedPulse.designator);
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
- const wireNets=nets(doc,relayStates), terminals=new Map();
- const terminalKey=(p,i)=>p+':'+i;
- for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
-   if(end.part)terminals.set(terminalKey(end.part,end.pin),'wire:'+wireNets.get(wire.id));
- }
- const terminal=(p,i)=>terminals.get(terminalKey(p.id,i))||'terminal:'+terminalKey(p.id,i);
+ const terminal=wiredTerminals(doc,relayStates);
  const grounds=new Set(doc.parts.filter(p=>p.type==='G').map(p=>terminal(p,0)));
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
  const elements=doc.parts.filter(p=>p.type!=='G'&&!isVoltmeter(p)&&!outsideDC(p)).flatMap(p=>{
@@ -1247,6 +1318,13 @@ function solvePwmAverage(doc,relayStates,sources){
  return [...readings.values()];
 }
 
+function reactiveValue(part,inductor){
+ const field=String(part.value??'').split(';',1)[0];
+ const value=valueOf({...part,value:field.replace(inductor?/^\s*L\s+/i:/^\s*C\s+/i,'')});
+ if(value<=0)throw Error('Enter a positive '+(inductor?'inductance':'capacitance')+' for '+part.designator);
+ return value;
+}
+
 function solveReactiveTransient(doc,duration,includeInductors,sourceStep){
  if(!Number.isFinite(duration)||duration<=0)throw Error('Enter a positive duration in seconds.');
  const steps=240,capacitors=new Map(),inductors=new Map();
@@ -1262,12 +1340,11 @@ function solveReactiveTransient(doc,duration,includeInductors,sourceStep){
    'Place a capacitor to run RC transient analysis.');
  const series=devices.map(part=>{
    const inductor=part.type==='L',quantity=inductor?'currentA':'voltage';
-   const [value,...details]=String(part.value??'').split(';');
-   const magnitude=valueOf({...part,value:value.replace(inductor?/^\s*L\s+/i:/^\s*C\s+/i,'')});
+   const details=String(part.value??'').split(';').slice(1);
+   const magnitude=reactiveValue(part,inductor);
    const prefix=inductor?/^\s*Istart\s+/i:/^\s*Vstart\s+/i;
    const initial=details.find(detail=>prefix.test(detail));
    const start=initial?valueOf({...part,value:initial.replace(prefix,'').replace(/\s*A\s*$/i,'')}):0;
-   if(magnitude<=0)throw Error('Enter a positive '+(inductor?'inductance':'capacitance')+' for '+part.designator);
    if(inductor)inductors.set(part.id,{henries:magnitude,currentA:start});
    else capacitors.set(part.id,{farads:magnitude,voltage:start});
    const minimum=inductor?undefined:details.find(detail=>/^\s*Vmin\s+/i.test(detail));
