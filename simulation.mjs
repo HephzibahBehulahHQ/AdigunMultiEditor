@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=434';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=435';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -8,6 +8,7 @@ const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,
 export const isDcSource=part=>part.type==='V'||['sps-dc-supply','powerlab-dc-source'].includes(sourceParts[part.type]?.modelId);
 const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simulator-vishay-resistor';
 const isBussedResistorNetwork=part=>sourceParts[part.type]?.modelId==='simulator-bourns-bussed-resistors';
+const isTrimmer=part=>sourceParts[part.type]?.modelId==='simulator-bourns-trimmer';
 const isCapacitor=part=>part.type==='C'||sourceParts[part.type]?.modelId==='simulator-kemet-capacitor';
 function valueOf(part){
  const match=String(part.value??sourceParts[part.type]?.dcNominalVoltage).trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*([pnuµμmkKMG]?)\s*(?:Ω|ohms?|V|F|H)?$/i);
@@ -907,7 +908,7 @@ export function solveDC(doc,relayStates){
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isBussedResistorNetwork(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
+   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
@@ -919,6 +920,14 @@ export function solveDC(doc,relayStates){
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
  const elements=doc.parts.filter(p=>p.type!=='G'&&!outsideDC(p)).flatMap(p=>{
    const a=terminal(p,0);
+   if(isTrimmer(p)){
+     const field=sourceParts[p.type].fields.positionPercent;
+     const position=Number(p.properties?.positionPercent??field.default);
+     if(!Number.isFinite(position)||position<field.min||position>field.max)throw Error('Invalid wiper position for '+p.designator);
+     const lower=clamp(100*position,1,9999),wiper=terminal(p,1);
+     return [{p,a:wiper,b:a,resistance:lower,label:'CCW'},
+       {p,a:terminal(p,2),b:wiper,resistance:10000-lower,label:'CW'}];
+   }
    if(!isBussedResistorNetwork(p))return [{p,a,b:terminal(p,1)}];
    const definition=sourceParts[p.type],field=definition.fields.resistanceOhm;
    const resistance=Number(p.properties?.resistanceOhm??field.default);
@@ -947,6 +956,14 @@ export function solveDC(doc,relayStates){
  const readings=new Map();
  for(const {p,a,b,resistance,label} of elements){
    const drop=voltage(a)-voltage(b);
+   if(isTrimmer(p)){
+     if(readings.has(p.id))continue;
+     const reference=voltage(terminal(p,2))-voltage(terminal(p,0));
+     const adc=reference>0?Math.round(clamp(drop/reference,0,1)*1023):undefined;
+     const state=Number(drop.toPrecision(4))+' V at wiper'+(adc===undefined?'':' · ADC '+adc+'/1023');
+     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,adc,state});
+     continue;
+   }
    if(resistance===undefined)readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop});
    else{
      if(!readings.has(p.id))readings.set(p.id,{id:p.id,designator:p.designator,branchCurrents:{}});

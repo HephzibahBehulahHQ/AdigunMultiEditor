@@ -2293,6 +2293,22 @@ for(const [sourceId,manufacturer,order,pack,supplyLabel,minimumVoltageV,maximumV
  parts[id]=[name,order,path,points];
 }
 {
+ const id='simulator:input.bourns-3296w-adc',name='Bourns 3296W-1-103LF · 10 kΩ trimmer';
+ const pins=['1','2','3'],labels=['CCW','Wiper','CW'];
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Resistors',family:'Trimming potentiometers',
+   manufacturer:'Bourns',model:name,short:'3296W',prefix:'RV',package:'3296W through-hole',
+   modelId:'simulator-bourns-trimmer',pins,
+   terminals:pins.map((id,i)=>({id,label:labels[i],name:labels[i]})),
+   labels:[['1 CCW',-60,24,'middle'],['2 Wiper',0,-68,'middle'],['3 CW',60,24,'middle']],
+   fields:{positionPercent:{type:'number',default:50,min:0,max:100,label:'Wiper position toward CW (%)'}},
+   specifications:{'Nominal resistance':'10 kΩ','Nominal effective travel':'25 turns',Datasheet:'https://www.bourns.com/docs/product-datasheets/3296.pdf'},
+   documentation:'DC models a linear 10 kΩ track with 1 Ω end-stop resistance. The inspector reports the loaded wiper voltage and a 10-bit ADC reading referenced to the end terminals.'
+ };
+ parts[id]=[name,'10kΩ','M -60 0 H -42 L -35 -12 -21 12 -7 -12 7 12 21 -12 35 12 42 0 H 60 M 0 -60 V -14 M -8 -23 L 0 -14 8 -23',[[-60,0],[0,-60],[60,0]]];
+}
+{
  const id='simulator:passive.bourns-4606x-bussed',name='Bourns 4606X-101 · Five-resistor bussed network';
  const pins=['1','2','3','4','5','6'],labels=['C','R0','R1','R2','R3','R4'];
  const points=pins.map((_,index)=>[-100+40*index,60]);
