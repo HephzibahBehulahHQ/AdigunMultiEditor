@@ -1265,7 +1265,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      add(branch,branch,-resistance);add(branch,size,-resistance*inductor.currentA);
      currentBranches.set(p.id,branch);
    }else{
-     if(resistance===0)currentBranches.set(p.id,branch);
+     if(resistance===0||p.type==='L')currentBranches.set(p.id,branch);
      const override=sourceOverrides?.get(p.id)??transient?.sourceVoltages?.get(p.id);
      add(branch,size,override??(isDcSource(p)?valueOf(p):0));
    }
@@ -1500,7 +1500,7 @@ function reactiveValue(part,inductor){
  return value;
 }
 
-function solveReactiveTransient(doc,duration,includeInductors,sourceStep){
+function solveReactiveTransient(doc,duration,includeInductors,sourceStep,initialSteadyState=false){
  if(!Number.isFinite(duration)||duration<=0)throw Error('Enter a positive duration in seconds.');
  const steps=240,capacitors=new Map(),inductors=new Map();
  const sourceVoltages=new Map();
@@ -1513,13 +1513,19 @@ function solveReactiveTransient(doc,duration,includeInductors,sourceStep){
  const devices=doc.parts.filter(part=>isCapacitor(part)||(includeInductors&&part.type==='L'));
  if(!devices.length)throw Error(includeInductors?'Place a capacitor or inductor to run RLC transient analysis.':
    'Place a capacitor to run RC transient analysis.');
- const series=devices.map(part=>{
+ const monitors=includeInductors&&devices.some(part=>part.type==='L')
+   ?doc.parts.filter(part=>isIdealMosfet(part)||isFixedDiode(part)):[];
+ const operatingPoint=initialSteadyState?
+   new Map(solveDC(doc).map(reading=>[reading.id,reading])):undefined;
+ const reactiveTraces=devices.map(part=>{
    const inductor=part.type==='L',quantity=inductor?'currentA':'voltage';
    const details=String(part.value??'').split(';').slice(1);
    const magnitude=reactiveValue(part,inductor);
    const prefix=inductor?/^\s*Istart\s+/i:/^\s*Vstart\s+/i;
    const initial=details.find(detail=>prefix.test(detail));
-   const start=initial?valueOf({...part,value:initial.replace(prefix,'').replace(/\s*A\s*$/i,'')}):0;
+   const start=initialSteadyState?operatingPoint.get(part.id)?.[quantity]:
+     initial?valueOf({...part,value:initial.replace(prefix,'').replace(/\s*A\s*$/i,'')}):0;
+   if(!Number.isFinite(start))throw Error('Missing initial '+quantity+' for '+part.designator);
    if(inductor)inductors.set(part.id,{henries:magnitude,currentA:start});
    else capacitors.set(part.id,{farads:magnitude,voltage:start});
    const minimum=inductor?undefined:details.find(detail=>/^\s*Vmin\s+/i.test(detail));
@@ -1527,12 +1533,18 @@ function solveReactiveTransient(doc,duration,includeInductors,sourceStep){
    return {id:part.id,designator:part.designator,quantity,minimumVoltage,
      belowMinimumAt:minimumVoltage!==undefined&&start<minimumVoltage?0:undefined,samples:[{time:0,[quantity]:start}]};
  });
+ const monitorTraces=monitors.map(({id,designator})=>{
+   const voltage=operatingPoint?.get(id)?.voltage;
+   return {id,designator,quantity:'voltage',samples:voltage===undefined?[]:[{time:0,voltage}],
+     peakMagnitude:voltage===undefined?undefined:{time:0,voltage}};
+ });
+ const series=[...reactiveTraces,...monitorTraces];
  const transient={capacitors,inductors,sourceVoltages,step:duration/steps};
  let time=0;
  const advance=nextTime=>{
    transient.step=nextTime-time;
    const readings=new Map(solveDC(doc,undefined,transient).map(reading=>[reading.id,reading]));
-   for(const trace of series){
+   for(const trace of reactiveTraces){
      const value=readings.get(trace.id)[trace.quantity];
      const state=(trace.quantity==='currentA'?inductors:capacitors).get(trace.id);
      const previous=state[trace.quantity];
@@ -1541,6 +1553,10 @@ function solveReactiveTransient(doc,duration,includeInductors,sourceStep){
        trace.belowMinimumAt=time+fraction*transient.step;
      }
      state[trace.quantity]=value;
+   }
+   for(const trace of monitorTraces){
+     trace.latest=readings.get(trace.id).voltage;
+     if(!trace.peakMagnitude||Math.abs(trace.latest)>Math.abs(trace.peakMagnitude.voltage))trace.peakMagnitude={time:nextTime,voltage:trace.latest};
    }
    time=nextTime;
  };
@@ -1551,15 +1567,18 @@ function solveReactiveTransient(doc,duration,includeInductors,sourceStep){
      sourceVoltages.set(sourceStep.id,sourceStep.voltage);
    }
    advance(nextTime);
-   if(index%(steps/12)===0)for(const trace of series){
-     const value=(trace.quantity==='currentA'?inductors:capacitors).get(trace.id)[trace.quantity];
-     trace.samples.push({time,[trace.quantity]:value});
+   if(index%(steps/12)===0){
+     for(const trace of reactiveTraces){
+       const value=(trace.quantity==='currentA'?inductors:capacitors).get(trace.id)[trace.quantity];
+       trace.samples.push({time,[trace.quantity]:value});
+     }
+     for(const trace of monitorTraces)trace.samples.push({time,voltage:trace.latest});
    }
  }
  return series;
 }
 export const solveRcTransient=(doc,duration,sourceStep)=>solveReactiveTransient(doc,duration,false,sourceStep);
-export const solveRlcTransient=(doc,duration,sourceStep)=>solveReactiveTransient(doc,duration,true,sourceStep);
+export const solveRlcTransient=(doc,duration,sourceStep,initialSteadyState)=>solveReactiveTransient(doc,duration,true,sourceStep,initialSteadyState);
 
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){

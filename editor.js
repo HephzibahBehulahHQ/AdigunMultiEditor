@@ -15,7 +15,7 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=40';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=485';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=486';
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
@@ -2980,6 +2980,8 @@ function openReactiveTransient(includeInductors=false){
  const form=document.createElement('form'),duration=document.createElement('input'),label=document.createElement('label');
  duration.type='number';duration.step='any';duration.min='0.000001';duration.required=true;duration.value=includeInductors?'0.01':'1';
  label.append('Duration (seconds) ',duration);
+ const startLabel=document.createElement('label'),steady=document.createElement('input');
+ steady.type='checkbox';startLabel.append(steady,' Start at DC steady state');
  const run=document.createElement('button');run.type='submit';run.textContent='Calculate transient';
  const component=document.createElement('select');component.setAttribute('aria-label',includeInductors?'Component':'Capacitor');component.hidden=true;
  const samples=document.createElement('div'),status=document.createElement('p');status.setAttribute('role','status');
@@ -3006,6 +3008,12 @@ function openReactiveTransient(includeInductors=false){
    samples.replaceChildren();
    const trace=traces[Number(component.value)];
    if(!trace)return;
+   if(trace.peakMagnitude){
+     const peak=document.createElement('p');
+     const {time,voltage}=trace.peakMagnitude;
+     peak.textContent='Largest voltage magnitude: '+format(voltage)+' V at '+format(time)+' s';
+     samples.append(peak);
+   }
    if(trace.minimumVoltage!==undefined){
      const minimum=document.createElement('p');
      const low=trace.belowMinimumAt;
@@ -3030,14 +3038,16 @@ function openReactiveTransient(includeInductors=false){
    try{
      const solve=includeInductors?solveRlcTransient:solveRcTransient;
      const step=source.value?{id:source.value,time:stepTime.valueAsNumber,voltage:stepVoltage.valueAsNumber}:undefined;
-     traces=solve(linkedSimulationCircuit(pages,page),duration.valueAsNumber,step);
+     traces=solve(linkedSimulationCircuit(pages,page),duration.valueAsNumber,step,steady.checked);
      component.replaceChildren(...traces.map(({designator},index)=>new Option(designator,index)));
      component.hidden=false;
      status.textContent='Transient calculated.';
      render();
    }catch(error){status.textContent=error.message}
  };
- form.append(label,sourceStep,run);flyout.append(form,status,component,samples);duration.focus();
+ form.append(label);
+ if(includeInductors)form.append(startLabel);
+ form.append(sourceStep,run);flyout.append(form,status,component,samples);duration.focus();
 }
 function openAcSweep(){
  openMenuPanel('AC Frequency Sweep Results');
