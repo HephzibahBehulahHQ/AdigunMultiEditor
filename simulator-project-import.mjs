@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=492';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=493';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -98,7 +98,10 @@ export function readSimulatorSchematic(project){
    const nativeType='simulator:'+component?.libraryId;
    const packageRelay=component?.libraryId==='relay.omron-g5v1-dc12-coil'&&project.nets.some(net=>
      net.endpoints?.some(endpoint=>sourceParts[nativeType].pins.some(pin=>endpoint===component.instanceId+':'+pin)));
-   const [type,pinNames]=!packageRelay&&Object.hasOwn(standardParts,component?.libraryId)?standardParts[component.libraryId]:
+   const sourceJk=component?.libraryId==='active.cd4027be-toggle'&&project.nets.some(net=>
+     net.endpoints?.includes(component.instanceId+':CLK'));
+   const jkType='simulator:active.cd4027be-toggle-clocked';
+   const [type,pinNames]=sourceJk?[jkType,sourceParts[jkType].pins]:!packageRelay&&Object.hasOwn(standardParts,component?.libraryId)?standardParts[component.libraryId]:
      [nativeType,sourceParts[nativeType]?.pins];
    if(!pinNames||!parts[type])throw Error('Unsupported AdigunSimulator component '+(component?.reference||component?.libraryId||''));
    const [x,y]=component.position?.schematic??[];
