@@ -5,6 +5,7 @@ export const menuWords={
  "Edit":["Bearbeiten","Ṣàtúnṣe","Edit"],
  "View":["Ansicht","Ìwòye","View"],
  "Draw":["Zeichnen","Yà àwòrán","Draw"],
+ "Measure Distance":["Abstand messen","Wọn ìjìnnà","Measure distance"],
  "Simulation":["Simulation","Ìfarawé","Simulation"],
  "Simulation Results":["Simulationsergebnisse","Àbájáde ìfarawé","Simulation results"],
  "Validate Circuit":["Schaltung prüfen","Ṣàyẹ̀wò àyíká iná","Check circuit"],
