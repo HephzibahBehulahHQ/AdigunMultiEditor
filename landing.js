@@ -9,12 +9,12 @@ canvasControlsToggle.disabled=false;
 
 const studioHash='#studio';
 function route(){
- const open=location.hash===studioHash;
+ const open=location.hash===studioHash||location.hash.startsWith(studioHash+'?circuit=');
  document.documentElement.dataset.route=open?'studio':'landing';
  if(open){
    if(!document.querySelector('script[data-studio-entry]')){
      const entry=document.createElement('script');
-     entry.type='module';entry.src='./editor.js?v=455';entry.dataset.studioEntry='';
+     entry.type='module';entry.src='./editor.js?v=456';entry.dataset.studioEntry='';
      document.head.append(entry);
    }else{
      dispatchEvent(new Event('resize'));
