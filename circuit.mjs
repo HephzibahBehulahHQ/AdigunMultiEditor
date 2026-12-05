@@ -5200,6 +5200,24 @@ registerEplanSymbols(parts,sourceParts,snap);
  parts[type]=['AC voltage source','1 V',
    'M -60 0 H -39 M 39 0 H 60 M 39 0 A39 39 0 1 0 -39 0 A39 39 0 1 0 39 0 M -25 0 C -17 -28 -7 -28 0 0 C 8 28 17 28 25 0',[[-60,0],[60,0]]];
 }
+{
+ const type='simulator:diode.bridge-ideal',pins=['AC1','AC2','POS','NEG'];
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Diodes',family:'Rectifiers',model:'Ideal bridge rectifier',short:'Bridge',prefix:'BR',
+   modelId:'simulator-diode-bridge',pins,terminals:pins.map(id=>({id,label:id,kind:'power'})),
+   previewBounds:'-90 -90 180 180',
+   documentation:'Full-wave rectifier. Value sets the forward drop per diode.'};
+ const diode='M -42.426 0 L -10 0 M 10 0 L 42.426 0 M -10 -9 L -10 9 L 10 0 Z M 10 -11 L 10 11';
+ const artwork=[-45,-135,-135,-45].map((angle,index)=>{
+   const [x,y]=[[-30,-30],[30,-30],[-30,30],[30,30]][index];
+   const radians=angle*Math.PI/180;
+   return diode.replace(/(-?[\d.]+) (-?[\d.]+)/g,(_,a,b)=>
+     (x+a*Math.cos(radians)-b*Math.sin(radians)).toFixed(2)+' '+(y+a*Math.sin(radians)+b*Math.cos(radians)).toFixed(2));
+ });
+ parts[type]=['Ideal bridge rectifier','0.7 V',
+   'M -80 0 H -60 M 60 0 H 80 M 0 -80 V -60 M 0 60 V 80 '+artwork.join(' '),
+   [[-80,0],[80,0],[0,-80],[0,80]]];
+}
 for(const [id,name,prefix,category,value] of [
  ['diode.zener-ideal','Zener shunt diode','DZ','Diodes','Vz 5.1 V; Pmax 0.5 W'],
  ['protection.tvs-ideal','TVS clamp diode','D','Protection and related devices','Vclamp 18 V; Pmax 12 W; Emax 0.01 J']
