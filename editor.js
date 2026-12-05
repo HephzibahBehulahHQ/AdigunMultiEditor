@@ -1344,18 +1344,30 @@ function updatePagePicker(){
 $('page').onchange=e=>setPage(Number(e.target.value));
 $('title').onchange=store;
 $('theme').onchange=e=>studio.classList.toggle('light',e.target.value==='Light');
-function exportFile(){
- const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}));
+function projectData(){return {title:$('title').value,pages}}
+function exportFile(value=doc){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));
  const a=document.createElement('a');a.href=url;a.download=($('title').value||'Circuit')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function exportProject(){exportFile(projectData())}
+function openProjectData(value){
+ if(!Array.isArray(value.pages)||!value.pages.length)throw Error('Invalid circuit project');
+ const loaded=value.pages.map(importCircuit);
+ if(run)toggleRun(false);
+ projectKey=null;pages=loaded;
+ $('title').value=typeof value.title==='string'?value.title:'Untitled Circuit';
+ view={x:innerWidth/2,y:innerHeight/2,k:1};
+ setPage(0);
+}
 function openCircuit(value){
+ if(value&&Object.hasOwn(value,'pages')){openProjectData(value);return}
  const next=importCircuit(value);
  const before=clone(doc);
  selection.clear();hover=null;pending=null;
  replace(next);record(before);fit();
 }
 async function shareCircuit(){
- const payload=encodeURIComponent(JSON.stringify({title:$('title').value,pages}));
+ const payload=encodeURIComponent(JSON.stringify(projectData()));
  if(payload.length>maxSharePayload){
    notice('This project is too large for a link. Use Save as to share circuit JSON.');
    return;
@@ -1379,14 +1391,7 @@ function openSharedCircuit(){
  window.history.replaceState(window.history.state,'','#studio');
  try{
    if(payload.length>maxSharePayload)throw Error('Shared circuit is too large');
-   const value=JSON.parse(decodeURIComponent(payload));
-   if(!Array.isArray(value.pages)||!value.pages.length)throw Error('Invalid shared circuit');
-   const loaded=value.pages.map(importCircuit);
-   if(run)toggleRun(false);
-   projectKey=null;pages=loaded;
-   $('title').value=typeof value.title==='string'?value.title:'Untitled Circuit';
-   view={x:innerWidth/2,y:innerHeight/2,k:1};
-   setPage(0);
+   openProjectData(JSON.parse(decodeURIComponent(payload)));
    notice('Shared circuit opened');
  }catch(error){notice(error.message||'Could not open shared circuit')}
 }
@@ -1625,7 +1630,7 @@ function downloadSvg(){
 const menuActions={
  'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':importFile,
  'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Saved projects'),
- Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportFile,'Export...':()=>openMenuPanel('Export formats'),
+ Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportProject,'Export...':()=>openMenuPanel('Export formats'),
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{pages.push(clone(doc));setPage(pages.length-1)},
  'Export as / AdigunMultiEditor JSON':exportFile,'Export as / SVG':downloadSvg,'Export as / PDF':()=>window.print(),'Export as / URL':actions.Share,
  'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
@@ -1707,7 +1712,7 @@ addEventListener('keydown',e=>{
  if(e.key==='Escape'){cancelDrag();closePanels();choose(null);selection.clear();draw();return}
  if(e.target.matches('input,select,textarea'))return;
  if(e.code==='Space'){e.preventDefault();if(pending){if(!e.repeat){bend=!bend;draw()}}else space=true;return}
- const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey; if(ctrl&&key==='s'){e.preventDefault();if(e.shiftKey)exportFile();else menuActions.Save();return}
+ const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey; if(ctrl&&key==='s'){e.preventDefault();if(e.shiftKey)exportProject();else menuActions.Save();return}
  const action=ctrl?{c:'Copy',v:'Paste',d:'Duplicate',z:e.shiftKey?'Redo':'Undo',y:'Redo'}[key]:{r:'Rotate',x:'Mirror horizontal',y:'Mirror vertical',f:'Fit',delete:'Delete',backspace:'Delete'}[key];
  if(action){e.preventDefault();actions[action]()}
 });
