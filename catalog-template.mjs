@@ -31,7 +31,7 @@ export function createLibraryGroups(sourceParts){
  const orderedParts=Object.entries(sourceParts).sort(([,a],[,b])=>
    repositoryOrder.indexOf(a.source)-repositoryOrder.indexOf(b.source));
  for(const [type,source] of orderedParts){
-   if(source.libraryAliasOf)continue;
+   if(source.libraryAliasOf||source.importOnly)continue;
    const {category,model}=source;
    const discipline=source.discipline||'Electronics';
    const family=source.family||model.split('-')[0];
