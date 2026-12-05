@@ -2513,6 +2513,41 @@ for(const entry of simulatorEeprom){
  };
  parts[id]=[name,'TC74A0',path,points];
 }
+{
+ const id='simulator:active.ti-lm2577-adjustable',name='Texas Instruments LM2577T-ADJ/NOPB · Boost regulator';
+ const pins=['1','2','3','4','5'],labels=['COMP','FB','GND','SW','VIN'];
+ const points=[[-100,20],[100,20],[0,60],[100,-20],[-100,-20]];
+ const path='M -57 -40 H 57 V 40 H -57 Z M -100 20 H -57 M 57 20 H 100 M 0 40 V 60 M 57 -20 H 100 M -100 -20 H -57'+
+   ' M -32 0 H -18 L -18 -12 H 0 V 12 H 18 V 0 H 32';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Power supplies and conversion',family:'Boost regulators',
+   manufacturer:'Texas Instruments',model:name,short:'LM2577-ADJ',prefix:'U',package:'TO-220-5',
+   modelId:'simulator-lm2577-boost',pins,terminals:pins.map((id,i)=>({id,label:labels[i],name:labels[i]})),
+   labels:[['1 COMP',-76,14],['2 FB',78,14],['3 GND',24,50],['4 SW',78,-26],['5 VIN',-78,-26]],
+   previewBounds:'-109 -49 218 119',
+   specifications:{'Input range':'3.5–40 V','Feedback reference':'1.23 V','Nominal switching frequency':'52 kHz',
+     'Model peak switch limit':'3 A',Datasheet:'https://www.ti.com/lit/ds/symlink/lm2577.pdf'},
+   documentation:'Run estimates steady-state output and ripple for a wired continuous-conduction boost stage with the TI reference compensation network. The model omits switching transients, control-loop stability and thermal behavior.'
+ };
+ parts[id]=[name,'LM2577-ADJ',path,points];
+}
+{
+ const id='simulator:onsemi.1n5821-boost',name='onsemi 1N5821 · Schottky rectifier';
+ const pins=['1','2'];
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Diodes',family:'Schottky rectifiers',
+   manufacturer:'onsemi',model:name,short:'1N5821',prefix:'D',package:'DO-201AD',
+   modelId:'simulator-boost-schottky',pins,terminals:[{id:'1',label:'A',name:'Anode'},{id:'2',label:'K',name:'Cathode'}],
+   labels:[['A',-49,-9],['K',49,-9]],
+   fields:{forwardDrop:{type:'number',default:0.3,min:0.1,max:1.5,label:'Model forward drop (V)'}},
+   specifications:{'Repetitive reverse voltage':'30 V','Average rectified current':'3 A',
+     Datasheet:'https://www.onsemi.com/pdf/datasheet/1n5820-d.pdf'},
+   documentation:'Fixed forward drop for the LM2577 boost estimate.'
+ };
+ parts[id]=[name,'1N5821','M -60 0 H -16 M -16 -18 V 18 L 16 0 Z M 16 -18 H 23 M 16 -18 V 18 H 9 M 16 0 H 60',[[-60,0],[60,0]]];
+}
 for(const asset of simulatorSamtecHeaders){
  const order=asset.partId.slice('samtec.'.length).toUpperCase(),id='simulator:'+asset.partId;
  const name='Samtec '+order+' · Single-row header';
