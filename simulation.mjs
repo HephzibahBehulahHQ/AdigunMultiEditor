@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=473';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=474';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -9,6 +9,7 @@ export const isDcSource=part=>part.type==='V'||['sps-dc-supply','powerlab-dc-sou
 const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simulator-vishay-resistor';
 const isFixedDiode=part=>['simulator-led-dc','simulator-schottky-dc'].includes(sourceParts[part.type]?.modelId);
 const isIdealNmos=part=>sourceParts[part.type]?.modelId==='simulator-ideal-nmos';
+const isPwmSource=part=>sourceParts[part.type]?.modelId==='simulator-pwm-source';
 const isLightResistor=part=>sourceParts[part.type]?.modelId==='simulator-light-resistor';
 const isLinearSolar=part=>sourceParts[part.type]?.modelId==='simulator-linear-solar';
 const isColdPtc=part=>sourceParts[part.type]?.modelId==='simulator-cold-ptc';
@@ -960,16 +961,23 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
  }
  return readings;
 }
-export function solveDC(doc,relayStates,transient){
+export function solveDC(doc,relayStates,transient,pwmVoltages){
+ const pwm=doc.parts.filter(isPwmSource);
+ if(pwm.length&&!pwmVoltages){
+   if(transient)throw Error('PWM sources use period-average analysis in Run.');
+   return solvePwmAverage(doc,relayStates,pwm);
+ }
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealNmos(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&
+   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealNmos(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  const unsupportedTransient=transient&&doc.parts.find(p=>(p.type==='L'&&!transient.inductors.has(p.id))||
    (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
  if(unsupportedTransient)throw Error('Transient mode does not support '+unsupportedTransient.designator);
+ const unsupportedPwm=pwmVoltages&&doc.parts.find(p=>outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p));
+ if(unsupportedPwm)throw Error('PWM average mode does not support '+unsupportedPwm.designator);
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
@@ -1001,7 +1009,7 @@ export function solveDC(doc,relayStates,transient){
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
  const nodeIds=[...new Set(elements.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
- const sources=elements.filter(({p,resistance})=>isDcSource(p)||p.type==='L'||isColdPtc(p)&&resistance===0);
+ const sources=elements.filter(({p,resistance})=>isDcSource(p)||isPwmSource(p)||p.type==='L'||isColdPtc(p)&&resistance===0);
  const size=nodeIds.length+sources.length;
  const matrix=Array.from({length:size},()=>new Float64Array(size+1));
  const add=(row,col,value)=>{if(row!==undefined&&col!==undefined)matrix[row][col]+=value};
@@ -1025,7 +1033,8 @@ export function solveDC(doc,relayStates,transient){
      currentBranches.set(p.id,branch);
    }else{
      if(isColdPtc(p))currentBranches.set(p.id,branch);
-     add(branch,size,isDcSource(p)?(transient?.sourceVoltages?.get(p.id)??valueOf(p)):0);
+     const dc=isDcSource(p)?(transient?.sourceVoltages?.get(p.id)??valueOf(p)):0;
+     add(branch,size,pwmVoltages?.get(p.id)??dc);
    }
  });
  const switches=elements.filter(({p})=>isFixedDiode(p)||isIdealNmos(p)).map(({p,a,b,gate})=>{
@@ -1080,9 +1089,10 @@ export function solveDC(doc,relayStates,transient){
    }
    if(switchStates.has(p.id)){
      const device=switchStates.get(p.id),forwardCurrent=(drop-device.drop)*forwardConductance;
-     const currentA=device.on?(device.nmos?forwardCurrent:Math.max(0,forwardCurrent)):0;
-     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,active:device.on,
-       state:device.on?`${Number(drop.toPrecision(4))} V · ${Number((currentA*1000).toPrecision(4))} mA`:'Off · 0 mA'});
+     const active=device.on&&(device.nmos||forwardCurrent>1e-8);
+     const currentA=active?forwardCurrent:0;
+     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,active,
+       state:active?`${Number(drop.toPrecision(4))} V · ${Number((currentA*1000).toPrecision(4))} mA`:'Off · 0 mA'});
      continue;
    }
    if(isLinearSolar(p)||isLightResistor(p)){
@@ -1107,6 +1117,58 @@ export function solveDC(doc,relayStates,transient){
  }
  for(const reading of readings.values())if(reading.branchCurrents){
    reading.state=Object.entries(reading.branchCurrents).map(([label,amps])=>label+' '+Number((amps*1000).toPrecision(4))+' mA').join(' · ');
+ }
+ return [...readings.values()];
+}
+
+function solvePwmAverage(doc,relayStates,sources){
+ if(doc.parts.some(part=>part.type==='L'||isCapacitor(part)))
+   throw Error('PWM period-average analysis requires a circuit without capacitors or inductors.');
+ const definitions=sources.map(part=>{
+   const [frequencyText,dutyText,highText,...extra]=String(part.value??'').split(',').map(value=>value.trim());
+   const frequencyMatch=frequencyText?.match(/^(.+?)\s*Hz$/i),dutyMatch=dutyText?.match(/^((?:\d+(?:\.\d*)?|\.\d+))\s*%$/);
+   if(!frequencyMatch||!dutyMatch||!highText||extra.length)
+     throw Error('Enter frequency, duty percentage and high voltage for '+part.designator);
+   const frequency=valueOf({...part,value:frequencyMatch[1]}),duty=Number(dutyMatch[1])/100;
+   const high=valueOf({...part,value:highText});
+   if(frequency<=0||duty>1||high<0)throw Error('Invalid PWM frequency, duty or high voltage for '+part.designator);
+   return {id:part.id,frequency,duty,high};
+ });
+ if(definitions.some(item=>item.frequency!==definitions[0].frequency))
+   throw Error('Use the same frequency for synchronized PWM sources.');
+ const edges=[...new Set([0,1,...definitions.map(({duty})=>duty)])].sort((a,b)=>a-b);
+ const readings=new Map();
+ for(let index=1;index<edges.length;index++){
+   const start=edges[index-1],weight=edges[index]-start;
+   const voltages=new Map(definitions.map(({id,duty,high})=>[id,start<duty?high:0]));
+   for(const reading of solveDC(doc,relayStates,undefined,voltages)){
+     if(!readings.has(reading.id))readings.set(reading.id,{
+       id:reading.id,designator:reading.designator,voltage:0,active:false,
+       ...(Number.isFinite(reading.currentA)?{currentA:0,peakCurrentA:0}:{})
+     });
+     const aggregate=readings.get(reading.id);
+     if(Number.isFinite(reading.voltage))aggregate.voltage+=weight*reading.voltage;
+     if(Number.isFinite(reading.currentA)){
+       aggregate.currentA=(aggregate.currentA??0)+weight*reading.currentA;
+       aggregate.peakCurrentA=Math.max(aggregate.peakCurrentA??0,Math.abs(reading.currentA));
+     }
+     if(reading.branchCurrents){
+       aggregate.branchCurrents??={};
+       for(const [label,current] of Object.entries(reading.branchCurrents))
+         aggregate.branchCurrents[label]=(aggregate.branchCurrents[label]??0)+weight*current;
+     }
+     if(reading.active)aggregate.active=true;
+   }
+ }
+ const format=value=>Number(value.toPrecision(4));
+ for(const result of readings.values()){
+   result.state=Number.isFinite(result.currentA)?
+     format(result.currentA*1000)+' mA avg · '+format(result.peakCurrentA*1000)+' mA peak':
+     format(result.voltage)+' V avg';
+   if(result.branchCurrents)result.state=Object.entries(result.branchCurrents)
+     .map(([label,current])=>label+' '+format(current*1000)+' mA avg').join(' · ');
+   const source=definitions.find(item=>item.id===result.id);
+   if(source)result.state=format(source.frequency)+' Hz · '+format(source.duty*100)+'% duty';
  }
  return [...readings.values()];
 }
