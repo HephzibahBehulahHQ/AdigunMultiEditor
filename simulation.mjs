@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu,linearDimensionType} from './circuit.mjs?v=460';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu,linearDimensionType} from './circuit.mjs?v=461';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -527,7 +527,8 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
    }
    if(source.gridTie){
      const active=contactsClosed(source,part.properties);
-     return {id:part.id,designator:part.designator,active,state:active?'Both poles closed':'Both poles open'};
+     const state=source.knife?(active?'Both poles closed':'Both poles open'):(active?'Closed':'Open');
+     return {id:part.id,designator:part.designator,active,state};
    }
    if(source.modelId==='catalog-on-delay-timer'){
      const active=switchedContactState(source,part.properties);
@@ -642,7 +643,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
    if(source.modelId==='panel-busbar'){
      const current=read('currentA'),rating=read('ratedCurrentA');
      if(!Number.isFinite(current)||current<0||!Number.isFinite(rating)||rating<=0)fail('Enter a nonnegative current and a positive busbar rating');
-     return {id:part.id,designator:part.designator,state:`${(current/rating*100).toFixed(1)}% utilization`};
+     return {id:part.id,designator:part.designator,state:`${(current/Math.max(1,rating)*100).toFixed(1)}% utilization`};
    }
    if(Object.hasOwn(hydraulicModels,source.modelId)){
      const nonnegative=key=>{

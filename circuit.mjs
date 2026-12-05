@@ -1176,6 +1176,42 @@ for(const [id,name,mark,settings,inputLabel] of [
    parts[key]=[name,'',path,points];
  }
 }
+// ElectroCAD functionalCatalog power-terminal variants and FunctionalSymbol artwork.
+for(const [id,name,short,prefix,category,modelId,settings,standard,path,legend] of [
+ ['renewable.solar-panel','Solar panel','Solar calc.','PV','Solar & Renewable Energy','renewable-solar-panel',
+   {irradianceWPerM2:800,areaM2:2,efficiency:0.2},'IEC 61215',
+   'M -18 -15 H 18 Q 20 -15 20 -13 V 13 Q 20 15 18 15 H -18 Q -20 15 -20 13 V -13 Q -20 -15 -18 -15 Z M -7 -15 V 15 M 7 -15 V 15 M -20 -7 H 20 M -20 7 H 20'],
+ ['renewable.battery-bank','Battery bank','Battery calc.','BAT','Solar & Renewable Energy','renewable-battery-bank',
+   {previousPercent:60,currentA:10,capacityAh:100,elapsedHours:1},'IEC 61427-1','M -24 0 H -5 M 5 0 H 24 M -5 -12 V 12 M 5 -7 V 7'],
+ ['renewable.inverter','DC to AC inverter','Inverter calc.','INV','Solar & Renewable Energy','renewable-inverter',
+   {dcPowerW:800,efficiency:0.93,ratedPowerW:1000},'IEC 62109-1',
+   'M -20 -14 H 20 Q 23 -14 23 -11 V 11 Q 23 14 20 14 H -20 Q -23 14 -23 11 V -11 Q -23 -14 -20 -14 Z','DC~'],
+ ['renewable.grid-tie','Grid tie switch','Grid tie calc.','GT','Solar & Renewable Energy','renewable-grid-tie',
+   {gridPresent:true,frequencyDifferenceHz:0.05},'IEC 61727','M -25 0 H -7 M 7 0 H 25 M -7 10 L 7 -10 M 20 -14 V 14'],
+ ['panel.busbar','Three-phase and neutral busbar','Busbar calc.','BB','Distribution & Panel Hardware','panel-busbar',
+   {currentA:50,ratedCurrentA:100},'IEC 61439-1','M -27 -8 H 27 M -27 0 H 27 M -27 8 H 27 M -20 16 H 20']
+]){
+ const key='electrocad:'+id,busbar=id==='panel.busbar';
+ const terminals=['L1','L2','L3','PE'].map((label,index)=>({
+   id:label.toLowerCase(),label,kind:index===3?'protective-earth':'power',direction:'bidirectional'
+ }));
+ const points=[[-60,-40],[-60,-20],[-60,20],[60,40]];
+ const leads='M -60 -40 H -36 M -60 -20 H -36 M -60 20 H -36 M 60 40 H 36';
+ sourceParts[key]={
+   source:'AdigunElectroCAD',revision:'37add1103ff1146a39bd0e8f99eb82c0db34da5c',
+   discipline:'Electrical',category,family:busbar?'Busbars':'Renewable power',
+   model:name,short,prefix,modelId,pins:terminals.map(terminal=>terminal.label),terminals,
+   ...(id==='renewable.grid-tie'?{gridTie:true}:{}),
+   fields:Object.fromEntries(Object.entries(settings).map(([field,value])=>[
+     field,typeof value==='boolean'?{type:'choice',default:String(value),choices:{true:'Present',false:'Absent'}}:
+       {type:'number',default:value}
+   ])),
+   specifications:settings,evidence:[standard],previewBounds:'-75 -58 150 112',
+   documentation:'The readout uses configured engineering inputs. Use the ported model for physical device ports.',
+   labels:[...(legend?[[legend,0,5]]:[]),...points.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*10,y-7])]
+ };
+ parts[key]=[name,short,path+' '+leads,points];
+}
 // ElectroCAD functionalCatalog.ts and grid charge controller symbol.
 {
  const key='electrocad:renewable.charge-controller';
