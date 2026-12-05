@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "productId": "adigunmultieditor",
+  "displayName": "AdigunMultiEditor",
+  "division": "Trading",
+  "runtimeScope": "this-product-only",
+  "taskLanguage": "en",
+  "contextProviders": [
+    "native circuit parts, terminals, nets and simulation results"
+  ],
+  "supportedContentTypes": [
+    "text/plain"
+  ],
+  "cloudGeneration": false,
+  "tools": [
+    {
+      "id": "summary",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "string"
+      },
+      "requiresConfirmation": false
+    },
+    {
+      "id": "add-component",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "string"
+      },
+      "requiresConfirmation": false
+    },
+    {
+      "id": "list-terminals",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "string"
+      },
+      "requiresConfirmation": false
+    },
+    {
+      "id": "connect-terminals",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "string"
+      },
+      "requiresConfirmation": false
+    },
+    {
+      "id": "edit-basic-value",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "string"
+      },
+      "requiresConfirmation": false
+    },
+    {
+      "id": "run-supported-simulation",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "string"
+      },
+      "requiresConfirmation": false
+    },
+    {
+      "id": "read-results",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "string"
+      },
+      "requiresConfirmation": false
+    },
+    {
+      "id": "undo",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "string"
+      },
+      "requiresConfirmation": false
+    }
+  ],
+  "safetyRules": [
+    "No arbitrary executable model output.",
+    "No privileged account actions or cross-product state access.",
+    "No success receipt without an implemented native action or observed state."
+  ],
+  "persistence": "Use the host application’s existing native persistence and history only."
+}

@@ -1,3 +1,4 @@
+import {mountCircuitCopilot} from './circuit-copilot.mjs';
 import {processBarType,processStepType,processStepOffsets} from './drawsheet-process-bar.mjs';
 import {assignContainer,containerMembers,isContainer,orderedContainers} from './drawsheet-containers.mjs?v=3';
 import {autosizeTextType,autosizeTextLayout,linkAnnotationType,defaultLinkUrl,linkAnnotationUrl} from './drawsheet-general-shapes.mjs?v=15';
@@ -3983,3 +3984,23 @@ addEventListener('resize',layoutHud);
 setPage(0,false);selectMode('Select');toggleProperties(true);layoutHud();
 addEventListener('hashchange',openSharedCircuit);
 openSharedCircuit();
+
+const circuitCopilot=mountCircuitCopilot({
+ context:()=>({title:$('title').value,parts:clone(doc.parts),wires:clone(doc.wires),running:run,results:clone(dcResults)}),
+ terminals:component=>{const part=doc.parts.find(p=>p.id===component);return part?pinOffsets(part).map((_,i)=>i):[];},
+ add:type=>{if(!Object.hasOwn(parts,type))throw Error('This component is unavailable.');const before=doc.parts.length;place(type,{x:(before%4)*160,y:Math.floor(before/4)*160});const added=doc.parts.slice(before);return added.length?'Added '+added.map(p=>p.designator).join(', ')+'. Undo remains available.':'No component was added.';},
+ wire:(from,fromPin,to,toPin)=>{
+  const a=doc.parts.find(p=>p.designator.toLowerCase()===from.toLowerCase()),b=doc.parts.find(p=>p.designator.toLowerCase()===to.toLowerCase());
+  if(!a||!b||a.locked||b.locked)throw Error('Use two existing unlocked components.');
+  if(!Number.isInteger(fromPin)||!Number.isInteger(toPin)||fromPin<0||toPin<0||fromPin>=pinOffsets(a).length||toPin>=pinOffsets(b).length||(a.id===b.id&&fromPin===toPin))throw Error('Choose real, distinct terminals from the terminals list.');
+  const endpointA={part:a.id,pin:fromPin},endpointB={part:b.id,pin:toPin};
+  const same=(x,y)=>x.part===y.part&&x.pin===y.pin;
+  if(doc.wires.some(w=>same(w.a,endpointA)&&same(w.b,endpointB)||same(w.b,endpointA)&&same(w.a,endpointB)))throw Error('These terminals are already wired.');
+  const next=clone(doc);next.wires.push({id:id(),a:endpointA,b:endpointB,via:[]});normalizeCircuit(next);
+  edit(()=>{doc.wires.push(next.wires[next.wires.length-1]);});return 'Connected '+a.designator+':'+fromPin+' to '+b.designator+':'+toPin+'. Undo remains available.';
+ },
+ value:(designator,value)=>{const part=doc.parts.find(p=>p.designator.toLowerCase()===designator.toLowerCase());if(!part||part.locked||!['R','C','L','V'].includes(part.type))throw Error('Select an unlocked basic component.');if(!value.trim()||value.length>40)throw Error('Provide a short engineering value.');edit(()=>{part.value=value;});return part.designator+' value is now '+part.value+'. Validate the circuit before relying on model results.';},
+ history:direction=>{if(!(direction==='undo'?undo:redo).length)return 'There is no '+direction+' step.';actions[direction==='undo'?'Undo':'Redo']();return 'Restored the native '+direction+' state.';},
+ simulate:value=>{if(value===run)return value?'Simulation is already running.':'Simulation is already stopped.';toggleRun(value);return run===value?(value?'Started the supported circuit simulation. Use results for actual model output.':'Stopped simulation.'):$('notice').textContent||'The circuit could not be simulated.';}
+});
+window.AdigunCircuitCopilot=circuitCopilot;
