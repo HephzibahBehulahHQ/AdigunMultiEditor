@@ -19,6 +19,7 @@ import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=7';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
+import {readLucidFile} from './lucid-import.mjs';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=2';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
@@ -1797,23 +1798,37 @@ function openSharedCircuit(){
    if(openProjectData(JSON.parse(decodeURIComponent(payload))))notice('Shared circuit opened');
  }catch(error){notice(error.message||'Could not open shared circuit')}
 }
-function importFile({gliffy=false,visio=false}={}){
- const input=document.createElement('input');input.type='file';input.accept=visio?'.vsdx':gliffy?'.gliffy,.json,.zip':'.json,.gliffy,.vsdx';
+function importFile({gliffy=false,visio=false,lucid=false}={}){
+ const input=document.createElement('input');input.type='file';
+ input.accept=lucid?'.lucid,.json,.vsdx':visio?'.vsdx':gliffy?'.gliffy,.json,.zip':'.json,.gliffy,.vsdx,.lucid';
  const target=doc;
  input.onchange=async()=>{
   try{
    const file=input.files[0];
    if(!file)return;
-   if(visio||file.name.toLowerCase().endsWith('.vsdx')){
+   const name=file.name.toLowerCase();
+   if(visio||name.endsWith('.vsdx')){
      const project=await readVisioFile(file);
      if(target===doc&&openProjectData(project))notice('Visio drawing opened at component library scale');
-   }else if(gliffy||file.name.toLowerCase().endsWith('.gliffy')){
+   }else if(lucid||name.endsWith('.lucid')){
+     const project=await readLucidFile(file);
+     if(target===doc&&openProjectData(project))notice('Lucidchart drawing opened at component library scale');
+   }else if(gliffy||name.endsWith('.gliffy')){
      const project=await readGliffyFile(file);
      if(target===doc)openProjectData(project);
    }else openCircuit(JSON.parse(await file.text()));
   }catch(error){notice(error.message||'Could not read this circuit file')}
  };
  input.click();
+}
+function openLucidImport(){
+ openMenuPanel('Import Lucidchart');
+ const instructions=document.createElement('p');
+ instructions.textContent='Choose a Lucid Standard Import .lucid or document.json, or export the diagram from Lucidchart as Visio (.vsdx).';
+ flyout.append(instructions);
+ const control=button(flyout,'Choose Lucidchart file','Choose Lucidchart file');
+ control.onclick=()=>{closePanels();importFile({lucid:true})};
+ control.focus();
 }
 function importDrawSheetXml(){
  const target=doc;
@@ -3379,6 +3394,7 @@ const menuActions={
  'New Library':newComponentLibrary,'Open Library from / Device':openLibraryFromDevice,
  'Import from / XML':importDrawSheetXml,
  'Import from / Visio':()=>importFile({visio:true}),
+ 'Import from / Lucidchart':openLucidImport,
  'Import from / Gliffy':()=>importFile({gliffy:true}),
  'Export as / XML':exportDrawSheetXml,
  'Open Library from / Browser':openScratchpad,'Open Library from / URL':()=>importUrl({library:true}),
