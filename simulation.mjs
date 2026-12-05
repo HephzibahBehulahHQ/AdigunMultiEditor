@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=472';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=473';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -7,7 +7,10 @@ import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
 export const isDcSource=part=>part.type==='V'||['sps-dc-supply','powerlab-dc-source','simulator-fixed-dc-source'].includes(sourceParts[part.type]?.modelId);
 const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simulator-vishay-resistor';
-const isLed=part=>sourceParts[part.type]?.modelId==='simulator-led-dc';
+const isFixedDiode=part=>['simulator-led-dc','simulator-schottky-dc'].includes(sourceParts[part.type]?.modelId);
+const isIdealNmos=part=>sourceParts[part.type]?.modelId==='simulator-ideal-nmos';
+const isLightResistor=part=>sourceParts[part.type]?.modelId==='simulator-light-resistor';
+const isLinearSolar=part=>sourceParts[part.type]?.modelId==='simulator-linear-solar';
 const isColdPtc=part=>sourceParts[part.type]?.modelId==='simulator-cold-ptc';
 const isBussedResistorNetwork=part=>sourceParts[part.type]?.modelId==='simulator-bourns-bussed-resistors';
 const isTrimmer=part=>sourceParts[part.type]?.modelId==='simulator-bourns-trimmer';
@@ -30,15 +33,37 @@ function polarizedCapacitorRating(part){
  if(!Number.isFinite(rating)||rating<=0)throw Error('Enter a positive voltage rating for '+part.designator);
  return rating;
 }
-function coldPtcSettings(part){
- const settings=new Map(String(part.value??'').split(';').map(field=>{
+function namedValues(part){
+ return new Map(String(part.value??'').split(';').map(field=>{
    const words=field.trim().split(/\s+/),name=words.shift().toLowerCase();
    return [name,words.join(' ')];
  }));
+}
+function coldPtcSettings(part){
+ const settings=namedValues(part);
  const resistance=valueOf({...part,value:settings.get('rcold')});
  const hold=valueOf({...part,value:settings.get('ihold')?.replace(/\s*A$/i,'')});
  if(resistance<0||hold<=0)throw Error('Enter non-negative Rcold and positive Ihold for '+part.designator);
  return {resistance,hold};
+}
+function lightFraction(values,part){
+ const value=values.get('light')??'100%';
+ const percent=Number(value.replace(/\s*%$/,''));
+ if(!value.endsWith('%')||!Number.isFinite(percent)||percent<0||percent>100)
+   throw Error('Enter light from 0% to 100% for '+part.designator);
+ return percent/100;
+}
+function lightDeviceSettings(part){
+ const values=namedValues(part),light=lightFraction(values,part);
+ if(isLinearSolar(part)){
+   const voc=valueOf({...part,value:values.get('voc')});
+   const isc=valueOf({...part,value:values.get('isc')?.replace(/\s*A$/i,'')});
+   if(voc<=0||isc<=0)throw Error('Enter positive Voc and Isc for '+part.designator);
+   return {resistance:voc/isc,photocurrent:isc*light};
+ }
+ const bright=valueOf({...part,value:values.get('rbright')}),dark=valueOf({...part,value:values.get('rdark')});
+ if(bright<=0||dark<bright)throw Error('Enter ordered, positive Rbright and Rdark for '+part.designator);
+ return {resistance:Math.exp(light*Math.log(bright)+(1-light)*Math.log(dark))};
 }
 
 function solve(matrix){
@@ -940,7 +965,8 @@ export function solveDC(doc,relayStates,transient){
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isLed(p)&&!isColdPtc(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
+   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealNmos(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&
+    !isColdPtc(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  const unsupportedTransient=transient&&doc.parts.find(p=>(p.type==='L'&&!transient.inductors.has(p.id))||
    (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
  if(unsupportedTransient)throw Error('Transient mode does not support '+unsupportedTransient.designator);
@@ -955,6 +981,8 @@ export function solveDC(doc,relayStates,transient){
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
  const elements=doc.parts.filter(p=>p.type!=='G'&&!outsideDC(p)).flatMap(p=>{
    const a=terminal(p,0);
+   if(isIdealNmos(p))return [{p,a:terminal(p,1),b:terminal(p,2),gate:a}];
+   if(isLinearSolar(p)||isLightResistor(p))return [{p,a,b:terminal(p,1),...lightDeviceSettings(p)}];
    if(isColdPtc(p))return [{p,a,b:terminal(p,1),...coldPtcSettings(p)}];
    if(isTrimmer(p)){
      const field=sourceParts[p.type].fields.positionPercent;
@@ -977,13 +1005,14 @@ export function solveDC(doc,relayStates,transient){
  const size=nodeIds.length+sources.length;
  const matrix=Array.from({length:size},()=>new Float64Array(size+1));
  const add=(row,col,value)=>{if(row!==undefined&&col!==undefined)matrix[row][col]+=value};
- for(const {p,a,b,resistance} of elements){
+ for(const {p,a,b,resistance,photocurrent} of elements){
    const capacitor=transient?.capacitors.get(p.id);
    if(resistance===0||(resistance===undefined&&!isResistor(p)&&!capacitor))continue;
    const x=indices.get(a),y=indices.get(b);
    const g=capacitor?capacitor.farads/transient.step:1/(resistance??valueOf(p));
    add(x,x,g);add(y,y,g);add(x,y,-g);add(y,x,-g);
    if(capacitor){add(x,size,g*capacitor.voltage);add(y,size,-g*capacitor.voltage)}
+   if(photocurrent){add(x,size,photocurrent);add(y,size,-photocurrent)}
  }
  const currentBranches=new Map();
  sources.forEach(({p,a,b},i)=>{
@@ -999,36 +1028,37 @@ export function solveDC(doc,relayStates,transient){
      add(branch,size,isDcSource(p)?valueOf(p):0);
    }
  });
- const leds=elements.filter(({p})=>isLed(p)).map(({p,a,b})=>{
-   const drop=valueOf({...p,value:String(p.value??'').replace(/^\s*Vf\s+/i,'')});
-   if(drop<=0)throw Error('Enter a positive forward voltage for '+p.designator);
-   return {id:p.id,x:indices.get(a),y:indices.get(b),drop,on:false};
+ const switches=elements.filter(({p})=>isFixedDiode(p)||isIdealNmos(p)).map(({p,a,b,gate})=>{
+   const nmos=isIdealNmos(p);
+   const threshold=valueOf({...p,value:String(p.value??'').replace(/^\s*(?:Vf|Vth)\s+/i,'')});
+   if(threshold<0||(!nmos&&threshold===0))throw Error('Invalid switching voltage for '+p.designator);
+   return {id:p.id,x:indices.get(a),y:indices.get(b),gate:indices.get(gate),nmos,threshold,drop:nmos?0:threshold,on:false};
  });
  const forwardConductance=1000,reverseConductance=1e-10;
  let result;
- if(!leds.length)result=solve(matrix);
+ if(!switches.length)result=solve(matrix);
  else for(let iteration=0;iteration<=32;iteration++){
    const system=matrix.map(row=>row.slice());
    const stamp=(row,col,value)=>{if(row!==undefined&&col!==undefined)system[row][col]+=value};
-   for(const {x,y,drop,on} of leds){
+   for(const {x,y,drop,on} of switches){
      const conductance=on?forwardConductance:reverseConductance;
      stamp(x,x,conductance);stamp(y,y,conductance);stamp(x,y,-conductance);stamp(y,x,-conductance);
      if(on){stamp(x,size,conductance*drop);stamp(y,size,-conductance*drop)}
    }
    result=solve(system);
    let stable=true;
-   for(const led of leds){
-     const measured=(result[led.x]??0)-(result[led.y]??0);
-     const on=measured>led.drop+(led.on?-1e-9:1e-9);
-     if(on!==led.on){led.on=on;stable=false}
+   for(const device of switches){
+     const measured=(result[device.nmos?device.gate:device.x]??0)-(result[device.y]??0);
+     const on=measured>device.threshold+(device.on?-1e-9:1e-9);
+     if(on!==device.on){device.on=on;stable=false}
    }
    if(stable)break;
-   if(iteration===32)throw Error('LED states did not settle');
+   if(iteration===32)throw Error('Semiconductor states did not settle');
  }
  const voltage=id=>grounds.has(id)?0:result[indices.get(id)];
- const ledStates=new Map(leds.map(led=>[led.id,led]));
+ const switchStates=new Map(switches.map(device=>[device.id,device]));
  const readings=new Map();
- for(const {p,a,b,resistance,label,hold} of elements){
+ for(const {p,a,b,resistance,label,hold,photocurrent} of elements){
    const drop=voltage(a)-voltage(b);
    if(isColdPtc(p)){
      const currentA=resistance===0?result[currentBranches.get(p.id)]:drop/resistance;
@@ -1048,10 +1078,17 @@ export function solveDC(doc,relayStates,transient){
      readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,state});
      continue;
    }
-   if(isLed(p)){
-     const led=ledStates.get(p.id),currentA=led.on?Math.max(0,(drop-led.drop)*forwardConductance):0;
-     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,active:led.on,
-       state:led.on?`${Number(drop.toPrecision(4))} V · ${Number((currentA*1000).toPrecision(4))} mA`:'Off · 0 mA'});
+   if(switchStates.has(p.id)){
+     const device=switchStates.get(p.id),forwardCurrent=(drop-device.drop)*forwardConductance;
+     const currentA=device.on?(device.nmos?forwardCurrent:Math.max(0,forwardCurrent)):0;
+     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,active:device.on,
+       state:device.on?`${Number(drop.toPrecision(4))} V · ${Number((currentA*1000).toPrecision(4))} mA`:'Off · 0 mA'});
+     continue;
+   }
+   if(isLinearSolar(p)||isLightResistor(p)){
+     const currentA=(photocurrent??0)-drop/resistance;
+     const state=isLinearSolar(p)?Number((currentA*1000).toPrecision(4))+' mA output':Number(resistance.toPrecision(4))+' Ω';
+     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA:isLinearSolar(p)?currentA:-currentA,state});
      continue;
    }
    if(isTrimmer(p)){
