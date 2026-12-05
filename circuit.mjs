@@ -5189,6 +5189,17 @@ export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
 registerEplanSymbols(parts,sourceParts,snap);
 // AdigunSimulator core.mjs and schematic-primitive-svg.mjs, revision 35e9dee2a628e47568270b56251c8bd4d6b07563.
 {
+ const type='simulator:power.pwm-source',pins=['+','-'];
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Power supplies',family:'Control sources',model:'PWM control source',
+   short:'PWM source',prefix:'PWM',modelId:'simulator-pwm-source',pins,
+   terminals:[{id:'+',label:'Positive',kind:'power'},{id:'-',label:'Return',kind:'power'}],
+   previewBounds:'-70 -50 140 100',
+   documentation:'Set frequency, duty and high voltage in Value. The DC run solves each switching state and reports the period average for circuits without energy storage.'};
+ parts[type]=['PWM control source','1 kHz, 50%, 5 V',
+   'M -60 0 H -39 M 39 0 H 60 M 39 0 A39 39 0 1 0 -39 0 A39 39 0 1 0 39 0 M -25 13 H -9 V -15 H 12 V 13 H 26',[[-60,0],[60,0]]];
+}
+{
  const source={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563'};
  const twoPins=pins=>pins.map(id=>({id,label:id,kind:'power',direction:'bidirectional'}));
  const offsets=[[-60,0],[60,0]];
