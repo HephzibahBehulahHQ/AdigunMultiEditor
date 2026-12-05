@@ -2904,6 +2904,7 @@ function renderSavedProjects(){
      const saved=JSON.parse(localStorage.getItem(key));
      if(!saved?.pages?.length)continue;
      const item=button(flyout,saved.title||'Untitled Circuit','Open saved project');
+     item.setAttribute('aria-label',item.textContent);
      item.onclick=()=>openProject(key);
    }catch{}
  }
