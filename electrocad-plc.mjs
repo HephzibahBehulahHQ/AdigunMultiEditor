@@ -33,6 +33,7 @@ export const sm1223={
  manufacturer:'Siemens',model:'S7-1200 SM 1223',short:'SM 1223',prefix:'IO',
  package:'6ES7223-1BH32-0XB0',pins:terminals.map(p=>p.label),terminals,
  modelId:'siemens-sm1223-terminal-map',path:paths.join(' '),labels,
+ fields:{nominalVoltageV:{type:'number',default:24,min:0,label:'Nominal voltage (V DC)'}},
  pinPoints:terminals.map(grid),previewBounds:'-166 -70 332 140',
  specifications:{nominalVoltage:{value:24,unit:'V DC'},digitalInputs:{value:8},digitalOutputs:{value:8}},
  datasheet:'https://cache.industry.siemens.com/dl/files/129/109764129/att_974298/v1/s71200_system_manual_en-US_en-US.pdf'
