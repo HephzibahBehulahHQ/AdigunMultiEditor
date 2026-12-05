@@ -40,16 +40,30 @@ const coordinate=n=>Number(n.toFixed(2));
 const path=(a,b)=>`M ${a[0]} ${a[1]} L ${b[0]} ${b[1]}`;
 const outline={fill:'none',stroke:'currentColor','stroke-width':2};
 
-function switchModel(symbol,artwork,scaled){
- const variant=(blades,remove=[])=>{
-   const copy=artwork.slice();
-   for(const [index,x,y,fromX,fromY] of blades){
-     const original=symbol.artwork[index].from;
-     const start=fromX===undefined?original:{x:fromX,y:fromY};
-     copy[index]=['path',{...outline,d:path(scaled(start),scaled({x,y}))}];
-   }
-   return copy.filter((_,index)=>!remove.includes(index));
+function coilModel(symbol,artwork,variant){
+ if(symbol.id!=='relay-spdt'&&symbol.id!=='contactor-three-pole')return undefined;
+ const relay=symbol.id==='relay-spdt';
+ return {
+   modelId:'eplan-wired-relay',coilMode:'DC',coilTerminals:['A1','A2'],
+   switchedContacts:relay?{released:[[2,3]],energized:[[2,4]]}:{released:[],energized:[[0,3],[1,4],[2,5]]},
+   artwork:relay?variant([[9,10,-12]]):artwork,
+   energizedArtwork:relay?variant([[9,10,12]]):variant([[2,7,-16],[7,7,-4],[12,7,8]]),
+   field:{type:'number',label:'Nominal DC coil voltage (V)',default:24,min:0.1},
+   documentation:'Ideal voltage-operated DC coil. The specified nominal voltage operates the contacts. Coil current, timing and contact ratings are outside this model.'
  };
+}
+
+function bladeArtwork(symbol,artwork,scaled,blades,remove=[]){
+ const copy=artwork.slice();
+ for(const [index,x,y,fromX,fromY] of blades){
+   const original=symbol.artwork[index].from;
+   const start=fromX===undefined?original:{x:fromX,y:fromY};
+   copy[index]=['path',{...outline,d:path(scaled(start),scaled({x,y}))}];
+ }
+ return copy.filter((_,index)=>!remove.includes(index));
+}
+
+function switchModel(symbol,artwork,variant){
  if(symbol.id==='selector-changeover')return {
    modelId:'ideal-terminal-block',wiring:[],switchingSequence:[[[0,1]],[[0,2]]],
    switchingArtwork:[variant([[2,7,-10]]),variant([[2,7,10]])],
@@ -86,7 +100,9 @@ export function registerEplanSymbols(parts,sourceParts,snap){
      if(end[0]!==point[0]||end[1]!==point[1])artwork.push(['path',{d:path(end,point)}]);
    }
    const mechanical=symbol.connectionClass==='mechanical',wiring=conductorGroups[symbol.id];
-   const {field:switchingStep,documentation:switchDocumentation,...switching}=switchModel(symbol,artwork,scaled)??{};
+   const variant=(blades,remove)=>bladeArtwork(symbol,artwork,scaled,blades,remove);
+   const {field:switchingStep,documentation:switchDocumentation,...switching}=switchModel(symbol,artwork,variant)??{};
+   const {field:coilVoltageV,documentation:coilDocumentation,...coil}=coilModel(symbol,artwork,variant)??{};
    const battery=symbol.id==='battery',value=battery?'12 V':'';
    const width=Math.ceil(symbol.width*scale)+32,height=Math.ceil(symbol.height*scale)+32;
    sourceParts[type]={
@@ -99,15 +115,17 @@ export function registerEplanSymbols(parts,sourceParts,snap){
      ...(wiring?{wiring,modelId:'ideal-terminal-block'}:{}),
      ...(battery?{modelId:'sps-dc-supply'}:{}),
      ...switching,
+     ...coil,
      fields:{
        marking:{type:'string',label:'Marking',default:'',maximumLength:40},
        notes:{type:'string',label:'Engineering notes',default:'',maximumLength:200},
-       ...(switchingStep?{switchingStep}:{})
+       ...(switchingStep?{switchingStep}:{}),
+       ...(coilVoltageV?{coilVoltageV}:{})
      },
      documentation:mechanical?'Mechanical engineering symbol with no electrical terminals.':
        wiring?'Ideal continuity between the mapped conductor terminals.':
        battery?'Ideal DC source. Set the voltage in Value.':
-       switchDocumentation??'Source engineering symbol with wireable terminals. Use it for schematic drafting.'
+       (switchDocumentation??coilDocumentation??'Source engineering symbol with wireable terminals. Use it for schematic drafting.')
    };
    parts[type]=[symbol.name,value,'',points];
  }

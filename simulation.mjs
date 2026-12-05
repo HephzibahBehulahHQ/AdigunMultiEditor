@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu,linearDimensionType} from './circuit.mjs?v=465';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu,linearDimensionType} from './circuit.mjs?v=466';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1823,8 +1823,10 @@ function evaluateWiredControl(doc,devices,relayStates){
    const interfaceRelay=definition.modelId==='catalog-interface-relay';
    if(definition.modelId==='eplan-wired-relay'||definition.modelId==='powerlab-wired-contactor'){
      const [a1,a2]=definition.coilTerminals,mode=definition.coilMode;
-     const active=(mode!=='AC'&&hasSupply(part,a1,a2,definition.coilSupply,true))||
-       (mode!=='DC'&&hasSupply(part,a1,a2,definition.coilSupply,false,true,definition.coilFrequencyHz));
+     const nominal=Number(part.properties?.coilVoltageV??definition.fields.coilVoltageV?.default);
+     const supply=definition.coilSupply??{minimumVoltageV:nominal,maximumVoltageV:nominal};
+     const active=(mode!=='AC'&&hasSupply(part,a1,a2,supply,true))||
+       (mode!=='DC'&&hasSupply(part,a1,a2,supply,false,true,definition.coilFrequencyHz));
      return {id:part.id,designator:part.designator,active,relay:true,state:active?'Energized':'Released'};
    }
    if(definition.modelId==='powerlab-phase-relay'){
