@@ -17,6 +17,7 @@ import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=449';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
+import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
 import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=455';
 const $=id=>document.getElementById(id);
@@ -3152,6 +3153,23 @@ function openSupport(){
  };
  flyout.append(guidance,issues,diagnostics);
 }
+function openDesktopInstall(){
+ openMenuPanel('Install MultiEditor');
+ const install=document.createElement('button'),status=document.createElement('p');
+ install.textContent='Install AdigunMultiEditor';
+ status.setAttribute('role','status');
+ status.textContent='Open Studio in a standalone browser app window.';
+ const browserMenu='Use the install icon in the address bar, or open your browser menu and choose Install app or Add to Dock.';
+ install.onclick=async()=>{
+   install.disabled=true;
+   try{
+     const result=await installDesktopApp();
+     status.textContent=result==='installed'?'AdigunMultiEditor is installed.':result==='dismissed'?'Installation was canceled.':browserMenu;
+   }catch{status.textContent=browserMenu}
+   finally{install.disabled=false}
+ };
+ flyout.append(install,status);
+}
 function circuitSvg(){
  if(tagFilter)draw({showAll:true});
  const copy=canvas.cloneNode(true);
@@ -3353,7 +3371,7 @@ const menuActions={
  Tags:openTags,
  'Edit Diagram':editDiagramSource,Configuration:()=>openMenuPanel('Settings'),'Keyboard Shortcuts':()=>openMenuPanel('Shortcuts'),
  Search:searchCommands,'User Manual':openUserManual,
- Quickstart:openQuickstart,Support:openSupport,'About AdigunMultiEditor':()=>notice('AdigunMultiEditor · Circuit workspace')
+ Quickstart:openQuickstart,Support:openSupport,'Download Desktop App':openDesktopInstall,'About AdigunMultiEditor':()=>notice('AdigunMultiEditor · Circuit workspace')
 };
 for(const [type,[label]] of Object.entries(parts))menuActions['Insert / '+label]??=()=>choose(type);
 for(const action of ['To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate']){
