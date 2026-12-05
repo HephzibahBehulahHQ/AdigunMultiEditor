@@ -348,6 +348,7 @@ import {schneiderControls} from './eplan-schneider-controls.mjs';
 import {siemensSwitchgear} from './eplan-siemens-switchgear.mjs?v=2';
 import {isolatorPressure} from './eplan-isolator-pressure.mjs';
 import {motorSwitchgear} from './eplan-siemens-motor-switchgear.mjs';
+import {phoenixElectronicBreaker} from './eplan-phoenix-electronic-breaker.mjs';
 import {stackableWagoPcbTerminals} from './eplan-wago-pcb-stackable.mjs';
 import {wagoPcbTerminals} from './eplan-wago-pcb-terminals.mjs';
 import {eplanWagoCables} from './eplan-wago-cables.mjs';
@@ -4273,6 +4274,30 @@ for(const entry of motorSwitchgear){
    fields:{...fields,actuated:{type:'choice',label:stateLabel,default:'false',choices:stateChoices}},
    specifications:entry.specifications,datasheet:entry.sources[0].url,evidence:entry.sources,
    documentation:entry.symbol.numberingNote+' MultiEditor provides ideal settled contacts with manual state selection.'
+ };
+ parts[id]=[name,orderCode,path,offsets];
+}
+{
+ const entry=phoenixElectronicBreaker;
+ const id='eplan:'+entry.id,orderCode=entry.manufacturerPartNumber;
+ const name=entry.manufacturer+' '+orderCode+' · '+entry.name;
+ const terminals=entry.symbol.pins;
+ const offsets=terminals.map(({x,y})=>[Math.sign(x)*120,Math.round(y/20)*20]);
+ const labels=terminals.map((terminal,index)=>[
+   terminal.localNumber,offsets[index][0],offsets[index][1]-9
+ ]);
+ labels.push(['PTCB · electronic',0,-62],['IN+ → protected OUT+',0,-42],['Adjustable 1–8 A',0,0],
+   ['IN−: self supply',0,30],['13/14: NO status',0,55]);
+ const path='M -80 -86 H 80 V 94 H -80 Z '+offsets.map(([x,y])=>`M ${x} ${y} H ${Math.sign(x)*80}`).join(' ');
+ const rating=entry.instanceProperties.channelCurrentA;
+ sourceParts[id]={
+   source:'adigunEplanAI',revision:'b28eb02ab9dd15625f929ef5dbc4e6089f4bdf94',discipline:'Electrical',
+   category:'Protection & Switchgear',family:'Electronic circuit breakers',manufacturer:entry.manufacturer,
+   model:name,short:orderCode,prefix:entry.referencePrefix,pins:terminals.map(terminal=>terminal.localNumber),
+   terminals,schematic:entry.symbol.id,labels,previewBounds:'-137 -100 274 210',modelId:'ideal-terminal-block',
+   wiring:entry.symbol.internalConnections.map(group=>group.map(key=>terminals.findIndex(terminal=>terminal.id===key))),
+   fields:{...entry.instanceProperties,channelCurrentA:{...rating,min:rating.minimum,max:rating.maximum}},
+   specifications:entry.specifications,datasheet:entry.sources[0].url,evidence:entry.sources,documentation:entry.symbol.numberingNote
  };
  parts[id]=[name,orderCode,path,offsets];
 }
