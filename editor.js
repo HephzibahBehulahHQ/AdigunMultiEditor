@@ -16,12 +16,13 @@ import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=452';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
-import {menus} from './menus.mjs?v=8';
+import {menus} from './menus.mjs?v=9';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
-import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=3';
+import {validateSchematic} from './circuit-validation.mjs';
+import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=4';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
 import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=458';
@@ -1686,7 +1687,8 @@ const toolbarTools=[
  ['Insert / Capacitor','M2 10h6m4 0h6M8 4v12m4-12v12'],
  ['Insert / Voltage source','M2 10h3m10 0h3m-3 0a5 5 0 1 1-10 0 5 5 0 1 1 10 0zm-7 0h4m-2-2v4'],
  ['Clear Waypoints','M3 15h5V5h9m-3-2 3 2-3 2'],
- ['Bill of Materials','M4 3h12v14H4zM7 6h6m-6 4h6m-6 4h6']
+ ['Bill of Materials','M4 3h12v14H4zM7 6h6m-6 4h6m-6 4h6'],
+ ['Validate Circuit','M10 2 17 5v5c0 3-3 6-7 8-4-2-7-5-7-8V5zM7 10l2 2 4-4']
 ];
 for(const [action,path] of toolbarTools)toolbarIcon(action,path);
 const overflowTrigger=toolbarIcon('More tools','m6 12 4-4 4 4',toolbar);
@@ -2633,6 +2635,25 @@ function openMenuPanel(name){
  }
  const anchor=document.getElementById('menus').firstElementChild.getBoundingClientRect();
  popover(flyout,anchor.left,anchor.bottom+5);
+}
+function openCircuitValidation(){
+ openMenuPanel('Schematic validation');
+ const findings=validateSchematic(doc,{nets,normalizeCircuit,pinOffsets,sourceParts,isDcSource});
+ const status=document.createElement('p');status.setAttribute('role','status');
+ const errors=findings.filter(finding=>finding.severity==='Error').length,warnings=findings.length-errors;
+ status.textContent=findings.length?`${errors} ${errors===1?'error':'errors'}, ${warnings} ${warnings===1?'warning':'warnings'}`:
+   doc.parts.length||doc.wires.length?'No schematic issues found.':'The current sheet is empty.';
+ flyout.append(status);
+ for(const {severity,message,ids} of findings){
+   const item=document.createElement(ids.length?'button':'p');
+   item.textContent=severity+' · '+message;item.style.whiteSpace='normal';
+   if(ids.length)item.onclick=()=>{
+     closePanels();
+     const targets=new Set(ids);
+     selectOnly([...doc.parts,...doc.wires].filter(entry=>targets.has(entry.id)));
+   };
+   flyout.append(item);
+ }
 }
 function openBillOfMaterials(){
  openMenuPanel('Hardware inventory');
@@ -3729,6 +3750,7 @@ const menuActions={
    if(enabled)notice('While wiring, Alt-click empty canvas to connect to a copy');
  },
  Autosave:openAutosave,
+ 'Validate Circuit':openCircuitValidation,
  'Bill of Materials':openBillOfMaterials,
  Plugins:openPlugins,
  Tags:openTags,
@@ -3782,7 +3804,7 @@ function renderOverflow(){
    ['Waypoint Routing','Orthogonal / Right-Angle','Switch elbow'],
    ['Arrange','To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate'],
    ['Layout','Horizontal Flow','Vertical Flow','Tree','Radial Tree','Circle','Organic','Mindmap','Org Chart'],
-   'Select all','Fit','Toggle grid','Clear Waypoints','Fullscreen','Export circuit','Bill of Materials','Shortcuts',
+   'Select all','Fit','Toggle grid','Clear Waypoints','Validate Circuit','Fullscreen','Export circuit','Bill of Materials','Shortcuts',
    toolbarExpanded?'Hide toolbar tools':'Show toolbar tools'
  ]);
 } studio.addEventListener('click',e=>{
