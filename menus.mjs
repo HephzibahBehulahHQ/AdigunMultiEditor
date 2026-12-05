@@ -118,7 +118,7 @@ export const menus = {
       "Add Dimension",
       ["Insert", "Resistor", "Capacitor", "Inductor", "Diode", "Voltage source", "Transistor", "AND gate", "Integrated circuit", "Ground", "Text", "Freehand"]
     ],
-    "Simulation": ["Validate Circuit", "Run or Stop", "Reset Simulation", "Simulation Results", "RC Transient"],
+    "Simulation": ["Validate Circuit", "Run or Stop", "Reset Simulation", "Simulation Results", "RC Transient", "RLC Transient"],
     "Arrange": [
       "To Front",
       "To Back",
