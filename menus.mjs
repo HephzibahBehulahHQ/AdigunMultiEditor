@@ -181,6 +181,7 @@ export const menus = {
       ]
     ],
     "Extras": [
+      "Bill of Materials",
       [
         "Language",
         "English",
