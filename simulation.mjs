@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=470';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=471';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -10,13 +10,24 @@ const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simul
 const isLed=part=>sourceParts[part.type]?.modelId==='simulator-led-dc';
 const isBussedResistorNetwork=part=>sourceParts[part.type]?.modelId==='simulator-bourns-bussed-resistors';
 const isTrimmer=part=>sourceParts[part.type]?.modelId==='simulator-bourns-trimmer';
-const isCapacitor=part=>part.type==='C'||sourceParts[part.type]?.modelId==='simulator-kemet-capacitor';
+const isPolarizedCapacitor=part=>sourceParts[part.type]?.modelId==='simulator-polarized-capacitor';
+const isCapacitor=part=>part.type==='C'||isPolarizedCapacitor(part)||sourceParts[part.type]?.modelId==='simulator-kemet-capacitor';
 function valueOf(part){
  const match=String(part.value??sourceParts[part.type]?.dcNominalVoltage).trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*([pnuµμmkKMG]?)\s*(?:Ω|ohms?|V|F|H)?$/i);
  if(!match||(match[2]&&!Object.hasOwn(multipliers,match[2])))throw Error('Invalid value for '+part.designator);
  const value=Number(match[1])*(multipliers[match[2]]??1);
  if(!Number.isFinite(value)||(isResistor(part)&&value<=0))throw Error('Invalid value for '+part.designator);
  return value;
+}
+
+function polarizedCapacitorRating(part){
+ const [, ...details]=String(part.value??'').split(';');
+ const sourceRating=details.map(detail=>detail.match(/^\s*(?:Vmax\s+)?(\d+(?:\.\d+)?)\s*V(?:\s|$)/i)).find(Boolean);
+ const override=part.properties?.ratedVoltageV;
+ if(override===undefined||override==='')return sourceRating?Number(sourceRating[1]):undefined;
+ const rating=Number(override);
+ if(!Number.isFinite(rating)||rating<=0)throw Error('Enter a positive voltage rating for '+part.designator);
+ return rating;
 }
 
 function solve(matrix){
@@ -992,6 +1003,13 @@ export function solveDC(doc,relayStates){
  const readings=new Map();
  for(const {p,a,b,resistance,label} of elements){
    const drop=voltage(a)-voltage(b);
+   if(isPolarizedCapacitor(p)){
+     const rating=polarizedCapacitorRating(p),reading=Number(drop.toPrecision(4))+' V';
+     const state=drop < -1e-8?reading+' · Reverse polarity':
+       rating!==undefined&&drop-rating>1e-8?reading+' · Above '+rating+' V rating':reading;
+     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,state});
+     continue;
+   }
    if(isLed(p)){
      const led=ledStates.get(p.id),currentA=led.on?Math.max(0,(drop-led.drop)*forwardConductance):0;
      readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,active:led.on,
