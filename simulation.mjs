@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=429';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=430';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1164,7 +1164,7 @@ function evaluateWiredControl(doc,devices,relayStates){
  const differentialSources=(signal,common)=>signal===undefined||common===undefined||signal===common?[]:
    [...scalarSignals.values(),...channelSignals].filter(item=>item.active&&item.kind==='differential-voltage'&&
      ((item.signal===signal&&item.common===common)||(item.signal===common&&item.common===signal)));
- const logicOutput=label=>/^(?:[1-6]Y|[12]Y[0-3]|Y[0-7]_N|[12]Q(?:BAR)?)$/.test(label);
+ const logicOutput=label=>/^(?:[1-6]Y|[12]Y[0-3]|Y[0-7]_N|[12]Q(?:BAR)?|Q[0-2]|GS|EO)$/.test(label);
  const hcDevices=new Map(),hcDrivers=new Map(),hcValues=new Map(),hcResolving=new Set();
  for(const part of devices.filter(isSimulatorTiHc)){
    const definition=sourceParts[part.type];
@@ -1201,6 +1201,17 @@ function evaluateWiredControl(doc,devices,relayStates){
      const a=read(channel+'A'),b=read(channel+'B');
      if(enable===true)value=false;
      else if(enable===false&&a!==undefined&&b!==undefined)value=Number(label[2])===Number(a)+2*Number(b);
+   }else if(op==='4532'){
+     const enabled=read('EI');
+     const inputs=Array.from({length:8},(_,index)=>read('D'+index));
+     const highest=inputs.lastIndexOf(true);
+     if(enabled===false)value=false;
+     else if(enabled===true){
+       const unknown=inputs.includes(undefined);
+       if(label==='GS')value=highest>=0?true:unknown?undefined:false;
+       else if(label==='EO')value=highest>=0?false:unknown?undefined:true;
+       else if(!inputs.slice(highest+1).includes(undefined))value=Boolean(Math.max(highest,0)&(1<<Number(label[1])));
+     }
    }else if(op==='153'){
      const channel=label[0],disabled=read(channel+'G_N');
      const a=read('A'),b=read('B');
