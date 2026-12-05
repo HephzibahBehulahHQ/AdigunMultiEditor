@@ -2384,14 +2384,14 @@ function openScratchpad(){
  });
  render();
 }
-function openInsertForm(name,label,configure,submit,{preserveWhitespace=false}={}){
+function openInsertForm(name,label,configure,submit,{preserveWhitespace=false,buttonLabel='Insert'}={}){
  openMenuPanel(name);
  const form=document.createElement('form'),caption=document.createElement('textarea');
  caption.setAttribute('aria-label',label);caption.rows=4;caption.required=true;caption.maxLength=2000;
  form.append(caption);
  const read=configure?.(form);
  const button=document.createElement('button'),status=document.createElement('p');
- button.textContent='Insert';status.setAttribute('role','status');
+ button.textContent=buttonLabel;status.setAttribute('role','status');
  form.append(button,status);flyout.append(form);caption.focus();
  form.onsubmit=event=>{
    event.preventDefault();
@@ -2401,6 +2401,21 @@ function openInsertForm(name,label,configure,submit,{preserveWhitespace=false}={
      submit(preserveWhitespace?caption.value:value,read?.());flyout.hidden=true;
    }catch(error){status.textContent=error.message}
  };
+}
+function editDiagramSource(){
+ const original=doc;
+ openInsertForm('Diagram source','Current page JSON',form=>{
+   const input=form.querySelector('textarea');
+   input.removeAttribute('maxlength');
+   input.rows=14;
+   input.value=JSON.stringify(original,null,2);
+   input.spellcheck=false;
+ },source=>{
+   if(doc!==original)throw Error('The active page changed. Reopen Edit Diagram.');
+   const data=JSON.parse(source);
+   if(!Array.isArray(data?.parts)||!Array.isArray(data.wires))throw Error('The current page requires parts and wires arrays.');
+   if(JSON.stringify(data)!==JSON.stringify(original))openCircuit(data);
+ },{buttonLabel:'Apply'});
 }
 function freehandOptions(){
  openMenuPanel('Freehand');
@@ -2982,7 +2997,7 @@ const menuActions={
  },
  Autosave:openAutosave,
  Tags:openTags,
- 'Edit Diagram':importFile,Configuration:()=>openMenuPanel('Settings'),'Keyboard Shortcuts':()=>openMenuPanel('Shortcuts'),
+ 'Edit Diagram':editDiagramSource,Configuration:()=>openMenuPanel('Settings'),'Keyboard Shortcuts':()=>openMenuPanel('Shortcuts'),
  Search:searchCommands,'User Manual':openUserManual,
  Quickstart:()=>openMenuPanel('Shortcuts'),'About AdigunMultiEditor':()=>notice('AdigunMultiEditor · Circuit workspace')
 };
