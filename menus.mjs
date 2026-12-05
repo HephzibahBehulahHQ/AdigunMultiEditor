@@ -186,6 +186,7 @@ export const menus = {
     "Extras": [
       "Bill of Materials",
       "Wiring Reference",
+      "Cross-sheet Connections",
       [
         "Language",
         "English",

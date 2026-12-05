@@ -14,8 +14,6 @@ let nativeLayouts;
 export function readAutoCadProject(value,{sourceParts,parts}){
  if(value?.version!==2||value.format!=='adigun-ai-autocad-workspace')
    fail('Choose an AiAutoCad workspace version 2 file.');
- if(value.crossSheetConnections?.length||value.projectModel?.crossSheetConnections?.length)
-   fail('This project has cross-sheet electrical connections. Open it in AiAutoCad to preserve them.');
  const sheets=value.projectModel?.sheets?.length?value.projectModel.sheets:value.sheets;
  if(!Array.isArray(sheets)||!sheets.length||sheets.length>150||!Array.isArray(value.objects)||value.objects.length>20000)
    fail('Expected up to 150 sheets and 20,000 drawing objects.');
@@ -34,15 +32,48 @@ export function readAutoCadProject(value,{sourceParts,parts}){
    try{return {...readPage(entries.get(sheet.id),sourceParts,parts),name}}
    catch(error){throw Error(name+': '+error.message)}
  });
+ attachContinuations(value.crossSheetConnections??value.projectModel?.crossSheetConnections??[],sheets,entries,pages);
  return {title:value.projectModel?.name??value.project??'Imported AiAutoCad project',pages};
+}
+
+function attachContinuations(links,sheets,entries,pages){
+ if(!Array.isArray(links)||links.length>2000)fail('Invalid cross-sheet connection list.');
+ const bySheet=new Map(sheets.map((sheet,index)=>[
+   sheet.id,{native:new Map(entries.get(sheet.id).filter(item=>item.kind==='wire').map(wire=>[wire.id,wire])),
+     wires:new Map(pages[index].wires.map(wire=>[wire.id,wire]))}
+ ])),seen=new Set();
+ for(const link of links){
+   if(typeof link?.id!=='string'||!link.id.trim()||seen.has(link.id)||typeof link.name!=='string'||!link.name.trim()||
+     !Array.isArray(link.endpoints)||new Set(link.endpoints.map(end=>end?.sheetId)).size<2)
+     fail('Invalid cross-sheet connection.');
+   seen.add(link.id);
+   for(const end of link.endpoints){
+     const sheet=bySheet.get(end?.sheetId),original=sheet?.native.get(end?.wireId),wire=sheet?.wires.get(end?.wireId);
+     if(!original||!wire)fail('Cross-sheet connection refers to a missing wire.');
+     const position=point(end.point?.x,end.point?.y);
+     let side;
+     if(same(position,point(original.x1,original.y1)))side='a';
+     else if(same(position,point(original.x2,original.y2)))side='b';
+     else fail('Cross-sheet connection does not identify a wire endpoint.');
+     wire.continuations??=[];
+     if(wire.continuations.some(connection=>connection.side===side))fail('Repeated cross-sheet connection at a wire endpoint.');
+     const targetRef=typeof end.connector?.targetRef==='string'?end.connector.targetRef.slice(0,80):undefined;
+     wire.continuations.push({id:link.id,name:link.name.trim().slice(0,160),side,
+       direction:end.connector?.direction==='left'?'left':'right',targetRef});
+   }
+ }
 }
 
 function readPage(objects,sourceParts,definitions){
  const parts=[],wires=[],graphics=[],byId=new Map(),ids=new Set(),routes=[],sourcePins=new Map();
- for(const object of objects){
+ for(const object of objects.filter(item=>item.kind==='wire'||item.kind==='component-instance')){
+   if(typeof object.id!=='string'||!object.id||ids.has(object.id))fail('Invalid or duplicate electrical object ID.');
+   ids.add(object.id);
+ }
+ for(const [index,object] of objects.entries()){
    const {id,kind}=object;
-   if(typeof id!=='string'||!id||ids.has(id))fail('Invalid or duplicate object ID.');
-   ids.add(id);
+   let annotationId='autocad-annotation-'+(index+1);
+   while(ids.has(annotationId))annotationId+='-';
    if(kind==='component-instance'){
      const type='autocad:'+object.componentId;
      if(!Object.hasOwn(definitions,type))fail('Unsupported component '+object.componentId+'.');
@@ -60,11 +91,11 @@ function readPage(objects,sourceParts,definitions){
      routes.push({object,points:routePoints(object)});
    }else if(kind==='text'){
      if(typeof object.text!=='string'||object.text.length>2000)fail('Unsupported drawing text.');
-     parts.push({id,type:'drawsheet:stencil-general-text:autosize-text',...point(object.x,object.y),designator:'',value:'',
+     parts.push({id:annotationId,type:'drawsheet:stencil-general-text:autosize-text',...point(object.x,object.y),designator:'',value:'',
        properties:{Caption:object.text,...(color(object.stroke)?{'Text color':object.stroke}:{})}});
    }else if(kind==='dimension'){
      const a=point(object.x1,object.y1),b=point(object.x2,object.y2);
-     parts.push({id,type:'drafting:linear-dimension',...a,designator:'',value:'',properties:{deltaX:b.x-a.x,deltaY:b.y-a.y}});
+     parts.push({id:annotationId,type:'drafting:linear-dimension',...a,designator:'',value:'',properties:{deltaX:b.x-a.x,deltaY:b.y-a.y}});
    }else if(['line','rect','circle','ellipse'].includes(kind)){
      const a=point(object.x1??object.x,object.y1??object.y),b=point(object.x2,object.y2);
      const radius=kind==='circle'?Math.hypot(b.x-a.x,b.y-a.y):0;
