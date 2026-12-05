@@ -2492,6 +2492,27 @@ for(const entry of simulatorEeprom){
  };
  parts[id]=[name,order,path,points];
 }
+{
+ const id='simulator:active.tc74a0-3v3vat',name='Microchip TC74A0-3.3VAT · Digital temperature sensor';
+ const pins=['1','2','3','4','5'],labels=['NC','SDA','GND','SCLK','VDD'];
+ const points=[[-80,-40],[80,-20],[0,60],[80,20],[0,-60]];
+ const path='M -46 -40 H 46 V 40 H -46 Z M -80 -40 H -46 M 46 -20 H 80 M 46 20 H 80 M 0 40 V 60 M 0 -60 V -40'+
+   ' M -20 11 V -15 A 4 4 0 0 1 -12 -15 V 11 A 8 8 0 1 1 -20 11 Z M -16 -2 V 18';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Sensors and measurement transducers',family:'Digital temperature sensors',
+   manufacturer:'Microchip Technology',model:name,short:'TC74A0',prefix:'U',package:'TO-220-5',
+   modelId:'simulator-tc74',pins,terminals:pins.map((id,i)=>({id,label:labels[i],name:labels[i]})),
+   labels:[['1 NC',-68,-46],['2 SDA',64,-26],['3 GND',23,46],['4 SCLK',66,14],['5 VDD',22,-47]],
+   previewBounds:'-99 -69 198 139',
+   fields:{temperatureC:{type:'number',default:42,min:-40,max:125,integer:true,label:'Model temperature (°C)'},
+     register:{type:'choice',default:'0',choices:{0:'0x00 Temperature',1:'0x01 Configuration'},label:'Register to read'}},
+   specifications:{'7-bit address':'0x48','Nominal supply':'3.3 V','Operating supply':'2.7–5.5 V',
+     Datasheet:'https://ww1.microchip.com/downloads/en/DeviceDoc/21462D.pdf'},
+   documentation:'Run reads one register using an ideal bus controller once a conversion is ready. Wire SDA and SCLK to separate pull-up resistors, leave pin 1 open, and power VDD and GND.'
+ };
+ parts[id]=[name,'TC74A0',path,points];
+}
 for(const asset of simulatorSamtecHeaders){
  const order=asset.partId.slice('samtec.'.length).toUpperCase(),id='simulator:'+asset.partId;
  const name='Samtec '+order+' · Single-row header';
