@@ -344,6 +344,7 @@ import {siemensG2Controllers} from './sps-siemens-g2.mjs?v=1';
 import {siemensG2Modules} from './sps-siemens-g2-modules.mjs?v=1';
 import {hmiPanels} from './sps-hmi-panels.mjs?v=1';
 import {throughWagoTerminals} from './eplan-wago-through-terminals.mjs';
+import {schneiderControls} from './eplan-schneider-controls.mjs';
 import {stackableWagoPcbTerminals} from './eplan-wago-pcb-stackable.mjs';
 import {wagoPcbTerminals} from './eplan-wago-pcb-terminals.mjs';
 import {eplanWagoCables} from './eplan-wago-cables.mjs';
@@ -4099,6 +4100,31 @@ for(const entry of eplanParts){
    previewBounds:[-symbol.width*scale/2-12,-symbol.height*scale/2-12,symbol.width*scale+24,symbol.height*scale+24].join(' ')
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.name,entry.model,paths.join(' '),pinPoints];
+}
+for(const entry of schneiderControls){
+ const id='eplan:'+entry.id,orderCode=entry.manufacturerPartNumber;
+ const pilot=entry.family==='pilot-light';
+ const category=pilot?'Indication':'Switches & Contacts';
+ const name=entry.manufacturer+' '+orderCode+' · '+entry.name;
+ const terminals=entry.symbol.pins;
+ const offsets=[[-60,0],[60,0]];
+ const labels=terminals.map((terminal,index)=>[terminal.localNumber,offsets[index][0],-10]);
+ if(pilot)labels.push([entry.specifications.lensColour.value+' lens',0,50]);
+ const path=pilot
+   ?'M -60 0 H -22 M 22 0 H 60 M -22 0 A 22 22 0 1 0 22 0 A 22 22 0 1 0 -22 0 M -15 -15 L 15 15 M -15 15 L 15 -15'
+   :'M -60 0 H -55 M 55 0 H 60';
+ sourceParts[id]={
+   source:'adigunEplanAI',revision:'b28eb02ab9dd15625f929ef5dbc4e6089f4bdf94',discipline:'Electrical',
+   category,family:pilot?'Pilot lights':'Auxiliary contact blocks',manufacturer:entry.manufacturer,
+   model:name,short:orderCode,prefix:entry.referencePrefix,pins:terminals.map(terminal=>terminal.localNumber),
+   terminals,schematic:entry.symbol.id,labels,previewBounds:'-75 -40 150 100',
+   fields:{...entry.instanceProperties,...(pilot?{}:{pressed:{type:'choice',label:'Contact position',default:'false',choices:{false:'Released',true:'Actuated'}}})},
+   specifications:entry.specifications,datasheet:entry.sources[0].url,evidence:entry.sources,
+   documentation:entry.symbol.numberingNote,
+   ...(pilot?{}:{modelId:'ideal-terminal-block',normallyClosed:false,wiring:[[0,1]],
+     knife:{open:entry.symbol.artwork[0].d,closed:'M -55 0 H 55'}})
+ };
+ parts[id]=[name,orderCode,path,offsets];
 }
 for(const entry of powerLabEatonPvFuses){
  const id='powerlab:'+entry.id, name=entry.manufacturer+' '+entry.orderCode+' · PV fuse';
