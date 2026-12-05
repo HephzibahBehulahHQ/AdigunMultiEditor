@@ -1927,6 +1927,89 @@ function importUrl({library=false,provider}={}){
    }finally{submit.disabled=false}
  };
 }
+const cloudProjectProviders={
+ 'Google Drive':{home:'https://drive.google.com/',hosts:['drive.google.com','drive.usercontent.google.com']},
+ OneDrive:{home:'https://onedrive.live.com/',hosts:['onedrive.live.com','1drv.ms'],sharePoint:true},
+ Dropbox:{home:'https://www.dropbox.com/home',hosts:['dropbox.com','www.dropbox.com','dl.dropboxusercontent.com']}
+};
+function cloudProjectUrl(value,provider){
+ const settings=cloudProjectProviders[provider];
+ let url;
+ try{url=new URL(value)}catch{}
+ if(!url||url.protocol!=='https:'||url.port||url.username||url.password||
+   !settings.hosts.includes(url.hostname)&&!(settings.sharePoint&&url.hostname.endsWith('.sharepoint.com')))
+   throw Error('Enter an HTTPS '+provider+' file link.');
+ url.hash='';
+ if(provider==='Dropbox'&&['dropbox.com','www.dropbox.com'].includes(url.hostname)&&/^\/(?:s|scl\/fi)\//.test(url.pathname)){
+   url.searchParams.delete('dl');url.searchParams.set('raw','1');
+ }
+ return url;
+}
+async function readCloudProject(response){
+ const capacity=8_000_000;
+ if(Number(response.headers.get('Content-Length'))>capacity)throw Error('The project exceeds the 8 MB online import limit.');
+ const reader=response.body?.getReader();
+ if(!reader)throw Error('The provider returned an empty response.');
+ const decoder=new TextDecoder('utf-8',{fatal:true});
+ let length=0,text='';
+ try{
+   for(;;){
+     const {done,value}=await reader.read();
+     if(done)break;
+     length+=value.byteLength;
+     if(length>capacity)throw Error('The project exceeds the 8 MB online import limit.');
+     text+=decoder.decode(value,{stream:true});
+   }
+   return JSON.parse(text+decoder.decode());
+ }finally{
+   await reader.cancel().catch(()=>{});
+   reader.releaseLock();
+ }
+}
+function openCloudProject(provider){
+ openMenuPanel('Open cloud project');
+ const form=document.createElement('form'),input=document.createElement('input'),submit=document.createElement('button');
+ const status=document.createElement('p'),browse=document.createElement('a');
+ input.type='url';input.required=true;
+ input.setAttribute('aria-label',provider+' project file URL');
+ submit.type='submit';submit.textContent='Open project link';
+ status.setAttribute('role','status');
+ status.textContent='Use a file link, or download your project from '+provider+' and open it here.';
+ browse.href=cloudProjectProviders[provider].home;
+ browse.target='_blank';browse.rel='noopener noreferrer';browse.textContent='Browse '+provider;
+ form.append(input,submit);flyout.append(form,status,browse);
+ const local=button(flyout,'Open downloaded file','Open downloaded file');
+ local.onclick=()=>{closePanels();importFile()};
+ input.focus();
+ form.onsubmit=async event=>{
+   event.preventDefault();
+   let url;
+   try{url=cloudProjectUrl(input.value,provider)}catch(error){status.textContent=error.message;return}
+   const target=doc,project=projectKey;
+   const active=()=>form.isConnected&&!flyout.hidden&&doc===target&&projectKey===project;
+   const providerPage=new URL(url);
+   if(provider==='Dropbox'&&providerPage.searchParams.has('raw')){
+     providerPage.searchParams.delete('raw');providerPage.searchParams.set('dl','1');
+   }
+   browse.href=providerPage;browse.textContent='Open file on '+provider;
+   submit.disabled=true;input.readOnly=true;
+   status.textContent='Opening project from '+provider+'…';
+   try{
+     const response=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(15000)});
+     if(!response.ok||response.headers.get('Content-Type')?.includes('text/html'))throw Error('The link did not return a project file.');
+     const value=await readCloudProject(response);
+     if(active()&&openCircuit(value)){
+       closePanels();
+       notice('Circuit opened from '+provider);
+     }
+   }catch(error){
+     if(active())status.textContent=error.message.includes('8 MB')?error.message:
+       'Open the file on '+provider+', download it, then choose Open downloaded file.';
+   }finally{
+     submit.disabled=false;input.readOnly=false;
+   }
+ };
+}
 let dcResults=[],relayStates,simulationTimer,recalculateRun;
 const safetyInputs=new Map(),safetyMemory=new Map();
 function safetyInput(part,key){
@@ -3400,6 +3483,7 @@ const menuActions={
  'Open Library from / Browser':openScratchpad,'Open Library from / URL':()=>importUrl({library:true}),
  'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':importFile,
  'Open from / GitHub':()=>importUrl({provider:'GitHub'}),'Open from / GitLab':()=>importUrl({provider:'GitLab'}),
+ ...Object.fromEntries(Object.keys(cloudProjectProviders).map(provider=>['Open from / '+provider,()=>openCloudProject(provider)])),
  'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Saved projects'),
  Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportProject,'Export...':()=>openMenuPanel('Export formats'),
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{pages.push(clone(doc));setPage(pages.length-1)},
