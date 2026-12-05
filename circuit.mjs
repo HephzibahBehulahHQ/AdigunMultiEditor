@@ -329,6 +329,7 @@ import {aws17Tools} from './drawsheet-aws17-tools.mjs?v=34';
 import {aws17Operations} from './drawsheet-aws17-operations.mjs?v=35';
 import {aws17Platform} from './drawsheet-aws17-platform.mjs?v=36';
 import {azureFamilies} from './drawsheet-azure.mjs';
+import {microsoftCaeFamilies} from './drawsheet-microsoft-cae.mjs';
 import {sm1223} from './electrocad-plc.mjs?v=24';
 import {switchgear} from './electrocad-switchgear.mjs?v=2';
 import {omronEncoderCatalog,hbkLoadCellCatalog,encoderGridTerminalPosition,loadCellBridgeGridLeads} from './electrocad-sensors.mjs?v=1';
@@ -4079,7 +4080,9 @@ const diagramFamilies=[
  {slug:'cloud',name:'Services',namespace:'alibaba',discipline:'Cloud',category:'Alibaba Cloud',manufacturer:'Alibaba Cloud',prefix:'CLD',rows:alibabaCloudRows},
  ...[...aws17Families,...aws17Infrastructure,...aws17Tools,...aws17Operations,...aws17Platform].map(f=>({...f,namespace:'aws17',discipline:'Cloud',category:'AWS17',manufacturer:'Amazon Web Services',prefix:'AWS'})),
  ...azureFamilies.map(f=>({...f,namespace:'azure',discipline:'Cloud',category:'Microsoft Azure',
-   manufacturer:'Microsoft',prefix:'AZ',revision:'e8bc1b9d230a6b411371b996d92d0394957fc632'}))
+   manufacturer:'Microsoft',prefix:'AZ',revision:'e8bc1b9d230a6b411371b996d92d0394957fc632'})),
+ ...microsoftCaeFamilies.map(f=>({...f,namespace:'cae',discipline:'Cloud',category:'Microsoft Cloud and Enterprise',
+   manufacturer:'Microsoft',prefix:'CAE',revision:'e8bc1b9d230a6b411371b996d92d0394957fc632'}))
 ];
 for(const family of [...diagramFamilies,csvTableFamily,sqlTableFamily])for(const [key,name,keywords,,,width,height,anchors,palette,artwork,gradient,image,label] of family.rows){
  const id='drawsheet:'+family.namespace+'-'+family.slug+':'+key;
