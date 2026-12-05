@@ -263,7 +263,7 @@ import {sapAreaFamilies} from './drawsheet-sap-areas.mjs';
 import {dataFlowFamily} from './drawsheet-data-flow.mjs';
 import {sketchFamily} from './drawsheet-sketches.mjs';
 import {umlBehaviorFamily} from './drawsheet-uml-behavior.mjs';
-import {umlStructureFamily} from './drawsheet-uml-structure.mjs';
+import {umlStructureFamily} from './drawsheet-uml-structure.mjs?v=2';
 import {miscImageFamily} from './drawsheet-misc-images.mjs';
 import {miscTableFamily,csvTableFamily} from './drawsheet-misc-tables.mjs?v=2';
 import {entityTableFamily} from './drawsheet-entity-tables.mjs';

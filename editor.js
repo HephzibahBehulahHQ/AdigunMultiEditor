@@ -14,10 +14,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=441';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=442';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=443';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=444';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -1898,8 +1898,7 @@ function parseMermaidFlowchart(text){
  if(!nodes.size)throw Error('Enter a flowchart with at least one node');
  return {nodes,edges,direction};
 }
-function insertMermaid(text){
- const {nodes,edges,direction}=parseMermaidFlowchart(text);
+function insertConnectedDiagram({nodes,edges,direction}){
  const ranks=new Map(),incoming=new Map(),outgoing=new Map();
  for(const key of nodes.keys()){incoming.set(key,0);outgoing.set(key,[])}
  for(const {from,to} of edges){incoming.set(to,incoming.get(to)+1);outgoing.get(from).push(to)}
@@ -1923,26 +1922,83 @@ function insertMermaid(text){
  const right=doc.parts.reduce((max,part)=>Math.max(max,part.x+Math.max(120,...pinOffsets(part).map(([x])=>Math.abs(x)))+80),start.x);
  const names=new Set(doc.parts.map(part=>part.designator));
  let next=1;
- for(const [key,{shape,label}] of nodes){
+ for(const [key,{shape,label,type='drawsheet:stencil-general:'+shape,field='Caption'}] of nodes){
    while(names.has('SH'+next))next++;
    const rank=reverse?last-ranks.get(key):ranks.get(key),lane=lanes.get(rank)??0;
    lanes.set(rank,lane+1);
-   annotations.set(key,{id:id(),type:'drawsheet:stencil-general:'+shape,
+   annotations.set(key,{id:id(),type,
      ...snapped({x:right+(horizontal?rank:lane)*200,y:start.y+(horizontal?lane:rank)*140}),
-     designator:'SH'+next++,value:'',properties:{Caption:label}});
+     designator:'SH'+next++,value:'',properties:{[field]:label}});
  }
- const wires=edges.map(({from,to,caption})=>{
+ const wires=edges.map(({from,to,caption,dashed})=>{
    const a=annotations.get(from),b=annotations.get(to);
    const dx=b.x-a.x,dy=b.y-a.y;
    const across=horizontal?dx!==0:dy===0;
    const pin=across?(dx>0?1:3):(dy>0?2:0);
    return {id:id(),a:{part:a.id,pin},b:{part:b.id,pin:(pin+2)%4},
-     bend:across,style:{relationship:'uml25-object-flow',...(caption?{caption}:{})}};
+     bend:across,style:{relationship:'uml25-object-flow',...(caption?{caption}:{}),...(dashed?{pattern:'Dashed'}:{})}};
  });
  edit(()=>{
    doc.parts.push(...annotations.values());doc.wires.push(...wires);
    selection=new Set([...annotations.values()].map(part=>part.id));
  });
+}
+const plantUmlEndpoint=String.raw`(?:\[[^\[\]]+\]|"[^"]+"|[A-Za-z_][\w.]*)`;
+const plantUmlDeclaration=new RegExp(String.raw`^(component|interface)\s+(${plantUmlEndpoint})(?:\s+as\s+([A-Za-z_][\w.]*))?$`,'i');
+const plantUmlComponent=new RegExp(String.raw`^(\[[^\[\]]+\])(?:\s+as\s+([A-Za-z_][\w.]*))?$`,'i');
+const plantUmlArrow=new RegExp(String.raw`^(${plantUmlEndpoint})\s*(--?>|\.\.?>|<--?|<\.\.?)\s*(${plantUmlEndpoint})(?:\s*:\s*(.+))?$`);
+function parsePlantUml(text){
+ const nodes=new Map(),edges=[],aliases=new Map();
+ let started=false,ended=false,direction='TB';
+ const unquote=token=>token.replace(/^(?:\[(.*)\]|"(.*)")$/,(_,square,quoted)=>square??quoted).trim();
+ for(const [index,raw] of text.split(/\r?\n/).entries()){
+   const line=raw.trim();
+   if(!line||line.startsWith("'"))continue;
+   const fail=message=>{throw Error('Line '+(index+1)+': '+message)};
+   if(!started){
+     if(!/^@startuml$/i.test(line))fail('Start with @startuml');
+     started=true;continue;
+   }
+   if(ended)fail('Use one diagram per import');
+   if(/^@enduml$/i.test(line)){ended=true;continue}
+   if(/^left to right direction$/i.test(line)){direction='LR';continue}
+   if(/^top to bottom direction$/i.test(line)){direction='TB';continue}
+   const arrow=line.match(plantUmlArrow);
+   if(arrow){
+     const [,left,operator,right,caption='']=arrow;
+     if(caption.length>160)fail('Use up to 160 characters for a connection label');
+     const [from,to]=operator.startsWith('<')?[right,left]:[left,right];
+     edges.push({from:unquote(from),to:unquote(to),caption:caption.trim(),dashed:operator.includes('.')});
+     if(edges.length>300)fail('Use up to 300 connections');
+     continue;
+   }
+   const declaration=line.match(plantUmlDeclaration);
+   const shorthand=line.match(plantUmlComponent);
+   if(!declaration&&!shorthand)fail('Expected a component, interface, or arrow');
+   const [,kind,token,alias]=declaration??[null,'component',...shorthand.slice(1)];
+   const label=unquote(token),key=alias??label;
+   if(!label||label.length>200)fail('Use node labels with 1 to 200 characters');
+   if(nodes.has(key))fail('Duplicate node '+key);
+   if(alias)aliases.set(label,aliases.has(label)?null:key);
+   nodes.set(key,{label,type:'drawsheet:uml25-structure:'+kind.toLowerCase()+'-node',field:'Name'});
+   if(nodes.size>100)fail('Use up to 100 nodes');
+ }
+ if(!ended)throw Error('End the diagram with @enduml');
+ for(const edge of edges){
+   for(const side of ['from','to']){
+     const key=edge[side];
+     if(!key||key.length>200)throw Error('Use node labels with 1 to 200 characters');
+     if(!nodes.has(key)&&aliases.has(key)){
+       if(!aliases.get(key))throw Error('Use the alias for '+key);
+       edge[side]=aliases.get(key);
+     }else if(!nodes.has(key)){
+       nodes.set(key,{label:key,type:'drawsheet:uml25-structure:component-node',field:'Name'});
+     }
+   }
+   if(edge.from===edge.to)throw Error('Connect different nodes');
+ }
+ if(!nodes.size||nodes.size>100)throw Error('Use 1 to 100 nodes');
+ return {nodes,edges,direction};
 }
 function parseCsvTable(source){
  const text=source.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
@@ -2190,7 +2246,12 @@ const menuActions={
    const input=form.querySelector('textarea');
    input.placeholder='flowchart LR\nA[Start] --> B{Review} --> C(Finish)';
    input.maxLength=18000;
- },insertMermaid),
+ },source=>insertConnectedDiagram(parseMermaidFlowchart(source))),
+ 'Insert / PlantUML':()=>openInsertForm('PlantUML','PlantUML source',form=>{
+   const input=form.querySelector('textarea');
+   input.placeholder='@startuml\ncomponent "Editor" as UI\ninterface Storage\nUI ..> Storage : save\n@enduml';
+   input.maxLength=18000;
+ },source=>insertConnectedDiagram(parsePlantUml(source))),
  'Insert / CSV':()=>openInsertForm('CSV','CSV data',form=>{
    const input=form.querySelector('textarea');
    input.placeholder='Name,Status\nReview,Ready';

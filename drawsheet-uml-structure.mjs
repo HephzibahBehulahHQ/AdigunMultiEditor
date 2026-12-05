@@ -27,6 +27,19 @@ const rows=[
  ["icon","Icon","UML 2.5 Icon",null,null,50,25,[[0.5,0],[1,0.5],[0.5,1],[0,0.5]],[["Fill color","#18314a"],["Line color","#dceaff"],["Text color","#dceaff"],["Text","icon"]],[["rect",{"width":50,"height":25,"fill":"transparent","pointer-events":"all"}],["ellipse",{"cx":25,"cy":12.5,"rx":25,"ry":12.5,"fill":"Fill color","stroke":"Line color","stroke-width":1}],["text",{"x":25,"y":12.5,"fill":"Text color","font-size":12,"dominant-baseline":"central","text-anchor":"middle"},{"field":"Text"}]]],
  ["region","Region","UML 2.5 Region",null,null,130,100,[[0.5,0],[1,0.5],[0.5,1],[0,0.5]],[["Fill color","#18314a"],["Line color","#dceaff"],["Text color","#dceaff"],["Left region","Region 1"],["Right region","Region 2"]],[["rect",{"width":130,"height":100,"fill":"transparent","pointer-events":"all"}],["rect",{"width":130,"height":100,"fill":"transparent"}],["path",{"d":"M65 0V100","fill":"none","stroke":"Line color","stroke-width":1,"stroke-dasharray":"20 20"}],["text",{"x":58,"y":50,"fill":"Text color","font-size":12,"dominant-baseline":"central","text-anchor":"end"},{"field":"Left region"}],["text",{"x":72,"y":50,"fill":"Text color","font-size":12,"dominant-baseline":"central"},{"field":"Right region"}]]]
 ];
+const importAnchors=[[.5,0],[1,.5],[.5,1],[0,.5]];
+for(const [id,name] of [['component-node','Component Node'],['interface-node','Interface Node']]){
+ const component=id==='component-node';
+ const border=['rect',{width:160,height:80,rx:component?0:20,fill:'Fill color',stroke:'Line color','pointer-events':'all'}];
+ const artwork=[border];
+ if(component)artwork.push(['path',{d:'M131 10H150V30H131V25H125V20H131V17H125V12H131Z',
+  fill:'none',stroke:'Line color'}]);
+ else artwork.push(['circle',{cx:138,cy:20,r:8,fill:'none',stroke:'Line color'}]);
+ artwork.push(['text',{x:10,y:15,fill:'Text color','font-size':12,
+  'font-family':'system-ui','dominant-baseline':'hanging'},{field:'Name',wrap:17,leading:14,maxLines:4,breakLongWords:true}]);
+ rows.push([id,name,'PlantUML '+name,null,null,160,80,importAnchors,
+  [['Fill color','#18314a'],['Line color','#dceaff'],['Text color','#dceaff'],['Name',name]],artwork]);
+}
 export const umlStructureFamily={namespace:'uml25',slug:'structure',name:'Structural stencils',discipline:'Design',category:'UML 2.5',
  manufacturer:'',prefix:'UML',package:'UML diagram',minScale:1,fitLongSide:true,
- fieldOptions:{Text:{multiline:true,maximumLength:1000}},rows};
+ fieldOptions:{Text:{multiline:true,maximumLength:1000},Name:{maximumLength:200}},rows};
