@@ -19,6 +19,7 @@ import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evalua
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
+import {readSimulatorSchematic} from './simulator-project-import.mjs';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=16';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
@@ -1909,6 +1910,16 @@ function openProjectData(value){
 }
 function openCircuit(value){
  if(value?.contentType==='application/gliffy+json')return openProjectData(readGliffy(value));
+ if(typeof value?.metadata?.name==='string'&&Array.isArray(value.components)&&Array.isArray(value.nets)){
+   const opened=openProjectData(readSimulatorSchematic(value));
+   if(opened){
+     const bounds=world.getBBox();
+     view.x-=bounds.x+bounds.width/2;view.y-=bounds.y+bounds.height/2;
+     draw();
+     notice('AdigunSimulator schematic opened with wires rebuilt from the netlist.');
+   }
+   return opened;
+ }
  if(value?.electrical&&typeof value.name==='string'&&Array.isArray(value.tags)){
    const opened=openProjectData(readSpsElectricalProject(value));
    if(opened){
