@@ -265,7 +265,7 @@ import {sketchFamily} from './drawsheet-sketches.mjs';
 import {umlBehaviorFamily} from './drawsheet-uml-behavior.mjs';
 import {umlStructureFamily} from './drawsheet-uml-structure.mjs?v=2';
 import {miscImageFamily} from './drawsheet-misc-images.mjs';
-import {miscTableFamily,csvTableFamily} from './drawsheet-misc-tables.mjs?v=2';
+import {miscTableFamily,csvTableFamily,sqlTableFamily} from './drawsheet-misc-tables.mjs?v=3';
 import {entityTableFamily} from './drawsheet-entity-tables.mjs';
 import {entityShapeFamily} from './drawsheet-entity-shapes.mjs';
 import {androidDetailFamily} from './drawsheet-mockup-android-details.mjs';
@@ -3952,7 +3952,7 @@ const diagramFamilies=[
  {slug:'cloud',name:'Services',namespace:'alibaba',discipline:'Cloud',category:'Alibaba Cloud',manufacturer:'Alibaba Cloud',prefix:'CLD',rows:alibabaCloudRows},
  ...[...aws17Families,...aws17Infrastructure,...aws17Tools,...aws17Operations,...aws17Platform].map(f=>({...f,namespace:'aws17',discipline:'Cloud',category:'AWS17',manufacturer:'Amazon Web Services',prefix:'AWS'}))
 ];
-for(const family of [...diagramFamilies,csvTableFamily])for(const [key,name,keywords,,,width,height,anchors,palette,artwork,gradient,image,label] of family.rows){
+for(const family of [...diagramFamilies,csvTableFamily,sqlTableFamily])for(const [key,name,keywords,,,width,height,anchors,palette,artwork,gradient,image,label] of family.rows){
  const id='drawsheet:'+family.namespace+'-'+family.slug+':'+key;
  if(new Set(anchors.map(anchor=>anchor.join(','))).size!==anchors.length)throw Error('Repeated logical anchors: '+id);
  let scale=family.hidden?1:Math.max(family.minScale??0,120/(family.fitLongSide?Math.max(width,height):Math.min(width,height)));

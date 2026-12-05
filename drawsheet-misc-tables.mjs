@@ -81,3 +81,24 @@ export const csvTableFamily={
    [[0,.5],[1,.5]],fields,artwork];
  })
 };
+export const sqlTableType=rows=>'drawsheet:stencil-sql-table:'+rows+'-columns';
+export const sqlTableFamily={
+ ...csvTableFamily,slug:'sql-table',name:'SQL tables',
+ fieldOptions:{...csvFields,Title:{maximumLength:200}},
+ rows:Array.from({length:8},(_,index)=>{
+  const columns=index+1,width=280,height=40+60*columns;
+  const fields=[['Fill color','#18314a'],['Line color','#dceaff'],['Text color','#dceaff'],['Title','Table']];
+  const artwork=[['rect',{width,height,fill:'Fill color',stroke:'Line color','pointer-events':'all'}],
+   ['text',{x:10,y:15,fill:'Text color','font-size':14,'font-family':'system-ui','font-weight':700},
+    {field:'Title',wrap:30,leading:14,maxLines:2,breakLongWords:true}]];
+  for(let i=0;i<columns;i++){
+   const y=40+i*60,field='Cell '+(i+1);
+   fields.push([field,'']);
+   artwork.push(['path',{d:'M0 '+y+' H'+width,fill:'none',stroke:'Line color'}],
+    ['text',{x:10,y:y+9,fill:'Text color','font-size':12,'font-family':'system-ui','dominant-baseline':'hanging'},
+     {field,wrap:38,leading:14,maxLines:3,breakLongWords:true}]);
+  }
+  return [columns+'-columns','SQL table','SQL schema table',null,null,width,height,
+   [[.5,0],[1,.5],[.5,1],[0,.5]],fields,artwork];
+ })
+};

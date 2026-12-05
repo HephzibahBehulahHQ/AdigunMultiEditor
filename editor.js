@@ -1,7 +1,7 @@
 import {processBarType,processStepType,processStepOffsets} from './drawsheet-process-bar.mjs';
 import {assignContainer,containerMembers,isContainer,orderedContainers} from './drawsheet-containers.mjs?v=3';
 import {autosizeTextType,autosizeTextLayout,linkAnnotationType,defaultLinkUrl,linkAnnotationUrl} from './drawsheet-general-shapes.mjs?v=13';
-import {csvTableType} from './drawsheet-misc-tables.mjs?v=2';
+import {csvTableType,sqlTableType} from './drawsheet-misc-tables.mjs?v=3';
 import {linkRailPath} from './drawsheet-link-connector.mjs';
 import {taperedArrowPath} from './drawsheet-tapered-arrow.mjs';
 import {drawsheetElbows} from './drawsheet-elbows.mjs';
@@ -14,10 +14,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=442';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=443';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=444';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=445';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -1898,7 +1898,7 @@ function parseMermaidFlowchart(text){
  if(!nodes.size)throw Error('Enter a flowchart with at least one node');
  return {nodes,edges,direction};
 }
-function insertConnectedDiagram({nodes,edges,direction}){
+function insertConnectedDiagram({nodes,edges,direction,gapX=200,gapY=140}){
  const ranks=new Map(),incoming=new Map(),outgoing=new Map();
  for(const key of nodes.keys()){incoming.set(key,0);outgoing.set(key,[])}
  for(const {from,to} of edges){incoming.set(to,incoming.get(to)+1);outgoing.get(from).push(to)}
@@ -1922,13 +1922,13 @@ function insertConnectedDiagram({nodes,edges,direction}){
  const right=doc.parts.reduce((max,part)=>Math.max(max,part.x+Math.max(120,...pinOffsets(part).map(([x])=>Math.abs(x)))+80),start.x);
  const names=new Set(doc.parts.map(part=>part.designator));
  let next=1;
- for(const [key,{shape,label,type='drawsheet:stencil-general:'+shape,field='Caption'}] of nodes){
+ for(const [key,{shape,label,type='drawsheet:stencil-general:'+shape,field='Caption',properties={[field]:label}}] of nodes){
    while(names.has('SH'+next))next++;
    const rank=reverse?last-ranks.get(key):ranks.get(key),lane=lanes.get(rank)??0;
    lanes.set(rank,lane+1);
    annotations.set(key,{id:id(),type,
-     ...snapped({x:right+(horizontal?rank:lane)*200,y:start.y+(horizontal?lane:rank)*140}),
-     designator:'SH'+next++,value:'',properties:{[field]:label}});
+     ...snapped({x:right+(horizontal?rank:lane)*gapX,y:start.y+(horizontal?lane:rank)*gapY}),
+     designator:'SH'+next++,value:'',properties});
  }
  const wires=edges.map(({from,to,caption,dashed})=>{
    const a=annotations.get(from),b=annotations.get(to);
@@ -2034,6 +2034,90 @@ function parseCsvTable(source){
  const fields=records.flatMap(record=>Array.from({length:columns},(_,index)=>record[index]??''));
  return {type:csvTableType(columns,records.length),
    properties:Object.fromEntries(fields.map((value,index)=>['Cell '+(index+1),value]))};
+}
+function parseSqlSchema(source){
+ const tokens=[...source.matchAll(/--[^\n]*|\/\*[\s\S]*?\*\/|"(?:""|[^"])*"|'(?:''|[^'])*'|`(?:``|[^`])*`|\[[^\]]*\]|[\w$]+|[^\s]/g)]
+   .filter(([token])=>!token.startsWith('--')&&!token.startsWith('/*'));
+ const tables=new Map(),references=[];
+ let cursor=0;
+ const word=(token=tokens[cursor])=>token?.[0].toUpperCase();
+ const fail=(message,token=tokens[cursor])=>{
+   const line=source.slice(0,token?.index??source.length).split('\n').length;
+   throw Error('Line '+line+': '+message);
+ };
+ const take=expected=>word()===expected&&(cursor++,true);
+ const expect=expected=>{if(!take(expected))fail('Expected '+expected)};
+ const identifier=token=>{
+   const value=token?.[0]??'';
+   if(/^[A-Za-z_][\w$]*$/.test(value))return value;
+   if(/^(?:"[^"]+(?:""[^"]*)*"|`[^`]+(?:``[^`]*)*`|\[[^\]]+\])$/s.test(value))
+     return value.slice(1,-1).replace(/""/g,'"').replace(/``/g,'`');
+   fail('Expected an identifier',token);
+ };
+ const addReference=(table,clause,at,local)=>{
+   if(clause[at+2]?.[0]!=='('||clause[at+4]?.[0]!==')')
+     fail('Use REFERENCES table(column) with one column',clause[at]);
+   references.push({table,local,target:identifier(clause[at+1]),column:identifier(clause[at+3]),token:clause[at]});
+ };
+ while(cursor<tokens.length){
+   if(take(';'))continue;
+   expect('CREATE');expect('TABLE');
+   if(take('IF')){expect('NOT');expect('EXISTS')}
+   const start=tokens[cursor],name=identifier(tokens[cursor++]),key=name.toLowerCase();
+   if(name.length>200||tables.size>=100)fail('Use up to 100 tables with names of up to 200 characters',start);
+   if(tables.has(key))fail('Duplicate table '+name,start);
+   const table={key,name,columns:new Map()};
+   tables.set(key,table);
+   expect('(');
+   do{
+     const clause=[];
+     let depth=0;
+     while(cursor<tokens.length&&(depth||![')',','].includes(word()))){
+       const token=tokens[cursor++];
+       if(token[0]==='(')depth++;
+       else if(token[0]===')')depth--;
+       clause.push(token);
+     }
+     if(depth||!clause.length)fail('Expected a complete column definition or table constraint');
+     const words=clause.map(word),first=words[0]==='CONSTRAINT'?2:0,ref=words.indexOf('REFERENCES');
+     if(words[first]==='FOREIGN'){
+       if(ref!==first+5||words[first+1]!=='KEY'||words[first+2]!=='('||words[first+4]!==')')
+         fail('Use FOREIGN KEY (column) REFERENCES table(column)',clause[first]);
+       addReference(table,clause,ref,identifier(clause[first+3]));
+     }else if(!['PRIMARY','UNIQUE','CHECK'].includes(words[first])){
+       if(first||clause.length<2||!/^\w/.test(clause[1][0]))
+         fail('Expected a column name and data type',clause[0]);
+       const column=identifier(clause[0]),columnKey=column.toLowerCase();
+       if(table.columns.has(columnKey))fail('Duplicate column '+column,clause[0]);
+       const last=clause.at(-1),definition=source.slice(clause[0].index,last.index+last[0].length);
+       if(definition.length>200||table.columns.size>=8)
+         fail('Use up to 8 columns and 200 characters per column definition',clause[0]);
+       table.columns.set(columnKey,definition);
+       if(ref>=0)addReference(table,clause,ref,column);
+     }
+   }while(take(','));
+   expect(')');
+   if(!table.columns.size)fail('A table needs at least one column',start);
+   if(cursor<tokens.length)expect(';');
+ }
+ if(!tables.size)throw Error('Enter at least one CREATE TABLE statement');
+ const edges=references.map(({table,target,local,column,token})=>{
+   const parent=tables.get(target.toLowerCase());
+   if(!table.columns.has(local.toLowerCase()))fail('Unknown source column '+local,token);
+   if(!parent?.columns.has(column.toLowerCase()))fail('Unknown reference '+target+'.'+column,token);
+   if(parent===table)fail('Self-referencing foreign keys are unsupported',token);
+   return {from:table.key,to:parent.key,caption:(local+' → '+column).slice(0,160)};
+ });
+ if(edges.length>300)throw Error('Use up to 300 foreign key relationships');
+ const nodes=new Map();
+ let gapY=140;
+ for(const [key,table] of tables){
+   const definitions=[...table.columns.values()];
+   gapY=Math.max(gapY,100+60*definitions.length);
+   nodes.set(key,{type:sqlTableType(definitions.length),
+     properties:{Title:table.name,...Object.fromEntries(definitions.map((value,i)=>['Cell '+(i+1),value]))}});
+ }
+ return {nodes,edges,direction:'LR',gapX:380,gapY};
 }
 function searchCommands(){
  openMenuPanel('Search commands');
@@ -2261,6 +2345,11 @@ const menuActions={
    choose(type,properties);
    notice('Click the canvas to place the table');
  },{preserveWhitespace:true}),
+ 'Insert / SQL':()=>openInsertForm('SQL','SQL schema',form=>{
+   const input=form.querySelector('textarea');
+   input.placeholder='CREATE TABLE customers (id INT PRIMARY KEY);\nCREATE TABLE orders (customer_id INT REFERENCES customers(id));';
+   input.maxLength=18000;
+ },source=>insertConnectedDiagram(parseSqlSchema(source))),
  'Insert / Image':insertLocalImage,
  'Appearance / Dark':()=>appearance('Dark'),'Appearance / Light':()=>appearance('Light'),'Appearance / Automatic':()=>appearance('Automatic'),
  'Collapse/Expand':()=>studio.classList.toggle('compact-header'),
