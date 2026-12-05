@@ -24,6 +24,8 @@ const id=()=>crypto.randomUUID();
 const clone=structuredClone;
 const projectPrefix='adigun-circuit:';
 const legacyProjectKey='adigun-circuit';
+const sharedCircuitPrefix='#studio?circuit=';
+const maxSharePayload=32000;
 const emptyPage=()=>({parts:[],wires:[]});
 let projectKey=null,pages=[emptyPage()];
 let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectId;
@@ -1352,6 +1354,42 @@ function openCircuit(value){
  selection.clear();hover=null;pending=null;
  replace(next);record(before);fit();
 }
+async function shareCircuit(){
+ const payload=encodeURIComponent(JSON.stringify({title:$('title').value,pages}));
+ if(payload.length>maxSharePayload){
+   notice('This project is too large for a link. Use Save as to share circuit JSON.');
+   return;
+ }
+ const url=new URL(location.href);
+ url.hash=sharedCircuitPrefix+payload;
+ try{
+   await navigator.clipboard.writeText(url.href);
+   notice('Circuit link copied');
+ }catch{
+   openMenuPanel('Share circuit');
+   const field=document.createElement('input');
+   field.readOnly=true;field.value=url.href;
+   field.setAttribute('aria-label','Share circuit link');
+   flyout.append(field);field.focus();field.select();
+ }
+}
+function openSharedCircuit(){
+ if(!location.hash.startsWith(sharedCircuitPrefix))return;
+ const payload=location.hash.slice(sharedCircuitPrefix.length);
+ window.history.replaceState(window.history.state,'','#studio');
+ try{
+   if(payload.length>maxSharePayload)throw Error('Shared circuit is too large');
+   const value=JSON.parse(decodeURIComponent(payload));
+   if(!Array.isArray(value.pages)||!value.pages.length)throw Error('Invalid shared circuit');
+   const loaded=value.pages.map(importCircuit);
+   if(run)toggleRun(false);
+   projectKey=null;pages=loaded;
+   $('title').value=typeof value.title==='string'?value.title:'Untitled Circuit';
+   view={x:innerWidth/2,y:innerHeight/2,k:1};
+   setPage(0);
+   notice('Shared circuit opened');
+ }catch(error){notice(error.message||'Could not open shared circuit')}
+}
 function importFile(){
  const input=document.createElement('input');input.type='file';input.accept='.json';
  input.onchange=async()=>{
@@ -1494,7 +1532,7 @@ const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k
  'New page':()=>{pages.push({parts:[],wires:[]});setPage(pages.length-1)},
  'Export circuit':exportFile,'Import circuit':importFile,
  Run:()=>toggleRun(!run),Reset:()=>{dcResults=[];toggleRun(false);notice('Simulation reset')},
- Share:async()=>{try{await navigator.clipboard.writeText(location.href);notice('Workspace link copied')}catch{notice(location.href)}},
+ Share:shareCircuit,
  Account:()=>notice('Work is saved in this browser')
 };
 function selectOnly(items){
@@ -1690,3 +1728,5 @@ function layoutHud(){
 }
 addEventListener('resize',layoutHud);
 setPage(0,false);selectMode('Select');toggleProperties(true);layoutHud();
+addEventListener('hashchange',openSharedCircuit);
+openSharedCircuit();
