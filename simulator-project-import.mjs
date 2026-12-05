@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=494';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=495';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -11,6 +11,8 @@ const standardParts={
 // Logical pin names in AdigunSimulator core.mjs mapped to physical package pins.
 const logicalPins={
  'active.cd4027be-toggle':{'2CLR':'4','2PRE':'7',GND:'8',PRE:'9',J:'10',K:'11',CLR:'12',CLK:'13',Q:'15',VCC:'16'},
+ 'active.cd4026be-decade':{CLK:'1',INHIBIT:'2',ENABLE:'3',SEG_F:'6',SEG_G:'7',GND:'8',SEG_D:'9',SEG_A:'10',SEG_E:'11',SEG_B:'12',SEG_C:'13',RESET:'15',VCC:'16'},
+ 'display.sc56-11ewa':{E:'1',D:'2',K1:'3',C:'4',DP:'5',B:'6',A:'7',K2:'8',F:'9',G:'10'},
  'active.sn74hc161n-counter':{RESET_N:'1',Q3:'11',Q2:'12',Q1:'13',Q0:'14'},
  'active.sn74hc153n-mux':{'1G':'1',S1:'2',I3:'3',I2:'4',I1:'5',I0:'6',Y:'7',S0:'14','2G':'15'},
  'active.cd4555be-decoder':{'1E':'1',A0:'2',A1:'3',Y0:'4',Y1:'5',Y2:'6',Y3:'7','2E':'15'},
@@ -95,7 +97,7 @@ export function readSimulatorSchematic(project){
  const lightSensors=project.components.filter(part=>part?.libraryId==='passive.ldr');
  const sourceLight=lightSensors.length===1?String(lightSensors[0].value??'').match(/(?:^|;)\s*light\s+(\d+(?:\.\d+)?)\s*%/i)?.[1]:undefined;
  const components=project.components.map(component=>{
-   const nativeType='simulator:'+component?.libraryId;
+   const nativeType=component?.libraryId==='display.sc56-11ewa'?'simulator:kingbright.sc56-11ewa':'simulator:'+component?.libraryId;
    const packageRelay=component?.libraryId==='relay.omron-g5v1-dc12-coil'&&project.nets.some(net=>
      net.endpoints?.some(endpoint=>sourceParts[nativeType].pins.some(pin=>endpoint===component.instanceId+':'+pin)));
    const sourceJk=component?.libraryId==='active.cd4027be-toggle'&&project.nets.some(net=>
@@ -123,7 +125,8 @@ export function readSimulatorSchematic(project){
    let value=type==='G'?'':component.value??parts[type][1];
    if(type==='simulator:power.solar-cell'&&sourceLight!==undefined&&!/(?:^|;)\s*light\s/i.test(value))
      value+='; Light '+sourceLight+'%';
-   const properties=type==='simulator:active.sn74hc161n-counter'&&project.nets.some(net=>net.endpoints?.includes(id+':RESET_N'))?{clocked:'true'}:
+   const properties=type==='simulator:active.cd4026be-decade'&&project.nets.some(net=>net.endpoints?.includes(id+':ENABLE'))?{clocked:'true'}:
+     type==='simulator:active.sn74hc161n-counter'&&project.nets.some(net=>net.endpoints?.includes(id+':RESET_N'))?{clocked:'true'}:
      type==='simulator:active.comparator-dual-ideal'&&/\bVin\s*[<>]/i.test(value)?{equality:'low'}:
      type==='simulator:input.pushbutton'?
      {pressed:String(/^(closed|on|pressed|normally-closed)$/i.test(String(value).trim()))}:
