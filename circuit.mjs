@@ -345,7 +345,7 @@ import {siemensG2Modules} from './sps-siemens-g2-modules.mjs?v=1';
 import {hmiPanels} from './sps-hmi-panels.mjs?v=1';
 import {throughWagoTerminals} from './eplan-wago-through-terminals.mjs';
 import {schneiderControls} from './eplan-schneider-controls.mjs';
-import {siemensSwitchgear} from './eplan-siemens-switchgear.mjs';
+import {siemensSwitchgear} from './eplan-siemens-switchgear.mjs?v=2';
 import {stackableWagoPcbTerminals} from './eplan-wago-pcb-stackable.mjs';
 import {wagoPcbTerminals} from './eplan-wago-pcb-terminals.mjs';
 import {eplanWagoCables} from './eplan-wago-cables.mjs';
@@ -4127,7 +4127,7 @@ for(const entry of schneiderControls){
  };
  parts[id]=[name,orderCode,path,offsets];
 }
-for(const entry of siemensSwitchgear){
+for(const entry of siemensSwitchgear.filter(entry=>entry.family!=='isolator-auxiliary')){
  const id='eplan:'+entry.id,orderCode=entry.manufacturerPartNumber;
  const support=entry.family==='terminal-support';
  const terminals=entry.symbol.pins;
@@ -4161,6 +4161,31 @@ for(const entry of siemensSwitchgear){
        closed:poleXs.map(x=>`M ${x} -12 V 12`).join(' ')
      }
    })
+ };
+ parts[id]=[name,orderCode,path,offsets];
+}
+{
+ const entry=siemensSwitchgear.find(entry=>entry.family==='isolator-auxiliary');
+ const id='eplan:'+entry.id,orderCode=entry.manufacturerPartNumber;
+ const name=entry.manufacturer+' '+orderCode+' · '+entry.name;
+ const terminals=entry.symbol.pins;
+ const offsets=[[-60,-20],[60,-20],[-60,20],[60,20]];
+ const path='M -60 -20 H -12 M 12 -20 H 60 M -60 20 H -12 M 12 20 H 60';
+ sourceParts[id]={
+   source:'adigunEplanAI',revision:'b28eb02ab9dd15625f929ef5dbc4e6089f4bdf94',discipline:'Electrical',
+   category:'Protection & Switchgear',family:'Auxiliary switch contacts',manufacturer:entry.manufacturer,
+   model:name,short:orderCode,prefix:entry.referencePrefix,pins:terminals.map(terminal=>terminal.localNumber),
+   terminals,schematic:entry.symbol.id,
+   labels:terminals.map((terminal,index)=>[terminal.localNumber,offsets[index][0],offsets[index][1]-8]),
+   previewBounds:'-78 -48 156 92',modelId:'ideal-terminal-block',contactStateProperty:'actuated',
+   switchedContacts:{released:[[2,3]],energized:[[0,1]]},
+   contactPaths:{
+     released:'M -12 -20 L 10 -32 M -12 20 H 12 M -7 27 L 7 13',
+     energized:'M -12 -20 H 12 M -12 20 L 10 8 M -7 27 L 7 13'
+   },
+   fields:{...entry.instanceProperties,actuated:{type:'choice',label:'Auxiliary state',default:'false',choices:{false:'Released',true:'Actuated'}}},
+   specifications:entry.specifications,datasheet:entry.sources[0].url,evidence:entry.sources,
+   documentation:entry.symbol.numberingNote+' MultiEditor models the two settled contact states with manual actuation.'
  };
  parts[id]=[name,orderCode,path,offsets];
 }
