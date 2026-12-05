@@ -21,7 +21,7 @@ import {simulatorCoilcraftInductors} from './simulator-coilcraft-inductors.mjs';
 import {rows as simulatorAdditionalBipolar} from './simulator-nexperia-bjt-additional.mjs';
 import {simulatorNexperiaBipolar} from './simulator-nexperia-bipolar.mjs';
 import {simulatorNexperiaMosfet} from './simulator-nexperia-mosfet.mjs';
-import {simulatorTiHc} from './simulator-ti-hc.mjs';
+import {simulatorTiHc} from './simulator-ti-hc.mjs?v=2';
 import {simulatorStTriac} from './simulator-st-triac.mjs?v=2';
 import {simulatorStLm317} from './simulator-st-lm317.mjs';
 import {simulatorStL78} from './simulator-st-l78.mjs';
@@ -2292,20 +2292,20 @@ for(const [sourceId,manufacturer,order,pack,supplyLabel,minimumVoltageV,maximumV
  const path='M -34 -27 H 32 V 27 H -34 Z M 0 -60 V -27 M 32 0 H 60 M 0 27 V 60 M -13 8 V -13 A 4 4 0 0 1 -5 -13 V 8 A 8 8 0 1 1 -13 8 Z M -9 -6 V 13';
  parts[id]=[name,order,path,points];
 }
-for(const [sourceId,order,type,pack,datasheet,names] of simulatorTiHc){
+for(const [sourceId,order,type,pack,datasheet,names,revision='af52164a13a38ccab4f69950ea689ddda0e143ca'] of simulatorTiHc){
  const id='simulator:'+sourceId,half=names.length/2,top=-Math.floor(half/2)*20,bottom=top+(half-1)*20;
  const points=names.map((_,i)=>[i<half?-100:100,top+20*(i<half?i:names.length-1-i)]);
  const pins=names.map((_,i)=>String(i+1));
  const path='M -72 '+(top-16)+' H -10 Q 0 '+(top-2)+' 10 '+(top-16)+' H 72 V '+(bottom+16)+' H -72 Z '+
    points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*72).join(' ');
  const name='Texas Instruments '+order+' · '+type;
- const op=sourceId.match(/74hc(\d+)n$/)[1];
+ const op=order.match(/74HC(\d+)N$/)[1];
  const fields=op==='74'?Object.fromEntries([1,2].flatMap(i=>[
    ['q'+i,{type:'boolean',default:false,label:'Channel '+i+' previous Q'}],
    ['clock'+i,{type:'boolean',default:false,label:'Channel '+i+' previous clock'}]
  ])):undefined;
  sourceParts[id]={
-   source:'AdigunSimulator',revision:'af52164a13a38ccab4f69950ea689ddda0e143ca',
+   source:'AdigunSimulator',revision,
    discipline:'Electronics',category:'Digital logic',family:'TI SN74HC logic',
    manufacturer:'Texas Instruments',model:name,short:order,prefix:'U',modelId:'simulator-ti-hc',
    pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),package:pack,op,fields,

@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=428';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=429';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1201,6 +1201,11 @@ function evaluateWiredControl(doc,devices,relayStates){
      const a=read(channel+'A'),b=read(channel+'B');
      if(enable===true)value=false;
      else if(enable===false&&a!==undefined&&b!==undefined)value=Number(label[2])===Number(a)+2*Number(b);
+   }else if(op==='153'){
+     const channel=label[0],disabled=read(channel+'G_N');
+     const a=read('A'),b=read('B');
+     if(disabled===true)value=false;
+     else if(disabled===false&&a!==undefined&&b!==undefined)value=read(channel+'C'+(Number(a)+2*Number(b)));
    }else if(op==='138'){
      const enable=[read('G1'),read('G2A_N'),read('G2B_N')],bits=['A','B','C'].map(read);
      const selected=bits.every(b=>b!==undefined)?bits.reduce((n,b,i)=>n+(b?2**i:0),0):undefined;
