@@ -26,6 +26,7 @@ const clone=structuredClone;
 const projectPrefix='adigun-circuit:';
 const legacyProjectKey='adigun-circuit';
 const autosavePreferenceKey='adigun-multi-editor:autosave';
+const scratchpadStorageKey='adigun-multi-editor:scratchpad';
 const sharedCircuitPrefix='#studio?circuit=';
 const maxSharePayload=32000;
 const emptyPage=()=>({parts:[],wires:[]});
@@ -34,7 +35,7 @@ let workspaceActive=false,workspaceDirty=false,autosaveEnabled=true;
 try{autosaveEnabled=localStorage.getItem(autosavePreferenceKey)!=='off'}catch{}
 let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectId;
 let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
-let placementProperties;
+let placementProperties,placementFragment;
 let editingGroup;
 let freehandBrush={color:'#22c55e',width:2,opacity:100,erase:false};
 function warnUnsaved(event){event.preventDefault();event.returnValue=true}
@@ -555,7 +556,7 @@ function draw(){
      element('path',{d:'M -17 -4 L -12 0 L -17 4 M 17 -4 L 12 0 L 17 4',transform:`translate(${a.x} ${a.y}) scale(${scale})`,class:'ring'});
    }
  }
- canvas.style.cursor=hover||placement||pending?'crosshair':mode==='Pan'?'grab':'';
+ canvas.style.cursor=hover||placement||placementFragment||pending||mode==='Freehand'?'crosshair':mode==='Pan'?'grab':'';
  $('partCount').textContent=doc.parts.length+' components';
  $('netCount').textContent=new Set(nets(doc,run?relayStates:undefined).values()).size+' nets';
 }
@@ -677,7 +678,7 @@ function connectToCopy(position){
  });
 }
 function notice(value){const n=$('notice');n.textContent=value;n.hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>n.hidden=true,4200)}
-function choose(type,properties){placement=type;placementProperties=properties;pending=null;selectMode('Select');document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('active',b.dataset.partType===type));draw()}
+function choose(type,properties){placement=type;placementProperties=properties;placementFragment=null;pending=null;selectMode('Select');document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('active',b.dataset.partType===type));draw()}
 const componentPanel=$('componentPanel'), propertyPanel=$('propertyPanel');
 const componentSearch=$('componentSearch'), componentDetails=$('componentDetails'), propertyFields=$('propertyFields');
 let displayedPart=null,displayedFormat,displayedWire;
@@ -1250,6 +1251,13 @@ canvas.addEventListener('pointerdown',e=>{
    drag={kind:'freehand',brush:freehandBrush,points:[],...(freehandBrush.erase?{erased:new Set()}:{})};
    sampleFreehand(drag,a);
  }
+ else if(placementFragment){
+   const fragment=placementFragment,target=snapped(a);
+   const anchor=snapped(fragment.parts.reduce((sum,part)=>({
+     x:sum.x+part.x/fragment.parts.length,y:sum.y+part.y/fragment.parts.length
+   }),{x:0,y:0}));
+   choose(null);duplicate({x:target.x-anchor.x,y:target.y-anchor.y},fragment);return;
+ }
  else if(placement){place(placement,a,placementProperties);choose(null);return}
  else if(pending){
    const destination=atPin(a),target=wireTarget(a);
@@ -1387,15 +1395,15 @@ function fit(){
  const k=Math.min(2,availableWidth/Math.max(1,content.width),availableHeight/Math.max(1,content.height));
  view={k,x:(left+right)/2-(content.x+content.width/2)*k,y:(top+bottom)/2-(content.y+content.height/2)*k};draw();
 }
-function duplicate(offset={x:40,y:40}){
- if(!clipboard?.parts.length&&!clipboard?.wires.length)return;
+function duplicate(offset={x:40,y:40},fragment=clipboard){
+ if(!fragment?.parts.length&&!fragment?.wires.length)return;
  edit(()=>{
    const remap=new Map(),mapped=new Map(),groupIds=new Map(),key=k=>{if(!mapped.has(k))mapped.set(k,id());return mapped.get(k)};
    const groupCounts=new Map();
-   for(const p of clipboard.parts)if(p.groupId)groupCounts.set(p.groupId,(groupCounts.get(p.groupId)??0)+1);
+   for(const p of fragment.parts)if(p.groupId)groupCounts.set(p.groupId,(groupCounts.get(p.groupId)??0)+1);
    const names=new Set(doc.parts.map(p=>p.designator));selection.clear();
-   for(const p of clipboard.parts){const next=id();remap.set(p.id,next);const designator=nextDesignator(p.type,names);names.add(designator);doc.parts.push({...p,id:next,x:p.x+offset.x,y:p.y+offset.y,designator});selection.add(next)}
-   for(const p of clipboard.parts){
+   for(const p of fragment.parts){const next=id();remap.set(p.id,next);const designator=nextDesignator(p.type,names);names.add(designator);doc.parts.push({...clone(p),id:next,x:p.x+offset.x,y:p.y+offset.y,designator});selection.add(next)}
+   for(const p of fragment.parts){
      const copy=doc.parts.find(part=>part.id===remap.get(p.id));
      if(remap.has(p.containerId))copy.containerId=remap.get(p.containerId);
      else delete copy.containerId;
@@ -1404,23 +1412,24 @@ function duplicate(offset={x:40,y:40}){
        copy.groupId=groupIds.get(p.groupId);
      }else delete copy.groupId;
      if(!p.properties?.backplaneCpu)continue;
-     const cpu=resolveBackplaneCpu(doc,p);
+     const cpu=resolveBackplaneCpu({parts:fragment.parts},p)??resolveBackplaneCpu(doc,p);
      if(cpu&&remap.has(cpu.id))copy.properties={...copy.properties,backplaneCpu:'id:'+remap.get(cpu.id)};
    }
    const shift=a=>a.part?{...a,part:remap.get(a.part)}:{x:a.x+offset.x,y:a.y+offset.y,...(a.j?{j:key(a.j)}:{})};
-   for(const w of clipboard.wires){
+   for(const w of fragment.wires){
       const next=id();doc.wires.push({...w,id:next,a:shift(w.a),b:shift(w.b),via:(w.via||[]).map(shift)});selection.add(next);
    }
  });
 }
-function copy(){
+function captureSelection(){
  const members=groupedContainerMembers(selection);
  const selectedParts=doc.parts.filter(p=>members.has(p.id));
  const canCopy=a=>!a.part||members.has(a.part);
  const detach=a=>canCopy(a)?a:endpoint(doc,a);
  const selectedWires=doc.wires.filter(w=>selection.has(w.id)||(w.a.part&&w.b.part&&canCopy(w.a)&&canCopy(w.b))).map(w=>({...w,a:detach(w.a),b:detach(w.b)}));
- clipboard=clone({parts:selectedParts,wires:selectedWires});
+ return clone({parts:selectedParts,wires:selectedWires});
 }
+function copy(){clipboard=captureSelection()}
 function remove(clearGraphics=false){
  if(!selection.size&&!(clearGraphics&&doc.graphics?.length))return;
  edit(()=>{
@@ -1502,6 +1511,7 @@ canvas.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('applica
 canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('application/x-adigun-part');if(!Object.hasOwn(parts,type))return;e.preventDefault();place(type,point(e));choose(null)});
 function setPage(index,persist=true){if(run)toggleRun(false);
  if(mode==='Freehand'){cancelDrag();selectMode('Select')}
+ placementFragment=null;
  editingGroup=undefined;
  page=index;doc=pages[page];selection.clear();pending=null;hover=null;undo=[];redo=[];
  if(!persist||!persistWorkspace())updatePagePicker();
@@ -2244,6 +2254,64 @@ function openAutosave(){
    notice(autosaveEnabled?'Autosave on':'Autosave off · use File → Save');
  };
 }
+function readScratchpad(){
+ const entries=JSON.parse(localStorage.getItem(scratchpadStorageKey)??'[]');
+ if(!Array.isArray(entries)||entries.length>60)throw Error('Invalid Scratchpad');
+ return entries.map(entry=>{
+   if(typeof entry?.id!=='string'||typeof entry.name!=='string'||!entry.fragment?.parts?.length)throw Error('Invalid Scratchpad item');
+   return {...entry,fragment:normalizeCircuit(entry.fragment)};
+ });
+}
+function openScratchpad(){
+ openMenuPanel('Saved scratchpad');
+ const fragment=captureSelection(),eligible=fragment.parts.length>0;
+ const name=document.createElement('input'),add=document.createElement('button'),list=document.createElement('div'),status=document.createElement('p');
+ name.setAttribute('aria-label','Scratchpad item name');name.maxLength=200;
+ name.value=eligible?fragment.parts[0].designator??'Selection':'';
+ name.disabled=!eligible;add.textContent='Add selected components';status.setAttribute('role','status');
+ flyout.append(name,add,list,status);
+ const update=change=>{
+   try{
+     const entries=change(readScratchpad());
+     localStorage.setItem(scratchpadStorageKey,JSON.stringify(entries));
+     status.textContent='';
+     render();
+   }catch(error){status.textContent=error.message||'Could not save the Scratchpad'}
+ };
+ const render=()=>{
+   let entries;
+   try{entries=readScratchpad()}catch{
+     add.disabled=true;status.textContent='Saved Scratchpad entries could not be read';return;
+   }
+   add.disabled=!eligible||entries.length>=60;
+   list.replaceChildren();
+   if(!entries.length)list.textContent='The Scratchpad is empty.';
+   for(const entry of entries){
+     const row=document.createElement('div'),insert=document.createElement('button');
+     const rename=document.createElement('input'),remove=document.createElement('button');
+     insert.textContent='Insert '+entry.name;remove.textContent='Remove '+entry.name;
+     rename.value=entry.name;rename.maxLength=200;rename.setAttribute('aria-label','Rename '+entry.name);
+     insert.onclick=()=>{
+       choose(null);placementFragment=entry.fragment;flyout.hidden=true;draw();
+       notice('Click the canvas to place the Scratchpad item');
+     };
+     rename.onchange=()=>{
+       const value=rename.value.trim();
+       if(!value){rename.value=entry.name;return}
+       update(entries=>entries.map(item=>item.id===entry.id?{...item,name:value}:item));
+     };
+     remove.onclick=()=>update(entries=>entries.filter(item=>item.id!==entry.id));
+     row.append(insert,rename,remove);list.append(row);
+   }
+ };
+ add.onclick=()=>update(entries=>{
+   if(!eligible||entries.length>=60)throw Error('The Scratchpad holds up to 60 items');
+   const title=name.value.trim();
+   if(!title)throw Error('Enter a Scratchpad item name');
+   return [...entries,{id:id(),name:title,fragment}];
+ });
+ render();
+}
 function openInsertForm(name,label,configure,submit,{preserveWhitespace=false}={}){
  openMenuPanel(name);
  const form=document.createElement('form'),caption=document.createElement('textarea');
@@ -2778,7 +2846,7 @@ const menuActions={
  'Lock/Unlock':togglePositionLock,
  'Select All':()=>selectOnly([...doc.parts,...doc.wires]),
  'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
- 'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
+ 'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),Scratchpad:openScratchpad,
  Grid:actions['Toggle grid'],
  'Page View':()=>setDiagramFormat('pageView',doc.format?.pageView!==true),
  'Page Scale':editPageScale,Ruler:()=>setDiagramFormat('ruler',doc.format?.ruler!==true),
