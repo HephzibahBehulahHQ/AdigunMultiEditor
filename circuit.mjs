@@ -339,6 +339,7 @@ import {controlTransformer} from './electrocad-transformer.mjs?v=1';
 import {finderRelay} from './electrocad-relay.mjs?v=1';
 import {panelHardware,panelDrawing} from './electrocad-panel.mjs?v=1';
 import {hydraulicDevices} from './electrocad-hydraulics.mjs?v=1';
+import {electroCadImportProfiles} from './electrocad-import-profiles.mjs';
 import {spsTerminals} from './sps-terminals.mjs?v=26';
 import {siemensG2Controllers} from './sps-siemens-g2.mjs?v=1';
 import {siemensG2Modules} from './sps-siemens-g2-modules.mjs?v=1';
@@ -5178,6 +5179,22 @@ for(const entry of eplanFeedThrough){
 }
 export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
+for(const [id,baseId,name,propertiesSchema,standards] of electroCadImportProfiles){
+ const type='electrocad:'+id,baseType='electrocad:'+baseId,base=sourceParts[baseType];
+ const {manufacturer,datasheet,...symbol}=base;
+ const fields=Object.fromEntries(Object.entries(propertiesSchema).map(([field,value])=>{
+   const original=base.fields[field]??{};
+   const fieldType=typeof value==='boolean'||original.choices&&Object.hasOwn(original.choices,String(value))?'choice':
+     typeof value==='number'?'number':'string';
+   const schema={...original,type:fieldType,default:fieldType==='choice'?String(value):value};
+   if(fieldType==='choice')schema.choices=original.choices??{true:'Yes',false:'No'};
+   if(fieldType==='number'&&schema.min!==undefined)schema.min=Math.min(schema.min,value);
+   return [field,schema];
+ }));
+ sourceParts[type]={...symbol,model:name,short:name,fields,specifications:propertiesSchema,evidence:standards,importOnly:true,
+   documentation:'ElectroCAD project profile. Ratings of 0 are unset. Enter the actual device ratings before running calculations that need them.'};
+ parts[type]=[name,'',parts[baseType][2],parts[baseType][3]];
+}
 const customSymbolType='electrocad:user.drawn-symbol';
 parts[customSymbolType]=['User-drawn symbol','','',[]];
 export const linearDimensionType='drafting:linear-dimension';
