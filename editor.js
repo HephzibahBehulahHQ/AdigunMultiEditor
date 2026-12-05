@@ -1,6 +1,7 @@
 import {processBarType,processStepType,processStepOffsets} from './drawsheet-process-bar.mjs';
 import {assignContainer,containerMembers,isContainer,orderedContainers} from './drawsheet-containers.mjs?v=3';
 import {autosizeTextType,autosizeTextLayout,linkAnnotationType,defaultLinkUrl,linkAnnotationUrl} from './drawsheet-general-shapes.mjs?v=13';
+import {csvTableType} from './drawsheet-misc-tables.mjs?v=2';
 import {linkRailPath} from './drawsheet-link-connector.mjs';
 import {taperedArrowPath} from './drawsheet-tapered-arrow.mjs';
 import {drawsheetElbows} from './drawsheet-elbows.mjs';
@@ -13,10 +14,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=440';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=441';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=442';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=443';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -145,8 +146,12 @@ function symbol(parent,type,properties,active,simulationResult){
          const lines=[];
          for(const paragraph of value.split('\n')){
            let line='';
-           for(const word of paragraph.split(/\s+/)){
+           const words=paragraph.split(/\s+/);
+           for(let word of words){
              if(line&&line.length+word.length+1>content.wrap){lines.push(line);line='';}
+             while(content.breakLongWords&&word.length>content.wrap){
+               lines.push(word.slice(0,content.wrap));word=word.slice(content.wrap);
+             }
              line+=(line?' ':'')+word;
            }
            lines.push(line);
@@ -1775,7 +1780,7 @@ function openMenuPanel(name){
  const anchor=document.getElementById('menus').firstElementChild.getBoundingClientRect();
  popover(flyout,anchor.left,anchor.bottom+5);
 }
-function openInsertForm(name,label,configure,submit){
+function openInsertForm(name,label,configure,submit,{preserveWhitespace=false}={}){
  openMenuPanel(name);
  const form=document.createElement('form'),caption=document.createElement('textarea');
  caption.setAttribute('aria-label',label);caption.rows=4;caption.required=true;caption.maxLength=2000;
@@ -1789,7 +1794,7 @@ function openInsertForm(name,label,configure,submit){
    try{
      const value=caption.value.trim();
      if(!value)throw Error('Enter '+label.toLowerCase());
-     submit(value,read?.());flyout.hidden=true;
+     submit(preserveWhitespace?caption.value:value,read?.());flyout.hidden=true;
    }catch(error){status.textContent=error.message}
  };
 }
@@ -1938,6 +1943,41 @@ function insertMermaid(text){
    doc.parts.push(...annotations.values());doc.wires.push(...wires);
    selection=new Set([...annotations.values()].map(part=>part.id));
  });
+}
+function parseCsvTable(source){
+ const text=source.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+ if(!text.trim())throw Error('Enter CSV data');
+ const records=[];
+ let row=[],field='',quoted=false,closed=false;
+ const finishField=()=>{
+   if(field.length>200)throw Error('Each cell can contain up to 200 characters');
+   row.push(field);field='';closed=false;
+   if(row.length>8)throw Error('A table can contain up to 8 columns');
+ };
+ const finishRow=()=>{
+   finishField();records.push(row);row=[];
+   if(records.length>8)throw Error('A table can contain up to 8 rows');
+ };
+ for(let index=0;index<text.length;index++){
+   const char=text[index];
+   if(quoted){
+     if(char==='"'&&text[index+1]==='"'){field+='"';index++}
+     else if(char==='"'){quoted=false;closed=true}
+     else field+=char;
+   }else if(char===',')finishField();
+   else if(char==='\n')finishRow();
+   else if(closed)throw Error('A quoted field must end at a comma or a new line');
+   else if(char==='"'){
+     if(field)throw Error('A field containing quotes must be enclosed in double quotes');
+     quoted=true;
+   }else field+=char;
+ }
+ if(quoted)throw Error('A quoted field is missing its closing quote');
+ if(field||closed||row.length||!records.length)finishRow();
+ const columns=Math.max(...records.map(record=>record.length));
+ const fields=records.flatMap(record=>Array.from({length:columns},(_,index)=>record[index]??''));
+ return {type:csvTableType(columns,records.length),
+   properties:Object.fromEntries(fields.map((value,index)=>['Cell '+(index+1),value]))};
 }
 function searchCommands(){
  openMenuPanel('Search commands');
@@ -2151,6 +2191,15 @@ const menuActions={
    input.placeholder='flowchart LR\nA[Start] --> B{Review} --> C(Finish)';
    input.maxLength=18000;
  },insertMermaid),
+ 'Insert / CSV':()=>openInsertForm('CSV','CSV data',form=>{
+   const input=form.querySelector('textarea');
+   input.placeholder='Name,Status\nReview,Ready';
+   input.maxLength=18000;
+ },source=>{
+   const {type,properties}=parseCsvTable(source);
+   choose(type,properties);
+   notice('Click the canvas to place the table');
+ },{preserveWhitespace:true}),
  'Insert / Image':insertLocalImage,
  'Appearance / Dark':()=>appearance('Dark'),'Appearance / Light':()=>appearance('Light'),'Appearance / Automatic':()=>appearance('Automatic'),
  'Collapse/Expand':()=>studio.classList.toggle('compact-header'),

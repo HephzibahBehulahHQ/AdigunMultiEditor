@@ -57,3 +57,27 @@ export const miscTableFamily={
   return [name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,''),name,name,null,null,width,height,anchors,fields,artwork];
  })
 };
+export const csvTableType=(columns,rows)=>'drawsheet:stencil-csv-table:'+columns+'x'+rows;
+const csvDimensions=Array.from({length:64},(_,i)=>[i%8+1,Math.floor(i/8)+1]);
+const csvFields=Object.fromEntries(Array.from({length:64},(_,i)=>['Cell '+(i+1),{multiline:true,maximumLength:200}]));
+export const csvTableFamily={
+ namespace:'stencil',slug:'csv-table',name:'CSV tables',discipline:'Design',category:'Diagram shapes',
+ manufacturer:'',prefix:'SH',package:'Diagram table',hidden:true,fieldOptions:csvFields,
+ rows:csvDimensions.map(([columns,rows])=>{
+  const width=120*columns,height=60*rows;
+  const fields=[['Fill color','#18314a'],['Line color','#dceaff'],['Text color','#dceaff']];
+  const grid=['M0 0 H'+width+' V'+height+' H0 Z'];
+  for(let col=1;col<columns;col++)grid.push('M'+col*120+' 0 V'+height);
+  for(let row=1;row<rows;row++)grid.push('M0 '+row*60+' H'+width);
+  const artwork=[['path',{d:grid[0],fill:'Fill color','pointer-events':'all'}],
+   ['path',{d:grid.join(' '),fill:'none',stroke:'Line color'}]];
+  for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
+   const field='Cell '+(row*columns+col+1);
+   fields.push([field,'']);
+   artwork.push(['text',{x:col*120+8,y:row*60+9,fill:'Text color','font-size':12,
+    'font-family':'system-ui','dominant-baseline':'hanging'},{field,wrap:16,leading:14,maxLines:3,breakLongWords:true}]);
+  }
+  return [columns+'x'+rows,'CSV table '+columns+' × '+rows,'CSV table',null,null,width,height,
+   [[0,.5],[1,.5]],fields,artwork];
+ })
+};
