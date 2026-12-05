@@ -360,7 +360,7 @@ import {eplanWagoBreakers} from './eplan-wago-breakers.mjs';
 import {eplanWagoSupplies} from './eplan-wago-supplies.mjs';
 import {eplanWagoDigitalIo} from './eplan-wago-digital-io.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
-import {eplanParts} from './eplan-mapped-components.mjs?v=27';
+import {eplanParts,eplanFeedThrough} from './eplan-mapped-components.mjs?v=28';
 import {powerLabEatonPvFuses} from './powerlab-eaton-pv-fuses.mjs';
 import {powerLabSpacialEnclosures} from './powerlab-spacial-enclosures.mjs';
 import {powerLabLappCables} from './powerlab-lapp-cables.mjs';
@@ -5045,6 +5045,21 @@ for(const record of powerLabFeedThrough){
    terminals:record.terminals.map((terminal,index)=>({...match.terminals[index],...terminal}))
  };
  parts[alias]=parts[id];
+}
+for(const entry of eplanFeedThrough){
+ const canonical='autocad:phoenix-contact-'+entry.order;
+ const match=sourceParts[canonical];
+ if(!match||match.manufacturer!=='Phoenix Contact'||match.model!==entry.name||match.pins.length!==2||
+   match.wiring.length!==1||!match.wiring[0].includes(0)||!match.wiring[0].includes(1))throw Error('Eplan terminal mapping mismatch: '+entry.order);
+ const revision='b28eb02ab9dd15625f929ef5dbc4e6089f4bdf94';
+ const evidence={name:'adigunEplanAI',revision,reviewedOn:entry.reviewedOn,source:entry.source};
+ match.secondarySource=evidence;
+ match.specifications={...match.specifications,'EplanAI catalog':{
+   ...entry.ratings,dimensionsMm:entry.dimensionsMm,mountedDepthsMm:entry.mountedDepthsMm,source:entry.source
+ }};
+ const alias='eplan:'+entry.id;
+ sourceParts[alias]={...match,source:evidence.name,revision,libraryAliasOf:canonical,secondarySource:undefined,datasheet:entry.source};
+ parts[alias]=parts[canonical];
 }
 export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
