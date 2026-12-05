@@ -14,19 +14,19 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=452';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=453';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
-import {menus} from './menus.mjs?v=12';
+import {menus} from './menus.mjs?v=13';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs';
 import {collectWiringNets} from './wiring-reference.mjs';
-import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=7';
+import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=8';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=458';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=459';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -130,6 +130,23 @@ function setCanvasText(node,value,typeset){
 function symbol(parent,type,properties,active,simulationResult,typeset=false){
  const source=sourceParts[type];
  const group=source?.transform?element('g',{transform:source.transform},parent):parent;
+ if(type===linearDimensionType){
+   // Adapt the AiAutoCad dimension tick marks to MultiEditor component geometry.
+   const offset=key=>{
+     const value=Number(properties?.[key]??source.fields[key].default);
+     return Number.isFinite(value)?Math.max(-100000,Math.min(100000,value)):source.fields[key].default;
+   };
+   const x=offset('deltaX'),y=offset('deltaY'),span=Math.hypot(x,y),length=Math.max(1,span);
+   const tx=y*7/length,ty=-x*7/length;
+   const shape=element('g',{},group);
+   element('path',{d:`M0 0L${x} ${y}`,fill:'none',stroke:'transparent','stroke-width':14,'pointer-events':'stroke'},shape);
+   element('path',{d:`M0 0L${x} ${y}M${-tx} ${-ty}L${tx} ${ty}M${x-tx} ${y-ty}L${x+tx} ${y+ty}`,
+     fill:'none',stroke:'currentColor','stroke-width':2,'vector-effect':'non-scaling-stroke'},shape);
+   const caption=String(properties?.Caption??'').trim().slice(0,80);
+   element('text',{x:x/2,y:y/2-14,'text-anchor':'middle',fill:'currentColor','font-size':15},shape).textContent=
+     (caption?caption+' ':'')+Number(span.toFixed(2))+' px';
+   return;
+ }
  if(source?.image){
    const {href,width,height}=source.image;
    element('image',{href,width,height,'aria-hidden':'true'},group);
@@ -654,7 +671,7 @@ function draw({showAll=false}={}){
      shape.firstChild.setAttribute('class','part-symbol');
    }
    if(doc.format?.shadow===true)shape.style.filter='drop-shadow(3px 4px 2px #00000080)';
-   if(p.type!=='G'&&!p.type.startsWith('drawsheet:sap-workzone-cells:')&&!p.type.startsWith('drawsheet:stencil-general-text:')&&!p.type.startsWith('drawsheet:stencil-misc-images:')&&p.type!==processBarType&&p.type!==processStepType){
+   if(p.type!=='G'&&p.type!==linearDimensionType&&!p.type.startsWith('drawsheet:sap-workzone-cells:')&&!p.type.startsWith('drawsheet:stencil-general-text:')&&!p.type.startsWith('drawsheet:stencil-misc-images:')&&p.type!==processBarType&&p.type!==processStepType){
      const vertical=(p.r||0)%180!==0;
      const label=element('text',{x:vertical?43:0,y:vertical?-8:-54,'text-anchor':vertical?'start':'middle'},group);
      const style=componentLabelStyle(p.labelStyle??{});
@@ -688,12 +705,13 @@ function draw({showAll=false}={}){
      element('path',{d:'M -17 -4 L -12 0 L -17 4 M 17 -4 L 12 0 L 17 4',transform:`translate(${a.x} ${a.y}) scale(${scale})`,class:'ring'});
    }
  }
- canvas.style.cursor=hover||placement||placementFragment||pending||mode==='Freehand'||mode==='Measure Distance'?'crosshair':mode==='Pan'?'grab':'';
+ canvas.style.cursor=hover||placement||placementFragment||pending||mode==='Freehand'||isMeasurementMode()?'crosshair':mode==='Pan'?'grab':'';
  $('partCount').textContent=doc.parts.length+' components';
  $('netCount').textContent=new Set(nets(doc,run?relayStates:undefined).values()).size+' nets';
  refreshSimulationPanel?.();
 }
 function point(e){return {x:(e.clientX-view.x)/view.k,y:(e.clientY-view.y)/view.k}}
+const isMeasurementMode=(value=mode)=>value==='Measure Distance'||value==='Add Dimension';
 function measurementPoint(position){
  const terminal=atPin(position);
  return terminal?endpoint(doc,terminal):snapped(position);
@@ -1428,10 +1446,16 @@ canvas.addEventListener('pointerdown',e=>{
  const linkedPart=(e.ctrlKey||e.metaKey)&&partId?doc.parts.find(p=>p.id===partId):null;
  const destination=linkedPart?.type===linkAnnotationType?linkedPart.properties?.Destination??defaultLinkUrl:linkedPart?.link;
  if(e.button===1||space||mode==='Pan'){e.preventDefault();drag={kind:'pan',x:e.clientX-view.x,y:e.clientY-view.y}}
- else if(mode==='Measure Distance'){
+ else if(isMeasurementMode()){
    const end=measurementPoint(a);
    if(!measurement||measurement.complete){measurement={start:end,end,complete:false};notice('Click the second measurement point')}
-   else{measurement={...measurement,end,complete:true};notice(measurementText(measurement.start,end))}
+   else if(mode==='Add Dimension'){
+     const start=measurement.start,deltaX=end.x-start.x,deltaY=end.y-start.y;
+     if(!deltaX&&!deltaY){notice('Choose a different endpoint');return}
+     measurement=undefined;
+     place(linearDimensionType,start,{deltaX,deltaY});
+     notice('Dimension added');
+   }else{measurement={...measurement,end,complete:true};notice(measurementText(measurement.start,end))}
    renderMeasurement();
    return;
  }
@@ -1490,7 +1514,7 @@ canvas.addEventListener('pointermove',e=>{
  if(drag&&e.pointerId!==drag.pointerId)return;
  cursor=point(e);
  if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();applyDiagramFormat();updateCanvasScrollbars();return}
- if(mode==='Measure Distance'){
+ if(isMeasurementMode()){
    if(measurement&&!measurement.complete){measurement.end=measurementPoint(cursor);renderMeasurement()}
    return;
  }
@@ -1567,7 +1591,7 @@ function openInspector(p,x,y){ pending=null;inspectId=p.id;form.elements.designa
  const a=point(e),hit=e.target.closest('[data-part]')?.dataset.part||atPin(a)?.part;
  const visible=visibleCanvasItems().parts;
  const p=visible.find(p=>p.id===hit)||visible.find(p=>Math.abs(p.x-a.x)<=40&&Math.abs(p.y-a.y)<=40);if(!p)return;
- if(!['Freehand','Measure Distance'].includes(mode)&&form.hidden)openInspector(p,e.clientX,e.clientY);
+ if(mode!=='Freehand'&&!isMeasurementMode()&&form.hidden)openInspector(p,e.clientX,e.clientY);
 });
 form.addEventListener('submit',e=>{
  e.preventDefault();const p=doc.parts.find(p=>p.id===inspectId);
@@ -1650,9 +1674,9 @@ function transform(key){
  }});
 }
 function selectMode(value){
- if(value!=='Measure Distance'&&measurement){measurement=undefined;renderMeasurement()}
+ if(!isMeasurementMode(value)&&measurement){measurement=undefined;renderMeasurement()}
  mode=value;
- canvas.style.cursor=value==='Freehand'||value==='Measure Distance'?'crosshair':'';
+ canvas.style.cursor=value==='Freehand'||isMeasurementMode(value)?'crosshair':'';
  document.querySelectorAll('#toolbar button').forEach(b=>b.classList.toggle('active',b.dataset.action===value));
 }
 const shortcuts='F fit · R rotate · X/Y mirror · Space + drag pan · Click to place a wire waypoint · Space switches wire elbow · Ctrl+A select all · Ctrl+C/V copy/paste · Ctrl+D duplicate · Ctrl+Z/Y undo/redo';
@@ -1733,7 +1757,8 @@ const toolbarTools=[
  ['Validate Circuit','M10 2 17 5v5c0 3-3 6-7 8-4-2-7-5-7-8V5zM7 10l2 2 4-4'],
  ['Wiring Reference','M5 10 14 5m-9 5 9 5M5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm13-6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z'],
  ['Simulation Results','M3 3v14h14M5 13l4-5 3 3 5-6'],
- ['Measure Distance','M2 13 13 2l5 5L7 18zM6 9l2 2m1-5 2 2m1-5 2 2']
+ ['Measure Distance','M2 13 13 2l5 5L7 18zM6 9l2 2m1-5 2 2m1-5 2 2'],
+ ['Add Dimension','M3 5v10m14-10v10M3 10h14m-11-3-3 3 3 3m8-6 3 3-3 3']
 ];
 for(const [action,path] of toolbarTools)toolbarIcon(action,path);
 const overflowTrigger=toolbarIcon('More tools','m6 12 4-4 4 4',toolbar);
@@ -1749,7 +1774,7 @@ canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('applicatio
 function setPage(index,persist=true){if(run)toggleRun(false);
  simulationFailure='';
  if(['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();
- if(mode==='Freehand'||mode==='Measure Distance'){cancelDrag();selectMode('Select')}
+ if(mode==='Freehand'||isMeasurementMode()){cancelDrag();selectMode('Select')}
  placementFragment=null;
  tagFilter='';
  editingGroup=undefined;
@@ -2161,6 +2186,7 @@ const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k
  Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
  Wire:()=>{choose(null);selectMode('Wire');notice('Click a terminal to start a wire')},
  'Measure Distance':()=>{choose(null);selectMode('Measure Distance');notice('Click two points to measure distance')},
+ 'Add Dimension':()=>{choose(null);selectMode('Add Dimension');notice('Click two points to add a saved dimension')},
  Resistor:()=>choose('R'),Ground:()=>choose('G'),Fit:fit,'100%':()=>setZoom(1),
  Undo:()=>history(undo,redo),Redo:()=>history(redo,undo),Delete:remove,
  Copy:copy,Paste:()=>duplicate(),Duplicate:()=>{copy();duplicate()},
@@ -3965,7 +3991,7 @@ function renderOverflow(){
    ['Waypoint Routing','Orthogonal / Right-Angle','Switch elbow'],
    ['Arrange','To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate'],
    ['Layout','Horizontal Flow','Vertical Flow','Tree','Radial Tree','Circle','Organic','Mindmap','Org Chart'],
-   'Select all','Fit','Toggle grid','Clear Waypoints','Measure Distance','Validate Circuit','Simulation Results','Fullscreen','Export circuit','Wiring Reference','Bill of Materials','Shortcuts',
+   'Select all','Fit','Toggle grid','Clear Waypoints','Measure Distance','Add Dimension','Validate Circuit','Simulation Results','Fullscreen','Export circuit','Wiring Reference','Bill of Materials','Shortcuts',
    toolbarExpanded?'Hide toolbar tools':'Show toolbar tools'
  ]);
 } studio.addEventListener('click',e=>{

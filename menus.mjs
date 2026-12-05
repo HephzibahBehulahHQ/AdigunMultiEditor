@@ -114,6 +114,7 @@ export const menus = {
       "Find Components",
       "Wire",
       "Measure Distance",
+      "Add Dimension",
       ["Insert", "Resistor", "Capacitor", "Inductor", "Diode", "Voltage source", "Transistor", "AND gate", "Integrated circuit", "Ground", "Text", "Freehand"]
     ],
     "Simulation": ["Validate Circuit", "Run or Stop", "Reset Simulation", "Simulation Results"],

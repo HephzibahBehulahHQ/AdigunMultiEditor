@@ -5115,6 +5115,18 @@ export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
 const customSymbolType='electrocad:user.drawn-symbol';
 parts[customSymbolType]=['User-drawn symbol','','',[]];
+export const linearDimensionType='drafting:linear-dimension';
+parts[linearDimensionType]=['Linear dimension','','',[]];
+sourceParts[linearDimensionType]={
+ source:'AdigunMultiEditor',discipline:'Engineering',category:'Drafting',family:'Dimensions',
+ model:'Linear dimension',short:'Dimension',prefix:'DIM',logical:true,terminals:[],pins:[],
+ fields:{
+   deltaX:{type:'number',label:'Horizontal offset (px)',default:120,integer:true,min:-100000,max:100000},
+   deltaY:{type:'number',label:'Vertical offset (px)',default:0,integer:true,min:-100000,max:100000},
+   Caption:{type:'string',label:'Prefix',default:'',maximumLength:80}
+ },
+ previewBounds:'-10 -40 140 70'
+};
 export const pinOffsets=p=>{
  if(p.type===autosizeTextType){
   const half=autosizeTextLayout(p.properties).width/2;
