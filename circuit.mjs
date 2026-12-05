@@ -5173,10 +5173,6 @@ export function importCircuit(input){
    terminalIndices.set(component.id,new Map(terminals.map(({id},index)=>[id,index])));
    const part={id:component.id,type,x:component.x,y:component.y,r:component.rotation,fx:component.mirrored?-1:1,
      designator:component.reference,value:component.displayName??parts[type][1],properties:component.properties??{}};
-   if(modeledSiemensBreaker){
-     const {closed,...properties}=part.properties;
-     part.properties={...properties,knifePosition:String(closed)==='true'?'closed':'open'};
-   }
    if(custom){
      part.customSymbolGraphics=component.customSymbolGraphics;
      part.customTerminals=terminals.map(({id,label,position},index)=>({
@@ -5279,6 +5275,13 @@ export function normalizeCircuit(input){
    if(!Object.hasOwn(parts,part.type))throw Error('Unknown component');
    const rotation=Number.isFinite(part.r)?Math.round(part.r/90)*90:0;
    const normalized=checkedLayer({...part,...checkedPoint(part),r:((rotation%360)+360)%360,fx:part.fx<0?-1:1,fy:part.fy<0?-1:1});
+   const definition=sourceParts[part.type];
+   if(definition?.source==='AdigunElectroCAD'&&definition.fields?.knifePosition&&!definition.fields.closed&&Object.hasOwn(part.properties??{},'closed')){
+     const {closed,...properties}=part.properties;
+     if(properties.knifePosition==null&&['true','false'].includes(String(closed)))
+       properties.knifePosition=String(closed)==='true'?'closed':'open';
+     normalized.properties=properties;
+   }
    if(part.type===customSymbolType){
      if(!Array.isArray(part.customSymbolGraphics)||!part.customSymbolGraphics.length||!Array.isArray(part.customTerminals))throw Error('Missing custom symbol geometry or terminals');
      const terminalIds=new Set(),terminalPositions=new Set();
