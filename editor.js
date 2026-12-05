@@ -14,11 +14,11 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=445';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=446';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=451';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=452';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -1651,9 +1651,10 @@ function setPage(index,persist=true){if(run)toggleRun(false);
 }
 function updatePagePicker(){
  const picker=$('page'),active=$('activePageName');
- picker.replaceChildren(...pages.map((_,i)=>new Option('Page-'+(i+1),i)));
+ picker.replaceChildren(...pages.map((sheet,i)=>new Option(typeof sheet.name==='string'&&sheet.name.trim()?sheet.name:'Page-'+(i+1),i)));
  picker.value=page;
  active.textContent=picker.selectedOptions[0].textContent;
+ active.title=active.textContent;
  active.hidden=!workspaceActive;
  $('pagePicker').hidden=!workspaceActive;
  $('pageCount').textContent=pages.length+' ▾';
@@ -1690,11 +1691,25 @@ function openProjectData(value){
 }
 function openCircuit(value){
  if(value&&Object.hasOwn(value,'pages'))return openProjectData(value);
+ if(value&&Object.hasOwn(value,'sheets'))return openProjectData(importElectroCadProject(value));
  const next=importCircuit(value);
  const before=clone(doc);
  selection.clear();hover=null;pending=null;
  replace(next);record(before);fit();
  return true;
+}
+function importElectroCadProject(value){
+ if(value.schemaVersion!==undefined&&value.schemaVersion!==1)throw Error('Unsupported ElectroCAD project version');
+ if(!Array.isArray(value.sheets)||!value.sheets.length||value.sheets.length>100)throw Error('Choose an ElectroCAD project with 1 to 100 sheets');
+ if(value.continuations?.length)throw Error('This project has cross-sheet continuations. Open it in ElectroCAD to preserve those connections.');
+ const pages=value.sheets.map((sheet,index)=>{
+   const name=typeof sheet?.name==='string'&&sheet.name.trim()?sheet.name.trim().slice(0,80):'Page-'+(index+1);
+   try{
+     if(sheet?.kind==='reference-dol')throw Error('This sheet uses an ElectroCAD reference drawing');
+     return {...importCircuit(sheet?.document),name};
+   }catch(error){throw Error(name+': '+error.message);}
+ });
+ return {title:value.name,pages};
 }
 async function shareCircuit(){
  const payload=encodeURIComponent(JSON.stringify(projectData()));

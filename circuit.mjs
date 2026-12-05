@@ -5182,6 +5182,15 @@ export function importCircuit(input){
    }
    return part;
  });
+ if(input.annotations!==undefined){
+   if(!Array.isArray(input.annotations))throw Error('Invalid ElectroCAD annotations');
+   for(const annotation of input.annotations){
+     if(typeof annotation?.id!=='string'||typeof annotation.text!=='string')throw Error('Invalid ElectroCAD annotation');
+     imported.push({id:'electrocad-annotation:'+annotation.id,type:autosizeTextType,x:annotation.x,y:annotation.y,
+       r:annotation.rotation,designator:'',value:'',properties:{Caption:annotation.text,
+         ...(/^#[\da-f]{6}$/i.test(annotation.color??'')?{'Text color':annotation.color}:{})}});
+   }
+ }
  const anchor=({componentId,terminalId})=>{
    const pin=terminalIndices.get(componentId)?.get(terminalId);
    if(pin===undefined)throw Error('Unsupported ElectroCAD terminal: '+terminalId);
