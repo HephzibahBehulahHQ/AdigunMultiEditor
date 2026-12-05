@@ -924,12 +924,14 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
  }
  return readings;
 }
-export function solveDC(doc,relayStates){
+export function solveDC(doc,relayStates,capacitorRun){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
    (!['L','G'].includes(p.type)&&!isResistor(p)&&!isLed(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
+ const unsupportedTransient=capacitorRun&&doc.parts.find(p=>p.type==='L'||(outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
+ if(unsupportedTransient)throw Error('RC transient mode does not support '+unsupportedTransient.designator);
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
@@ -963,9 +965,12 @@ export function solveDC(doc,relayStates){
  const matrix=Array.from({length:size},()=>new Float64Array(size+1));
  const add=(row,col,value)=>{if(row!==undefined&&col!==undefined)matrix[row][col]+=value};
  for(const {p,a,b,resistance} of elements){
-   if(resistance===undefined&&!isResistor(p))continue;
-   const x=indices.get(a),y=indices.get(b),g=1/(resistance??valueOf(p));
+   const capacitor=capacitorRun?.states.get(p.id);
+   if(resistance===undefined&&!isResistor(p)&&!capacitor)continue;
+   const x=indices.get(a),y=indices.get(b);
+   const g=capacitor?capacitor.farads/capacitorRun.step:1/(resistance??valueOf(p));
    add(x,x,g);add(y,y,g);add(x,y,-g);add(y,x,-g);
+   if(capacitor){add(x,size,g*capacitor.voltage);add(y,size,-g*capacitor.voltage)}
  }
  sources.forEach(({p,a,b},i)=>{
    const x=indices.get(a),y=indices.get(b),branch=nodeIds.length+i;
@@ -1034,6 +1039,32 @@ export function solveDC(doc,relayStates){
    reading.state=Object.entries(reading.branchCurrents).map(([label,amps])=>label+' '+Number((amps*1000).toPrecision(4))+' mA').join(' · ');
  }
  return [...readings.values()];
+}
+
+export function solveRcTransient(doc,duration){
+ if(!Number.isFinite(duration)||duration<=0)throw Error('Enter a positive duration in seconds.');
+ const steps=240,states=new Map();
+ const capacitors=doc.parts.filter(isCapacitor);
+ if(!capacitors.length)throw Error('Place a capacitor to run RC transient analysis.');
+ const series=capacitors.map(part=>{
+   const [value,...details]=String(part.value??'').split(';');
+   const farads=valueOf({...part,value:value.replace(/^\s*C\s+/i,'')});
+   const initial=details.find(detail=>/^\s*Vstart\s+/i.test(detail));
+   const voltage=initial?valueOf({...part,value:initial.replace(/^\s*Vstart\s+/i,'')}):0;
+   if(farads<=0)throw Error('Enter a positive capacitance for '+part.designator);
+   states.set(part.id,{farads,voltage});
+   return {id:part.id,designator:part.designator,samples:[{time:0,voltage}]};
+ });
+ const capacitorRun={states,step:duration/steps};
+ for(let index=1;index<=steps;index++){
+   const readings=new Map(solveDC(doc,undefined,capacitorRun).map(reading=>[reading.id,reading.voltage]));
+   for(const trace of series){
+     const voltage=readings.get(trace.id);
+     states.get(trace.id).voltage=voltage;
+     if(index%(steps/12)===0)trace.samples.push({time:duration*index/steps,voltage});
+   }
+ }
+ return series;
 }
 
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
