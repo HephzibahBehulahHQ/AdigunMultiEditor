@@ -23,6 +23,7 @@ import {readLucidFile} from './lucid-import.mjs';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs';
 import {collectWiringNets} from './wiring-reference.mjs';
+import {wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=8';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
@@ -747,6 +748,11 @@ function atPin(a){
 function atWire(w,a){
  const points=geometry(doc,w);let best=9/view.k,result;
  const start=points[0],end=points.at(-1);
+ for(const [key,point] of [['a',start],['b',end]]){
+   if(w[key].part)continue;
+   const distance=Math.hypot(point.x-a.x,point.y-a.y);
+   if(distance<best){best=distance;result={target:point,distance,endpointKey:key}}
+ }
  for(let i=1;i<points.length;i++){
    const s=points[i-1],t=points[i],vertical=s.x===t.x;
    if(s.x===t.x&&s.y===t.y)continue;
@@ -770,6 +776,10 @@ function wireTarget(a){
  return closest;
 }
 function join(w,hit){
+ if(hit.endpointKey){
+   const end=w[hit.endpointKey];
+   return end.j?end:(w[hit.endpointKey]={...end,j:id()});
+ }
  const junction={...hit.target,j:id()};
  const existing=[w.a,w.b,...(w.via||[])].find(a=>a.j&&a.x===junction.x&&a.y===junction.y);
  if(existing)return existing;
@@ -1503,7 +1513,10 @@ canvas.addEventListener('pointerdown',e=>{
    draw();
    const members=movableGroupMembers();
    if(!members.has(partId))return;
-   drag={kind:'move',a,before:clone(doc),partId,members};
+   const before=clone(doc);
+   // Find routes that can follow this selection; pointer moves supply the actual offset.
+   const movement=new Map([...members].map(id=>[id,{x:1,y:0}]));
+   drag={kind:'move',a,before,partId,members,wirePlan:wireTranslationPlan(before.wires,movement)};
  }
  else if(wireId){if(!e.shiftKey)selection.clear();selection.add(wireId);if(propertyPanel.hidden)toggleProperties(true);draw();return}
  else{if(!e.shiftKey)selection.clear();drag={kind:'box',a,x:e.clientX,y:e.clientY};draw()}
@@ -1524,11 +1537,7 @@ canvas.addEventListener('pointermove',e=>{
    for(const p of doc.parts)if(drag.members.has(p.id)){
      const old=drag.before.parts.find(a=>a.id===p.id);p.x=old.x+delta.x;p.y=old.y+delta.y;
    }
-   for(const [index,wire] of doc.wires.entries()){
-     if(!drag.members.has(wire.a.part)||!drag.members.has(wire.b.part)||wire.via?.some(point=>point.j))continue;
-     const original=drag.before.wires[index].via;
-     if(original?.length)wire.via=original.map(point=>({...point,x:point.x+delta.x,y:point.y+delta.y}));
-   }
+   translateWireRoutes(doc.wires,drag.before.wires,drag.wirePlan,delta);
    drag.moved=Boolean(delta.x||delta.y);draw();return;
  }
  if(drag?.kind==='box'){
@@ -2354,10 +2363,8 @@ function editGeometry(){
          for(const member of doc.parts)if(members.has(member.id)){
            member.x+=dx;member.y+=dy;
          }
-         for(const connection of doc.wires){
-           if(!members.has(connection.a.part)||!members.has(connection.b.part)||connection.via?.some(point=>point.j))continue;
-           for(const point of connection.via??[]){point.x+=dx;point.y+=dy}
-         }
+         const movement=new Map([...members].map(id=>[id,{x:dx,y:dy}]));
+         translateWireRoutes(doc.wires,doc.wires,wireTranslationPlan(doc.wires,movement));
          Object.assign(part,{r,fx,fy});
          if(dx||dy)for(const member of doc.parts)if(members.has(member.id)&&!members.has(member.containerId))assignContainer(doc.parts,member);
        });
@@ -2559,13 +2566,9 @@ function layoutSelection(mode){
    for(const {root,dx,dy} of offsets)for(const id of members.get(root.id)){
      const part=byId.get(id);
      part.x+=dx;part.y+=dy;
-     movement.set(id,{dx,dy});
+     movement.set(id,{x:dx,y:dy});
    }
-   for(const wire of doc.wires){
-     const a=movement.get(wire.a.part),b=movement.get(wire.b.part);
-     if(!a||!b||a.dx!==b.dx||a.dy!==b.dy||wire.via?.some(point=>point.j))continue;
-     for(const point of wire.via??[]){point.x+=a.dx;point.y+=a.dy}
-   }
+   translateWireRoutes(doc.wires,doc.wires,wireTranslationPlan(doc.wires,movement));
  });
 }
 function graphRanks(keys,edges){
