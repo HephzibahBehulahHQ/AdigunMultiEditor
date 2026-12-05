@@ -14,7 +14,7 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=443';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=444';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
@@ -1212,7 +1212,9 @@ function updatePropertyPanel(){
  if(source?.pins?.length){
    const terminals=Object.fromEntries(source.pins.map((pin,index)=>{
      const terminal=source.terminals?.[index];
-     return [`${index+1}. ${pin}`,[terminal?.id,terminal?.kind??terminal?.electricalType,terminal?.direction,terminal?.leadColor].filter(Boolean).join(' · ')||'Connection point'];
+     const details=new Set([terminal?.name??terminal?.description,terminal?.label,terminal?.id,
+       terminal?.kind??terminal?.electricalType,terminal?.direction,terminal?.leadColor].filter(value=>value&&value!==pin));
+     return [`${index+1}. ${pin}`,[...details].join(' · ')||'Connection point'];
    }));
    propertyFields.append(renderSpecifications({specifications:terminals},'Terminals'));
  }
