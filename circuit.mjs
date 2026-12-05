@@ -5188,6 +5188,21 @@ export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
 registerEplanSymbols(parts,sourceParts,snap);
 // AdigunSimulator core.mjs and schematic-primitive-svg.mjs, revision 35e9dee2a628e47568270b56251c8bd4d6b07563.
+for(const [id,name,value] of [
+ ['passive.electrolytic-capacitor','Polarized electrolytic capacitor','10 µF; 16 V'],
+ ['passive.supercapacitor','Supercapacitor','C 1 F; Vstart 4.7 V; Vmin 3 V; Vmax 5 V']
+]){
+ const type='simulator:'+id;
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',discipline:'Electronics',
+   category:'Passive components',family:'Polarized capacitors',model:name,short:id.endsWith('supercapacitor')?'Supercapacitor':'Electrolytic',
+   prefix:'C',modelId:'simulator-polarized-capacitor',pins:['+','-'],
+   terminals:[{id:'+',label:'Positive',kind:'power'},{id:'-',label:'Negative',kind:'power'}],
+   fields:{ratedVoltageV:{type:'number',label:'Override rated voltage (V)',default:'',min:0.1}},
+   previewBounds:'-70 -47 140 86',
+   documentation:'At steady DC the capacitor is an open circuit. Results check polarity and the optional voltage rating. Charge and discharge timing are outside this model.'
+ };
+ parts[type]=[name,value,'M -60 0 H -8 M -8 -29 V 29 M 8 -29 V 29 M 8 0 H 60 M -40 -17 H -24 M -32 -25 V -9',[[-60,0],[60,0]]];
+}
 for(const [color,voltage,light] of [['red','2.0','#ff5159'],['green','2.1','#44ef85'],['yellow','2','#ffd94f']]){
  const type='simulator:diode.led-'+color,name=color[0].toUpperCase()+color.slice(1)+' LED';
  const body=['path',{d:'M -60 0 H -18 M 18 0 H 60 M -18 -22 V 22 L 18 0 Z M 18 -24 V 24'}];
