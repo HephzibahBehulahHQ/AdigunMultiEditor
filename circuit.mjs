@@ -346,6 +346,7 @@ import {hmiPanels} from './sps-hmi-panels.mjs?v=1';
 import {throughWagoTerminals} from './eplan-wago-through-terminals.mjs';
 import {schneiderControls} from './eplan-schneider-controls.mjs';
 import {siemensSwitchgear} from './eplan-siemens-switchgear.mjs?v=2';
+import {isolatorPressure} from './eplan-isolator-pressure.mjs';
 import {stackableWagoPcbTerminals} from './eplan-wago-pcb-stackable.mjs';
 import {wagoPcbTerminals} from './eplan-wago-pcb-terminals.mjs';
 import {eplanWagoCables} from './eplan-wago-cables.mjs';
@@ -4127,11 +4128,13 @@ for(const entry of schneiderControls){
  };
  parts[id]=[name,orderCode,path,offsets];
 }
-for(const entry of siemensSwitchgear.filter(entry=>entry.family!=='isolator-auxiliary')){
+for(const entry of [...siemensSwitchgear,...isolatorPressure].filter(entry=>['terminal-support','switch-disconnector'].includes(entry.family))){
  const id='eplan:'+entry.id,orderCode=entry.manufacturerPartNumber;
  const support=entry.family==='terminal-support';
  const terminals=entry.symbol.pins;
- const offsets=terminals.map(({x,y})=>support?[Math.sign(x)*80,Math.sign(y)*20]:[Math.sign(x)*60,Math.sign(y)*60]);
+ const offsets=terminals.map(({x,y})=>support?[Math.sign(x)*80,Math.sign(y)*20]:[
+   Math.sign(x)*Math.round(Math.abs(x)/20)*20,Math.sign(y)*60
+ ]);
  const labels=terminals.map((terminal,index)=>{
    const [x,y]=offsets[index];
    return [terminal.localNumber,support?x*.75:x,y+(support?-6:Math.sign(y)*14)];
@@ -4147,20 +4150,44 @@ for(const entry of siemensSwitchgear.filter(entry=>entry.family!=='isolator-auxi
    category:'Protection & Switchgear',family:support?'Overload relay supports':'Switch disconnectors',
    manufacturer:entry.manufacturer,model:name,short:orderCode,prefix:entry.referencePrefix,
    pins:terminals.map(terminal=>terminal.localNumber),terminals,schematic:entry.symbol.id,
-   labels,previewBounds:support?'-96 -52 192 108':'-90 -84 180 170',
+   labels,previewBounds:support?'-96 -52 192 108':`${poleXs[0]-30} -84 ${poleXs.at(-1)-poleXs[0]+60} 170`,
    modelId:'ideal-terminal-block',
-   wiring:support?entry.symbol.internalConnections.map(group=>group.map(key=>terminals.findIndex(terminal=>terminal.id===key))):[[0,1],[2,3],[4,5]],
+   wiring:support?entry.symbol.internalConnections.map(group=>group.map(key=>terminals.findIndex(terminal=>terminal.id===key))):poleXs.map((_,index)=>[2*index,2*index+1]),
    fields:{...entry.instanceProperties,...(support?{}:{knifePosition:{type:'choice',label:'Switch position',default:'open',choices:{open:'0 · Open',closed:'1 · Closed'}}})},
    specifications:entry.specifications,datasheet:entry.sources[0].url,evidence:entry.sources,
-   documentation:entry.symbol.numberingNote,
+   documentation:entry.symbol.numberingNote+(support?'':' MultiEditor models only ideal settled open and closed states.'),
    ...(support?{}:{
      circles:poleXs.flatMap(x=>[[x,-12,2.6],[x,12,2.6]]),
-     dashedPath:'M -60 0 H 60',
+     dashedPath:`M ${poleXs[0]} 0 H ${poleXs.at(-1)}`,
      knife:{
        open:poleXs.map(x=>`M ${x} -12 L ${x+12} 9`).join(' '),
        closed:poleXs.map(x=>`M ${x} -12 V 12`).join(' ')
      }
    })
+ };
+ parts[id]=[name,orderCode,path,offsets];
+}
+{
+ const entry=isolatorPressure.find(entry=>entry.family==='pressure-switch');
+ const id='eplan:'+entry.id,orderCode=entry.manufacturerPartNumber;
+ const name=entry.manufacturer+' '+orderCode+' · '+entry.name;
+ const terminals=entry.symbol.pins;
+ const offsets=terminals.map(({x,y})=>[Math.sign(x)*40,Math.sign(y)*60]);
+ const labels=terminals.map((terminal,index)=>{
+   const [x,y]=offsets[index];
+   return [terminal.localNumber,x,y+Math.sign(y)*14];
+ });
+ labels.push([orderCode,0,-8],['Pressure terminal interface',0,10]);
+ const path='M -70 -30 H 70 V 30 H -70 Z '+offsets.map(([x,y])=>`M ${x} ${y} V ${Math.sign(y)*30}`).join(' ');
+ const fields=Object.fromEntries(Object.entries(entry.instanceProperties).map(([key,field])=>[
+   key,field.type==='number'?{...field,min:field.minimum,max:field.maximum}:field
+ ]));
+ sourceParts[id]={
+   source:'adigunEplanAI',revision:'b28eb02ab9dd15625f929ef5dbc4e6089f4bdf94',discipline:'Electrical',
+   category:'Sensors & Process Control',family:'Mechanical pressure switches',manufacturer:entry.manufacturer,
+   model:name,short:orderCode,prefix:entry.referencePrefix,pins:terminals.map(terminal=>terminal.localNumber),
+   terminals,schematic:entry.symbol.id,labels,previewBounds:'-86 -88 172 176',fields,
+   specifications:entry.specifications,datasheet:entry.sources[0].url,evidence:entry.sources,documentation:entry.symbol.numberingNote
  };
  parts[id]=[name,orderCode,path,offsets];
 }
