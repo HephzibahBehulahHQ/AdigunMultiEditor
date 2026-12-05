@@ -115,7 +115,7 @@ export const menus = {
       "Wire",
       ["Insert", "Resistor", "Capacitor", "Inductor", "Diode", "Voltage source", "Transistor", "AND gate", "Integrated circuit", "Ground", "Text", "Freehand"]
     ],
-    "Simulation": ["Validate Circuit", "Run or Stop", "Reset Simulation"],
+    "Simulation": ["Validate Circuit", "Run or Stop", "Reset Simulation", "Simulation Results"],
     "Arrange": [
       "To Front",
       "To Back",

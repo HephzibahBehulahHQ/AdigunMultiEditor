@@ -6,6 +6,7 @@ export const menuWords={
  "View":["Ansicht","Ìwòye","View"],
  "Draw":["Zeichnen","Yà àwòrán","Draw"],
  "Simulation":["Simulation","Ìfarawé","Simulation"],
+ "Simulation Results":["Simulationsergebnisse","Àbájáde ìfarawé","Simulation results"],
  "Validate Circuit":["Schaltung prüfen","Ṣàyẹ̀wò àyíká iná","Check circuit"],
  "Bill of Materials":["Stückliste","Àtòjọ àwọn ẹ̀yà","Bill of materials"],
  "Wiring Reference":["Verdrahtungsübersicht","Àtọ́kasí ìsopọ̀","Wiring reference"],
