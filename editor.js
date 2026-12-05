@@ -782,24 +782,32 @@ const componentSearch=$('componentSearch'), componentDetails=$('componentDetails
 let displayedPart=null,displayedFormat,displayedWire;
 const libraryGroups=createLibraryGroups(sourceParts);
 const librarySearchIndex=new Map();
+const librarySearchText=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+const compactPartNumber=value=>librarySearchText(value).replace(/[^a-z0-9]/g,'');
 function renderLibrary(){
- const target=$('componentGroups'),query=componentSearch.value.trim().toLowerCase();
+ const target=$('componentGroups'),query=librarySearchText(componentSearch.value.trim());
  const searchTerms=query.split(/\s+/).filter(Boolean);
+ const compactQuery=compactPartNumber(query);
  target.replaceChildren();componentDetails.hidden=true;
  const branches=new Map();
  for(const [category,types] of libraryGroups){
    const matching=searchTerms.length?types.filter(type=>{
      if(!librarySearchIndex.has(type)){
        const source=sourceParts[type];
-       librarySearchIndex.set(type,[
+       const order=source?.specifications?.['Order code'];
+       const identifiers=[type.split(':').at(-1),source?.short,source?.model,typeof order==='object'?order?.value:order];
+       const name=[
          type,category,...parts[type].slice(0,2),source?.short,source?.model,source?.manufacturer,source?.package,
-         source?.source,source?.secondarySource?.name,source?.keywords,...(source?.pins||[])
-       ].join(' ').toLowerCase());
+         source?.source,source?.secondarySource?.name,source?.keywords,identifiers.at(-1),...(source?.pins||[])
+       ].join(' ');
+       librarySearchIndex.set(type,{text:librarySearchText(name),ids:identifiers.map(compactPartNumber).filter(Boolean)});
      }
-     const text=librarySearchIndex.get(type);
-     return searchTerms.every(term=>text.includes(term));
+     const {text,ids}=librarySearchIndex.get(type);
+     return searchTerms.every(term=>text.includes(term))||compactQuery.length>=4&&ids.includes(compactQuery);
    }):types;
    if(!matching.length)continue;
+   const exact=query&&compactQuery.length>=4?matching.findIndex(type=>librarySearchIndex.get(type).ids.includes(compactQuery)):-1;
+   if(exact>0)matching.unshift(matching.splice(exact,1)[0]);
    const group=document.createElement('details'),heading=document.createElement('summary'),tiles=document.createElement('div');
    const labels=category.split(' / ');
    let parent=target,path='';
@@ -840,7 +848,7 @@ function renderLibrary(){
    };
    group.addEventListener('toggle',()=>{if(group.open&&!rendered)appendBatch()});
    more.addEventListener('click',appendBatch);
-   if(query&&matching.length===1)group.open=true;
+   if(query&&(matching.length===1||exact>=0))group.open=true;
  }
  if(!target.childElementCount)target.textContent='No matching components';
 }
