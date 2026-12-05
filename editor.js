@@ -16,14 +16,14 @@ import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=452';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
-import {menus} from './menus.mjs?v=10';
+import {menus} from './menus.mjs?v=11';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs';
 import {collectWiringNets} from './wiring-reference.mjs';
-import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=5';
+import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=6';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
 import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=458';
@@ -45,6 +45,7 @@ try{autosaveEnabled=localStorage.getItem(autosavePreferenceKey)!=='off'}catch{}
 let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectId;
 let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
 let placementProperties,placementFragment;
+let refreshSimulationPanel;
 let editingGroup;
 let tagFilter='';
 let freehandBrush={color:'#22c55e',width:2,opacity:100,erase:false};
@@ -688,6 +689,7 @@ function draw({showAll=false}={}){
  canvas.style.cursor=hover||placement||placementFragment||pending||mode==='Freehand'?'crosshair':mode==='Pan'?'grab':'';
  $('partCount').textContent=doc.parts.length+' components';
  $('netCount').textContent=new Set(nets(doc,run?relayStates:undefined).values()).size+' nets';
+ refreshSimulationPanel?.();
 }
 function point(e){return {x:(e.clientX-view.x)/view.k,y:(e.clientY-view.y)/view.k}}
 function atPin(a){
@@ -933,7 +935,7 @@ function updateSimulationReadout(){
  const readout=propertyFields.querySelector('[data-simulation-readout]');
  if(!readout)return;
  const result=run?dcResults.find(result=>result.id===displayedPart?.id):undefined;
- const value=result?.state??(Number.isFinite(result?.voltage)?Number(result.voltage.toPrecision(4))+' V':'');
+ const value=simulationReading(result);
  readout.hidden=!value;
  if(readout.textContent!==value)readout.textContent=value;
 }
@@ -1350,6 +1352,7 @@ function closePanels(){
  if(flyout.contains(focused)||form.contains(focused))focused.blur();
  document.querySelector('#toolbar [data-action="More tools"]')?.setAttribute('aria-expanded','false');
  flyout.hidden=true;form.hidden=true;
+ refreshSimulationPanel=undefined;
 }
 function popover(el,x,y){
  el.hidden=false;el.style.left=Math.max(4,Math.min(innerWidth-el.offsetWidth-6,x))+'px';
@@ -1690,7 +1693,8 @@ const toolbarTools=[
  ['Clear Waypoints','M3 15h5V5h9m-3-2 3 2-3 2'],
  ['Bill of Materials','M4 3h12v14H4zM7 6h6m-6 4h6m-6 4h6'],
  ['Validate Circuit','M10 2 17 5v5c0 3-3 6-7 8-4-2-7-5-7-8V5zM7 10l2 2 4-4'],
- ['Wiring Reference','M5 10 14 5m-9 5 9 5M5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm13-6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z']
+ ['Wiring Reference','M5 10 14 5m-9 5 9 5M5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm13-6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z'],
+ ['Simulation Results','M3 3v14h14M5 13l4-5 3 3 5-6']
 ];
 for(const [action,path] of toolbarTools)toolbarIcon(action,path);
 const overflowTrigger=toolbarIcon('More tools','m6 12 4-4 4 4',toolbar);
@@ -1704,6 +1708,7 @@ for(const type of Object.keys(parts).slice(0,7))partButton($('dock'),type);
 canvas.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('application/x-adigun-part'))e.preventDefault()});
 canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('application/x-adigun-part');if(!Object.hasOwn(parts,type))return;e.preventDefault();place(type,point(e));choose(null)});
 function setPage(index,persist=true){if(run)toggleRun(false);
+ simulationFailure='';
  if(flyout.dataset.name==='Canvas layers')closePanels();
  if(mode==='Freehand'){cancelDrag();selectMode('Select')}
  placementFragment=null;
@@ -2016,12 +2021,16 @@ function openCloudProject(provider){
    }
  };
 }
-let dcResults=[],relayStates,simulationTimer,recalculateRun;
+let dcResults=[],relayStates,simulationTimer,recalculateRun,simulationFailure='';
+function simulationReading(result){
+ return result?.state??(Number.isFinite(result?.voltage)?Number(result.voltage.toPrecision(4))+' V':'');
+}
 const safetyInputs=new Map(),safetyMemory=new Map();
 function safetyInput(part,key){
  return String(safetyInputs.get(part.id)?.[key]??part.properties?.[key]??sourceParts[part.type].fields[key].default)==='true';
 }
 function toggleRun(value){
+ simulationFailure='';
  let thermal=[],motors=[];
  const damperRun={positions:new Map(),elapsedSeconds:0};
  const plcRun={scans:new Map(),elapsedSeconds:undefined};
@@ -2056,7 +2065,7 @@ function toggleRun(value){
      calculate();
      if(thermal.length)advanceThermalRun(thermal,evaluateOverloadCurrents(doc,motors,relayStates),0);
    }
-   catch(error){notice(error.message);return}
+   catch(error){simulationFailure=error.message;refreshSimulationPanel?.();notice(error.message);return}
  }
  if(!value){safetyInputs.clear();safetyMemory.clear()}
  clearInterval(simulationTimer);
@@ -2074,6 +2083,7 @@ function toggleRun(value){
      status.title=[...transients.map(result=>result.designator+' '+result.state),
        ...thermal.map(device=>device.designator+' '+(device.error??`${device.currentA.toFixed(2)} A · ${Math.round(device.state.level*100)}% heat`))].join(' · ');
      if(!propertyPanel.hidden)updateSimulationReadout();
+     refreshSimulationPanel?.();
    };
    showResults();
    simulationTimer=setInterval(()=>{
@@ -2103,10 +2113,10 @@ function toggleRun(value){
          draw();
        }
        showResults();
-     }catch(error){toggleRun(false);notice(error.message)}
+     }catch(error){toggleRun(false);simulationFailure=error.message;refreshSimulationPanel?.();notice(error.message)}
    },100);
  }
- if(run&&dcResults.length)notice(dcResults.map(result=>result.designator+' '+(result.state??Number(result.voltage.toPrecision(4))+' V')).join(' · '));
+ if(run&&dcResults.length&&!refreshSimulationPanel)notice(dcResults.map(result=>result.designator+' '+simulationReading(result)).join(' · '));
 }
 const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>setDiagramFormat('grid',doc.format?.grid===false),'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
  Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
@@ -2637,6 +2647,46 @@ function openMenuPanel(name){
  }
  const anchor=document.getElementById('menus').firstElementChild.getBoundingClientRect();
  popover(flyout,anchor.left,anchor.bottom+5);
+}
+function openSimulationResults(){
+ openMenuPanel('Live readings');
+ const status=document.createElement('p'),start=document.createElement('button'),reset=document.createElement('button'),list=document.createElement('div');
+ status.setAttribute('role','status');
+ start.type='button';start.onclick=()=>actions.Run();
+ reset.type='button';reset.textContent='Reset readings';reset.onclick=()=>actions.Reset();
+ flyout.append(start,reset,status,list);
+ const buttons=new Map();
+ refreshSimulationPanel=()=>{
+   if(flyout.hidden||!list.isConnected){refreshSimulationPanel=undefined;return}
+   const partsById=new Map(doc.parts.map(part=>[part.id,part]));
+   const readings=new Map();
+   if(run){
+     for(const result of dcResults){
+       const value=simulationReading(result);
+       if(!value)continue;
+       const part=partsById.get(result.id)??doc.parts.find(item=>item.designator===result.designator);
+       const key=part?.id??result.designator;
+       if(!readings.has(key))readings.set(key,{name:result.designator||part?.designator||part?.type,part,values:[]});
+       const values=readings.get(key).values;
+       if(!values.includes(value))values.push(value);
+     }
+   }
+   const nextStatus=simulationFailure||(run?`${readings.size} ${readings.size===1?'component':'components'} reporting`:'Start simulation to see readings.');
+   if(status.textContent!==nextStatus)status.textContent=nextStatus;
+   start.textContent=run?'Stop simulation':'Run simulation';
+   for(const [key,item] of buttons)if(!readings.has(key)){item.remove();buttons.delete(key)}
+   for(const [key,{name,part,values}] of readings){
+     let item=buttons.get(key);
+     if(!item){
+       item=document.createElement(part?'button':'p');item.style.whiteSpace='normal';
+       if(part)item.onclick=()=>{closePanels();selectOnly([part])};
+       buttons.set(key,item);list.append(item);
+     }
+     const text=name+' · '+values.join(' · ');
+     if(item.textContent!==text)item.textContent=text;
+   }
+ };
+ refreshSimulationPanel();start.focus();
 }
 function openWiringReference(){
  openMenuPanel('Electrical nets');
@@ -3780,6 +3830,7 @@ const menuActions={
  Autosave:openAutosave,
  'Validate Circuit':openCircuitValidation,
  'Wiring Reference':openWiringReference,
+ 'Simulation Results':openSimulationResults,
  'Bill of Materials':openBillOfMaterials,
  Plugins:openPlugins,
  Tags:openTags,
@@ -3833,7 +3884,7 @@ function renderOverflow(){
    ['Waypoint Routing','Orthogonal / Right-Angle','Switch elbow'],
    ['Arrange','To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate'],
    ['Layout','Horizontal Flow','Vertical Flow','Tree','Radial Tree','Circle','Organic','Mindmap','Org Chart'],
-   'Select all','Fit','Toggle grid','Clear Waypoints','Validate Circuit','Fullscreen','Export circuit','Wiring Reference','Bill of Materials','Shortcuts',
+   'Select all','Fit','Toggle grid','Clear Waypoints','Validate Circuit','Simulation Results','Fullscreen','Export circuit','Wiring Reference','Bill of Materials','Shortcuts',
    toolbarExpanded?'Hide toolbar tools':'Show toolbar tools'
  ]);
 } studio.addEventListener('click',e=>{
