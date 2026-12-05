@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=478';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=479';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1145,7 +1145,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  }
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
+ const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
    (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealNmos(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
@@ -1181,7 +1181,8 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
    return definition.terminals.slice(1).map(({label},index)=>({p,a,b:terminal(p,index+1),resistance,label}));
  });
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
- const nodeIds=[...new Set(elements.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
+ const dcPaths=elements.filter(({p})=>!isCapacitor(p)||transient?.capacitors.has(p.id));
+ const nodeIds=[...new Set(dcPaths.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
  const sources=elements.filter(({p,resistance})=>isDcSource(p)||isLinearAcSource(p)||isPwmSource(p)||p.type==='L'||resistance===0);
  const size=nodeIds.length+sources.length;
@@ -1265,6 +1266,10 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
    }
    if(currentBranches.has(p.id)){
      readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA:result[currentBranches.get(p.id)]});
+     continue;
+   }
+   if(isCapacitor(p)&&!Number.isFinite(drop)){
+     readings.set(p.id,{id:p.id,designator:p.designator,state:'Open at DC · floating terminal'});
      continue;
    }
    if(isPolarizedCapacitor(p)){
@@ -1979,18 +1984,40 @@ function evaluateWiredControl(doc,devices,relayStates){
      const high=terminal('8'),ground=terminal('1'),trigger=terminal('2'),discharge=terminal('7');
      const result={id:part.id,designator:part.designator,active:false};
      if(!hasSupply(part,'8','1',{minimumVoltageV:4.5,maximumVoltageV:16},true))return {...result,state:'Supply outside model range'};
-     const reset=terminal('4');
+     const reset=terminal('4'),threshold=terminal('6');
      if(reset===ground)return {...result,state:'Reset held low'};
-     if(reset!==high||trigger===undefined||trigger!==terminal('6')||discharge===undefined||
-       new Set([high,ground,trigger,discharge]).size!==4)return {...result,state:'Wire the astable timing network'};
-     const componentValue=(filter,first,second)=>{
-       const matches=doc.parts.filter(filter).filter(component=>{
-         const a=terminals.get(component.id+':0'),b=terminals.get(component.id+':1');
-         return (a===first&&b===second)||(b===first&&a===second);
-       });
+     if(reset!==high||trigger===undefined||discharge===undefined)
+       return {...result,state:'Wire reset high and connect trigger and discharge'};
+     const between=(first,second,net)=>(component)=>{
+       const a=net(component,0),b=net(component,1);
+       return (a===first&&b===second)||(b===first&&a===second);
+     };
+     const componentValue=(filter,first,second,net=(component,pin)=>terminals.get(component.id+':'+pin))=>{
+       const matches=doc.parts.filter(filter).filter(between(first,second,net));
        if(matches.length!==1)return NaN;
        try{return valueOf(matches[0])}catch{return NaN}
      };
+     if(threshold===discharge&&trigger!==threshold){
+       const switches=doc.parts.filter(p=>p.type==='simulator:input.pushbutton');
+       const openStates=new Map(relayStates);
+       for(const button of switches)openStates.set(button.id,false);
+       const openNet=wiredTerminals(doc,openStates),index=id=>definition.pins.indexOf(id);
+       const supply=openNet(part,index('8')),common=openNet(part,index('1'));
+       const input=openNet(part,index('2')),timing=openNet(part,index('6'));
+       const buttons=switches.filter(between(input,common,openNet));
+       const resistance=componentValue(isResistor,supply,timing,openNet);
+       const pullup=componentValue(isResistor,supply,input,openNet);
+       const capacitance=componentValue(isCapacitor,timing,common,openNet);
+       if(buttons.length!==1||new Set([supply,common,input,timing]).size!==4||
+         ![resistance,pullup,capacitance].every(value=>Number.isFinite(value)&&value>0))
+         return {...result,state:'Wire the monostable timing RC, trigger pull-up and pushbutton'};
+       const button=buttons[0],pressed=contactsClosed(sourceParts[button.type],button.properties,relayStates?.get(button.id));
+       const pulseWidthS=1.1*resistance*capacitance;
+       return {...result,active:pressed,pulseWidthS,pulseCount:Number(pressed),
+         state:(pressed?'One pulse':'Awaiting trigger')+' · '+Number((pulseWidthS*1000).toPrecision(4))+' ms'};
+     }
+     if(trigger!==threshold||new Set([high,ground,trigger,discharge]).size!==4)
+       return {...result,state:'Wire the astable timing network'};
      const upper=componentValue(isResistor,high,discharge),lower=componentValue(isResistor,discharge,trigger);
      const capacitance=componentValue(isCapacitor,trigger,ground);
      if(![upper,lower,capacitance].every(value=>Number.isFinite(value)&&value>0))return {...result,state:'Wire one resistor on each timing leg and one timing capacitor'};
