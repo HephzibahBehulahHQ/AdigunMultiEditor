@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=435';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=436';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -69,7 +69,7 @@ const isPowerLabMeter=p=>sourceParts[p.type]?.modelId==='powerlab-energy-meter';
 const isPowerLabDownlight=p=>sourceParts[p.type]?.modelId==='powerlab-downlight';
 const isPowerLabHeater=p=>sourceParts[p.type]?.modelId==='powerlab-ac-heater';
 const isSimulatorBipolar=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-bipolar';
-const isSimulatorMosfet=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-mosfet';
+const isSimulatorMosfet=p=>['simulator-nexperia-mosfet','simulator-onsemi-pwm-mosfet'].includes(sourceParts[p.type]?.modelId);
 const isSimulatorStm32=p=>sourceParts[p.type]?.modelId==='simulator-stm32g031';
 const isSimulatorAvr=p=>sourceParts[p.type]?.modelId==='simulator-atmega328p';
 const isSimulatorIr=p=>sourceParts[p.type]?.modelId==='simulator-vishay-ir';
@@ -1414,6 +1414,31 @@ function evaluateWiredControl(doc,devices,relayStates){
      const active=Number.isFinite(limit)&&Math.abs(volts)>limit;
      return {...result,active,state:volts+' V VCE · '+(!Number.isFinite(limit)?'no catalog limit':
        (active?'above ':'within ')+limit+' V magnitude limit')};
+   }
+   if(definition.modelId==='simulator-onsemi-pwm-mosfet'){
+     const [source,gate,drain]=['1','2','3'].map(terminal);
+     const result={id:part.id,designator:part.designator,active:false};
+     if(source===undefined||gate===undefined||drain===undefined||drain===source)
+       return {...result,state:'Wire source return, gate bias and drain load'};
+     const threshold=Number(part.properties?.thresholdVoltage??definition.fields.thresholdVoltage.default);
+     const duty=Number(part.properties?.dutyPercent??definition.fields.dutyPercent.default)/100;
+     if(!Number.isFinite(threshold)||threshold<0.1||threshold>10||!Number.isFinite(duty)||duty<0||duty>1)
+       return {...result,state:'Invalid threshold or gate duty'};
+     const biases=supplies.filter(s=>s.dc&&((s.negative===source&&s.positive===gate)||(s.negative===gate&&s.positive===source)));
+     if(gate!==source&&biases.length!==1)return {...result,state:'Wire one direct DC gate reference'};
+     const gateVoltage=gate===source?0:biases[0].positive===gate?biases[0].value:-biases[0].value;
+     const loads=doc.parts.filter(isResistor).flatMap(resistor=>{
+       const [a,b]=[0,1].map(pin=>terminals.get(resistor.id+':'+pin));
+       const rail=a===drain?b:b===drain?a:undefined;
+       if(rail===undefined||rail===drain||rail===source)return [];
+       return supplies.filter(s=>s.dc&&s.negative===source&&s.positive===rail&&s.value>0&&s.value<=60)
+         .map(s=>({voltage:s.value,resistor}));
+     });
+     if(loads.length!==1)return {...result,state:'Wire one drain resistor to a positive DC load rail sharing source return'};
+     const peakCurrentA=gateVoltage>threshold?loads[0].voltage/valueOf(loads[0].resistor):0;
+     const averageCurrentA=peakCurrentA*duty;
+     return {...result,active:averageCurrentA>0,gateVoltage,peakCurrentA,averageCurrentA,
+       state:Number((averageCurrentA*1000).toPrecision(4))+' mA average · '+Number((peakCurrentA*1000).toPrecision(4))+' mA peak'};
    }
    if(isSimulatorMosfet(part)){
      const readings=definition.channels.map(([gate,,source])=>{
