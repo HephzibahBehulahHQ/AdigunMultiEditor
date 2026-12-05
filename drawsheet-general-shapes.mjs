@@ -6,7 +6,7 @@ const ellipse=(width,height)=>['ellipse',{cx:width/2,cy:height/2,rx:width/2,ry:h
 const path=(d,attrs={})=>['path',{d,...paint,...attrs}];
 const detail=d=>path(d,{fill:'none'});
 const cardinal=[[.5,0],[1,.5],[.5,1],[0,.5]];
-const captionShapes=new Set(['Rectangle','Rounded Rectangle','Diamond']);
+const captionShapes=new Set(['Rectangle','Rounded Rectangle','Diamond','Ellipse','Cylinder']);
 const captionGraphic=(width,height)=>['text',{
  x:width*.15,y:height*.24,fill:'Text color','font-size':12,'font-family':'system-ui',
  'dominant-baseline':'hanging'

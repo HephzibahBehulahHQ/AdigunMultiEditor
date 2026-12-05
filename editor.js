@@ -1,6 +1,6 @@
 import {processBarType,processStepType,processStepOffsets} from './drawsheet-process-bar.mjs';
 import {assignContainer,containerMembers,isContainer,orderedContainers} from './drawsheet-containers.mjs?v=3';
-import {autosizeTextType,autosizeTextLayout,linkAnnotationType,defaultLinkUrl,linkAnnotationUrl} from './drawsheet-general-shapes.mjs?v=13';
+import {autosizeTextType,autosizeTextLayout,linkAnnotationType,defaultLinkUrl,linkAnnotationUrl} from './drawsheet-general-shapes.mjs?v=14';
 import {csvTableType,sqlTableType} from './drawsheet-misc-tables.mjs?v=3';
 import {linkRailPath} from './drawsheet-link-connector.mjs';
 import {taperedArrowPath} from './drawsheet-tapered-arrow.mjs';
@@ -17,7 +17,8 @@ import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=443';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=448';
+import {readDrawSheetXml} from './drawsheet-xml-import.mjs';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=449';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -1718,6 +1719,18 @@ function importFile(){
  };
  input.click();
 }
+function importDrawSheetXml(){
+ const input=document.createElement('input');input.type='file';input.accept='.xml,.drawio,application/xml,text/xml';
+ input.onchange=async()=>{
+   const file=input.files[0];
+   if(!file)return;
+   try{
+     if(file.size>8_000_000)throw Error('Choose a DrawSheet XML file up to 8 MB.');
+     if(openCircuit(readDrawSheetXml(await file.text())))notice('DrawSheet XML opened at component library scale');
+   }catch(error){notice(error.message||'Could not open DrawSheet XML');}
+ };
+ input.click();
+}
 function insertLocalImage(){
  const target=doc;
  const input=document.createElement('input');
@@ -3148,6 +3161,7 @@ async function printCircuit(){
 }
 const menuActions={
  'New Library':newComponentLibrary,'Open Library from / Device':openLibraryFromDevice,
+ 'Import from / XML':importDrawSheetXml,
  'Open Library from / Browser':openScratchpad,'Open Library from / URL':()=>importUrl({library:true}),
  'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':importFile,
  'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Saved projects'),
