@@ -2416,6 +2416,17 @@ for(const entry of [...simulatorNexperiaMosfet,{
    'M -80 -20 H -45 M -80 20 H -45 M -45 -44 L 53 0 L -45 44 Z M 53 0 H 80 M 0 -80 V -24 M 0 24 V 80 M -37 -20 H -23 M -30 -27 V -13 M -37 20 H -23',
    [[0,-80],[0,80],[-80,-20],[-80,20],[80,0]]];
 }
+{
+ const type='simulator:active.comparator-dual-ideal',name='Ideal comparator',pins=['VCC','GND','IN+','IN-','OUT'];
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Active components',family:'Comparators',model:name,short:'Comparator',prefix:'U',
+   modelId:'simulator-ideal-comparator',pins,terminals:pins.map(id=>({id,label:id,kind:['VCC','GND'].includes(id)?'power':'signal'})),
+   labels:[['VCC',5,-55,'start'],['GND',5,66,'start']],previewBounds:'-92 -92 184 184',
+   documentation:'DC threshold comparator. Drives the positive supply rail when IN+ is at least IN−, and the return rail otherwise.'};
+ parts[type]=[name,'Ideal comparator',
+   'M -80 -20 H -45 M -80 20 H -45 M -45 -44 L 53 0 L -45 44 Z M 53 0 H 80 M 0 -80 V -24 M 0 24 V 80 M -37 -20 H -23 M -30 -27 V -13 M -37 20 H -23 M -12 7 H -4 V -7 H 8',
+   [[0,-80],[0,80],[-80,-20],[-80,20],[80,0]]];
+}
 // Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
 for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
  ['st.lm358dt','STMicroelectronics','LM358DT','SO-8',['OUT1','IN1-','IN1+','VCC-','IN2+','IN2-','OUT2','VCC+'],3,30,
