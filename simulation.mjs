@@ -1,13 +1,14 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=471';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=472';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
 import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad-measurements.mjs?v=2';
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
-export const isDcSource=part=>part.type==='V'||['sps-dc-supply','powerlab-dc-source'].includes(sourceParts[part.type]?.modelId);
+export const isDcSource=part=>part.type==='V'||['sps-dc-supply','powerlab-dc-source','simulator-fixed-dc-source'].includes(sourceParts[part.type]?.modelId);
 const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simulator-vishay-resistor';
 const isLed=part=>sourceParts[part.type]?.modelId==='simulator-led-dc';
+const isColdPtc=part=>sourceParts[part.type]?.modelId==='simulator-cold-ptc';
 const isBussedResistorNetwork=part=>sourceParts[part.type]?.modelId==='simulator-bourns-bussed-resistors';
 const isTrimmer=part=>sourceParts[part.type]?.modelId==='simulator-bourns-trimmer';
 const isPolarizedCapacitor=part=>sourceParts[part.type]?.modelId==='simulator-polarized-capacitor';
@@ -28,6 +29,16 @@ function polarizedCapacitorRating(part){
  const rating=Number(override);
  if(!Number.isFinite(rating)||rating<=0)throw Error('Enter a positive voltage rating for '+part.designator);
  return rating;
+}
+function coldPtcSettings(part){
+ const settings=new Map(String(part.value??'').split(';').map(field=>{
+   const words=field.trim().split(/\s+/),name=words.shift().toLowerCase();
+   return [name,words.join(' ')];
+ }));
+ const resistance=valueOf({...part,value:settings.get('rcold')});
+ const hold=valueOf({...part,value:settings.get('ihold')?.replace(/\s*A$/i,'')});
+ if(resistance<0||hold<=0)throw Error('Enter non-negative Rcold and positive Ihold for '+part.designator);
+ return {resistance,hold};
 }
 
 function solve(matrix){
@@ -929,7 +940,7 @@ export function solveDC(doc,relayStates,transient){
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isLed(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
+   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isLed(p)&&!isColdPtc(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  const unsupportedTransient=transient&&doc.parts.find(p=>(p.type==='L'&&!transient.inductors.has(p.id))||
    (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
  if(unsupportedTransient)throw Error('Transient mode does not support '+unsupportedTransient.designator);
@@ -944,6 +955,7 @@ export function solveDC(doc,relayStates,transient){
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
  const elements=doc.parts.filter(p=>p.type!=='G'&&!outsideDC(p)).flatMap(p=>{
    const a=terminal(p,0);
+   if(isColdPtc(p))return [{p,a,b:terminal(p,1),...coldPtcSettings(p)}];
    if(isTrimmer(p)){
      const field=sourceParts[p.type].fields.positionPercent;
      const position=Number(p.properties?.positionPercent??field.default);
@@ -961,13 +973,13 @@ export function solveDC(doc,relayStates,transient){
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
  const nodeIds=[...new Set(elements.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
- const sources=elements.filter(({p})=>isDcSource(p)||p.type==='L');
+ const sources=elements.filter(({p,resistance})=>isDcSource(p)||p.type==='L'||isColdPtc(p)&&resistance===0);
  const size=nodeIds.length+sources.length;
  const matrix=Array.from({length:size},()=>new Float64Array(size+1));
  const add=(row,col,value)=>{if(row!==undefined&&col!==undefined)matrix[row][col]+=value};
  for(const {p,a,b,resistance} of elements){
    const capacitor=transient?.capacitors.get(p.id);
-   if(resistance===undefined&&!isResistor(p)&&!capacitor)continue;
+   if(resistance===0||(resistance===undefined&&!isResistor(p)&&!capacitor))continue;
    const x=indices.get(a),y=indices.get(b);
    const g=capacitor?capacitor.farads/transient.step:1/(resistance??valueOf(p));
    add(x,x,g);add(y,y,g);add(x,y,-g);add(y,x,-g);
@@ -982,7 +994,10 @@ export function solveDC(doc,relayStates,transient){
      const resistance=inductor.henries/transient.step;
      add(branch,branch,-resistance);add(branch,size,-resistance*inductor.currentA);
      currentBranches.set(p.id,branch);
-   }else add(branch,size,isDcSource(p)?valueOf(p):0);
+   }else{
+     if(isColdPtc(p))currentBranches.set(p.id,branch);
+     add(branch,size,isDcSource(p)?valueOf(p):0);
+   }
  });
  const leds=elements.filter(({p})=>isLed(p)).map(({p,a,b})=>{
    const drop=valueOf({...p,value:String(p.value??'').replace(/^\s*Vf\s+/i,'')});
@@ -1013,8 +1028,15 @@ export function solveDC(doc,relayStates,transient){
  const voltage=id=>grounds.has(id)?0:result[indices.get(id)];
  const ledStates=new Map(leds.map(led=>[led.id,led]));
  const readings=new Map();
- for(const {p,a,b,resistance,label} of elements){
+ for(const {p,a,b,resistance,label,hold} of elements){
    const drop=voltage(a)-voltage(b);
+   if(isColdPtc(p)){
+     const currentA=resistance===0?result[currentBranches.get(p.id)]:drop/resistance;
+     const state=Number((currentA*1000).toPrecision(4))+' mA'+
+       (Math.abs(currentA)>hold?' · Above '+hold+' A hold current':'');
+     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,state});
+     continue;
+   }
    if(currentBranches.has(p.id)){
      readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA:result[currentBranches.get(p.id)]});
      continue;

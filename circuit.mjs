@@ -5188,6 +5188,35 @@ export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
 registerEplanSymbols(parts,sourceParts,snap);
 // AdigunSimulator core.mjs and schematic-primitive-svg.mjs, revision 35e9dee2a628e47568270b56251c8bd4d6b07563.
+{
+ const source={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563'};
+ const twoPins=pins=>pins.map(id=>({id,label:id,kind:'power',direction:'bidirectional'}));
+ const offsets=[[-60,0],[60,0]];
+ for(const [id,name,prefix,value,path] of [
+   ['power.usb-source','USB 5 V supply','USB','5 V',parts.V[2]],
+   ['power.rechargeable-battery','Rechargeable battery','BAT','3.7 V',
+     'M -60 0 H -12 M 10 0 H 60 M -12 -32 V 32 M 10 -16 V 16 M -32 -28 H -20 M -26 -34 V -22']
+ ]){
+   const type='simulator:'+id,pins=['+','-'];
+   sourceParts[type]={...source,discipline:'Electrical',category:'Power supplies',family:'DC sources',
+     model:name,short:name,prefix,modelId:'simulator-fixed-dc-source',pins,terminals:twoPins(pins),
+     previewBounds:'-70 -50 140 100',documentation:'Ideal fixed-voltage DC source. Set the voltage in Value.'};
+   parts[type]=[name,value,path,offsets];
+ }
+ const header='simulator:connector.usb-led-power-input-2',headerPins=['VUSB','GND'];
+ sourceParts[header]={...source,discipline:'Electronics',category:'Connectors and interconnects',family:'Power inputs',
+   model:'2-pin low-voltage USB power input',short:'USB input',prefix:'J',modelId:'ideal-terminal-block',
+   pins:headerPins,terminals:twoPins(headerPins),wiring:[],labels:[['VUSB',-47,-10],['GND',47,-10]],
+   previewBounds:'-70 -40 140 80',documentation:'Two separate terminal connections for USB power and ground.'};
+ parts[header]=['2-pin low-voltage USB power input','5 V USB supply breakout; Samtec TSW-102-07-T-S; 2.54 mm',
+   'M -60 0 H -15 M 15 0 H 60 M -27 -22 H 27 V 22 H -27 Z M -15 -5 V 5 M 15 -5 V 5',offsets];
+ const fuse='simulator:protection.ptc-polyfuse',fusePins=['1','2'];
+ sourceParts[fuse]={...source,discipline:'Electronics',category:'Protection and related devices',family:'Resettable fuses',
+   model:'Resettable PTC fuse',short:'PTC fuse',prefix:'F',modelId:'simulator-cold-ptc',pins:fusePins,terminals:twoPins(fusePins),
+   previewBounds:'-70 -39 140 78',documentation:'Uses Rcold in Value and reports current above Ihold. Temperature and tripping are outside this model.'};
+ parts[fuse]=['Resettable PTC fuse','Ihold 0.5 A; Rcold 0.1 Ω',
+   'M -60 0 H -27 M 27 0 H 60 M -27 -11 H 27 V 11 H -27 Z M -33 17 L 33 -17',offsets];
+}
 for(const [id,name,value] of [
  ['passive.electrolytic-capacitor','Polarized electrolytic capacitor','10 µF; 16 V'],
  ['passive.supercapacitor','Supercapacitor','C 1 F; Vstart 4.7 V; Vmin 3 V; Vmax 5 V']
