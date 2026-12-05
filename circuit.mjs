@@ -21,7 +21,7 @@ import {simulatorCoilcraftInductors} from './simulator-coilcraft-inductors.mjs';
 import {rows as simulatorAdditionalBipolar} from './simulator-nexperia-bjt-additional.mjs';
 import {simulatorNexperiaBipolar} from './simulator-nexperia-bipolar.mjs';
 import {simulatorNexperiaMosfet} from './simulator-nexperia-mosfet.mjs';
-import {simulatorTiHc} from './simulator-ti-hc.mjs?v=5';
+import {simulatorTiHc} from './simulator-ti-hc.mjs?v=6';
 import {simulatorStTriac} from './simulator-st-triac.mjs?v=2';
 import {simulatorStLm317} from './simulator-st-lm317.mjs';
 import {simulatorStL78} from './simulator-st-l78.mjs';
@@ -2304,20 +2304,21 @@ for(const [sourceId,order,type,pack,datasheet,names,revision='af52164a13a38ccab4
  const fields=flipFlop?Object.fromEntries([1,2].flatMap(i=>[
    ['q'+i,{type:'choice',default:'false',choices:{false:'Low',true:'High'},label:'Channel '+i+' previous Q'}],
    ['clock'+i,{type:'choice',default:'false',choices:{false:'Low',true:'High'},label:'Channel '+i+' previous clock'}]
- ])):op==='161'?{
-   count:{type:'number',default:0,min:0,max:15,integer:true,label:'Previous count (0–15)'},
-   clock:{type:'choice',default:'false',choices:{false:'Low',true:'High'},label:'Previous clock'}
+ ])):op==='161'||op==='4026'?{
+   count:{type:'number',default:0,min:0,max:op==='4026'?9:15,integer:true,label:'Previous count'},
+   clock:{type:'choice',default:'false',choices:{false:'Low',true:'High'},label:op==='4026'?'Previous clock after inhibit':'Previous clock'}
  }:undefined;
  sourceParts[id]={
    source:'AdigunSimulator',revision,
-   discipline:'Electronics',category:'Digital logic',family:op==='4027'?'CMOS flip-flops':supplyRange?'CMOS encoders':'TI SN74HC logic',
+   discipline:'Electronics',category:'Digital logic',
+   family:({'4026':'CMOS display drivers','4027':'CMOS flip-flops','4532':'CMOS encoders'})[op]??'TI SN74HC logic',
    manufacturer:'Texas Instruments',model:name,short:order,prefix:'U',modelId:'simulator-ti-hc',
    pins,terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),package:pack,op,fields,supplyRange,
    specifications:{Datasheet:datasheet,...(supplyRange&&{'Operating supply':supplyRange.join('–')+' V'})},labels:points.map(([x,y],i)=>[pins[i]+' '+names[i],x<0?-66:66,y+4,x<0?'start':'end']),
    previewBounds:[-116,top-24,232,bottom-top+48].join(' '),
    documentation:'Ideal logic uses direct DC rail levels for inputs. Intermediate voltages, timing, loading and Schmitt hysteresis are outside this model.'+
      (flipFlop?' Editable previous clock and Q set the starting state for one evaluation step.':
-       op==='161'?' Set the previous clock level and count to evaluate one transition.':'')
+       op==='161'||op==='4026'?' Set the previous clock level and count to evaluate one transition.':'')
  };
  parts[id]=[name,order,path,points];
 }

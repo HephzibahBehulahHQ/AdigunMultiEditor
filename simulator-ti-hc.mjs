@@ -1,5 +1,6 @@
 // Native TI logic packages from AdigunSimulator.
 export const simulatorTiHc=[
+  ["active.cd4026be-decade","CD4026BE","Decade counter and seven-segment driver","PDIP-16","https://www.ti.com/lit/ds/symlink/cd4026b.pdf",["CLK","INH","DEI","DEO","COUT","SEG_F","SEG_G","GND","SEG_D","SEG_A","SEG_E","SEG_B","SEG_C","UCS","RESET","VDD"],"35e9dee2a628e47568270b56251c8bd4d6b07563",[3,18]],
   ["active.cd4027be-toggle","CD4027BE","Dual J-K flip-flop","PDIP-16","https://www.ti.com/lit/ds/symlink/cd4027b.pdf",["2Q","2QBAR","2CLK","2RESET","2K","2J","2SET","VSS","1SET","1J","1K","1RESET","1CLK","1QBAR","1Q","VDD"],"35e9dee2a628e47568270b56251c8bd4d6b07563",[3,18]],
   ["active.sn74hc161n-counter","SN74HC161N","4-bit synchronous binary counter","PDIP-16","https://www.ti.com/lit/ds/symlink/sn74hc161.pdf",["CLR_N","CLK","A","B","C","D","ENP","GND","LOAD_N","ENT","QD","QC","QB","QA","RCO","VCC"],"35e9dee2a628e47568270b56251c8bd4d6b07563"],
   ["active.cd4532be-encoder","CD4532BE","8-input priority encoder","PDIP-16","https://www.ti.com/lit/ds/symlink/cd4532b.pdf",["D4","D5","D6","D7","EI","Q2","Q1","GND","Q0","D0","D1","D2","D3","GS","EO","VCC"],"35e9dee2a628e47568270b56251c8bd4d6b07563",[3,18]],

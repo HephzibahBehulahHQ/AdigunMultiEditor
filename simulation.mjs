@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=432';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=433';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1164,7 +1164,7 @@ function evaluateWiredControl(doc,devices,relayStates){
  const differentialSources=(signal,common)=>signal===undefined||common===undefined||signal===common?[]:
    [...scalarSignals.values(),...channelSignals].filter(item=>item.active&&item.kind==='differential-voltage'&&
      ((item.signal===signal&&item.common===common)||(item.signal===common&&item.common===signal)));
- const logicOutput=label=>/^(?:[1-6]Y|[12]Y[0-3]|Y[0-7]_N|[12]Q(?:BAR)?|Q[0-2A-D]|GS|EO|RCO)$/.test(label);
+ const logicOutput=label=>/^(?:[1-6]Y|[12]Y[0-3]|Y[0-7]_N|[12]Q(?:BAR)?|Q[0-2A-D]|GS|EO|RCO|DEO|COUT|UCS|SEG_[A-G])$/.test(label);
  const hcDevices=new Map(),hcDrivers=new Map(),hcValues=new Map(),hcResolving=new Set();
  for(const part of devices.filter(isSimulatorTiHc)){
    const definition=sourceParts[part.type];
@@ -1211,6 +1211,23 @@ function evaluateWiredControl(doc,devices,relayStates){
        if(label==='GS')value=highest>=0?true:unknown?undefined:false;
        else if(label==='EO')value=highest>=0?false:unknown?undefined:true;
        else if(!inputs.slice(highest+1).includes(undefined))value=Boolean(Math.max(highest,0)&(1<<Number(label[1])));
+     }
+   }else if(op==='4026'){
+     const [reset,clock,inhibit,enabled]=['RESET','CLK','INH','DEI'].map(read);
+     const previousClock=String(part.properties?.clock)==='true';
+     const previousCount=Number(part.properties?.count??0);
+     const valid=Number.isInteger(previousCount)&&previousCount>=0&&previousCount<10;
+     const clockLow=clock===false||inhibit===true;
+     const clockHigh=clock===true&&inhibit===false;
+     const count=reset===true?0:reset===false&&valid?
+       previousClock||clockLow?previousCount:clockHigh?(previousCount+1)%10:undefined:undefined;
+     const segments=['ABCDEF','BC','ABDEG','ABCDG','BCFG','ACDFG','ACDEFG','ABC','ABCDEFG','ABCDFG'];
+     if(label==='DEO')value=enabled;
+     else if(label==='COUT'&&count!==undefined)value=count<5;
+     else if(label==='UCS'&&count!==undefined)value=segments[count].includes('C');
+     else if(label.startsWith('SEG_')){
+       if(enabled===false)value=false;
+       else if(enabled===true&&count!==undefined)value=segments[count].includes(label[4]);
      }
    }else if(op==='4027'){
      const channel=label[0],inverted=label.endsWith('BAR');
@@ -1274,7 +1291,7 @@ function evaluateWiredControl(doc,devices,relayStates){
  const evaluateHc=part=>{
    const {definition,rootsByLabel,powered}=hcDevices.get(part.id);
    const result={id:part.id,designator:part.designator,active:powered};
-   if(!powered)return {...result,state:'Wire '+(rootsByLabel.has('VDD')?'VDD and VSS':'VCC and GND')+
+   if(!powered)return {...result,state:'Wire '+(rootsByLabel.has('VDD')?'VDD':'VCC')+' and '+(rootsByLabel.has('VSS')?'VSS':'GND')+
      ' to a '+(definition.supplyRange??[2,6]).join('–')+' V DC source'};
    const outputs=Object.fromEntries([...rootsByLabel.keys()].filter(logicOutput).map(label=>[
      label.replace(/_N$/,''),evaluateHcPin(part,label)
@@ -1545,6 +1562,28 @@ function evaluateWiredControl(doc,devices,relayStates){
      const commons=['3','8'].map(terminal),common=commons.find(net=>net!==undefined);
      const connected=definition.pins.filter(pin=>pin!=='3'&&pin!=='8'&&terminal(pin)!==undefined);
      const pin=connected[0],segment=pin&&terminal(pin),resistors=doc.parts.filter(device=>device.type==='R');
+     if(!definition.commonAnode&&common!==undefined){
+       const outputs={};
+       for(const segmentPin of connected){
+         const segmentNet=terminal(segmentPin);
+         const drivers=resistors.flatMap(resistor=>{
+           const [a,b]=[0,1].map(index=>terminals.get(resistor.id+':'+index));
+           if(a===b)return [];
+           const driverNet=a===segmentNet?b:b===segmentNet?a:undefined;
+           const candidates=hcDrivers.get(driverNet);
+           return candidates&&valueOf(resistor)>0?candidates:[];
+         });
+         const [driver]=drivers;
+         if(drivers.length!==1||driver.low!==common||sourceParts[driver.part.type].op!=='4026')continue;
+         const label=definition.terminals.find(t=>t.id===segmentPin).label;
+         outputs[label]=evaluateHcPin(driver.part,driver.label);
+       }
+       if(Object.keys(outputs).length){
+         const lit=Object.keys(outputs).filter(label=>outputs[label]===true);
+         return {id:part.id,designator:part.designator,active:lit.length>0,outputs,
+           state:lit.length?'Segments '+lit.join(', '):'No active segments'};
+       }
+     }
      const [anode,cathode]=definition.commonAnode?[common,segment]:[segment,common];
      const resistor=resistors.length===1?resistors[0]:undefined;
      const resistorNets=resistor?[0,1].map(i=>terminals.get(resistor.id+':'+i)):[];
