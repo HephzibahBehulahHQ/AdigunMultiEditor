@@ -153,6 +153,7 @@ export const menus = {
       "Ungroup",
       "Remove from Group",
       "Clear Waypoints",
+      "Edit Waypoints",
       "Autosize",
       [
         "Insert",

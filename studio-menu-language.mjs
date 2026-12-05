@@ -106,6 +106,7 @@ export const menuWords={
  "Ungroup":["Gruppierung aufheben","Tú ẹgbẹ́ ká","Ungroup"],
  "Remove from Group":["Aus Gruppe entfernen","Yọ kúrò nínú ẹgbẹ́","Remove from group"],
  "Clear Waypoints":["Wegpunkte löschen","Pa àwọn kókó ọ̀nà rẹ́","Clear waypoints"],
+ "Edit Waypoints":["Wegpunkte bearbeiten","Ṣàtúnṣe àwọn kókó ọ̀nà","Edit waypoints"],
  "Autosize":["Größe automatisch anpassen","Ṣàtúnṣe ìwọ̀n fúnra rẹ̀","Fit size automatically"],
  "Insert":["Einfügen","Fi kún un","Insert"],
  "Rectangle":["Rechteck","Onígun mẹ́rin gígùn","Rectangle"],
