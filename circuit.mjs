@@ -5256,6 +5256,15 @@ function checkedGraphics(graphics){
 export function normalizeCircuit(input){
  if(!Array.isArray(input?.parts)||!Array.isArray(input?.wires))throw Error('Invalid circuit');
  if(input.graphics!==undefined)checkedGraphics(input.graphics);
+ const layerIds=new Set();
+ if(input.layers!==undefined&&(!Array.isArray(input.layers)||input.layers.length>60||input.layers.some(layer=>{
+   if(typeof layer?.id!=='string'||!layer.id||layerIds.has(layer.id)||typeof layer.name!=='string'||!layer.name.trim()||layer.name.length>80)return true;
+   layerIds.add(layer.id);return false;
+ })))throw Error('Invalid circuit layers');
+ function checkedLayer(item){
+   if(!layerIds.has(item.layerId))delete item.layerId;
+   return item;
+ }
  const ids=new Set(),components=new Map(),junctions=new Map();
  function checkedId(item){
    if(typeof item?.id!=='string'||!item.id||ids.has(item.id))throw Error('Invalid or duplicate circuit ID');
@@ -5269,7 +5278,7 @@ export function normalizeCircuit(input){
    checkedId(part);
    if(!Object.hasOwn(parts,part.type))throw Error('Unknown component');
    const rotation=Number.isFinite(part.r)?Math.round(part.r/90)*90:0;
-   const normalized={...part,...checkedPoint(part),r:((rotation%360)+360)%360,fx:part.fx<0?-1:1,fy:part.fy<0?-1:1};
+   const normalized=checkedLayer({...part,...checkedPoint(part),r:((rotation%360)+360)%360,fx:part.fx<0?-1:1,fy:part.fy<0?-1:1});
    if(part.type===customSymbolType){
      if(!Array.isArray(part.customSymbolGraphics)||!part.customSymbolGraphics.length||!Array.isArray(part.customTerminals))throw Error('Missing custom symbol geometry or terminals');
      const terminalIds=new Set(),terminalPositions=new Set();
@@ -5299,7 +5308,7 @@ export function normalizeCircuit(input){
  const wires=input.wires.map(wire=>{
    checkedId(wire);
    if(wire.via!==undefined&&!Array.isArray(wire.via))throw Error('Invalid wire waypoints');
-   return {...wire,a:anchor(wire.a,true),b:anchor(wire.b,true),via:(wire.via||[]).map(point=>anchor(point,false))};
+   return checkedLayer({...wire,a:anchor(wire.a,true),b:anchor(wire.b,true),via:(wire.via||[]).map(point=>anchor(point,false))});
  });
  return {...input,parts:normalizedParts,wires};
 }

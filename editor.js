@@ -17,7 +17,7 @@ import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=443';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=447';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=448';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -83,7 +83,7 @@ function newProject(){
  view={x:innerWidth/2,y:innerHeight/2,k:1};
  setPage(0,false);
 }
-function replace(next){if(run)toggleRun(false);editingGroup=undefined;doc=next;pages[page]=doc;if(tagFilter&&!doc.parts.some(part=>componentTags(part).includes(tagFilter)))tagFilter='';if(!persistWorkspace())updatePagePicker();draw()}
+function replace(next){if(run)toggleRun(false);if(flyout.dataset.name==='Canvas layers')closePanels();editingGroup=undefined;doc=next;pages[page]=doc;if(tagFilter&&!doc.parts.some(part=>componentTags(part).includes(tagFilter)))tagFilter='';if(!persistWorkspace())updatePagePicker();draw()}
 function record(before){if(run)toggleRun(false);undo.push(before);redo=[];if(!persistWorkspace())updatePagePicker();draw()}
 function edit(fn){const before=clone(doc);fn();record(before)}
 function history(from,to){if(!from.length)return;to.push(clone(doc));selection.clear();pending=null;hover=null;replace(from.pop())}
@@ -555,10 +555,11 @@ function componentTags(part){
  return Array.isArray(part.tags)?part.tags.filter(tag=>typeof tag==='string'&&tag.length>0&&tag.length<=60):[];
 }
 function visibleCanvasItems(){
- if(!tagFilter)return {parts:doc.parts,wires:doc.wires};
- const parts=doc.parts.filter(part=>componentTags(part).includes(tagFilter));
+ const hidden=new Set((doc.layers??[]).filter(layer=>layer.hidden).map(layer=>layer.id));
+ if(!tagFilter&&!hidden.size)return {parts:doc.parts,wires:doc.wires};
+ const parts=doc.parts.filter(part=>!hidden.has(part.layerId)&&(!tagFilter||componentTags(part).includes(tagFilter)));
  const visible=new Set(parts.map(part=>part.id));
- const wires=doc.wires.filter(wire=>[wire.a,wire.b].every(end=>!end.part||visible.has(end.part)));
+ const wires=doc.wires.filter(wire=>!hidden.has(wire.layerId)&&[wire.a,wire.b].every(end=>!end.part||visible.has(end.part)));
  return {parts,wires};
 }
 function draw({showAll=false}={}){
@@ -1512,12 +1513,13 @@ function fit(){
 function duplicate(offset={x:40,y:40},fragment=clipboard){
  if(!fragment?.parts.length&&!fragment?.wires.length)return;
  if(tagFilter&&fragment.parts.some(part=>!componentTags(part).includes(tagFilter)))tagFilter='';
+ const layers=new Set((doc.layers??[]).filter(layer=>!layer.hidden).map(layer=>layer.id));
  edit(()=>{
    const remap=new Map(),mapped=new Map(),groupIds=new Map(),key=k=>{if(!mapped.has(k))mapped.set(k,id());return mapped.get(k)};
    const groupCounts=new Map();
    for(const p of fragment.parts)if(p.groupId)groupCounts.set(p.groupId,(groupCounts.get(p.groupId)??0)+1);
    const names=new Set(doc.parts.map(p=>p.designator));selection.clear();
-   for(const p of fragment.parts){const next=id();remap.set(p.id,next);const designator=nextDesignator(p.type,names);names.add(designator);doc.parts.push({...clone(p),id:next,x:p.x+offset.x,y:p.y+offset.y,designator});selection.add(next)}
+   for(const p of fragment.parts){const next=id();remap.set(p.id,next);const designator=nextDesignator(p.type,names);names.add(designator);const part={...clone(p),id:next,x:p.x+offset.x,y:p.y+offset.y,designator};if(!layers.has(part.layerId))delete part.layerId;doc.parts.push(part);selection.add(next)}
    for(const p of fragment.parts){
      const copy=doc.parts.find(part=>part.id===remap.get(p.id));
      if(remap.has(p.containerId))copy.containerId=remap.get(p.containerId);
@@ -1532,7 +1534,9 @@ function duplicate(offset={x:40,y:40},fragment=clipboard){
    }
    const shift=a=>a.part?{...a,part:remap.get(a.part)}:{x:a.x+offset.x,y:a.y+offset.y,...(a.j?{j:key(a.j)}:{})};
    for(const w of fragment.wires){
-      const next=id();doc.wires.push({...w,id:next,a:shift(w.a),b:shift(w.b),via:(w.via||[]).map(shift)});selection.add(next);
+      const next=id(),wire={...w,id:next,a:shift(w.a),b:shift(w.b),via:(w.via||[]).map(shift)};
+      if(!layers.has(wire.layerId))delete wire.layerId;
+      doc.wires.push(wire);selection.add(next);
    }
  });
 }
@@ -1625,6 +1629,7 @@ for(const type of Object.keys(parts).slice(0,7))partButton($('dock'),type);
 canvas.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('application/x-adigun-part'))e.preventDefault()});
 canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('application/x-adigun-part');if(!Object.hasOwn(parts,type))return;e.preventDefault();place(type,point(e));choose(null)});
 function setPage(index,persist=true){if(run)toggleRun(false);
+ if(flyout.dataset.name==='Canvas layers')closePanels();
  if(mode==='Freehand'){cancelDrag();selectMode('Select')}
  placementFragment=null;
  tagFilter='';
@@ -2429,6 +2434,65 @@ function readScratchpad(){
    return {...entry,fragment:normalizeCircuit(entry.fragment)};
  });
 }
+function openLayers(){
+ openMenuPanel('Canvas layers');
+ const pageDoc=doc;
+ const allItems=()=>[...doc.parts,...doc.wires];
+ const update=change=>{
+   if(doc!==pageDoc)return;
+   edit(()=>{
+     change();
+     const visible=visibleCanvasItems(),ids=new Set([...visible.parts,...visible.wires].map(item=>item.id));
+     selection=new Set([...selection].filter(id=>ids.has(id)));
+     if(pending&&!ids.has(pending.start.part))pending=null;
+     if(hover&&!ids.has(hover.part))hover=null;
+   });
+   render();
+ };
+ const controls=document.createElement('div');
+ const name=document.createElement('input');
+ name.setAttribute('aria-label','New layer name');name.maxLength=80;
+ const add=document.createElement('button');add.textContent='Add layer';
+ const rows=document.createElement('div');
+ controls.append(name,add);flyout.append(controls,rows);
+ add.onclick=()=>{
+   const label=name.value.trim();
+   if(!label||doc.layers?.length>=60)return;
+   update(()=>{(doc.layers??=[]).push({id:id(),name:label,hidden:false})});name.value='';name.focus();
+ };
+ function render(){
+   rows.replaceChildren();
+   for(const layer of [{name:'Default'},...(doc.layers??[])]){
+     const row=document.createElement('fieldset'),heading=document.createElement('legend');
+     heading.textContent=layer.name;row.append(heading);rows.append(row);
+     const move=document.createElement('button');move.textContent='Move selection to '+layer.name;
+     move.onclick=()=>update(()=>{
+       for(const item of allItems())if(selection.has(item.id)){
+         if(layer.id)item.layerId=layer.id;
+         else delete item.layerId;
+       }
+     });
+     row.append(move);
+     if(!layer.id)continue;
+     const toggle=document.createElement('button');toggle.textContent=(layer.hidden?'Show ':'Hide ')+layer.name;
+     toggle.onclick=()=>update(()=>{layer.hidden=!layer.hidden});
+     const rename=document.createElement('input');rename.value=layer.name;rename.maxLength=80;
+     rename.setAttribute('aria-label','Name for '+layer.name);
+     const renameButton=document.createElement('button');renameButton.textContent='Rename '+layer.name;
+     renameButton.onclick=()=>{
+       const value=rename.value.trim();
+       if(value&&value!==layer.name)update(()=>{layer.name=value});else rename.value=layer.name;
+     };
+     const remove=document.createElement('button');remove.textContent='Remove '+layer.name;
+     remove.onclick=()=>update(()=>{
+       for(const item of allItems())if(item.layerId===layer.id)delete item.layerId;
+       doc.layers=doc.layers.filter(candidate=>candidate!==layer);
+     });
+     row.append(toggle,rename,renameButton,remove);
+   }
+ }
+ render();name.focus();
+}
 function loadComponentLibrary(value){
  if(value?.format!=='adigunmultieditor-library'||value.version!==1||!Array.isArray(value.items)||!value.items.length||value.items.length>60)
    throw Error('Choose a MultiEditor library containing 1 to 60 items');
@@ -3101,7 +3165,7 @@ const menuActions={
  'Select All':()=>selectOnly([...doc.parts,...doc.wires]),
  'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
  'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:openOutline,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),Scratchpad:openScratchpad,
- Grid:actions['Toggle grid'],Scrollbars:toggleCanvasScrollbars,
+ Grid:actions['Toggle grid'],Scrollbars:toggleCanvasScrollbars,Layers:openLayers,
  'Page View':()=>setDiagramFormat('pageView',doc.format?.pageView!==true),
  'Page Scale':editPageScale,Ruler:()=>setDiagramFormat('ruler',doc.format?.ruler!==true),
  Shadow:()=>setDiagramFormat('shadow',doc.format?.shadow!==true),
