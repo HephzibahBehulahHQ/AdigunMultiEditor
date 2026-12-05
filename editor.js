@@ -698,10 +698,18 @@ function join(w,hit){
  const existing=[w.a,w.b,...(w.via||[])].find(a=>a.j&&a.x===junction.x&&a.y===junction.y);
  if(existing)return existing;
  const points=geometry(doc,w);
+ const same=(a,b)=>a.x===b.x&&a.y===b.y;
+ if(!w.via?.length&&Object.hasOwn(drawsheetElbows,w.style?.relationship)){
+   // A DrawSheet elbow has three segments and becomes an explicit route once branched.
+   const stops=points.slice(1,-1);
+   stops.splice(hit.i-1,0,junction);
+   w.via=stops.filter((point,index)=>point===junction||
+     (!same(point,points[0])&&!same(point,points.at(-1))&&!same(point,junction)&&!same(point,stops[index-1]??points[0])));
+   return junction;
+ }
  // Each stop-to-stop leg contributes two segments, including degenerate ones.
  const leg=Math.floor((hit.i-1)/2);
  const [start,elbow,end]=points.slice(leg*2,leg*2+3);
- const same=(a,b)=>a.x===b.x&&a.y===b.y;
  const stops=[junction];
  if(!same(elbow,start)&&!same(elbow,end)&&!same(elbow,junction)){
    if(hit.i%2)stops.push(elbow);
