@@ -3114,6 +3114,44 @@ function openUserManual(){
    flyout.append(heading,paragraph);
  }
 }
+function openQuickstart(){
+ openMenuPanel('Studio quickstart');
+ const steps=document.createElement('ol');
+ for(const instruction of [
+   'Open the component library, choose a part, and click the canvas to place it.',
+   'Click a terminal, add bends by clicking empty canvas, then click the destination terminal.',
+   'Double-click a part to edit its label, or select it to edit its details in Properties.',
+   'Use Run to check a supported circuit. Use File → Save as to keep a project file.'
+ ]){
+   const step=document.createElement('li');step.textContent=instruction;steps.append(step);
+ }
+ const example=document.createElement('button');example.textContent='Choose a starter template';example.onclick=openTemplates;
+ const shortcutsButton=document.createElement('button');shortcutsButton.textContent='Keyboard Shortcuts';
+ shortcutsButton.onclick=()=>openMenuPanel('Shortcuts');
+ flyout.append(steps,example,shortcutsButton);
+}
+function openSupport(){
+ openMenuPanel('Studio support');
+ const guidance=document.createElement('p');guidance.textContent='For project issues, include what you expected and the steps that reproduce it.';
+ const issues=document.createElement('a');issues.textContent='Open MultiEditor issue tracker';
+ issues.href='https://github.com/HephzibahBehulahHQ/AdigunMultiEditor/issues';issues.target='_blank';issues.rel='noopener noreferrer';
+ const diagnostics=document.createElement('button');diagnostics.textContent='Copy workspace details';
+ diagnostics.onclick=async()=>{
+   const text=['AdigunMultiEditor',
+     'Editor '+new URL(import.meta.url).searchParams.get('v'),
+     'Viewport '+innerWidth+' × '+innerHeight,
+     'Zoom '+Math.round(view.k*100)+'%',
+     'Components '+doc.parts.length,
+     'Wires '+doc.wires.length].join('\n');
+   try{await navigator.clipboard.writeText(text);notice('Workspace details copied')}
+   catch{
+     if(!diagnostics.isConnected)return;
+     const field=document.createElement('textarea');field.readOnly=true;field.value=text;
+     field.setAttribute('aria-label','Workspace details');diagnostics.replaceWith(field);field.focus();field.select();
+   }
+ };
+ flyout.append(guidance,issues,diagnostics);
+}
 function circuitSvg(){
  if(tagFilter)draw({showAll:true});
  const copy=canvas.cloneNode(true);
@@ -3315,7 +3353,7 @@ const menuActions={
  Tags:openTags,
  'Edit Diagram':editDiagramSource,Configuration:()=>openMenuPanel('Settings'),'Keyboard Shortcuts':()=>openMenuPanel('Shortcuts'),
  Search:searchCommands,'User Manual':openUserManual,
- Quickstart:()=>openMenuPanel('Shortcuts'),'About AdigunMultiEditor':()=>notice('AdigunMultiEditor · Circuit workspace')
+ Quickstart:openQuickstart,Support:openSupport,'About AdigunMultiEditor':()=>notice('AdigunMultiEditor · Circuit workspace')
 };
 for(const [type,[label]] of Object.entries(parts))menuActions['Insert / '+label]??=()=>choose(type);
 for(const action of ['To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate']){
