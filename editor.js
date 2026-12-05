@@ -30,6 +30,7 @@ const emptyPage=()=>({parts:[],wires:[]});
 let projectKey=null,pages=[emptyPage()];
 let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectId;
 let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
+let placementProperties;
 function store(){
  const key=projectKey||projectPrefix+id();
  try{
@@ -549,7 +550,7 @@ function join(w,hit){
  (w.via??=[]).splice(leg,0,...stops);
  return junction;
 }
-function place(type,a){
+function place(type,a,properties){
  const assembly=workzoneAssemblies.get(type);
  if(assembly){
    const {width,height,cells,edges}=assembly;
@@ -573,6 +574,7 @@ function place(type,a){
  const names=new Set(doc.parts.map(p=>p.designator));let n=1;const prefix=sourceParts[type]?.prefix||type;while(names.has(prefix+n))n++;
  edit(()=>{
    const p={id:id(),type,...snapped(a),designator:prefix+n,value:parts[type][1]};
+   if(properties)p.properties=properties;
    assignContainer(doc.parts,p);
    doc.parts.push(p);
    if(type===processBarType){
@@ -589,7 +591,7 @@ function place(type,a){
  });
 }
 function notice(value){const n=$('notice');n.textContent=value;n.hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>n.hidden=true,4200)}
-function choose(type){placement=type;pending=null;selectMode('Select');document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('active',b.dataset.partType===type));draw()}
+function choose(type,properties){placement=type;placementProperties=properties;pending=null;selectMode('Select');document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('active',b.dataset.partType===type));draw()}
 const componentPanel=$('componentPanel'), propertyPanel=$('propertyPanel');
 const componentSearch=$('componentSearch'), componentDetails=$('componentDetails'), propertyFields=$('propertyFields');
 let displayedPart=null,displayedFormat,displayedWire;
@@ -1120,7 +1122,7 @@ canvas.addEventListener('pointerdown',e=>{
  const linkedPart=(e.ctrlKey||e.metaKey)&&partId?doc.parts.find(p=>p.id===partId):null;
  const destination=linkedPart?.type===linkAnnotationType?linkedPart.properties?.Destination??defaultLinkUrl:linkedPart?.link;
  if(e.button===1||space||mode==='Pan'){e.preventDefault();drag={kind:'pan',x:e.clientX-view.x,y:e.clientY-view.y}}
- else if(placement){place(placement,a);choose(null);return}
+ else if(placement){place(placement,a,placementProperties);choose(null);return}
  else if(pending){
    const destination=atPin(a),target=wireTarget(a);
    const {start,via}=pending;
@@ -1417,6 +1419,32 @@ function importFile(){
   try{
    if(input.files[0])openCircuit(JSON.parse(await input.files[0].text()));
   }catch(error){notice(error.message||'Could not read this circuit file')}
+ };
+ input.click();
+}
+function insertLocalImage(){
+ const target=doc;
+ const input=document.createElement('input');
+ input.type='file';input.accept='image/png,image/jpeg,image/webp';
+ input.onchange=()=>{
+   const file=input.files[0];
+   if(!file)return;
+   if(file.size>1050000){notice('Choose an image no larger than 1.05 MB');return}
+   const reader=new FileReader();
+   reader.onerror=()=>notice('Could not read the image');
+   reader.onload=async()=>{
+     const url=backgroundImageUrl(reader.result);
+     if(!url){notice('Choose a PNG, JPEG, or WebP image');return}
+     try{
+       const image=new Image();
+       image.src=url;
+       await image.decode();
+       if(target!==doc)return;
+       choose('drawsheet:stencil-misc-images:fixed-aspect',{Image:url});
+       notice('Click the canvas to place the image');
+     }catch{notice('Could not decode the image')}
+   };
+   reader.readAsDataURL(file);
  };
  input.click();
 }
@@ -1892,6 +1920,7 @@ const menuActions={
  'Distribute / Horizontal':()=>distribute('x'),'Distribute / Vertical':()=>distribute('y'),'Navigation / Home':fit,
  'Clear Waypoints':clearWaypoints,
  'Insert / Rhombus':()=>choose('drawsheet:stencil-general:diamond'),
+ 'Insert / Image':insertLocalImage,
  'Appearance / Dark':()=>appearance('Dark'),'Appearance / Light':()=>appearance('Light'),'Appearance / Automatic':()=>appearance('Automatic'),
  'Collapse/Expand':()=>studio.classList.toggle('compact-header'),
  'Edit Diagram':importFile,Configuration:()=>openMenuPanel('Settings'),'Keyboard Shortcuts':()=>openMenuPanel('Shortcuts'),
