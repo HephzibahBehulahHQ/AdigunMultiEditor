@@ -25,20 +25,37 @@ const id=()=>crypto.randomUUID();
 const clone=structuredClone;
 const projectPrefix='adigun-circuit:';
 const legacyProjectKey='adigun-circuit';
+const autosavePreferenceKey='adigun-multi-editor:autosave';
 const sharedCircuitPrefix='#studio?circuit=';
 const maxSharePayload=32000;
 const emptyPage=()=>({parts:[],wires:[]});
 let projectKey=null,pages=[emptyPage()];
+let workspaceActive=false,workspaceDirty=false,autosaveEnabled=true;
+try{autosaveEnabled=localStorage.getItem(autosavePreferenceKey)!=='off'}catch{}
 let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectId;
 let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
 let placementProperties;
 let editingGroup;
 let freehandBrush={color:'#22c55e',width:2,opacity:100,erase:false};
+function warnUnsaved(event){event.preventDefault();event.returnValue=true}
+function setWorkspaceDirty(dirty){
+ if(dirty===workspaceDirty)return;
+ workspaceDirty=dirty;
+ if(dirty)window.addEventListener('beforeunload',warnUnsaved);
+ else window.removeEventListener('beforeunload',warnUnsaved);
+}
+function persistWorkspace(){
+ workspaceActive=true;setWorkspaceDirty(true);
+ return autosaveEnabled&&store();
+}
+function canReplaceWorkspace(){
+ return !workspaceDirty||confirm('Discard unsaved changes in this workspace?');
+}
 function store(){
  const key=projectKey||projectPrefix+id();
  try{
    localStorage.setItem(key,JSON.stringify({pages,title:$('title').value}));
-   projectKey=key;
+   projectKey=key;workspaceActive=true;setWorkspaceDirty(false);
    updatePagePicker();
    return true;
  }catch{notice('Could not save this project in the browser');return false}
@@ -48,7 +65,8 @@ function openProject(key){
    const saved=JSON.parse(localStorage.getItem(key));
    const loaded=saved.pages.map(normalizeCircuit);
    if(!loaded.length)throw Error('Empty project');
-   projectKey=key;pages=loaded;
+   if(!canReplaceWorkspace())return;
+   projectKey=key;pages=loaded;workspaceActive=true;setWorkspaceDirty(false);
    view={x:innerWidth/2,y:innerHeight/2,k:1};
    $('title').value=saved.title||'Untitled Circuit';
    setPage(0,false);
@@ -56,13 +74,15 @@ function openProject(key){
  }catch{notice('Could not open this saved project')}
 }
 function newProject(){
+ if(!canReplaceWorkspace())return;
  projectKey=null;pages=[emptyPage()];
+ workspaceActive=false;setWorkspaceDirty(false);
  $('title').value='Untitled Circuit';
  view={x:innerWidth/2,y:innerHeight/2,k:1};
  setPage(0,false);
 }
-function replace(next){if(run)toggleRun(false);editingGroup=undefined;doc=next;pages[page]=doc;store();draw()}
-function record(before){if(run)toggleRun(false);undo.push(before);redo=[];store();draw()}
+function replace(next){if(run)toggleRun(false);editingGroup=undefined;doc=next;pages[page]=doc;if(!persistWorkspace())updatePagePicker();draw()}
+function record(before){if(run)toggleRun(false);undo.push(before);redo=[];if(!persistWorkspace())updatePagePicker();draw()}
 function edit(fn){const before=clone(doc);fn();record(before)}
 function history(from,to){if(!from.length)return;to.push(clone(doc));selection.clear();pending=null;hover=null;replace(from.pop())}
 function element(type,attributes,parent=world){
@@ -1484,7 +1504,7 @@ function setPage(index,persist=true){if(run)toggleRun(false);
  if(mode==='Freehand'){cancelDrag();selectMode('Select')}
  editingGroup=undefined;
  page=index;doc=pages[page];selection.clear();pending=null;hover=null;undo=[];redo=[];
- if(!persist||!store())updatePagePicker();
+ if(!persist||!persistWorkspace())updatePagePicker();
  draw();
 }
 function updatePagePicker(){
@@ -1492,13 +1512,13 @@ function updatePagePicker(){
  picker.replaceChildren(...pages.map((_,i)=>new Option('Page-'+(i+1),i)));
  picker.value=page;
  active.textContent=picker.selectedOptions[0].textContent;
- active.hidden=!projectKey;
- $('pagePicker').hidden=!projectKey;
+ active.hidden=!workspaceActive;
+ $('pagePicker').hidden=!workspaceActive;
  $('pageCount').textContent=pages.length+' ▾';
  picker.setAttribute('aria-label','Open pages ('+pages.length+')');
 }
-$('page').onchange=e=>setPage(Number(e.target.value));
-$('title').onchange=store;
+$('page').onchange=e=>setPage(Number(e.target.value),false);
+$('title').onchange=()=>{if(!persistWorkspace())updatePagePicker()};
 $('theme').onchange=e=>studio.classList.toggle('light',e.target.value==='Light');
 function projectData(){return {title:$('title').value,pages}}
 function downloadBlob(blob,extension){
@@ -1514,18 +1534,21 @@ function exportProject(){exportFile(projectData())}
 function openProjectData(value){
  if(!Array.isArray(value.pages)||!value.pages.length)throw Error('Invalid circuit project');
  const loaded=value.pages.map(importCircuit);
+ if(!canReplaceWorkspace())return false;
  if(run)toggleRun(false);
  projectKey=null;pages=loaded;
  $('title').value=typeof value.title==='string'?value.title:'Untitled Circuit';
  view={x:innerWidth/2,y:innerHeight/2,k:1};
  setPage(0);
+ return true;
 }
 function openCircuit(value){
- if(value&&Object.hasOwn(value,'pages')){openProjectData(value);return}
+ if(value&&Object.hasOwn(value,'pages'))return openProjectData(value);
  const next=importCircuit(value);
  const before=clone(doc);
  selection.clear();hover=null;pending=null;
  replace(next);record(before);fit();
+ return true;
 }
 async function shareCircuit(){
  const payload=encodeURIComponent(JSON.stringify(projectData()));
@@ -1552,8 +1575,7 @@ function openSharedCircuit(){
  window.history.replaceState(window.history.state,'','#studio');
  try{
    if(payload.length>maxSharePayload)throw Error('Shared circuit is too large');
-   openProjectData(JSON.parse(decodeURIComponent(payload)));
-   notice('Shared circuit opened');
+   if(openProjectData(JSON.parse(decodeURIComponent(payload))))notice('Shared circuit opened');
  }catch(error){notice(error.message||'Could not open shared circuit')}
 }
 function importFile(){
@@ -1614,7 +1636,7 @@ function importUrl(){
      if(!response.ok)throw Error('Could not open circuit: HTTP '+response.status);
      const value=await response.json();
      if(!form.isConnected||flyout.hidden||target!==doc||project!==projectKey)return;
-     openCircuit(value);
+     if(!openCircuit(value))return;
      flyout.hidden=true;
      notice('Circuit opened from URL');
    }catch(error){
@@ -2202,6 +2224,25 @@ function openMenuPanel(name){
  }
  const anchor=document.getElementById('menus').firstElementChild.getBoundingClientRect();
  popover(flyout,anchor.left,anchor.bottom+5);
+}
+function openAutosave(){
+ openMenuPanel('Autosave settings');
+ const form=document.createElement('form'),label=document.createElement('label');
+ const enabled=document.createElement('input'),status=document.createElement('p'),apply=document.createElement('button');
+ enabled.type='checkbox';enabled.checked=autosaveEnabled;
+ label.append(enabled,' Save changes automatically in this browser');
+ status.textContent=workspaceDirty?'This workspace has unsaved changes.':'Use File → Save or Ctrl+S to save manually.';
+ apply.textContent='Apply';
+ form.append(label,status,apply);flyout.append(form);enabled.focus();
+ form.onsubmit=event=>{
+   event.preventDefault();
+   try{localStorage.setItem(autosavePreferenceKey,enabled.checked?'on':'off')}
+   catch{notice('Could not save the Autosave preference');return}
+   autosaveEnabled=enabled.checked;
+   flyout.hidden=true;
+   if(autosaveEnabled&&workspaceDirty&&!store())return;
+   notice(autosaveEnabled?'Autosave on':'Autosave off · use File → Save');
+ };
 }
 function openInsertForm(name,label,configure,submit,{preserveWhitespace=false}={}){
  openMenuPanel(name);
@@ -2797,6 +2838,7 @@ const menuActions={
    setDiagramFormat('copyOnConnect',enabled);
    if(enabled)notice('While wiring, Alt-click empty canvas to connect to a copy');
  },
+ Autosave:openAutosave,
  'Edit Diagram':importFile,Configuration:()=>openMenuPanel('Settings'),'Keyboard Shortcuts':()=>openMenuPanel('Shortcuts'),
  Search:searchCommands,'User Manual':openUserManual,
  Quickstart:()=>openMenuPanel('Shortcuts'),'About AdigunMultiEditor':()=>notice('AdigunMultiEditor · Circuit workspace')
@@ -2826,6 +2868,7 @@ function renderMenu(parent,items,prefix=''){
    item.disabled=!Object.hasOwn(actions,command)&&!Object.hasOwn(menuActions,command);
    if(command==='Ruler'||command==='Shadow')item.setAttribute('aria-pressed',String(doc.format?.[command.toLowerCase()]===true));
    if(command==='Copy on Connect')item.setAttribute('aria-pressed',String(doc.format?.copyOnConnect===true));
+   if(command==='Autosave')item.setAttribute('aria-pressed',String(autosaveEnabled));
  }
 }
 let toolbarExpanded=true;
