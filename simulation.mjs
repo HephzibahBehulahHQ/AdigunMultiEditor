@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=431';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=432';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1169,7 +1169,7 @@ function evaluateWiredControl(doc,devices,relayStates){
  for(const part of devices.filter(isSimulatorTiHc)){
    const definition=sourceParts[part.type];
    const rootsByLabel=new Map(definition.terminals.map(({label},index)=>[label,terminals.get(part.id+':'+index)]));
-   const high=rootsByLabel.get('VCC'),low=rootsByLabel.get('GND');
+   const high=rootsByLabel.get('VCC')??rootsByLabel.get('VDD'),low=rootsByLabel.get('GND')??rootsByLabel.get('VSS');
    const [minimum,maximum]=definition.supplyRange??[2,6];
    const powered=high!==undefined&&low!==undefined&&high!==low&&
      supplies.some(s=>s.dc&&s.positive===high&&s.negative===low&&s.value>=minimum&&s.value<=maximum);
@@ -1211,6 +1211,19 @@ function evaluateWiredControl(doc,devices,relayStates){
        if(label==='GS')value=highest>=0?true:unknown?undefined:false;
        else if(label==='EO')value=highest>=0?false:unknown?undefined:true;
        else if(!inputs.slice(highest+1).includes(undefined))value=Boolean(Math.max(highest,0)&(1<<Number(label[1])));
+     }
+   }else if(op==='4027'){
+     const channel=label[0],inverted=label.endsWith('BAR');
+     const [set,reset,clock,j,k]=['SET','RESET','CLK','J','K'].map(name=>read(channel+name));
+     const previousClock=String(part.properties?.['clock'+channel])==='true';
+     const previousQ=String(part.properties?.['q'+channel])==='true';
+     if((inverted?reset:set)===true)value=true;
+     else if(set!==undefined&&reset!==undefined){
+       if(set||reset)value=false;
+       else{
+         const q=previousClock||clock===false?previousQ:clock===true?(previousQ?(k===undefined?undefined:!k):j):undefined;
+         if(q!==undefined)value=inverted?!q:q;
+       }
      }
    }else if(op==='161'){
      const [clear,clock,load,enp,ent]=['CLR_N','CLK','LOAD_N','ENP','ENT'].map(read);
@@ -1261,7 +1274,8 @@ function evaluateWiredControl(doc,devices,relayStates){
  const evaluateHc=part=>{
    const {definition,rootsByLabel,powered}=hcDevices.get(part.id);
    const result={id:part.id,designator:part.designator,active:powered};
-   if(!powered)return {...result,state:'Wire VCC and GND to a '+(definition.supplyRange??[2,6]).join('–')+' V DC source'};
+   if(!powered)return {...result,state:'Wire '+(rootsByLabel.has('VDD')?'VDD and VSS':'VCC and GND')+
+     ' to a '+(definition.supplyRange??[2,6]).join('–')+' V DC source'};
    const outputs=Object.fromEntries([...rootsByLabel.keys()].filter(logicOutput).map(label=>[
      label.replace(/_N$/,''),evaluateHcPin(part,label)
    ]));
