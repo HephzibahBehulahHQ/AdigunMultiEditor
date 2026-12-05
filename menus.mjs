@@ -185,6 +185,7 @@ export const menus = {
     ],
     "Extras": [
       "Bill of Materials",
+      "Ohm’s Law",
       "Wiring Reference",
       "Cross-sheet Connections",
       [
