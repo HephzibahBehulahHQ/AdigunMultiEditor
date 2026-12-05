@@ -113,6 +113,8 @@ export const menus = {
     "Draw": [
       "Find Components",
       "Wire",
+      "Measure Distance",
+      "Add Dimension",
       ["Insert", "Resistor", "Capacitor", "Inductor", "Diode", "Voltage source", "Transistor", "AND gate", "Integrated circuit", "Ground", "Text", "Freehand"]
     ],
     "Simulation": ["Validate Circuit", "Run or Stop", "Reset Simulation", "Simulation Results"],
@@ -151,6 +153,7 @@ export const menus = {
       "Ungroup",
       "Remove from Group",
       "Clear Waypoints",
+      "Edit Waypoints",
       "Autosize",
       [
         "Insert",

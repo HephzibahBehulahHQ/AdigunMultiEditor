@@ -1176,6 +1176,42 @@ for(const [id,name,mark,settings,inputLabel] of [
    parts[key]=[name,'',path,points];
  }
 }
+// ElectroCAD functionalCatalog power-terminal variants and FunctionalSymbol artwork.
+for(const [id,name,short,prefix,category,modelId,settings,standard,path,legend] of [
+ ['renewable.solar-panel','Solar panel','Solar calc.','PV','Solar & Renewable Energy','renewable-solar-panel',
+   {irradianceWPerM2:800,areaM2:2,efficiency:0.2},'IEC 61215',
+   'M -18 -15 H 18 Q 20 -15 20 -13 V 13 Q 20 15 18 15 H -18 Q -20 15 -20 13 V -13 Q -20 -15 -18 -15 Z M -7 -15 V 15 M 7 -15 V 15 M -20 -7 H 20 M -20 7 H 20'],
+ ['renewable.battery-bank','Battery bank','Battery calc.','BAT','Solar & Renewable Energy','renewable-battery-bank',
+   {previousPercent:60,currentA:10,capacityAh:100,elapsedHours:1},'IEC 61427-1','M -24 0 H -5 M 5 0 H 24 M -5 -12 V 12 M 5 -7 V 7'],
+ ['renewable.inverter','DC to AC inverter','Inverter calc.','INV','Solar & Renewable Energy','renewable-inverter',
+   {dcPowerW:800,efficiency:0.93,ratedPowerW:1000},'IEC 62109-1',
+   'M -20 -14 H 20 Q 23 -14 23 -11 V 11 Q 23 14 20 14 H -20 Q -23 14 -23 11 V -11 Q -23 -14 -20 -14 Z','DC~'],
+ ['renewable.grid-tie','Grid tie switch','Grid tie calc.','GT','Solar & Renewable Energy','renewable-grid-tie',
+   {gridPresent:true,frequencyDifferenceHz:0.05},'IEC 61727','M -25 0 H -7 M 7 0 H 25 M -7 10 L 7 -10 M 20 -14 V 14'],
+ ['panel.busbar','Three-phase and neutral busbar','Busbar calc.','BB','Distribution & Panel Hardware','panel-busbar',
+   {currentA:50,ratedCurrentA:100},'IEC 61439-1','M -27 -8 H 27 M -27 0 H 27 M -27 8 H 27 M -20 16 H 20']
+]){
+ const key='electrocad:'+id,busbar=id==='panel.busbar';
+ const terminals=['L1','L2','L3','PE'].map((label,index)=>({
+   id:label.toLowerCase(),label,kind:index===3?'protective-earth':'power',direction:'bidirectional'
+ }));
+ const points=[[-60,-40],[-60,-20],[-60,20],[60,40]];
+ const leads='M -60 -40 H -36 M -60 -20 H -36 M -60 20 H -36 M 60 40 H 36';
+ sourceParts[key]={
+   source:'AdigunElectroCAD',revision:'37add1103ff1146a39bd0e8f99eb82c0db34da5c',
+   discipline:'Electrical',category,family:busbar?'Busbars':'Renewable power',
+   model:name,short,prefix,modelId,pins:terminals.map(terminal=>terminal.label),terminals,
+   ...(id==='renewable.grid-tie'?{gridTie:true}:{}),
+   fields:Object.fromEntries(Object.entries(settings).map(([field,value])=>[
+     field,typeof value==='boolean'?{type:'choice',default:String(value),choices:{true:'Present',false:'Absent'}}:
+       {type:'number',default:value}
+   ])),
+   specifications:settings,evidence:[standard],previewBounds:'-75 -58 150 112',
+   documentation:'The readout uses configured engineering inputs. Use the ported model for physical device ports.',
+   labels:[...(legend?[[legend,0,5]]:[]),...points.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*10,y-7])]
+ };
+ parts[key]=[name,short,path+' '+leads,points];
+}
 // ElectroCAD functionalCatalog.ts and grid charge controller symbol.
 {
  const key='electrocad:renewable.charge-controller';
@@ -1575,6 +1611,35 @@ for(const record of hydraulicDevices){
    specifications:propertiesSchema,evidence:record.standardsReferences,documentation:record.documentation,
    circles,filledPath,dashedPath,previewBounds:'-75 -56 150 92',
    labels:pinPoints.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*9,y-7])
+ };
+ parts[key]=[name,short,path,pinPoints];
+}
+// ElectroCAD FunctionalSymbol artwork for the calculation models with electrical terminals.
+for(const [id,name,short,prefix,settings,path,circles] of [
+ ['pump','Hydraulic pump','Pump calc.','HP',{displacementCcPerRev:10,rpm:1000},
+   'M -8 9 L 9 0 L -8 -9 Z M -60 -40 H -38 M -60 -20 H -38 M -60 0 H -38 M 60 40 H 38',[[0,0,15]]],
+ ['cylinder','Hydraulic cylinder','Cylinder calc.','HC',{pressureBar:100,boreDiameterMm:50},
+   'M -24 -12 H 10 V 12 H -24 Z M 10 0 H 28 M -24 0 H 2 M -60 0 H -24 M 28 0 H 60 M 0 60 V 12',[]],
+ ['relief-valve','Pressure relief valve','Relief calc.','RV',{pressureBar:100,settingBar:180},
+   'M -60 0 H -9 M 9 0 H 60 M -9 -10 L 9 10 M -14 -15 L -7 -9 L -14 -3 L -7 3 M 0 60 V 26',[]]
+]){
+ const pump=id==='pump',key='electrocad:hydraulic.'+id;
+ const pinPoints=pump?[[-60,-40],[-60,-20],[-60,0],[60,40]]:[[-60,0],[60,0],[0,60]];
+ const terminals=pump?['L1','L2','L3','PE'].map((label,index)=>({
+   id:label.toLowerCase(),label,kind:index===3?'protective-earth':'power',direction:'bidirectional'
+ })):[
+   {id:'in',label:'IN',kind:'control',direction:'input'},
+   {id:'out',label:'OUT',kind:'control',direction:'output'},
+   {id:'common',label:'COM',kind:'control',direction:'bidirectional'}
+ ];
+ sourceParts[key]={
+   source:'AdigunElectroCAD',revision:'37add1103ff1146a39bd0e8f99eb82c0db34da5c',
+   discipline:'Hydraulics',category:'Pneumatics & Hydraulics',family:'Hydraulic calculation models',
+   model:name,short,prefix,terminals,pins:terminals.map(terminal=>terminal.label),modelId:'hydraulic-'+id,
+   fields:Object.fromEntries(Object.entries(settings).map(([field,value])=>[field,{type:'number',default:value,min:0}])),
+   evidence:['ISO 4413'],documentation:'The result is calculated from the configured engineering inputs.',
+   circles,previewBounds:'-75 -58 150 136',
+   labels:pinPoints.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*10,y-(x===0?10:7)])
  };
  parts[key]=[name,short,path,pinPoints];
 }
@@ -5115,6 +5180,18 @@ export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
 const customSymbolType='electrocad:user.drawn-symbol';
 parts[customSymbolType]=['User-drawn symbol','','',[]];
+export const linearDimensionType='drafting:linear-dimension';
+parts[linearDimensionType]=['Linear dimension','','',[]];
+sourceParts[linearDimensionType]={
+ source:'AdigunMultiEditor',discipline:'Engineering',category:'Drafting',family:'Dimensions',
+ model:'Linear dimension',short:'Dimension',prefix:'DIM',logical:true,terminals:[],pins:[],
+ fields:{
+   deltaX:{type:'number',label:'Horizontal offset (px)',default:120,integer:true,min:-100000,max:100000},
+   deltaY:{type:'number',label:'Vertical offset (px)',default:0,integer:true,min:-100000,max:100000},
+   Caption:{type:'string',label:'Prefix',default:'',maximumLength:80}
+ },
+ previewBounds:'-10 -40 140 70'
+};
 export const pinOffsets=p=>{
  if(p.type===autosizeTextType){
   const half=autosizeTextLayout(p.properties).width/2;

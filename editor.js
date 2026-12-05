@@ -15,19 +15,20 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=452';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=455';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
-import {menus} from './menus.mjs?v=11';
+import {menus} from './menus.mjs?v=14';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs';
 import {collectWiringNets} from './wiring-reference.mjs';
-import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=6';
+import {wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs';
+import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=9';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=458';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=461';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -47,6 +48,9 @@ let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,
 let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
 let placementProperties,placementFragment;
 let refreshSimulationPanel;
+let measurement,measurementLayer;
+let waypointLayer,lastWaypointClick;
+const waypointHandles=new WeakMap();
 let editingGroup;
 let tagFilter='';
 let freehandBrush={color:'#22c55e',width:2,opacity:100,erase:false};
@@ -130,6 +134,23 @@ function setCanvasText(node,value,typeset){
 function symbol(parent,type,properties,active,simulationResult,typeset=false){
  const source=sourceParts[type];
  const group=source?.transform?element('g',{transform:source.transform},parent):parent;
+ if(type===linearDimensionType){
+   // Adapt the AiAutoCad dimension tick marks to MultiEditor component geometry.
+   const offset=key=>{
+     const value=Number(properties?.[key]??source.fields[key].default);
+     return Number.isFinite(value)?Math.max(-100000,Math.min(100000,value)):source.fields[key].default;
+   };
+   const x=offset('deltaX'),y=offset('deltaY'),span=Math.hypot(x,y),length=Math.max(1,span);
+   const tx=y*7/length,ty=-x*7/length;
+   const shape=element('g',{},group);
+   element('path',{d:`M0 0L${x} ${y}`,fill:'none',stroke:'transparent','stroke-width':14,'pointer-events':'stroke'},shape);
+   element('path',{d:`M0 0L${x} ${y}M${-tx} ${-ty}L${tx} ${ty}M${x-tx} ${y-ty}L${x+tx} ${y+ty}`,
+     fill:'none',stroke:'currentColor','stroke-width':2,'vector-effect':'non-scaling-stroke'},shape);
+   const caption=String(properties?.Caption??'').trim().slice(0,80);
+   element('text',{x:x/2,y:y/2-14,'text-anchor':'middle',fill:'currentColor','font-size':15},shape).textContent=
+     (caption?caption+' ':'')+Number(span.toFixed(2))+' px';
+   return;
+ }
  if(source?.image){
    const {href,width,height}=source.image;
    element('image',{href,width,height,'aria-hidden':'true'},group);
@@ -326,6 +347,8 @@ function applyView(){
  if(!Array.from(zoom.options).some(o=>o.value===value)){const option=new Option(value,value);option.dataset.current='';zoom.add(option)}
  zoom.value=value;
  updateOutlineViewport();
+ renderMeasurement();
+ renderWaypointHandles();
 }
 function updateOutlineViewport(){
  const frame=flyout.querySelector('[data-outline-viewport]');
@@ -653,7 +676,7 @@ function draw({showAll=false}={}){
      shape.firstChild.setAttribute('class','part-symbol');
    }
    if(doc.format?.shadow===true)shape.style.filter='drop-shadow(3px 4px 2px #00000080)';
-   if(p.type!=='G'&&!p.type.startsWith('drawsheet:sap-workzone-cells:')&&!p.type.startsWith('drawsheet:stencil-general-text:')&&!p.type.startsWith('drawsheet:stencil-misc-images:')&&p.type!==processBarType&&p.type!==processStepType){
+   if(p.type!=='G'&&p.type!==linearDimensionType&&!p.type.startsWith('drawsheet:sap-workzone-cells:')&&!p.type.startsWith('drawsheet:stencil-general-text:')&&!p.type.startsWith('drawsheet:stencil-misc-images:')&&p.type!==processBarType&&p.type!==processStepType){
      const vertical=(p.r||0)%180!==0;
      const label=element('text',{x:vertical?43:0,y:vertical?-8:-54,'text-anchor':vertical?'start':'middle'},group);
      const style=componentLabelStyle(p.labelStyle??{});
@@ -687,12 +710,57 @@ function draw({showAll=false}={}){
      element('path',{d:'M -17 -4 L -12 0 L -17 4 M 17 -4 L 12 0 L 17 4',transform:`translate(${a.x} ${a.y}) scale(${scale})`,class:'ring'});
    }
  }
- canvas.style.cursor=hover||placement||placementFragment||pending||mode==='Freehand'?'crosshair':mode==='Pan'?'grab':'';
+ canvas.style.cursor=hover||placement||placementFragment||pending||mode==='Freehand'||isMeasurementMode()?'crosshair':mode==='Pan'?'grab':'';
  $('partCount').textContent=doc.parts.length+' components';
  $('netCount').textContent=new Set(nets(doc,run?relayStates:undefined).values()).size+' nets';
  refreshSimulationPanel?.();
 }
 function point(e){return {x:(e.clientX-view.x)/view.k,y:(e.clientY-view.y)/view.k}}
+const isMeasurementMode=(value=mode)=>value==='Measure Distance'||value==='Add Dimension';
+function measurementPoint(position){
+ const terminal=atPin(position);
+ return terminal?endpoint(doc,terminal):snapped(position);
+}
+function measurementText(a,b){
+ const dx=b.x-a.x,dy=b.y-a.y,distance=Number(Math.hypot(dx,dy).toFixed(2));
+ return `${distance} px · ΔX ${dx} · ΔY ${dy}`;
+}
+function renderMeasurement(){
+ if(!measurement){measurementLayer?.remove();measurementLayer=undefined;return}
+ if(!measurementLayer)measurementLayer=element('g',{'pointer-events':'none','aria-hidden':'true','data-measurement':''},canvas);
+ const screen=point=>({x:point.x*view.k+view.x,y:point.y*view.k+view.y});
+ const a=screen(measurement.start),b=screen(measurement.end);
+ measurementLayer.replaceChildren();
+ element('path',{d:`M${a.x} ${a.y}L${b.x} ${b.y}`,stroke:'var(--green)','stroke-width':2,'stroke-dasharray':'5 3'},measurementLayer);
+ for(const point of [a,b])element('circle',{cx:point.x,cy:point.y,r:4,fill:'var(--green)'},measurementLayer);
+ const label=element('text',{
+   x:Math.max(108,Math.min(canvas.clientWidth-108,(a.x+b.x)/2)),
+   y:Math.max(17,Math.min(canvas.clientHeight-12,(a.y+b.y)/2-12)),
+   'text-anchor':'middle','font-size':14,fill:'var(--ink)',stroke:'var(--canvas)','stroke-width':5,'stroke-linejoin':'round',
+   'paint-order':'stroke', 'data-measurement-label':''
+ },measurementLayer);
+ label.textContent=measurementText(measurement.start,measurement.end);
+}
+function renderWaypointHandles(){
+ if(mode!=='Edit Waypoints'){waypointLayer?.remove();waypointLayer=undefined;return}
+ if(!waypointLayer)waypointLayer=element('g',{'pointer-events':'none','aria-hidden':'true','data-waypoint-handles':''},canvas);
+ waypointLayer.replaceChildren();
+ const seen=new Set();
+ for(const wire of visibleCanvasItems().wires){
+   if(!selection.has(wire.id))continue;
+   const positions=[...((wire.via??[]).map((point,index)=>({point,index}))),
+     ...[wire.a,wire.b].filter(point=>point.j).map(point=>({point}))];
+   for(const {point,index} of positions){
+     if(point.j&&seen.has(point.j))continue;
+     if(point.j)seen.add(point.j);
+     const x=point.x*view.k+view.x,y=point.y*view.k+view.y;
+     const handle=element('rect',{x:x-6,y:y-6,width:12,height:12,rx:point.j?6:2,
+       fill:'var(--canvas)',stroke:'var(--green)','stroke-width':2,'pointer-events':'all',
+       'data-waypoint-handle':point.j?'junction':'bend',style:'cursor:move'},waypointLayer);
+     waypointHandles.set(handle,{wire,point,index});
+   }
+ }
+}
 function atPin(a){
  let best=14/view.k,result;
  for(const p of visibleCanvasItems().parts)for(let i=0;i<pinOffsets(p).length;i++){
@@ -704,6 +772,11 @@ function atPin(a){
 function atWire(w,a){
  const points=geometry(doc,w);let best=9/view.k,result;
  const start=points[0],end=points.at(-1);
+ for(const [key,point] of [['a',start],['b',end]]){
+   if(w[key].part)continue;
+   const distance=Math.hypot(point.x-a.x,point.y-a.y);
+   if(distance<best){best=distance;result={target:point,distance,endpointKey:key}}
+ }
  for(let i=1;i<points.length;i++){
    const s=points[i-1],t=points[i],vertical=s.x===t.x;
    if(s.x===t.x&&s.y===t.y)continue;
@@ -727,29 +800,36 @@ function wireTarget(a){
  return closest;
 }
 function join(w,hit){
+ if(hit.endpointKey){
+   const end=w[hit.endpointKey];
+   return end.j?end:(w[hit.endpointKey]={...end,j:id()});
+ }
  const junction={...hit.target,j:id()};
  const existing=[w.a,w.b,...(w.via||[])].find(a=>a.j&&a.x===junction.x&&a.y===junction.y);
  if(existing)return existing;
+ insertWireStop(w,hit,junction);
+ return junction;
+}
+function insertWireStop(w,hit,stop){
  const points=geometry(doc,w);
  const same=(a,b)=>a.x===b.x&&a.y===b.y;
  if(!w.via?.length&&Object.hasOwn(drawsheetElbows,w.style?.relationship)){
    // A DrawSheet elbow has three segments and becomes an explicit route once branched.
    const stops=points.slice(1,-1);
-   stops.splice(hit.i-1,0,junction);
-   w.via=stops.filter((point,index)=>point===junction||
-     (!same(point,points[0])&&!same(point,points.at(-1))&&!same(point,junction)&&!same(point,stops[index-1]??points[0])));
-   return junction;
+   stops.splice(hit.i-1,0,stop);
+   w.via=stops.filter((point,index)=>point===stop||
+     (!same(point,points[0])&&!same(point,points.at(-1))&&!same(point,stop)&&!same(point,stops[index-1]??points[0])));
+   return;
  }
  // Each stop-to-stop leg contributes two segments, including degenerate ones.
  const leg=Math.floor((hit.i-1)/2);
  const [start,elbow,end]=points.slice(leg*2,leg*2+3);
- const stops=[junction];
- if(!same(elbow,start)&&!same(elbow,end)&&!same(elbow,junction)){
+ const stops=[stop];
+ if(!same(elbow,start)&&!same(elbow,end)&&!same(elbow,stop)){
    if(hit.i%2)stops.push(elbow);
    else stops.unshift(elbow);
  }
  (w.via??=[]).splice(leg,0,...stops);
- return junction;
 }
 function place(type,a,properties){
  tagFilter='';
@@ -1403,6 +1483,42 @@ canvas.addEventListener('pointerdown',e=>{
  const linkedPart=(e.ctrlKey||e.metaKey)&&partId?doc.parts.find(p=>p.id===partId):null;
  const destination=linkedPart?.type===linkAnnotationType?linkedPart.properties?.Destination??defaultLinkUrl:linkedPart?.link;
  if(e.button===1||space||mode==='Pan'){e.preventDefault();drag={kind:'pan',x:e.clientX-view.x,y:e.clientY-view.y}}
+ else if(mode==='Edit Waypoints'){
+   const handle=waypointHandles.get(e.target);
+   if(!handle){
+     if(!e.shiftKey)selection.clear();
+     if(wireId)selection.add(wireId);
+     const now=performance.now(),previous=lastWaypointClick;
+     lastWaypointClick=wireId?{wireId,x:a.x,y:a.y,time:now}:undefined;
+     if(wireId&&previous?.wireId===wireId&&now-previous.time<420&&Math.hypot(previous.x-a.x,previous.y-a.y)*view.k<9){
+       lastWaypointClick=undefined;
+       const wire=doc.wires.find(wire=>wire.id===wireId),stop=wire&&atWire(wire,a);
+       if(stop&&!stop.endpointKey&&!wire.via?.some(point=>point.x===stop.target.x&&point.y===stop.target.y)){
+         edit(()=>insertWireStop(wire,stop,stop.target));return;
+       }
+     }
+     draw();return;
+   }
+   lastWaypointClick=undefined;
+   const {wire,point,index}=handle;
+   if(e.altKey&&!point.j){edit(()=>wire.via.splice(index,1));return}
+   const anchors=point.j?doc.wires.flatMap(wire=>[wire.a,wire.b,...(wire.via??[])].filter(anchor=>anchor.j===point.j)):[point];
+   e.preventDefault();
+   drag={kind:'waypoint',a,origin:{x:point.x,y:point.y},anchors,before:clone(doc)};
+ }
+ else if(isMeasurementMode()){
+   const end=measurementPoint(a);
+   if(!measurement||measurement.complete){measurement={start:end,end,complete:false};notice('Click the second measurement point')}
+   else if(mode==='Add Dimension'){
+     const start=measurement.start,deltaX=end.x-start.x,deltaY=end.y-start.y;
+     if(!deltaX&&!deltaY){notice('Choose a different endpoint');return}
+     measurement=undefined;
+     place(linearDimensionType,start,{deltaX,deltaY});
+     notice('Dimension added');
+   }else{measurement={...measurement,end,complete:true};notice(measurementText(measurement.start,end))}
+   renderMeasurement();
+   return;
+ }
  else if(mode==='Freehand'){
    e.preventDefault();
    drag={kind:'freehand',brush:freehandBrush,points:[],...(freehandBrush.erase?{erased:new Set()}:{})};
@@ -1447,7 +1563,10 @@ canvas.addEventListener('pointerdown',e=>{
    draw();
    const members=movableGroupMembers();
    if(!members.has(partId))return;
-   drag={kind:'move',a,before:clone(doc),partId,members};
+   const before=clone(doc);
+   // Find routes that can follow this selection; pointer moves supply the actual offset.
+   const movement=new Map([...members].map(id=>[id,{x:1,y:0}]));
+   drag={kind:'move',a,before,partId,members,wirePlan:wireTranslationPlan(before.wires,movement)};
  }
  else if(wireId){if(!e.shiftKey)selection.clear();selection.add(wireId);if(propertyPanel.hidden)toggleProperties(true);draw();return}
  else{if(!e.shiftKey)selection.clear();drag={kind:'box',a,x:e.clientX,y:e.clientY};draw()}
@@ -1458,17 +1577,24 @@ canvas.addEventListener('pointermove',e=>{
  if(drag&&e.pointerId!==drag.pointerId)return;
  cursor=point(e);
  if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();applyDiagramFormat();updateCanvasScrollbars();return}
+ if(drag?.kind==='waypoint'){
+   const delta=snapped({x:cursor.x-drag.a.x,y:cursor.y-drag.a.y});
+   const next={x:drag.origin.x+delta.x,y:drag.origin.y+delta.y};
+   for(const anchor of drag.anchors)Object.assign(anchor,next);
+   drag.moved=Boolean(delta.x||delta.y);draw();return;
+ }
+ if(mode==='Edit Waypoints')return;
+ if(isMeasurementMode()){
+   if(measurement&&!measurement.complete){measurement.end=measurementPoint(cursor);renderMeasurement()}
+   return;
+ }
  if(drag?.kind==='freehand'){sampleFreehand(drag,cursor);return}
  if(drag?.kind==='move'){
    const delta=snapped({x:cursor.x-drag.a.x,y:cursor.y-drag.a.y});
    for(const p of doc.parts)if(drag.members.has(p.id)){
      const old=drag.before.parts.find(a=>a.id===p.id);p.x=old.x+delta.x;p.y=old.y+delta.y;
    }
-   for(const [index,wire] of doc.wires.entries()){
-     if(!drag.members.has(wire.a.part)||!drag.members.has(wire.b.part)||wire.via?.some(point=>point.j))continue;
-     const original=drag.before.wires[index].via;
-     if(original?.length)wire.via=original.map(point=>({...point,x:point.x+delta.x,y:point.y+delta.y}));
-   }
+   translateWireRoutes(doc.wires,drag.before.wires,drag.wirePlan,delta);
    drag.moved=Boolean(delta.x||delta.y);draw();return;
  }
  if(drag?.kind==='box'){
@@ -1501,6 +1627,7 @@ function finish(e){
    for(const p of doc.parts)if(drag.members.has(p.id)&&!drag.members.has(p.containerId))assignContainer(doc.parts,p);
    record(drag.before);
  }
+ if(drag.kind==='waypoint'&&drag.moved)record(drag.before);
  if(drag?.kind==='box'){
   const a=drag.a,b=point(e),inside=p=>p.x>=Math.min(a.x,b.x)&&p.x<=Math.max(a.x,b.x)&&p.y>=Math.min(a.y,b.y)&&p.y<=Math.max(a.y,b.y);
    const visible=visibleCanvasItems();
@@ -1516,7 +1643,7 @@ function cancelDrag(){
  const active=drag;
  drag=null;
  if(canvas.hasPointerCapture(active.pointerId))canvas.releasePointerCapture(active.pointerId);
- if(active.kind==='move'){
+ if(active.kind==='move'||active.kind==='waypoint'){
    doc=active.before;
    pages[page]=doc;
  }
@@ -1529,9 +1656,10 @@ canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.pointerI
 canvas.addEventListener('pointerleave',()=>{hover=null;draw()});
 function openInspector(p,x,y){ pending=null;inspectId=p.id;form.elements.designator.value=p.designator;form.elements.value.value=p.value;popover(form,x+12,y+8);form.elements.designator.focus();draw(); } canvas.addEventListener('dblclick',e=>{
  const a=point(e),hit=e.target.closest('[data-part]')?.dataset.part||atPin(a)?.part;
+ if(mode==='Edit Waypoints')return;
  const visible=visibleCanvasItems().parts;
  const p=visible.find(p=>p.id===hit)||visible.find(p=>Math.abs(p.x-a.x)<=40&&Math.abs(p.y-a.y)<=40);if(!p)return;
- if(mode!=='Freehand'&&form.hidden)openInspector(p,e.clientX,e.clientY);
+ if(mode!=='Freehand'&&!isMeasurementMode()&&form.hidden)openInspector(p,e.clientX,e.clientY);
 });
 form.addEventListener('submit',e=>{
  e.preventDefault();const p=doc.parts.find(p=>p.id===inspectId);
@@ -1614,8 +1742,11 @@ function transform(key){
  }});
 }
 function selectMode(value){
+ if(!isMeasurementMode(value)&&measurement){measurement=undefined;renderMeasurement()}
+ if(value!=='Edit Waypoints')lastWaypointClick=undefined;
  mode=value;
- canvas.style.cursor=value==='Freehand'?'crosshair':'';
+ renderWaypointHandles();
+ canvas.style.cursor=value==='Freehand'||isMeasurementMode(value)?'crosshair':'';
  document.querySelectorAll('#toolbar button').forEach(b=>b.classList.toggle('active',b.dataset.action===value));
 }
 const shortcuts='F fit · R rotate · X/Y mirror · Space + drag pan · Click to place a wire waypoint · Space switches wire elbow · Ctrl+A select all · Ctrl+C/V copy/paste · Ctrl+D duplicate · Ctrl+Z/Y undo/redo';
@@ -1695,7 +1826,10 @@ const toolbarTools=[
  ['Bill of Materials','M4 3h12v14H4zM7 6h6m-6 4h6m-6 4h6'],
  ['Validate Circuit','M10 2 17 5v5c0 3-3 6-7 8-4-2-7-5-7-8V5zM7 10l2 2 4-4'],
  ['Wiring Reference','M5 10 14 5m-9 5 9 5M5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm13-6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z'],
- ['Simulation Results','M3 3v14h14M5 13l4-5 3 3 5-6']
+ ['Simulation Results','M3 3v14h14M5 13l4-5 3 3 5-6'],
+ ['Measure Distance','M2 13 13 2l5 5L7 18zM6 9l2 2m1-5 2 2m1-5 2 2'],
+ ['Add Dimension','M3 5v10m14-10v10M3 10h14m-11-3-3 3 3 3m8-6 3 3-3 3'],
+ ['Edit Waypoints','M3 16h6V6h8m-8 0h0M7 4h4v4H7zM1 14h4v4H1zM15 4h4v4h-4z']
 ];
 for(const [action,path] of toolbarTools)toolbarIcon(action,path);
 const overflowTrigger=toolbarIcon('More tools','m6 12 4-4 4 4',toolbar);
@@ -1711,7 +1845,7 @@ canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('applicatio
 function setPage(index,persist=true){if(run)toggleRun(false);
  simulationFailure='';
  if(['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();
- if(mode==='Freehand'){cancelDrag();selectMode('Select')}
+ if(mode==='Freehand'||mode==='Edit Waypoints'||isMeasurementMode()){cancelDrag();selectMode('Select')}
  placementFragment=null;
  tagFilter='';
  editingGroup=undefined;
@@ -2122,6 +2256,12 @@ function toggleRun(value){
 const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>setDiagramFormat('grid',doc.format?.grid===false),'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
  Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
  Wire:()=>{choose(null);selectMode('Wire');notice('Click a terminal to start a wire')},
+ 'Measure Distance':()=>{choose(null);selectMode('Measure Distance');notice('Click two points to measure distance')},
+ 'Add Dimension':()=>{choose(null);selectMode('Add Dimension');notice('Click two points to add a saved dimension')},
+ 'Edit Waypoints':()=>{
+   choose(null);selectMode('Edit Waypoints');
+   notice('Select a wire, then drag a handle. Double-click wire to add a bend. Alt-click removes a bend.');
+ },
  Resistor:()=>choose('R'),Ground:()=>choose('G'),Fit:fit,'100%':()=>setZoom(1),
  Undo:()=>history(undo,redo),Redo:()=>history(redo,undo),Delete:remove,
  Copy:copy,Paste:()=>duplicate(),Duplicate:()=>{copy();duplicate()},
@@ -2289,10 +2429,8 @@ function editGeometry(){
          for(const member of doc.parts)if(members.has(member.id)){
            member.x+=dx;member.y+=dy;
          }
-         for(const connection of doc.wires){
-           if(!members.has(connection.a.part)||!members.has(connection.b.part)||connection.via?.some(point=>point.j))continue;
-           for(const point of connection.via??[]){point.x+=dx;point.y+=dy}
-         }
+         const movement=new Map([...members].map(id=>[id,{x:dx,y:dy}]));
+         translateWireRoutes(doc.wires,doc.wires,wireTranslationPlan(doc.wires,movement));
          Object.assign(part,{r,fx,fy});
          if(dx||dy)for(const member of doc.parts)if(members.has(member.id)&&!members.has(member.containerId))assignContainer(doc.parts,member);
        });
@@ -2494,13 +2632,9 @@ function layoutSelection(mode){
    for(const {root,dx,dy} of offsets)for(const id of members.get(root.id)){
      const part=byId.get(id);
      part.x+=dx;part.y+=dy;
-     movement.set(id,{dx,dy});
+     movement.set(id,{x:dx,y:dy});
    }
-   for(const wire of doc.wires){
-     const a=movement.get(wire.a.part),b=movement.get(wire.b.part);
-     if(!a||!b||a.dx!==b.dx||a.dy!==b.dy||wire.via?.some(point=>point.j))continue;
-     for(const point of wire.via??[]){point.x+=a.dx;point.y+=a.dy}
-   }
+   translateWireRoutes(doc.wires,doc.wires,wireTranslationPlan(doc.wires,movement));
  });
 }
 function graphRanks(keys,edges){
@@ -3924,9 +4058,10 @@ function renderOverflow(){
  renderMenu(flyout,[
    ['Insert','Resistor','Capacitor','Inductor','Diode','Voltage source','Transistor','AND gate','Integrated circuit','Ground','Text'],
    ['Waypoint Routing','Orthogonal / Right-Angle','Switch elbow'],
+   'Edit Waypoints',
    ['Arrange','To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate'],
    ['Layout','Horizontal Flow','Vertical Flow','Tree','Radial Tree','Circle','Organic','Mindmap','Org Chart'],
-   'Select all','Fit','Toggle grid','Clear Waypoints','Validate Circuit','Simulation Results','Fullscreen','Export circuit','Wiring Reference','Bill of Materials','Shortcuts',
+   'Select all','Fit','Toggle grid','Clear Waypoints','Measure Distance','Add Dimension','Validate Circuit','Simulation Results','Fullscreen','Export circuit','Wiring Reference','Bill of Materials','Shortcuts',
    toolbarExpanded?'Hide toolbar tools':'Show toolbar tools'
  ]);
 } studio.addEventListener('click',e=>{
