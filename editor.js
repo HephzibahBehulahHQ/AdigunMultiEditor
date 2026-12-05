@@ -2647,6 +2647,36 @@ function insertConnectedDiagram({nodes,edges,direction,gapX=200,gapY=140}){
    selection=new Set([...annotations.values()].map(part=>part.id));
  });
 }
+function openTemplates(){
+ openMenuPanel('Canvas templates');
+ const diagram=(labels,shapes,links)=>()=>insertConnectedDiagram({
+   nodes:new Map(labels.map((label,index)=>[index,{label,shape:shapes[index]}])),
+   edges:links.map(([from,to])=>({from,to})),direction:'LR'
+ });
+ const templates=[
+   ['Request path',diagram(['Client','API gateway','Service','Database'],
+     ['rounded-rectangle','rounded-rectangle','rounded-rectangle','cylinder'],[[0,1],[1,2],[2,3]])],
+   ['Review workflow',diagram(['Submit draft','Approved?','Publish','Revise draft'],
+     ['rounded-rectangle','diamond','rounded-rectangle','rounded-rectangle'],[[0,1],[1,2],[1,3]])],
+   ['DC voltage divider',()=>{
+     const parts=[
+       {id:'supply',type:'V',x:-180,y:0,r:90,value:'5V'},
+       {id:'upper',type:'R',x:60,y:-100,r:90,value:'10kΩ'},
+       {id:'lower',type:'R',x:60,y:100,r:90,value:'10kΩ'},
+       {id:'ground',type:'G',x:-180,y:180,value:''}
+     ];
+     const connect=(a,i,b,j,via)=>({id:a+'-'+b,a:{part:a,pin:i},b:{part:b,pin:j},via});
+     const wires=[connect('supply',0,'upper',0,[{x:-180,y:-160}]),connect('upper',1,'lower',0),
+       connect('lower',1,'ground',0),connect('supply',1,'ground',0)];
+     choose(null);placementFragment={parts,wires};draw();
+     notice('Click the canvas to place the voltage divider');
+   }]
+ ];
+ for(const [name,insert] of templates){
+   const button=document.createElement('button');button.textContent=name;
+   button.onclick=()=>{insert();closePanels()};flyout.append(button);
+ }
+}
 const plantUmlEndpoint=String.raw`(?:\[[^\[\]]+\]|"[^"]+"|[A-Za-z_][\w.]*)`;
 const plantUmlDeclaration=new RegExp(String.raw`^(component|interface)\s+(${plantUmlEndpoint})(?:\s+as\s+([A-Za-z_][\w.]*))?$`,'i');
 const plantUmlComponent=new RegExp(String.raw`^(\[[^\[\]]+\])(?:\s+as\s+([A-Za-z_][\w.]*))?$`,'i');
@@ -3034,7 +3064,7 @@ const menuActions={
  'Insert / Ellipse':()=>choose('drawsheet:stencil-general:ellipse'),
  'Insert / Rhombus':()=>choose('drawsheet:stencil-general:diamond'),
  'Insert / Text':()=>insertAnnotation(),'Insert / Link':()=>insertAnnotation(true),
- 'Insert / Freehand':freehandOptions,
+ 'Insert / Freehand':freehandOptions,'Insert / Template':openTemplates,
  'Insert / From Text':()=>openInsertForm('From Text','Diagram text',form=>{
    form.querySelector('textarea').placeholder='Start -> Review -> Finish';
    form.querySelector('textarea').maxLength=18000;
