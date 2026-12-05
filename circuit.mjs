@@ -2388,6 +2388,23 @@ for(const entry of [...simulatorNexperiaMosfet,{
    documentation:'Ideal astable timing and monostable pulse-width estimates from wired timing parts. A pressed trigger represents one pulse event.'};
  parts[native]=[nativeName,'NE555-class',path,points];
 }
+{
+ const type='simulator:active.ne556',name='NE556 · Dual timer';
+ const names=['A DISCH','A THRES','A CONT','A RESET','A OUT','A TRIG','GND',
+   'B TRIG','B OUT','B RESET','B CONT','B THRES','B DISCH','VCC'];
+ const pins=names.map((_,index)=>String(index+1));
+ const points=names.map((_,index)=>index===6?[0,100]:index===13?[0,-100]:
+   [index<6?-120:120,-60+20*(index<6?index:index-7)]);
+ const path='M -88 -80 H 88 V 80 H -88 Z M 0 -100 V -80 M 0 80 V 100 '+
+   points.filter(([x])=>x!==0).map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*88).join(' ');
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Active components',family:'Timer ICs',model:name,short:'NE556',prefix:'U',
+   modelId:'simulator-ne556',pins,terminals:pins.map((id,index)=>({id,label:names[index]})),
+   labels:points.map(([x,y],index)=>[pins[index]+' '+names[index],x<0?-83:x>0?83:8,y+(x===0?-5:4),x>0?'end':'start']),
+   previewBounds:'-132 -110 264 220',
+   documentation:'Two independent ideal astable channels. Run reports each timing frequency and duty cycle from its wired resistors and timing capacitor.'};
+ parts[type]=[name,'NE556-class',path,points];
+}
 // Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
 for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
  ['st.lm358dt','STMicroelectronics','LM358DT','SO-8',['OUT1','IN1-','IN1+','VCC-','IN2+','IN2-','OUT2','VCC+'],3,30,

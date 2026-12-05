@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=479';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=480';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -154,7 +154,7 @@ const isSimulatorMosfet=p=>['simulator-nexperia-mosfet','simulator-onsemi-pwm-mo
 const isSimulatorStm32=p=>sourceParts[p.type]?.modelId==='simulator-stm32g031';
 const isSimulatorAvr=p=>sourceParts[p.type]?.modelId==='simulator-atmega328p';
 const isSimulatorIr=p=>sourceParts[p.type]?.modelId==='simulator-vishay-ir';
-const isSimulator555=p=>sourceParts[p.type]?.modelId==='simulator-lm555';
+const isSimulator555=p=>['simulator-lm555','simulator-ne556'].includes(sourceParts[p.type]?.modelId);
 const isSimulatorOpamp=p=>sourceParts[p.type]?.modelId==='simulator-dual-opamp';
 const isSimulatorAnalogTemperature=p=>sourceParts[p.type]?.modelId==='simulator-analog-temperature';
 const isSimulatorTiHc=p=>sourceParts[p.type]?.modelId==='simulator-ti-hc';
@@ -1981,13 +1981,12 @@ function evaluateWiredControl(doc,devices,relayStates){
      return {...result,active:true,outputHigh:!detected,state:detected?'OUT low · 38 kHz burst':'OUT high · idle'};
    }
    if(isSimulator555(part)){
-     const high=terminal('8'),ground=terminal('1'),trigger=terminal('2'),discharge=terminal('7');
+     const dual=definition.modelId==='simulator-ne556';
+     const [powerPin,groundPin]=dual?['14','7']:['8','1'];
+     const high=terminal(powerPin),ground=terminal(groundPin);
      const result={id:part.id,designator:part.designator,active:false};
-     if(!hasSupply(part,'8','1',{minimumVoltageV:4.5,maximumVoltageV:16},true))return {...result,state:'Supply outside model range'};
-     const reset=terminal('4'),threshold=terminal('6');
-     if(reset===ground)return {...result,state:'Reset held low'};
-     if(reset!==high||trigger===undefined||discharge===undefined)
-       return {...result,state:'Wire reset high and connect trigger and discharge'};
+     if(!hasSupply(part,powerPin,groundPin,{minimumVoltageV:4.5,maximumVoltageV:16},true))
+       return {...result,state:'Supply outside model range'};
      const between=(first,second,net)=>(component)=>{
        const a=net(component,0),b=net(component,1);
        return (a===first&&b===second)||(b===first&&a===second);
@@ -1997,6 +1996,28 @@ function evaluateWiredControl(doc,devices,relayStates){
        if(matches.length!==1)return NaN;
        try{return valueOf(matches[0])}catch{return NaN}
      };
+     const astable=(reset,trigger,threshold,discharge)=>{
+       if(reset===ground)return {active:false,state:'Reset held low'};
+       if(reset!==high||trigger!==threshold||trigger===undefined||discharge===undefined||
+         new Set([high,ground,trigger,discharge]).size!==4)
+         return {active:false,state:'Wire the astable timing network'};
+       const upper=componentValue(isResistor,high,discharge),lower=componentValue(isResistor,discharge,trigger);
+       const capacitance=componentValue(isCapacitor,trigger,ground);
+       if(![upper,lower,capacitance].every(value=>Number.isFinite(value)&&value>0))
+         return {active:false,state:'Wire one resistor on each timing leg and one timing capacitor'};
+       const frequency=1/(Math.LN2*(upper+2*lower)*capacitance),dutyCycle=(upper+lower)/(upper+2*lower);
+       return {active:true,frequency,dutyCycle,state:frequency.toPrecision(4)+' Hz · '+(dutyCycle*100).toFixed(1)+'% high'};
+     };
+     if(dual){
+       const channelA=astable(...['4','6','2','1'].map(terminal));
+       const channelB=astable(...['10','8','12','13'].map(terminal));
+       return {...result,active:channelA.active||channelB.active,channelA,channelB,
+         state:'A: '+channelA.state+' / B: '+channelB.state};
+     }
+     const [reset,trigger,threshold,discharge]=['4','2','6','7'].map(terminal);
+     if(reset===ground)return {...result,state:'Reset held low'};
+     if(reset!==high||trigger===undefined||discharge===undefined)
+       return {...result,state:'Wire reset high and connect trigger and discharge'};
      if(threshold===discharge&&trigger!==threshold){
        const switches=doc.parts.filter(p=>p.type==='simulator:input.pushbutton');
        const openStates=new Map(relayStates);
@@ -2016,14 +2037,7 @@ function evaluateWiredControl(doc,devices,relayStates){
        return {...result,active:pressed,pulseWidthS,pulseCount:Number(pressed),
          state:(pressed?'One pulse':'Awaiting trigger')+' · '+Number((pulseWidthS*1000).toPrecision(4))+' ms'};
      }
-     if(trigger!==threshold||new Set([high,ground,trigger,discharge]).size!==4)
-       return {...result,state:'Wire the astable timing network'};
-     const upper=componentValue(isResistor,high,discharge),lower=componentValue(isResistor,discharge,trigger);
-     const capacitance=componentValue(isCapacitor,trigger,ground);
-     if(![upper,lower,capacitance].every(value=>Number.isFinite(value)&&value>0))return {...result,state:'Wire one resistor on each timing leg and one timing capacitor'};
-     const frequency=1/(Math.LN2*(upper+2*lower)*capacitance);
-     const dutyCycle=(upper+lower)/(upper+2*lower);
-     return {...result,active:true,frequency,dutyCycle,state:frequency.toPrecision(4)+' Hz · '+(dutyCycle*100).toFixed(1)+'% high'};
+     return {...result,...astable(reset,trigger,threshold,discharge)};
    }
    if(isSimulatorOpamp(part)){
      const high=terminal('8'),common=terminal('4');
