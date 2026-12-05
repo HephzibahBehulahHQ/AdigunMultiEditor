@@ -18,8 +18,9 @@ import {createLibraryGroups} from './catalog-template.mjs?v=40';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=460';
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
+import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
-import {menus} from './menus.mjs?v=15';
+import {menus} from './menus.mjs?v=16';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
@@ -3877,6 +3878,45 @@ function openAbout(){
  panelButton('Studio support',openSupport);
  docs.focus();
 }
+function openOhmsLaw(){
+ openMenuPanel('Ohm’s Law calculator');
+ const form=document.createElement('form'),result=document.createElement('output');
+ const inputs=[['voltage','Voltage','V'],['current','Current','A'],['resistance','Resistance','Ω'],['power','Power','W']];
+ const fields=inputs.map(([name,caption,unit])=>{
+   const label=document.createElement('label'),field=document.createElement('input');
+   field.type='number';field.step='any';field.min='0';field.name=name;
+   label.append(caption+' ('+unit+') ',field);form.append(label);
+   return field;
+ });
+ const calculate=document.createElement('button');
+ calculate.textContent='Calculate';calculate.type='submit';
+ result.setAttribute('role','status');
+ result.textContent='Enter two independent quantities.';
+ const selected=doc.parts.filter(part=>selection.has(part.id));
+ const resistor=selected.length===1&&selected[0].type==='R'?selected[0]:undefined;
+ let solvedResistance;
+ const apply=document.createElement('button');
+ apply.type='button';apply.textContent=resistor?'Set '+resistor.designator+' resistance':'Set resistance';apply.disabled=true;
+ apply.onclick=()=>{
+   if(!doc.parts.includes(resistor)||!Number.isFinite(solvedResistance)||solvedResistance<=0)return;
+   edit(()=>{resistor.value=Number(solvedResistance.toPrecision(10))+'Ω'});
+   notice(resistor.designator+' resistance updated');
+ };
+ form.oninput=()=>{solvedResistance=undefined;apply.disabled=true;result.textContent=''};
+ form.onsubmit=event=>{
+   event.preventDefault();
+   try{
+     const solved=solveOhmsLaw(Object.fromEntries(new FormData(form)));
+     solvedResistance=solved.resistance;
+     result.textContent=inputs.map(([key,caption,unit])=>Number.isFinite(solved[key])?
+       caption+' '+Number(solved[key].toPrecision(8))+' '+unit:'Open circuit').join(' · ');
+     apply.disabled=!resistor||!Number.isFinite(solvedResistance)||solvedResistance<=0;
+   }catch(error){result.textContent=error.message;apply.disabled=true}
+ };
+ form.append(calculate,result);
+ if(resistor)form.append(apply);
+ flyout.append(form);fields[0].focus();
+}
 function openDesktopInstall(){
  openMenuPanel('Install MultiEditor');
  const install=document.createElement('button'),status=document.createElement('p');
@@ -4010,6 +4050,7 @@ async function printCircuit(){
  document.body.append(frame);
 }
 const menuActions={
+ 'Ohm’s Law':openOhmsLaw,
  'New Library':newComponentLibrary,'Open Library from / Device':openLibraryFromDevice,
  'Import from / XML':importDrawSheetXml,
  'Import from / Visio':()=>importFile({visio:true}),
