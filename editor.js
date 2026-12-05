@@ -17,7 +17,7 @@ import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=443';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {readDrawSheetXml} from './drawsheet-xml-import.mjs';
+import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=2';
 import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=449';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
@@ -1663,6 +1663,10 @@ function exportFile(value=doc){
  downloadBlob(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),'json');
 }
 function exportProject(){exportFile(projectData())}
+function exportDrawSheetXml(){
+ try{downloadBlob(new Blob([writeDrawSheetXml(projectData(),geometry)],{type:'application/xml'}),'xml')}
+ catch(error){notice(error.message||'Could not export DrawSheet XML')}
+}
 function openProjectData(value){
  if(!Array.isArray(value.pages)||!value.pages.length)throw Error('Invalid circuit project');
  const loaded=value.pages.map(importCircuit);
@@ -3162,6 +3166,7 @@ async function printCircuit(){
 const menuActions={
  'New Library':newComponentLibrary,'Open Library from / Device':openLibraryFromDevice,
  'Import from / XML':importDrawSheetXml,
+ 'Export as / XML':exportDrawSheetXml,
  'Open Library from / Browser':openScratchpad,'Open Library from / URL':()=>importUrl({library:true}),
  'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':importFile,
  'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Saved projects'),
