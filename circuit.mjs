@@ -2493,6 +2493,23 @@ for(const [code,logic,symbol] of [
    documentation:'First flip-flop captures D on a rising clock edge. Preset and clear are active low. Tie unused preset and clear high and unused data and clock low.'};
  parts[type]=[name,'SN74HC74N',path,points];
 }
+{
+ const type='simulator:active.cd4027be-toggle-clocked',name='CD4027BE · J-K flip-flop 1';
+ const pins=['2CLK','2CLR','2K','2J','2PRE','GND','PRE','J','K','CLR','CLK','Q','VCC'];
+ const points=[[120,-60],[120,-40],[120,-20],[120,0],[120,20],[0,100],[-120,-60],
+   [-120,-20],[-120,0],[-120,60],[-120,20],[120,60],[0,-100]];
+ const path='M -82 -76 H 82 V 76 H -82 Z M 0 -100 V -76 M 0 76 V 100 '+
+   points.filter(([x])=>x!==0).map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*82).join(' ')+
+   ' M -82 13 L -70 20 L -82 27';
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Active components',family:'Logic gates',model:name,short:'J-K flip-flop',prefix:'U',
+   modelId:'simulator-cd4027-clocked',pins,terminals:pins.map(id=>({id,label:id,kind:['VCC','GND'].includes(id)?'power':'signal'})),
+   labels:points.map(([x,y],index)=>[pins[index],x<0?-68:x>0?77:7,y+4,x>0?'end':'start']),
+   fields:{initialOutput:{type:'choice',label:'Initial Q',default:'low',choices:{low:'Low',high:'High'}}},
+   previewBounds:'-134 -114 268 228',
+   documentation:'First J-K flip-flop. Captures on rising edges and toggles with J and K high. Preset and clear are active high. Tie the unused inputs low.'};
+ parts[type]=[name,'CD4027BE',path,points];
+}
 // Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
 for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
  ['st.lm358dt','STMicroelectronics','LM358DT','SO-8',['OUT1','IN1-','IN1+','VCC-','IN2+','IN2-','OUT2','VCC+'],3,30,
