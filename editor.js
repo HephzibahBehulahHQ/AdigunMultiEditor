@@ -32,6 +32,7 @@ let projectKey=null,pages=[emptyPage()];
 let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectId;
 let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
 let placementProperties;
+let editingGroup;
 let freehandBrush={color:'#22c55e',width:2,opacity:100,erase:false};
 function store(){
  const key=projectKey||projectPrefix+id();
@@ -60,7 +61,7 @@ function newProject(){
  view={x:innerWidth/2,y:innerHeight/2,k:1};
  setPage(0,false);
 }
-function replace(next){if(run)toggleRun(false);doc=next;pages[page]=doc;store();draw()}
+function replace(next){if(run)toggleRun(false);editingGroup=undefined;doc=next;pages[page]=doc;store();draw()}
 function record(before){if(run)toggleRun(false);undo.push(before);redo=[];store();draw()}
 function edit(fn){const before=clone(doc);fn();record(before)}
 function history(from,to){if(!from.length)return;to.push(clone(doc));selection.clear();pending=null;hover=null;replace(from.pop())}
@@ -1198,7 +1199,7 @@ canvas.addEventListener('pointerdown',e=>{
  }
  else if(e.detail<2&&atPin(a)){hover=atPin(a);pending={start:hover,via:[]};cursor=a;draw();return}
  else if(partId){ const now=performance.now(); if(lastPartClick?.id===partId&&now-lastPartClick.time<420){lastPartClick=null;openInspector(doc.parts.find(p=>p.id===partId),e.clientX,e.clientY);return} lastPartClick={id:partId,time:now};
-   if(!selection.has(partId)){if(!e.shiftKey)selection.clear();selection.add(partId)}
+   if(!selection.has(partId)){if(!e.shiftKey)selection.clear();addSelectedPart(doc.parts.find(part=>part.id===partId))}
    if(propertyPanel.hidden)toggleProperties(true);
    draw();
    const members=movableGroupMembers();
@@ -1219,6 +1220,11 @@ canvas.addEventListener('pointermove',e=>{
    const delta=snapped({x:cursor.x-drag.a.x,y:cursor.y-drag.a.y});
    for(const p of doc.parts)if(drag.members.has(p.id)){
      const old=drag.before.parts.find(a=>a.id===p.id);p.x=old.x+delta.x;p.y=old.y+delta.y;
+   }
+   for(const [index,wire] of doc.wires.entries()){
+     if(!drag.members.has(wire.a.part)||!drag.members.has(wire.b.part)||wire.via?.some(point=>point.j))continue;
+     const original=drag.before.wires[index].via;
+     if(original?.length)wire.via=original.map(point=>({...point,x:point.x+delta.x,y:point.y+delta.y}));
    }
    drag.moved=Boolean(delta.x||delta.y);draw();return;
  }
@@ -1254,7 +1260,7 @@ function finish(e){
  }
  if(drag?.kind==='box'){
   const a=drag.a,b=point(e),inside=p=>p.x>=Math.min(a.x,b.x)&&p.x<=Math.max(a.x,b.x)&&p.y>=Math.min(a.y,b.y)&&p.y<=Math.max(a.y,b.y);
-   for(const p of doc.parts)if(inside(p)||pinOffsets(p).some((_,i)=>inside(pin(p,i))))selection.add(p.id);
+   for(const p of doc.parts)if(inside(p)||pinOffsets(p).some((_,i)=>inside(pin(p,i))))addSelectedPart(p);
   for(const w of doc.wires){const points=geometry(doc,w);if(points.some((p,i)=>i&&Math.max(p.x,points[i-1].x)>=Math.min(a.x,b.x)&&Math.min(p.x,points[i-1].x)<=Math.max(a.x,b.x)&&Math.max(p.y,points[i-1].y)>=Math.min(a.y,b.y)&&Math.min(p.y,points[i-1].y)<=Math.max(a.y,b.y)))selection.add(w.id);}
   $('marquee').setAttribute('hidden','');draw();
  }
@@ -1306,13 +1312,19 @@ function fit(){
 function duplicate(offset={x:40,y:40}){
  if(!clipboard?.parts.length&&!clipboard?.wires.length)return;
  edit(()=>{
-   const remap=new Map(),mapped=new Map(),key=k=>{if(!mapped.has(k))mapped.set(k,id());return mapped.get(k)};
+   const remap=new Map(),mapped=new Map(),groupIds=new Map(),key=k=>{if(!mapped.has(k))mapped.set(k,id());return mapped.get(k)};
+   const groupCounts=new Map();
+   for(const p of clipboard.parts)if(p.groupId)groupCounts.set(p.groupId,(groupCounts.get(p.groupId)??0)+1);
    const names=new Set(doc.parts.map(p=>p.designator));selection.clear();
    for(const p of clipboard.parts){const next=id();remap.set(p.id,next);let n=1;const prefix=sourceParts[p.type]?.prefix||p.type;while(names.has(prefix+n))n++;const designator=prefix+n;names.add(designator);doc.parts.push({...p,id:next,x:p.x+offset.x,y:p.y+offset.y,designator});selection.add(next)}
    for(const p of clipboard.parts){
      const copy=doc.parts.find(part=>part.id===remap.get(p.id));
      if(remap.has(p.containerId))copy.containerId=remap.get(p.containerId);
      else delete copy.containerId;
+     if(groupCounts.get(p.groupId)>1){
+       if(!groupIds.has(p.groupId))groupIds.set(p.groupId,id());
+       copy.groupId=groupIds.get(p.groupId);
+     }else delete copy.groupId;
      if(!p.properties?.backplaneCpu)continue;
      const cpu=resolveBackplaneCpu(doc,p);
      if(cpu&&remap.has(cpu.id))copy.properties={...copy.properties,backplaneCpu:'id:'+remap.get(cpu.id)};
@@ -1324,7 +1336,7 @@ function duplicate(offset={x:40,y:40}){
  });
 }
 function copy(){
- const members=containerMembers(doc.parts,selection);
+ const members=groupedContainerMembers(selection);
  const selectedParts=doc.parts.filter(p=>members.has(p.id));
  const canCopy=a=>!a.part||members.has(a.part);
  const detach=a=>canCopy(a)?a:endpoint(doc,a);
@@ -1336,6 +1348,7 @@ function remove(clearGraphics=false){
  edit(()=>{
   doc.parts=doc.parts.filter(p=>!selection.has(p.id));
   for(const p of doc.parts)if(selection.has(p.containerId))delete p.containerId;
+  pruneGroups();
   doc.wires=doc.wires.filter(w=>![w.id,w.a.part,w.b.part].some(k=>selection.has(k)));
   if(clearGraphics)delete doc.graphics;
   selection.clear();pending=null;hover=null;
@@ -1411,6 +1424,7 @@ canvas.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('applica
 canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('application/x-adigun-part');if(!Object.hasOwn(parts,type))return;e.preventDefault();place(type,point(e));choose(null)});
 function setPage(index,persist=true){if(run)toggleRun(false);
  if(mode==='Freehand'){cancelDrag();selectMode('Select')}
+ editingGroup=undefined;
  page=index;doc=pages[page];selection.clear();pending=null;hover=null;undo=[];redo=[];
  if(!persist||!store())updatePagePicker();
  draw();
@@ -1656,15 +1670,79 @@ const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k
  Account:()=>notice('Work is saved in this browser')
 };
 function selectOnly(items){
- selection=new Set(items.map(item=>item.id));draw();
+ selection=new Set(items.map(item=>item.id));
+ const groups=new Set(doc.parts.filter(part=>selection.has(part.id)&&part.groupId&&part.groupId!==editingGroup)
+   .map(part=>part.groupId));
+ for(const part of doc.parts)if(groups.has(part.groupId))selection.add(part.id);
+ draw();
+}
+function addSelectedPart(part){
+ if(!part)return;
+ const group=part.groupId;
+ if(group&&group!==editingGroup){
+   for(const member of doc.parts)if(member.groupId===group)selection.add(member.id);
+ }else selection.add(part.id);
+}
+function groupedContainerMembers(ids){
+ const members=containerMembers(doc.parts,ids);
+ const groups=new Set();
+ let changed=true;
+ while(changed){
+   changed=false;
+   for(const part of doc.parts)if(members.has(part.id)&&part.groupId&&part.groupId!==editingGroup)groups.add(part.groupId);
+   for(const part of doc.parts)if(groups.has(part.groupId)&&!members.has(part.id)){
+     for(const member of containerMembers(doc.parts,[part.id]))members.add(member);
+     changed=true;
+   }
+ }
+ return members;
+}
+function pruneGroups(){
+ const counts=new Map();
+ for(const part of doc.parts)if(part.groupId)counts.set(part.groupId,(counts.get(part.groupId)??0)+1);
+ for(const part of doc.parts)if(counts.get(part.groupId)===1)delete part.groupId;
+ if(editingGroup&&(counts.get(editingGroup)??0)<2)editingGroup=undefined;
+}
+function groupSelection(){
+ const chosen=doc.parts.filter(part=>selection.has(part.id));
+ if(chosen.length<2){notice('Select at least two components to group');return}
+ const groups=new Set(chosen.map(part=>part.groupId).filter(Boolean));
+ const members=doc.parts.filter(part=>selection.has(part.id)||groups.has(part.groupId));
+ if(members.some(part=>part.locked)){notice('Unlock the components before grouping');return}
+ if(groups.size===1&&members.every(part=>part.groupId))return;
+ edit(()=>{
+   const group=id();
+   for(const part of members){part.groupId=group;selection.add(part.id)}
+   editingGroup=undefined;
+ });
+}
+function ungroupSelection(removeOnly=false){
+ const chosen=doc.parts.filter(part=>selection.has(part.id)&&part.groupId);
+ if(!chosen.length){notice('Select a grouped component');return}
+ const ids=new Set(chosen.map(part=>part.groupId));
+ const members=removeOnly?chosen:doc.parts.filter(part=>ids.has(part.groupId));
+ if(members.some(part=>part.locked)){notice('Unlock the components before changing the group');return}
+ edit(()=>{for(const part of members)delete part.groupId;pruneGroups()});
+}
+function enterGroup(){
+ const chosen=doc.parts.filter(part=>selection.has(part.id));
+ const group=chosen[0]?.groupId;
+ if(!group||!chosen.every(part=>part.groupId===group)){notice('Select one group to enter');return}
+ editingGroup=group;selection=new Set([chosen[0].id]);draw();
+ notice('Editing group members individually');
+}
+function exitGroup(){
+ if(!editingGroup){notice('No group is open');return}
+ const group=editingGroup;editingGroup=undefined;
+ selectOnly(doc.parts.filter(part=>part.groupId===group));
 }
 function movableGroupMembers(){
- const members=containerMembers(doc.parts,selection);
+ const members=groupedContainerMembers(selection);
  const locked=new Set(doc.parts.filter(part=>part.locked===true).map(part=>part.id));
  if(!locked.size)return members;
  for(const part of doc.parts){
-   if(!members.has(part.id)||!isContainer(part))continue;
-   const group=containerMembers(doc.parts,[part.id]);
+   if(!members.has(part.id)||(!isContainer(part)&&(!part.groupId||part.groupId===editingGroup)))continue;
+   const group=groupedContainerMembers([part.id]);
    if([...group].some(id=>locked.has(id)))for(const id of group)members.delete(id);
  }
  for(const id of locked)members.delete(id);
@@ -1773,6 +1851,7 @@ function layoutSelection(mode){
  const byId=new Map(doc.parts.map(part=>[part.id,part]));
  const movable=movableGroupMembers();
  const symbols=new Map([...world.querySelectorAll('[data-part]')].map(node=>[node.dataset.part,node]));
+ const covered=new Set();
  const roots=doc.parts.filter(part=>{
    if(!selection.has(part.id)||!movable.has(part.id))return false;
    const seen=new Set([part.id]);
@@ -1780,6 +1859,8 @@ function layoutSelection(mode){
      if(selection.has(id))return false;
      seen.add(id);
    }
+   if(covered.has(part.id))return false;
+   for(const id of groupedContainerMembers([part.id]))covered.add(id);
    return true;
  });
  if(roots.length<2){notice('Select at least two components to arrange');return}
@@ -1787,7 +1868,7 @@ function layoutSelection(mode){
  const members=new Map();
  let radius=60;
  for(const root of roots){
-   const group=containerMembers(doc.parts,new Set([root.id]));
+   const group=groupedContainerMembers([root.id]);
    members.set(root.id,group);
    for(const id of group){
      const part=byId.get(id),box=symbols.get(id)?.getBBox();
@@ -2512,6 +2593,8 @@ const menuActions={
  'Align / Left':()=>align('x','min'),'Align / Center':()=>align('x','mean'),'Align / Right':()=>align('x','max'),
  'Align / Top':()=>align('y','min'),'Align / Middle':()=>align('y','mean'),'Align / Bottom':()=>align('y','max'),
  'Distribute / Horizontal':()=>distribute('x'),'Distribute / Vertical':()=>distribute('y'),'Navigation / Home':fit,
+ Group:groupSelection,Ungroup:()=>ungroupSelection(),'Remove from Group':()=>ungroupSelection(true),
+ 'Navigation / Enter Group':enterGroup,'Navigation / Exit Group':exitGroup,
  'Clear Waypoints':clearWaypoints,
  'Insert / Rectangle':()=>choose('drawsheet:stencil-general:rectangle'),
  'Insert / Ellipse':()=>choose('drawsheet:stencil-general:ellipse'),
