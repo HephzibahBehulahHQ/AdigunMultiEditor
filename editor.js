@@ -1646,14 +1646,15 @@ function insertLocalImage(){
  };
  input.click();
 }
-function importUrl(){
- openMenuPanel('Open circuit from URL');
+function importUrl({library=false}={}){
+ const kind=library?'library':'circuit';
+ openMenuPanel('Open '+kind+' from URL');
  const form=document.createElement('form');
  const input=document.createElement('input');
  input.type='url';input.required=true;
- input.setAttribute('aria-label','Circuit JSON URL');
+ input.setAttribute('aria-label',library?'Library JSON URL':'Circuit JSON URL');
  const submit=document.createElement('button');
- submit.type='submit';submit.textContent='Open circuit';
+ submit.type='submit';submit.textContent='Open '+kind;
  form.append(input,submit);flyout.append(form);input.focus();
  form.onsubmit=async event=>{
    event.preventDefault();
@@ -1663,17 +1664,18 @@ function importUrl(){
    try{
      const url=new URL(input.value);
      if(!['https:','http:'].includes(url.protocol)||url.username||url.password){
-       throw Error('Enter an HTTP or HTTPS circuit URL without credentials');
+       throw Error('Enter an HTTP or HTTPS '+kind+' URL without credentials');
      }
      const response=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(15000)});
-     if(!response.ok)throw Error('Could not open circuit: HTTP '+response.status);
+     if(!response.ok)throw Error('Could not open '+kind+': HTTP '+response.status);
      const value=await response.json();
      if(!form.isConnected||flyout.hidden||target!==doc||project!==projectKey)return;
+     if(library){loadComponentLibrary(value);return}
      if(!openCircuit(value))return;
      flyout.hidden=true;
      notice('Circuit opened from URL');
    }catch(error){
-     if(form.isConnected)notice(error.message||'Could not read this circuit URL');
+     if(form.isConnected)notice(error.message||'Could not read this '+kind+' URL');
    }finally{submit.disabled=false}
  };
 }
@@ -2334,6 +2336,44 @@ function readScratchpad(){
    return {...entry,fragment:normalizeCircuit(entry.fragment)};
  });
 }
+function loadComponentLibrary(value){
+ if(value?.format!=='adigunmultieditor-library'||value.version!==1||!Array.isArray(value.items)||!value.items.length||value.items.length>60)
+   throw Error('Choose a MultiEditor library containing 1 to 60 items');
+ const items=value.items.map(({name,fragment}={})=>{
+   if(typeof name!=='string'||!name.trim()||name.length>200||!fragment?.parts?.length)throw Error('Invalid library item');
+   return {id:id(),name:name.trim(),fragment:normalizeCircuit(fragment)};
+ });
+ const saved=readScratchpad();
+ if(saved.length+items.length>60)throw Error('Remove saved items to make room in the Scratchpad before importing');
+ localStorage.setItem(scratchpadStorageKey,JSON.stringify([...saved,...items]));
+ openScratchpad();
+ notice('Library opened in Scratchpad');
+}
+function openLibraryFromDevice(){
+ const input=document.createElement('input');input.type='file';input.accept='.json,application/json';
+ input.onchange=async()=>{
+   const file=input.files[0];
+   if(!file)return;
+   try{loadComponentLibrary(JSON.parse(await file.text()))}
+   catch(error){notice(error.message||'Could not open the library')}
+ };
+ input.click();
+}
+function newComponentLibrary(){
+ openMenuPanel('Create component library');
+ const selected=captureSelection();
+ const download=document.createElement('button'),saved=document.createElement('button');
+ const write=items=>downloadBlob(new Blob([JSON.stringify({format:'adigunmultieditor-library',version:1,items},null,2)],{type:'application/json'}),'library.json');
+ download.textContent='Download selected components';download.disabled=!selected.parts.length;
+ download.onclick=()=>write([{name:selected.parts[0].designator||'Selection',fragment:selected}]);
+ saved.textContent='Download Scratchpad library';
+ try{
+   const entries=readScratchpad();
+   saved.disabled=!entries.length;
+   saved.onclick=()=>write(entries.map(({name,fragment})=>({name,fragment})));
+ }catch(error){saved.disabled=true;notice(error.message)}
+ flyout.append(download,saved);
+}
 function openScratchpad(){
  openMenuPanel('Saved scratchpad');
  const fragment=captureSelection(),eligible=fragment.parts.length>0;
@@ -2920,6 +2960,8 @@ async function printCircuit(){
  document.body.append(frame);
 }
 const menuActions={
+ 'New Library':newComponentLibrary,'Open Library from / Device':openLibraryFromDevice,
+ 'Open Library from / Browser':openScratchpad,'Open Library from / URL':()=>importUrl({library:true}),
  'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':importFile,
  'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Saved projects'),
  Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportProject,'Export...':()=>openMenuPanel('Export formats'),
