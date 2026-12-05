@@ -996,11 +996,13 @@ function updatePropertyPanel(){
  for(const [key,caption,value,step] of [['x','X',part.x,20],['y','Y',part.y,20],['r','Angle',part.r??0,90]]){
    const input=document.createElement('input'),label=document.createElement('label');
    input.type='number';input.name=key;input.value=value;input.step=step;input.required=true;
+   input.disabled=part.locked===true;
    label.append(caption,input);arrange.append(label);
  }
  for(const [key,caption] of [['fx','Flip horizontal'],['fy','Flip vertical']]){
    const input=document.createElement('input'),label=document.createElement('label');
    input.type='checkbox';input.name=key;input.checked=part[key]===-1;
+   input.disabled=part.locked===true;
    label.append(caption,input);arrange.append(label);
  }
  if(part.type==='electrocad:user.drawn-symbol'){
@@ -1094,7 +1096,7 @@ propertyPanel.addEventListener('submit',e=>{
    for(const key of ['bold','italic','underline','strikethrough'])if(values.has('label:'+key))labelStyle[key]=true;
    if(labelStyle.font==='System'&&Object.keys(labelStyle).length===1)delete displayedPart.labelStyle;
    else displayedPart.labelStyle=labelStyle;
-   Object.assign(displayedPart,snapped({x:Number(values.get('x')),y:Number(values.get('y'))}),{
+   if(displayedPart.locked!==true)Object.assign(displayedPart,snapped({x:Number(values.get('x')),y:Number(values.get('y'))}),{
      r:((Number(values.get('r'))%360)+360)%360,fx:values.has('fx')?-1:1,fy:values.has('fy')?-1:1
    });
    if(values.has('tolerance'))displayedPart.tolerance=Number(values.get('tolerance'));
@@ -1145,7 +1147,10 @@ canvas.addEventListener('pointerdown',e=>{
  else if(partId){ const now=performance.now(); if(lastPartClick?.id===partId&&now-lastPartClick.time<420){lastPartClick=null;openInspector(doc.parts.find(p=>p.id===partId),e.clientX,e.clientY);return} lastPartClick={id:partId,time:now};
    if(!selection.has(partId)){if(!e.shiftKey)selection.clear();selection.add(partId)}
    if(propertyPanel.hidden)toggleProperties(true);
-   draw();drag={kind:'move',a,before:clone(doc),partId,members:containerMembers(doc.parts,selection)};
+   draw();
+   const members=movableGroupMembers();
+   if(!members.has(partId))return;
+   drag={kind:'move',a,before:clone(doc),partId,members};
  }
  else if(wireId){if(!e.shiftKey)selection.clear();selection.add(wireId);if(propertyPanel.hidden)toggleProperties(true);draw();return}
  else{if(!e.shiftKey)selection.clear();drag={kind:'box',a,x:e.clientX,y:e.clientY};draw()}
@@ -1266,8 +1271,9 @@ function remove(){
  });
 }
 function transform(key){
- if(!doc.parts.some(p=>selection.has(p.id)))return;
- edit(()=>{for(const p of doc.parts)if(selection.has(p.id)){
+ const selected=doc.parts.filter(p=>selection.has(p.id)&&p.locked!==true);
+ if(!selected.length)return;
+ edit(()=>{for(const p of selected){
   if(key==='r')p.r=((p.r||0)+90)%360;
   else{const axis=(p.r||0)%180===0?key:key==='x'?'y':'x';p['f'+axis]=-(p['f'+axis]||1)}
  }});
@@ -1553,6 +1559,31 @@ const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k
 function selectOnly(items){
  selection=new Set(items.map(item=>item.id));draw();
 }
+function movableGroupMembers(){
+ const members=containerMembers(doc.parts,selection);
+ const locked=new Set(doc.parts.filter(part=>part.locked===true).map(part=>part.id));
+ if(!locked.size)return members;
+ for(const part of doc.parts){
+   if(!members.has(part.id)||!isContainer(part))continue;
+   const group=containerMembers(doc.parts,[part.id]);
+   if([...group].some(id=>locked.has(id)))for(const id of group)members.delete(id);
+ }
+ for(const id of locked)members.delete(id);
+ return members;
+}
+function togglePositionLock(){
+ const selected=doc.parts.filter(part=>selection.has(part.id));
+ if(!selected.length){notice('Select components to lock or unlock');return}
+ const locked=selected.some(part=>part.locked!==true);
+ edit(()=>{
+   for(const part of selected){
+     if(locked)part.locked=true;
+     else delete part.locked;
+   }
+   displayedPart=null;
+ });
+ notice(locked?'Component position locked':'Component position unlocked');
+}
 function clearWaypoints(){
  const wires=doc.wires.filter(wire=>selection.has(wire.id)&&wire.via?.some(point=>!point.j));
  if(!wires.length)return;
@@ -1628,22 +1659,23 @@ function reorder(front,oneStep=false){
  if(ordered.some((part,index)=>part!==doc.parts[index]))edit(()=>{doc.parts=ordered});
 }
 function align(axis,mode){
- const selected=doc.parts.filter(p=>selection.has(p.id));if(selected.length<2)return;
+ const selected=doc.parts.filter(p=>selection.has(p.id)&&p.locked!==true);if(selected.length<2)return;
  const values=selected.map(p=>p[axis]);
  const target=mode==='min'?Math.min(...values):mode==='max'?Math.max(...values):values.reduce((a,b)=>a+b,0)/values.length;
  edit(()=>{for(const p of selected)p[axis]=snapped({x:target,y:target}).x});
 }
 function distribute(axis){
- const selected=doc.parts.filter(p=>selection.has(p.id)).sort((a,b)=>a[axis]-b[axis]);
+ const selected=doc.parts.filter(p=>selection.has(p.id)&&p.locked!==true).sort((a,b)=>a[axis]-b[axis]);
  if(selected.length<3)return;
  const start=selected[0][axis],step=(selected.at(-1)[axis]-start)/(selected.length-1);
  edit(()=>{selected.forEach((p,i)=>{p[axis]=snapped({x:start+i*step,y:0}).x})});
 }
 function layoutSelection(mode){
  const byId=new Map(doc.parts.map(part=>[part.id,part]));
+ const movable=movableGroupMembers();
  const symbols=new Map([...world.querySelectorAll('[data-part]')].map(node=>[node.dataset.part,node]));
  const roots=doc.parts.filter(part=>{
-   if(!selection.has(part.id))return false;
+   if(!selection.has(part.id)||!movable.has(part.id))return false;
    const seen=new Set([part.id]);
    for(let id=part.containerId;id&&!seen.has(id);id=byId.get(id)?.containerId){
      if(selection.has(id))return false;
@@ -1841,6 +1873,7 @@ const menuActions={
  Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
  'Copy as Image':copyCircuitImage,
  'Edit Data':editSelected,'Edit Geometry':editSelected,'Edit Style':editStyle,'Edit Tooltip':()=>editAnnotation('tooltip'),'Edit Link':()=>editAnnotation('link'),
+ 'Lock/Unlock':togglePositionLock,
  'Select All':()=>selectOnly([...doc.parts,...doc.wires]),
  'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
  'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
