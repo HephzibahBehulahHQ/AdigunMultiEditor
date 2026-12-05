@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=436';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=437';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -81,6 +81,7 @@ const isSimulatorTriac=p=>sourceParts[p.type]?.modelId==='simulator-st-triac';
 const isSimulatorNexperiaDiode=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-diode';
 const isSimulatorSmbj=p=>sourceParts[p.type]?.modelId==='simulator-smbj';
 const isSimulatorEeprom=p=>sourceParts[p.type]?.modelId==='simulator-i2c-eeprom';
+const isSimulatorTc74=p=>sourceParts[p.type]?.modelId==='simulator-tc74';
 const isSimulatorRs485=p=>sourceParts[p.type]?.modelId==='simulator-hvd-rs485';
 const isKingbrightDisplay=p=>sourceParts[p.type]?.modelId==='simulator-kingbright-display';
 const isSpsDcLoad=p=>sourceParts[p.type]?.modelId==='sps-ideal-dc-load';
@@ -906,7 +907,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
 export function solveDC(doc,relayStates){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
+ const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
    (!['L','G'].includes(p.type)&&!isResistor(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
@@ -979,7 +980,7 @@ export function solveDC(doc,relayStates){
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorTiHc(part)||isSimulatorAnalogTemperature(part)||isSimulatorOpamp(part)||isSimulator555(part)||isSimulatorIr(part)||isSimulatorAvr(part)||isSimulatorStm32(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorTc74(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorTiHc(part)||isSimulatorAnalogTemperature(part)||isSimulatorOpamp(part)||isSimulator555(part)||isSimulatorIr(part)||isSimulatorAvr(part)||isSimulatorStm32(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -1335,6 +1336,11 @@ function evaluateWiredControl(doc,devices,relayStates){
    ]));
    return {...result,outputs,state:Object.entries(outputs).map(([label,value])=>label+' '+(value===undefined?'?':value?'1':'0')).join(' · ')};
  };
+ const busPullup=(vcc,net)=>doc.parts.some(resistor=>{
+   if(!isResistor(resistor))return false;
+   const a=terminals.get(resistor.id+':0'),b=terminals.get(resistor.id+':1');
+   return ((a===vcc&&b===net)||(b===vcc&&a===net))&&valueOf(resistor)>0;
+ });
  return devices.map(part=>{
    if(scalarSignals.has(part.id))return scalarSignals.get(part.id);
    if(converters.has(part.id))return converters.get(part.id);
@@ -1581,14 +1587,26 @@ function evaluateWiredControl(doc,devices,relayStates){
      const observed=Math.abs(signed),rating=definition.standOffVoltage,active=observed>rating;
      return {...result,active,state:observed+' V DC · '+(active?'above ':'within ')+rating+' V stand-off'};
    }
+   if(isSimulatorTc74(part)){
+     const [nc,sda,ground,scl,vdd]=['1','2','3','4','5'].map(terminal);
+     const result={id:part.id,designator:part.designator,active:false};
+     if(nc!==undefined)return {...result,state:'Leave pin 1 (NC) open'};
+     if(!hasSupply(part,'5','3',{minimumVoltageV:2.7,maximumVoltageV:5.5},true))
+       return {...result,state:'Wire VDD and GND to a 2.7–5.5 V DC source'};
+     if(sda===undefined||scl===undefined||new Set([sda,scl,vdd,ground]).size!==4||
+       !busPullup(vdd,sda)||!busPullup(vdd,scl))return {...result,state:'Wire separate SDA and SCLK pull-ups to VDD'};
+     const temperature=Number(part.properties?.temperatureC??definition.fields.temperatureC.default);
+     const register=String(part.properties?.register??definition.fields.register.default);
+     if(!Number.isInteger(temperature)||temperature<-40||temperature>125||!['0','1'].includes(register))
+       return {...result,state:'Invalid temperature or register'};
+     const byte=register==='0'?temperature&255:0x40;
+     const hex='0x'+byte.toString(16).toUpperCase().padStart(2,'0');
+     return {...result,active:true,address:0x48,register:Number(register),byte,
+       state:'0x48 · '+hex+(register==='0'?' · '+temperature+' °C':' · Data ready')};
+   }
    if(isSimulatorEeprom(part)){
      const vcc=terminal('8'),ground=terminal('4'),sda=terminal('5'),scl=terminal('6'),wp=terminal('7');
      const supply=hasSupply(part,'8','4',{minimumVoltageV:2.5,maximumVoltageV:5.5},true);
-     const pullup=net=>doc.parts.some(resistor=>{
-       if(resistor.type!=='R')return false;
-       const a=terminals.get(resistor.id+':0'),b=terminals.get(resistor.id+':1');
-       return ((a===vcc&&b===net)||(b===vcc&&a===net))&&valueOf(resistor)>0;
-     });
      const addressPins=['1','2','3'].map(terminal),strapped=definition.capacityBytes!==256;
      const address=addressPins.reduce((acc,net,i)=>acc+(strapped&&net===vcc?1<<i:0),0x50);
      const read=key=>{
@@ -1598,7 +1616,7 @@ function evaluateWiredControl(doc,devices,relayStates){
      const [wordAddress,initialByte,writeByte]=['wordAddress','initialByte','writeByte'].map(read);
      const nc=!strapped&&addressPins.some(pin=>pin!==undefined);
      const active=supply&&!nc&&(wp===ground||wp===vcc)&&(!strapped||addressPins.every(pin=>pin===ground||pin===vcc))&&
-       sda!==undefined&&scl!==undefined&&new Set([sda,scl,vcc,ground]).size===4&&pullup(sda)&&pullup(scl)&&
+       sda!==undefined&&scl!==undefined&&new Set([sda,scl,vcc,ground]).size===4&&busPullup(vcc,sda)&&busPullup(vcc,scl)&&
        Number.isInteger(wordAddress)&&wordAddress>=0&&wordAddress<definition.capacityBytes&&
        [initialByte,writeByte].every(byte=>Number.isInteger(byte)&&byte>=0&&byte<=255);
      const protectedWrite=active&&wp===vcc,byte=protectedWrite?initialByte:writeByte;
