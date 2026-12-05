@@ -1,6 +1,6 @@
 import {processBarType,processStepType,processStepOffsets} from './drawsheet-process-bar.mjs';
 import {assignContainer,containerMembers,isContainer,orderedContainers} from './drawsheet-containers.mjs?v=3';
-import {autosizeTextType,autosizeTextLayout,linkAnnotationType,defaultLinkUrl,linkAnnotationUrl} from './drawsheet-general-shapes.mjs?v=12';
+import {autosizeTextType,autosizeTextLayout,linkAnnotationType,defaultLinkUrl,linkAnnotationUrl} from './drawsheet-general-shapes.mjs?v=13';
 import {linkRailPath} from './drawsheet-link-connector.mjs';
 import {taperedArrowPath} from './drawsheet-tapered-arrow.mjs';
 import {drawsheetElbows} from './drawsheet-elbows.mjs';
@@ -13,10 +13,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=439';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=440';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=441';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=442';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -1856,6 +1856,89 @@ function insertDiagramText(text){
    selection=new Set(annotations.map(part=>part.id));
  });
 }
+function parseMermaidFlowchart(text){
+ const nodes=new Map(),edges=[];
+ let direction;
+ for(const [index,raw] of text.split(/\r?\n/).entries()){
+   let line=raw.trim().replace(/;$/,'').trimEnd();
+   if(!line||line.startsWith('%%'))continue;
+   const fail=message=>{throw Error('Line '+(index+1)+': '+message)};
+   if(!direction){
+     const header=line.match(/^(?:flowchart|graph)\s+(TD|TB|BT|LR|RL)$/);
+     if(!header)fail('Start with flowchart TD, TB, BT, LR or RL');
+     direction=header[1];
+     continue;
+   }
+   let from,caption;
+   while(line){
+     const node=line.match(/^([A-Za-z_][\w-]*?)(?=\s|\[|\(|\{|-->|$)(?:\[([^\[\]]*)\]|\(([^()]*)\)|\{([^{}]*)\})?/);
+     if(!node)fail('Expected a node ID or a bracketed label');
+     const [token,key,rectangle,rounded,diamond]=node;
+     const label=(rectangle??rounded??diamond)?.trim().replace(/^"(.*)"$/,'$1').trim();
+     if(label!==undefined&&(!label||label.length>200))fail('Use labels with 1 to 200 characters');
+     if(label!==undefined||!nodes.has(key))nodes.set(key,{label:label??key,
+       shape:rectangle!==undefined?'rectangle':diamond!==undefined?'diamond':'rounded-rectangle'});
+     if(from===key)fail('Connect different nodes');
+     if(from)edges.push({from,to:key,caption});
+     if(nodes.size>100||edges.length>300)fail('Use up to 100 nodes and 300 connections');
+     line=line.slice(token.length).trimStart();
+     if(!line)break;
+     const arrow=line.match(/^-->\s*(?:\|([^|]{1,160})\|\s*)?/);
+     if(!arrow)fail('Expected --> between nodes');
+     caption=arrow[1]?.trim();
+     from=key;line=line.slice(arrow[0].length).trimStart();
+     if(!line)fail('Expected a node after -->');
+   }
+ }
+ if(!nodes.size)throw Error('Enter a flowchart with at least one node');
+ return {nodes,edges,direction};
+}
+function insertMermaid(text){
+ const {nodes,edges,direction}=parseMermaidFlowchart(text);
+ const ranks=new Map(),incoming=new Map(),outgoing=new Map();
+ for(const key of nodes.keys()){incoming.set(key,0);outgoing.set(key,[])}
+ for(const {from,to} of edges){incoming.set(to,incoming.get(to)+1);outgoing.get(from).push(to)}
+ const visit=roots=>{
+   const queue=roots.slice();
+   for(const key of roots)ranks.set(key,0);
+   for(let i=0;i<queue.length;i++){
+     const key=queue[i];
+     for(const to of outgoing.get(key)){
+       if(ranks.has(to))continue;
+       ranks.set(to,ranks.get(key)+1);
+       queue.push(to);
+     }
+   }
+ };
+ visit([...nodes.keys()].filter(key=>incoming.get(key)===0));
+ for(const key of nodes.keys())if(!ranks.has(key))visit([key]);
+ const last=Math.max(...ranks.values()),lanes=new Map(),annotations=new Map();
+ const horizontal=direction==='LR'||direction==='RL',reverse=direction==='RL'||direction==='BT';
+ const start=snapped({x:(innerWidth*.26-view.x)/view.k,y:(innerHeight*.44-view.y)/view.k});
+ const right=doc.parts.reduce((max,part)=>Math.max(max,part.x+Math.max(120,...pinOffsets(part).map(([x])=>Math.abs(x)))+80),start.x);
+ const names=new Set(doc.parts.map(part=>part.designator));
+ let next=1;
+ for(const [key,{shape,label}] of nodes){
+   while(names.has('SH'+next))next++;
+   const rank=reverse?last-ranks.get(key):ranks.get(key),lane=lanes.get(rank)??0;
+   lanes.set(rank,lane+1);
+   annotations.set(key,{id:id(),type:'drawsheet:stencil-general:'+shape,
+     ...snapped({x:right+(horizontal?rank:lane)*200,y:start.y+(horizontal?lane:rank)*140}),
+     designator:'SH'+next++,value:'',properties:{Caption:label}});
+ }
+ const wires=edges.map(({from,to,caption})=>{
+   const a=annotations.get(from),b=annotations.get(to);
+   const dx=b.x-a.x,dy=b.y-a.y;
+   const across=horizontal?dx!==0:dy===0;
+   const pin=across?(dx>0?1:3):(dy>0?2:0);
+   return {id:id(),a:{part:a.id,pin},b:{part:b.id,pin:(pin+2)%4},
+     bend:across,style:{relationship:'uml25-object-flow',...(caption?{caption}:{})}};
+ });
+ edit(()=>{
+   doc.parts.push(...annotations.values());doc.wires.push(...wires);
+   selection=new Set([...annotations.values()].map(part=>part.id));
+ });
+}
 function searchCommands(){
  openMenuPanel('Search commands');
  const search=document.createElement('input'),results=document.createElement('div');
@@ -2063,6 +2146,11 @@ const menuActions={
    form.querySelector('textarea').placeholder='Start -> Review -> Finish';
    form.querySelector('textarea').maxLength=18000;
  },insertDiagramText),
+ 'Insert / Mermaid':()=>openInsertForm('Mermaid','Mermaid source',form=>{
+   const input=form.querySelector('textarea');
+   input.placeholder='flowchart LR\nA[Start] --> B{Review} --> C(Finish)';
+   input.maxLength=18000;
+ },insertMermaid),
  'Insert / Image':insertLocalImage,
  'Appearance / Dark':()=>appearance('Dark'),'Appearance / Light':()=>appearance('Light'),'Appearance / Automatic':()=>appearance('Automatic'),
  'Collapse/Expand':()=>studio.classList.toggle('compact-header'),
