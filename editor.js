@@ -16,6 +16,7 @@ import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=40';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=457';
+import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=15';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
@@ -2183,43 +2184,41 @@ function safetyInput(part,key){
 }
 function toggleRun(value){
  simulationFailure='';
- if(value&&doc.wires.some(wire=>wire.continuations?.length)){
-   simulationFailure='This sheet has cross-sheet links. The simulator currently runs one sheet at a time.';
-   refreshSimulationPanel?.();notice(simulationFailure);return;
- }
+ let simulationDoc;
  let thermal=[],motors=[];
  const damperRun={positions:new Map(),elapsedSeconds:0};
  const plcRun={scans:new Map(),elapsedSeconds:undefined};
  const safetyRun={memory:safetyMemory,input:safetyInput};
- const readSensors=()=>evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun);
+ const readSensors=()=>evaluateSensors(simulationDoc,relayStates,damperRun,safetyRun,plcRun);
  const calculate=()=>{
-   for(const part of doc.parts){
+   for(const part of simulationDoc.parts){
      if(sourceParts[part.type]?.modelId!=='catalog-safety-relay')continue;
      const memory=safetyMemory.get(part.id)??{armed:false,resetReady:false,previousReset:false};
      const next=scanSafetyReset(memory,safetyInput(part,'channelAClosed'),safetyInput(part,'channelBClosed'),safetyInput(part,'reset'));
      safetyMemory.set(part.id,next);
      relayStates.set(part.id,next.armed);
    }
-   const control=evaluateControl(doc,relayStates);
+   const control=evaluateControl(simulationDoc,relayStates);
    for(const result of control)if(result.relay)relayStates.set(result.id,result.active);
    const previous=motors;
-   motors=evaluateMotors(doc,relayStates,previous).map(result=>
+   motors=evaluateMotors(simulationDoc,relayStates,previous).map(result=>
      result.dol?result:previous.find(item=>item.id===result.id&&item.advance&&JSON.stringify(item.feeds)===JSON.stringify(result.feeds))??result
    );
    const signals=[...control,...readSensors(),...motors];
-   const dcPresent=doc.parts.some(part=>isDcSource(part)||['R','C','L'].includes(part.type));
-   const hasGround=doc.parts.some(part=>part.type==='G');
-   const boundedFixture=doc.parts.some(part=>['simulator-kingbright-display','simulator-lm2577-boost'].includes(sourceParts[part.type]?.modelId));
+   const dcPresent=simulationDoc.parts.some(part=>isDcSource(part)||['R','C','L'].includes(part.type));
+   const hasGround=simulationDoc.parts.some(part=>part.type==='G');
+   const boundedFixture=simulationDoc.parts.some(part=>['simulator-kingbright-display','simulator-lm2577-boost'].includes(sourceParts[part.type]?.modelId));
    dcResults=boundedFixture||(signals.length||thermal.length)&&(!hasGround||((motors.length||thermal.length)&&!dcPresent))
-     ?signals:[...solveDC(doc,relayStates),...signals];
+     ?signals:[...solveDC(simulationDoc,relayStates),...signals];
  };
  if(value){
    try{
+     simulationDoc=linkedSimulationCircuit(pages,page);
      relayStates=new Map();
      safetyInputs.clear();safetyMemory.clear();
-     thermal=createThermalRun(doc);
+     thermal=createThermalRun(simulationDoc);
      calculate();
-     if(thermal.length)advanceThermalRun(thermal,evaluateOverloadCurrents(doc,motors,relayStates),0);
+     if(thermal.length)advanceThermalRun(thermal,evaluateOverloadCurrents(simulationDoc,motors,relayStates),0);
    }
    catch(error){simulationFailure=error.message;refreshSimulationPanel?.();notice(error.message);return}
  }
@@ -2248,7 +2247,7 @@ function toggleRun(value){
        for(let step=0;step<10;step++){
          for(const result of motors)result.advance?.(1);
          if(!thermal.length)continue;
-         const currents=evaluateOverloadCurrents(doc,motors,relayStates);
+         const currents=evaluateOverloadCurrents(simulationDoc,motors,relayStates);
          if(advanceThermalRun(thermal,currents,0.01)){
            for(const device of thermal)relayStates.set(device.id,device.state.tripped);
            calculate();
