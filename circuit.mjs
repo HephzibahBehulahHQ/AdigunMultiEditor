@@ -2422,6 +2422,7 @@ for(const entry of [...simulatorNexperiaMosfet,{
    discipline:'Electronics',category:'Active components',family:'Comparators',model:name,short:'Comparator',prefix:'U',
    modelId:'simulator-ideal-comparator',pins,terminals:pins.map(id=>({id,label:id,kind:['VCC','GND'].includes(id)?'power':'signal'})),
    labels:[['VCC',5,-55,'start'],['GND',5,66,'start']],previewBounds:'-92 -92 184 184',
+   fields:{equality:{type:'choice',label:'At equal inputs',default:'high',choices:{low:'Low',high:'High'}}},
    documentation:'DC threshold comparator. Drives the positive supply rail when IN+ is at least IN−, and the return rail otherwise.'};
  parts[type]=[name,'Ideal comparator',
    'M -80 -20 H -45 M -80 20 H -45 M -45 -44 L 53 0 L -45 44 Z M 53 0 H 80 M 0 -80 V -24 M 0 24 V 80 M -37 -20 H -23 M -30 -27 V -13 M -37 20 H -23 M -12 7 H -4 V -7 H 8',
@@ -2435,6 +2436,21 @@ for(const entry of [...simulatorNexperiaMosfet,{
    documentation:'DC Schmitt trigger with external positive feedback. The initial output applies at Run. Adjust a DC source during Run to observe hysteresis.'};
  const [, ,path,points]=parts[comparator];
  parts[type]=[name,name,path.replace('M -12 7 H -4 V -7 H 8','M -12 10 H 2 L 10 -10 H -4 Z'),points];
+}
+{
+ const type='simulator:active.sn74hc08n-first-gate',name='SN74HC08N · Gate 1';
+ const pins=['A','B','Y','2A','2B','GND','3A','3B','4A','4B','VCC'];
+ const points=[[-100,-20],[-100,20],[100,0],[-100,-60],[-100,-40],[0,80],
+   [-100,40],[-100,60],[100,-60],[100,-40],[0,-80]];
+ const path='M -49 -38 H 8 A38 38 0 0 1 8 38 H -49 Z M -100 -20 H -49 M -100 20 H -49 M 46 0 H 100 '+
+   'M 0 -80 V -38 M 0 38 V 80 M -100 -60 H -74 M -100 -40 H -74 M -100 40 H -74 M -100 60 H -74 M 100 -60 H 74 M 100 -40 H 74';
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Active components',family:'Logic gates',model:name,short:'HC08 gate 1',prefix:'U',
+   modelId:'simulator-hc08-first-gate',pins,terminals:pins.map(id=>({id,label:id,kind:['VCC','GND'].includes(id)?'power':'signal'})),
+   labels:points.map(([x,y],index)=>[pins[index],x<0?-70:x>0?70:6,y+(x===0?0:4),x>0?'end':'start']),
+   previewBounds:'-112 -89 224 178',
+   documentation:'Simulates gate 1 of the source SN74HC08N symbol. Tie unused inputs 2A through 4B to the supply return. Uses ideal logic and a 2–6 V supply.'};
+ parts[type]=[name,'SN74HC08N',path,points];
 }
 // Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
 for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
