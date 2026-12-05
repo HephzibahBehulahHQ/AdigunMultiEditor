@@ -1,0 +1,20 @@
+export function mountCircuitCopilot(adapter){
+ const root=document.createElement('aside');root.className='circuit-copilot';const launch=document.createElement('button');launch.type='button';launch.textContent='Adigun BOT';launch.setAttribute('aria-expanded','false');const panel=document.createElement('section');panel.hidden=true;panel.setAttribute('aria-label','MultiEditor circuit copilot');const title=document.createElement('strong');title.textContent='Circuit workspace copilot';const close=document.createElement('button');close.type='button';close.textContent='Close';const form=document.createElement('form'),input=document.createElement('input'),send=document.createElement('button'),out=document.createElement('output');input.setAttribute('aria-label','Circuit copilot request');input.placeholder='summary · add resistor · terminals · wire R1:1 G1:0';input.maxLength=500;send.type='submit';send.textContent='Ask';form.append(input,send);out.setAttribute('aria-live','polite');panel.append(title,close,form,out);root.append(launch,panel);document.body.append(root);
+ const style=document.createElement('style');style.textContent='.circuit-copilot{position:fixed;right:18px;bottom:90px;z-index:250;font:14px/1.5 system-ui}.circuit-copilot button,.circuit-copilot input{min-height:44px;padding:8px 12px;border:1px solid #47717e;border-radius:6px;background:#10202c;color:#edfaff;font:inherit}.circuit-copilot>button{border-radius:24px}.circuit-copilot section{position:absolute;right:0;bottom:54px;width:min(380px,calc(100vw - 28px));max-height:calc(100dvh - 180px);overflow:auto;padding:16px;border:1px solid #22d3ee;border-radius:12px;background:#0b1220;color:#edfaff}.circuit-copilot form{display:grid;gap:8px;margin:12px 0}.circuit-copilot input{min-width:0;width:100%;font-size:16px}.circuit-copilot output{display:block;white-space:pre-wrap;overflow-wrap:anywhere}.circuit-copilot [hidden]{display:none!important}html:not([data-route=studio]) .circuit-copilot{display:none}';document.head.append(style);
+ function toggle(open){panel.hidden=!open;launch.setAttribute('aria-expanded',String(open));if(open)input.focus();}
+ launch.onclick=()=>toggle(panel.hidden);close.onclick=()=>toggle(false);panel.onkeydown=event=>{if(event.key==='Escape'){toggle(false);launch.focus();}};
+ async function run(text){
+  const query=String(text).trim(),ctx=adapter.context();
+  if(/^summary$/i.test(query))return ctx.title+' · '+ctx.parts.length+' components, '+ctx.wires.length+' wires. '+(ctx.running?'Simulation running.':'Simulation stopped.');
+  if(/^terminals$/i.test(query))return ctx.parts.map(p=>p.designator+': '+adapter.terminals(p.id).map(n=>p.designator+':'+n).join(', ')).join('\n')||'Place a component first. Terminal indices here start at zero.';
+  if(/^results$/i.test(query))return ctx.results.length?ctx.results.map(r=>JSON.stringify(r)).join('\n'):'No model results are available. Wire a supported circuit and run simulation.';
+  if(/^(?:run|stop) simulation$/i.test(query)){const value=query.toLowerCase().startsWith('run');return adapter.simulate(value);}
+  if(/^(?:undo|redo)$/i.test(query))return adapter.history(query.toLowerCase());
+  const add=/^add\s+(resistor|capacitor|inductor|ground|voltage source)$/i.exec(query);if(add)return adapter.add({resistor:'R',capacitor:'C',inductor:'L',ground:'G','voltage source':'V'}[add[1].toLowerCase()]);
+  const wire=/^wire\s+([a-z0-9]+):(\d+)\s+(?:->\s*)?([a-z0-9]+):(\d+)$/i.exec(query);if(wire)return adapter.wire(wire[1],Number(wire[2]),wire[3],Number(wire[4]));
+  const value=/^set\s+([a-z0-9]+)\s+value\s+(.+)$/i.exec(query);if(value)return adapter.value(value[1],value[2]);
+  return 'Use summary, add resistor, add voltage source, add ground, terminals, wire R1:1 G1:0, set R1 value 220, run simulation, results, or undo. Results come from the existing supported circuit models, not hardware measurements.';
+ }
+ form.onsubmit=async event=>{event.preventDefault();send.disabled=true;try{out.textContent=await run(input.value);}catch(error){out.textContent=error.message||'The circuit request could not be completed.';}finally{send.disabled=false;}};
+ return {run};
+}
