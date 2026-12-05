@@ -17,7 +17,7 @@ import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=443';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=2';
+import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=3';
 import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=449';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
@@ -1724,13 +1724,15 @@ function importFile(){
  input.click();
 }
 function importDrawSheetXml(){
+ const target=doc;
  const input=document.createElement('input');input.type='file';input.accept='.xml,.drawio,application/xml,text/xml';
  input.onchange=async()=>{
    const file=input.files[0];
    if(!file)return;
    try{
      if(file.size>8_000_000)throw Error('Choose a DrawSheet XML file up to 8 MB.');
-     if(openCircuit(readDrawSheetXml(await file.text())))notice('DrawSheet XML opened at component library scale');
+     const project=await readDrawSheetXml(await file.text());
+     if(target===doc&&openCircuit(project))notice('DrawSheet XML opened at component library scale');
    }catch(error){notice(error.message||'Could not open DrawSheet XML');}
  };
  input.click();

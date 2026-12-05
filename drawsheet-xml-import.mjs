@@ -72,16 +72,49 @@ export function writeDrawSheetXml(project,wireGeometry){
  return new XMLSerializer().serializeToString(xml);
 }
 
-export function readDrawSheetXml(source){
+function parseXml(source){
  if(source.length>8_000_000||/<!DOCTYPE|<!ENTITY/i.test(source))throw Error('Choose a DrawSheet XML file without a document type, up to 8 MB.');
  const root=new DOMParser().parseFromString(source,'application/xml').documentElement;
+ if(root.localName==='parsererror')throw Error('Invalid DrawSheet XML.');
+ return root;
+}
+async function inflatePage(payload,budget){
+ let reader;
+ try{
+   const bytes=Uint8Array.from(atob(payload),character=>character.charCodeAt(0));
+   reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+   const decoder=new TextDecoder('utf-8',{fatal:true});
+   const chunks=[];
+   for(;;){
+     const {done,value}=await reader.read();
+     if(done)break;
+     budget.remaining-=value.byteLength;
+     if(budget.remaining<0)throw Error('Decompressed XML exceeds 8 MB.');
+     chunks.push(decoder.decode(value,{stream:true}));
+   }
+   chunks.push(decoder.decode());
+   return decodeURIComponent(chunks.join(''));
+ }catch(error){
+   if(budget.remaining<0)throw error;
+   throw Error('Invalid compressed DrawSheet data or unsupported browser compression.');
+ }finally{
+   if(reader){await reader.cancel().catch(()=>{});reader.releaseLock()}
+ }
+}
+export async function readDrawSheetXml(source){
+ const root=parseXml(source);
  const models=root.localName==='mxfile'?[...root.children]:root.localName==='mxGraphModel'?[root]:[];
  if(!models.length||models.length>100)throw Error('Expected DrawSheet XML with 1 to 100 pages.');
- const pages=models.map((entry,index)=>{
-   const model=entry.localName==='diagram'?entry.firstElementChild:entry;
-   const graph=model?.querySelector(':scope > root');
+ const pages=[],budget={remaining:8_000_000};
+ for(const [index,entry] of models.entries()){
    const fail=message=>{throw Error((entry.getAttribute('name')||'Page '+(index+1))+': '+message)};
-   if(model?.localName!=='mxGraphModel'||!graph)fail('Expected an uncompressed mxGraphModel.');
+   let model=entry.localName==='diagram'?entry.firstElementChild:entry;
+   if(!model&&entry.localName==='diagram'&&entry.textContent.trim()){
+     try{model=parseXml(await inflatePage(entry.textContent.trim(),budget))}
+     catch(error){fail(error.message)}
+   }
+   const graph=model?.querySelector(':scope > root');
+   if(model?.localName!=='mxGraphModel'||!graph)fail('Expected an mxGraphModel.');
    const cells=new Map(),layers=[],parts=[],wires=[],vertices=new Map();
    for(const cell of graph.children){
      const id=cell.getAttribute('id');
@@ -152,7 +185,7 @@ export function readDrawSheetXml(source){
        via,layerId:layerFor(cell),style:{...(style.get('endArrow')!=='none'?{relationship:'uml25-object-flow'}:{}),
          ...(style.get('dashed')==='1'?{pattern:'Dashed'}:{}),...(caption?{caption}:{})}});
    }
-   return {parts,wires,layers:layers.filter(layer=>layer!==baseLayer)};
- });
+   pages.push({parts,wires,layers:layers.filter(layer=>layer!==baseLayer)});
+ }
  return {title:root.getAttribute('name')||'Imported DrawSheet',pages};
 }
