@@ -15,11 +15,11 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=40';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=489';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=490';
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
-import {readSimulatorSchematic} from './simulator-project-import.mjs?v=25';
+import {readSimulatorSchematic} from './simulator-project-import.mjs?v=26';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=20';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
@@ -33,7 +33,7 @@ import {wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=10';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=5';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=489';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=490';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -2283,7 +2283,7 @@ function toggleRun(value){
  status.removeAttribute('title');
  run=value;status.textContent=run?'Running':'Ready';$('run').textContent=run?'■ Stop':'▶ Run';
  recalculateRun=run?calculate:undefined;
- setRunVoltage=run&&simulationDoc.parts.some(part=>['simulator-ideal-schmitt','simulator-hc08-first-gate','simulator-ideal-nmos','simulator-ideal-pmos','simulator-source-npn'].includes(sourceParts[part.type]?.modelId))
+ setRunVoltage=run&&simulationDoc.parts.some(part=>['simulator-ideal-schmitt','simulator-hc08-first-gate','simulator-hc32-first-gate','simulator-hc86-first-gate','simulator-ideal-nmos','simulator-ideal-pmos','simulator-source-npn'].includes(sourceParts[part.type]?.modelId))
    ?(id,voltage)=>{
      const previous=simulationDoc;
      simulationDoc={...previous,parts:previous.parts.map(part=>part.id===id?{...part,value:voltage+' V'}:part)};
