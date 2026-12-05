@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=468';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=469';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -6,6 +6,14 @@ const standardParts={
  'passive.capacitor':['C',['1','2']],
  'passive.inductor':['L',['1','2']],
  'ground.signal':['G',['0']]
+};
+// Logical pin names in AdigunSimulator core.mjs mapped to physical package pins.
+const logicalPins={
+ 'active.cd4027be-toggle':{'2CLR':'4','2PRE':'7',GND:'8',PRE:'9',J:'10',K:'11',CLR:'12',CLK:'13',Q:'15',VCC:'16'},
+ 'active.sn74hc161n-counter':{RESET_N:'1',Q3:'11',Q2:'12',Q1:'13',Q0:'14'},
+ 'active.sn74hc153n-mux':{'1G':'1',S1:'2',I3:'3',I2:'4',I1:'5',I0:'6',Y:'7',S0:'14','2G':'15'},
+ 'active.cd4555be-decoder':{'1E':'1',A0:'2',A1:'3',Y0:'4',Y1:'5',Y2:'6',Y3:'7','2E':'15'},
+ 'active.cd4532be-encoder':{CODE1:'6',CODE0:'9',VALID:'14'}
 };
 const pairKey=(a,b)=>JSON.stringify([a,b].sort());
 
@@ -59,9 +67,9 @@ function readWires(project,terminals,componentIds){
  for(const net of project.nets){
    if(!Array.isArray(net?.endpoints))throw Error('Invalid AdigunSimulator net');
    for(const key of net.endpoints){
-     readAnchor(key);
-     if(seen.has(key))throw Error('AdigunSimulator terminal appears more than once: '+key);
-     seen.add(key);
+     const {part,pin}=readAnchor(key),physical=part+':'+pin;
+     if(seen.has(physical))throw Error('AdigunSimulator terminal appears more than once: '+key);
+     seen.add(physical);
    }
    const edges=net.connections??net.endpoints.slice(1).map(endpoint=>[net.endpoints[0],endpoint]);
    const endpoints=new Set(net.endpoints);
@@ -94,6 +102,16 @@ export function readSimulatorSchematic(project){
    if(typeof id!=='string'||!id||componentIds.has(id))throw Error('Invalid or duplicate AdigunSimulator component ID');
    componentIds.add(id);
    for(const [pin,name] of pinNames.entries())terminals.set(id+':'+name,{part:id,pin});
+   const aliases=Object.hasOwn(logicalPins,component.libraryId)?logicalPins[component.libraryId]:undefined;
+   if(aliases)for(const {id:physical,label} of sourceParts[type].terminals){
+     const pin=pinNames.indexOf(physical);
+     if(pin>=0&&sourceParts[type].terminals.filter(terminal=>terminal.label===label).length===1&&!terminals.has(id+':'+label))
+       terminals.set(id+':'+label,{part:id,pin});
+   }
+   for(const [label,physical] of Object.entries(aliases??{})){
+     const pin=pinNames.indexOf(physical);
+     if(pin>=0)terminals.set(id+':'+label,{part:id,pin});
+   }
    return {id,type,x,y,r:component.geometry?.schematic?.rotation,
      designator:component.reference,value:type==='G'?'':component.value??parts[type][1]};
  });

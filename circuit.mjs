@@ -5187,6 +5187,22 @@ for(const entry of eplanFeedThrough){
 export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
 registerEplanSymbols(parts,sourceParts,snap);
+// AdigunSimulator core.mjs and schematic-primitive-svg.mjs, revision 35e9dee2a628e47568270b56251c8bd4d6b07563.
+for(const [color,voltage,light] of [['red','2.0','#ff5159'],['green','2.1','#44ef85'],['yellow','2','#ffd94f']]){
+ const type='simulator:diode.led-'+color,name=color[0].toUpperCase()+color.slice(1)+' LED';
+ const body=['path',{d:'M -60 0 H -18 M 18 0 H 60 M -18 -22 V 22 L 18 0 Z M 18 -24 V 24'}];
+ const arrows='M 12 -42 L 24 -54 M 18 -32 L 32 -46';
+ const tips='M 24 -54 L 22 -46 L 16 -52 Z M 32 -46 L 24 -44 L 30 -52 Z';
+ const artwork=tint=>[body,['path',{d:arrows,stroke:tint}],['path',{d:tips,fill:tint,stroke:tint}]];
+ sourceParts[type]={
+   source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',discipline:'Electronics',
+   category:'Diodes',family:'Light-emitting diodes',model:name,short:name,prefix:'D',modelId:'simulator-led-dc',
+   pins:['A','K'],terminals:[{id:'A',label:'Anode',kind:'power'},{id:'K',label:'Cathode',kind:'power'}],
+   artwork:artwork('currentColor'),energizedArtwork:artwork(light),previewBounds:'-70 -65 140 100',
+   documentation:'Piecewise DC forward-drop model. Set Vf in Value. Forward series resistance is 1 mΩ; reverse breakdown and thermal effects are outside the model.'
+ };
+ parts[type]=[name,'Vf '+voltage+' V','',[[-60,0],[60,0]]];
+}
 for(const [id,baseId,name,propertiesSchema,standards] of electroCadImportProfiles){
  const type='electrocad:'+id,baseType='electrocad:'+baseId,base=sourceParts[baseType];
  const {manufacturer,datasheet,...symbol}=base;

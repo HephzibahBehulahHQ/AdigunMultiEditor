@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=468';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=469';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -7,6 +7,7 @@ import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
 export const isDcSource=part=>part.type==='V'||['sps-dc-supply','powerlab-dc-source'].includes(sourceParts[part.type]?.modelId);
 const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simulator-vishay-resistor';
+const isLed=part=>sourceParts[part.type]?.modelId==='simulator-led-dc';
 const isBussedResistorNetwork=part=>sourceParts[part.type]?.modelId==='simulator-bourns-bussed-resistors';
 const isTrimmer=part=>sourceParts[part.type]?.modelId==='simulator-bourns-trimmer';
 const isCapacitor=part=>part.type==='C'||sourceParts[part.type]?.modelId==='simulator-kemet-capacitor';
@@ -917,7 +918,7 @@ export function solveDC(doc,relayStates){
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
+   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isLed(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
@@ -960,11 +961,43 @@ export function solveDC(doc,relayStates){
    add(x,branch,1);add(branch,x,1);add(y,branch,-1);add(branch,y,-1);
    add(branch,size,isDcSource(p)?valueOf(p):0);
  });
- const result=solve(matrix);
+ const leds=elements.filter(({p})=>isLed(p)).map(({p,a,b})=>{
+   const drop=valueOf({...p,value:String(p.value??'').replace(/^\s*Vf\s+/i,'')});
+   if(drop<=0)throw Error('Enter a positive forward voltage for '+p.designator);
+   return {id:p.id,x:indices.get(a),y:indices.get(b),drop,on:false};
+ });
+ const forwardConductance=1000,reverseConductance=1e-10;
+ let result;
+ if(!leds.length)result=solve(matrix);
+ else for(let iteration=0;iteration<=32;iteration++){
+   const system=matrix.map(row=>row.slice());
+   const stamp=(row,col,value)=>{if(row!==undefined&&col!==undefined)system[row][col]+=value};
+   for(const {x,y,drop,on} of leds){
+     const conductance=on?forwardConductance:reverseConductance;
+     stamp(x,x,conductance);stamp(y,y,conductance);stamp(x,y,-conductance);stamp(y,x,-conductance);
+     if(on){stamp(x,size,conductance*drop);stamp(y,size,-conductance*drop)}
+   }
+   result=solve(system);
+   let stable=true;
+   for(const led of leds){
+     const measured=(result[led.x]??0)-(result[led.y]??0);
+     const on=measured>led.drop+(led.on?-1e-9:1e-9);
+     if(on!==led.on){led.on=on;stable=false}
+   }
+   if(stable)break;
+   if(iteration===32)throw Error('LED states did not settle');
+ }
  const voltage=id=>grounds.has(id)?0:result[indices.get(id)];
+ const ledStates=new Map(leds.map(led=>[led.id,led]));
  const readings=new Map();
  for(const {p,a,b,resistance,label} of elements){
    const drop=voltage(a)-voltage(b);
+   if(isLed(p)){
+     const led=ledStates.get(p.id),currentA=led.on?Math.max(0,(drop-led.drop)*forwardConductance):0;
+     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,active:led.on,
+       state:led.on?`${Number(drop.toPrecision(4))} V · ${Number((currentA*1000).toPrecision(4))} mA`:'Off · 0 mA'});
+     continue;
+   }
    if(isTrimmer(p)){
      if(readings.has(p.id))continue;
      const reference=voltage(terminal(p,2))-voltage(terminal(p,0));
