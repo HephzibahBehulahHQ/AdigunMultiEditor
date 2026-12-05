@@ -21,6 +21,7 @@ import {menus} from './menus.mjs?v=14';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
+import {readAutoCadProject} from './autocad-project-import.mjs';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs';
 import {collectWiringNets} from './wiring-reference.mjs';
@@ -1895,6 +1896,13 @@ function openProjectData(value){
 }
 function openCircuit(value){
  if(value?.contentType==='application/gliffy+json')return openProjectData(readGliffy(value));
+ if(value?.format==='adigun-ai-autocad-workspace'){
+   if(!openProjectData(readAutoCadProject(value,{sourceParts,parts})))return false;
+   const bounds=world.getBBox();
+   view.x-=bounds.x+bounds.width/2;view.y-=bounds.y+bounds.height/2;
+   draw();
+   return true;
+ }
  if(value&&Object.hasOwn(value,'pages'))return openProjectData(value);
  if(value&&Object.hasOwn(value,'sheets'))return openProjectData(importElectroCadProject(value));
  const next=importCircuit(value);
