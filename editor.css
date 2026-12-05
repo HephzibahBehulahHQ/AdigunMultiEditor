@@ -80,6 +80,7 @@
 #propertyFields textarea{width:100%;min-width:0;resize:vertical;background:var(--control);color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:7px 10px;font:inherit;font-family:monospace}
 #propertyFields input[type="checkbox"]{width:auto;justify-self:start}
 #canvas.hide-pin-marks .pin-mark{visibility:hidden}
+.part-body{pointer-events:bounding-box}
 .part .source-pin-label,.component-tiles .source-pin-label{font-size:10px;fill:currentColor;stroke:none}
 #componentGroups details details{margin-left:10px}
 #propertyFields dl{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px}#propertyFields dd{margin:0;overflow-wrap:anywhere}
