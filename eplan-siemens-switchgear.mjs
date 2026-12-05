@@ -322,5 +322,128 @@ export const siemensSwitchgear = [
         "retrievedAt": "2026-11-15"
       }
     ]
+  },
+  {
+    "supportedComponentIds": [
+      "siemens-3ld2203-0tk51"
+    ],
+    "schemaVersion": 1,
+    "id": "siemens-3ld9200-5b",
+    "manufacturer": "Siemens",
+    "manufacturerPartNumber": "3LD9200-5B",
+    "model": "SENTRON 3LD9200-5B",
+    "name": "Front-mounted isolator auxiliary switch · 1 NO + 1 NC",
+    "family": "isolator-auxiliary",
+    "referencePrefix": "Q",
+    "category": "Electrical · Verified isolator accessory",
+    "symbol": {
+      "id": "auxiliary.3ld9200-5b.v1",
+      "view": "schematic",
+      "unit": "mm",
+      "width": 160,
+      "height": 100,
+      "pins": [
+        {
+          "id": "no-23",
+          "localNumber": "23",
+          "name": "Normally-open input",
+          "x": -60,
+          "y": -20,
+          "electricalType": "passive",
+          "connectionType": "screw"
+        },
+        {
+          "id": "no-24",
+          "localNumber": "24",
+          "name": "Normally-open output",
+          "x": 60,
+          "y": -20,
+          "electricalType": "passive",
+          "connectionType": "screw"
+        },
+        {
+          "id": "nc-11",
+          "localNumber": "11",
+          "name": "Normally-closed input",
+          "x": -60,
+          "y": 20,
+          "electricalType": "passive",
+          "connectionType": "screw"
+        },
+        {
+          "id": "nc-12",
+          "localNumber": "12",
+          "name": "Normally-closed output",
+          "x": 60,
+          "y": 20,
+          "electricalType": "passive",
+          "connectionType": "screw"
+        }
+      ],
+      "internalConnections": [],
+      "numberingNote": "23/24 NO and 11/12 NC follow the Siemens product marking. NO closes after and opens before the main switch; NC has the opposite sequence. Requires compatible mechanical mounting. Coordinates are schematic; switching and mechanical coupling are not simulated."
+    },
+    "specifications": {
+      "contactComposition": {
+        "value": "1 NO + 1 NC"
+      },
+      "ratedDC13At24V": {
+        "value": 4,
+        "unit": "A"
+      },
+      "ratedAC15At230V": {
+        "value": 3,
+        "unit": "A"
+      },
+      "mounting": {
+        "value": "3LD2 front mounting; compatible with 3LD22 per LV10 selection table"
+      },
+      "noSequence": {
+        "value": "Lagging switch-on; leading switch-off"
+      },
+      "ncSequence": {
+        "value": "Leading switch-on; lagging switch-off"
+      },
+      "screwTorque": {
+        "minimum": 0.8,
+        "maximum": 1.2,
+        "unit": "N·m"
+      }
+    },
+    "instanceProperties": {
+      "position": {
+        "type": "string",
+        "default": "",
+        "maximumLength": 24
+      },
+      "marking": {
+        "type": "string",
+        "default": "",
+        "maximumLength": 40
+      },
+      "comment": {
+        "type": "string",
+        "default": "Verify mechanical mounting and control function; not a standalone safety function.",
+        "maximumLength": 160
+      }
+    },
+    "sources": [
+      {
+        "publisher": "Siemens",
+        "title": "3LD9200-5B product datasheet",
+        "url": "https://www.mouser.lt/datasheet/3/5917/6/3LD92005B_datasheet_en.pdf",
+        "documentRevision": "Siemens datasheet 4/7/2026, 3 pages; manufacturer document hosted by Mouser.",
+        "revisionNote": "Exact identity, contact marking, 4 A DC-13 at 24 V, contact sequence and terminal torque. Not installation approval.",
+        "retrievedAt": "2026-11-15"
+      },
+      {
+        "publisher": "Siemens",
+        "title": "LV10 04/2022 switch disconnectors · auxiliary-switch selection",
+        "url": "https://cache.industry.siemens.com/dl/files/643/109750643/att_1104557/v1/08_SwitchDisconnectors_LV10_042022_EN_202205241458164260.pdf",
+        "documentRevision": "04/2022",
+        "revisionNote": "3LD9200-5B front-mount accessory listed for 3LD22 32 A.",
+        "retrievedAt": "2026-11-15"
+      }
+    ]
   }
 ];
