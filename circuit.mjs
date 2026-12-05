@@ -5203,6 +5203,31 @@ for(const [color,voltage,light] of [['red','2.0','#ff5159'],['green','2.1','#44e
  };
  parts[type]=[name,'Vf '+voltage+' V','',[[-60,0],[60,0]]];
 }
+{
+ const provenance={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Switches & Pushbuttons',family:'Manual controls',prefix:'SW',modelId:'ideal-terminal-block'};
+ const terminals=pins=>pins.map(id=>({id,label:id,kind:'passive',direction:'bidirectional'}));
+ const momentary='simulator:input.pushbutton',selector='simulator:input.spdt-switch';
+ sourceParts[momentary]={...provenance,model:'Momentary pushbutton',short:'Pushbutton',
+   pins:['1','2'],terminals:terminals(['1','2']),normallyClosed:false,wiring:[[0,1]],
+   knife:{open:'M -22 0 L 18 -20',closed:'M -22 0 H 22'},
+   circles:[[-22,0,4,'currentColor'],[22,0,4,'currentColor']],
+   fields:{pressed:{type:'choice',label:'Initial position',default:'false',choices:{false:'Released',true:'Pressed'}}},
+   previewBounds:'-70 -49 140 74',documentation:'Ideal normally open contact. Hold the button in Properties during simulation to close the contact.'
+ };
+ parts[momentary]=['Momentary pushbutton','Normally open','M -60 0 H -22 M 22 0 H 60 M 0 -26 V -40 M -10 -40 H 10',[[-60,0],[60,0]]];
+ const base='M -60 0 H -28 M 26 -20 H 60 M 26 20 H 60';
+ sourceParts[selector]={...provenance,model:'SPDT switch',short:'SPDT switch',
+   pins:['COM','A','B'],terminals:terminals(['COM','A','B']),wiring:[],
+   switchingSequence:[[[0,1]],[[0,2]]],
+   switchingPaths:[base+' M -28 0 L 26 -20',base+' M -28 0 L 26 20'],
+   circles:[[-28,0,4,'currentColor'],[26,-20,4,'currentColor'],[26,20,4,'currentColor']],
+   fields:{switchingStep:{type:'choice',label:'Contact position',default:'1',choices:{1:'A',2:'B'}}},
+   labels:[['COM',-50,-9],['A',50,-29],['B',50,34]],previewBounds:'-70 -43 140 88',
+   documentation:'Ideal changeover. Only the selected throw is connected to COM.'
+ };
+ parts[selector]=['SPDT switch','Position A',base,[[-60,0],[60,-20],[60,20]]];
+}
 for(const [id,baseId,name,propertiesSchema,standards] of electroCadImportProfiles){
  const type='electrocad:'+id,baseType='electrocad:'+baseId,base=sourceParts[baseType];
  const {manufacturer,datasheet,...symbol}=base;

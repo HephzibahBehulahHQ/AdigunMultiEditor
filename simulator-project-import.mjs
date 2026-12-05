@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=469';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=470';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -112,8 +112,13 @@ export function readSimulatorSchematic(project){
      const pin=pinNames.indexOf(physical);
      if(pin>=0)terminals.set(id+':'+label,{part:id,pin});
    }
+   const value=type==='G'?'':component.value??parts[type][1];
+   const properties=type==='simulator:input.pushbutton'?
+     {pressed:String(/^(closed|on|pressed|normally-closed)$/i.test(String(value).trim()))}:
+     type==='simulator:input.spdt-switch'?
+       {switchingStep:/\(B\)|^(?:Position\s+)?B$|discharge/i.test(String(value).trim())?'2':'1'}:undefined;
    return {id,type,x,y,r:component.geometry?.schematic?.rotation,
-     designator:component.reference,value:type==='G'?'':component.value??parts[type][1]};
+     designator:component.reference,value,...(properties?{properties}:{})};
  });
 
  const wires=readWires(project,terminals,componentIds);
