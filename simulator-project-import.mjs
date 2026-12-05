@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=495';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=496';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -125,7 +125,8 @@ export function readSimulatorSchematic(project){
    let value=type==='G'?'':component.value??parts[type][1];
    if(type==='simulator:power.solar-cell'&&sourceLight!==undefined&&!/(?:^|;)\s*light\s/i.test(value))
      value+='; Light '+sourceLight+'%';
-   const properties=type==='simulator:active.cd4026be-decade'&&project.nets.some(net=>net.endpoints?.includes(id+':ENABLE'))?{clocked:'true'}:
+   const properties=type==='simulator:active.atmega328p-debounce'?{sampleCount:Number(String(value).match(/stable samples\s+(\d+)/i)?.[1]??3)}:
+     type==='simulator:active.cd4026be-decade'&&project.nets.some(net=>net.endpoints?.includes(id+':ENABLE'))?{clocked:'true'}:
      type==='simulator:active.sn74hc161n-counter'&&project.nets.some(net=>net.endpoints?.includes(id+':RESET_N'))?{clocked:'true'}:
      type==='simulator:active.comparator-dual-ideal'&&/\bVin\s*[<>]/i.test(value)?{equality:'low'}:
      type==='simulator:input.pushbutton'?
