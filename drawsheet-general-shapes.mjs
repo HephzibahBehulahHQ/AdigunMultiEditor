@@ -6,6 +6,11 @@ const ellipse=(width,height)=>['ellipse',{cx:width/2,cy:height/2,rx:width/2,ry:h
 const path=(d,attrs={})=>['path',{d,...paint,...attrs}];
 const detail=d=>path(d,{fill:'none'});
 const cardinal=[[.5,0],[1,.5],[.5,1],[0,.5]];
+const captionShapes=new Set(['Rectangle','Rounded Rectangle','Diamond']);
+const captionGraphic=(width,height)=>['text',{
+ x:width*.15,y:height*.24,fill:'Text color','font-size':12,'font-family':'system-ui',
+ 'dominant-baseline':'hanging'
+},{field:'Caption',wrap:Math.floor(width*.7/6.5),leading:14,maxLines:Math.floor(height*.6/14)}];
 const normalized=(width,height,d)=>path(d,{transform:`scale(${width/160} ${height/64})`});
 const shapes=[
  ['Rectangle',120,60,[rect(120,60)]],
@@ -45,10 +50,11 @@ const shapes=[
 export const generalStencilFamily={
  namespace:'stencil',slug:'general',name:'General shapes',discipline:'Design',category:'Diagram shapes',
  manufacturer:'',prefix:'SH',package:'Diagram stencil',minScale:1,fitLongSide:true,
+ fieldOptions:{Caption:{multiline:true,maximumLength:200}},
  rows:shapes.map(([name,width,height,artwork,anchors=cardinal])=>[
   name.toLowerCase().replaceAll(' ','-'),name,name,null,null,width,height,anchors,
-  [[fill,'#18314a'],[stroke,'#dceaff']],
-  [['rect',{width,height,fill:'transparent','pointer-events':'all'}],...artwork]
+  [[fill,'#18314a'],[stroke,'#dceaff'],...(captionShapes.has(name)?[['Caption',''],['Text color','#dceaff']]:[])],
+  [['rect',{width,height,fill:'transparent','pointer-events':'all'}],...artwork,...(captionShapes.has(name)?[captionGraphic(width,height)]:[])]
  ])
 };
 const labels=[
