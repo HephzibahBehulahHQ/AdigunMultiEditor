@@ -679,6 +679,7 @@ function draw({showAll=false}={}){
      element('title',{},group).textContent=p.tooltip;
    }
    const shape=element('g',{transform:'rotate('+(p.r||0)+') scale('+(p.fx||1)+' '+(p.fy||1)+')'},group);
+   if(!isContainer(p))shape.classList.add('part-body');
    Object.assign(shape.style,componentSymbolStyle(p.symbolStyle??{}));
    const simulationResult=run?dcResults.find(result=>result.id===p.id):undefined;
    const active=run?(relayStates.get(p.id)??simulationResult?.active):undefined;
