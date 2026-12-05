@@ -17,7 +17,7 @@ import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=449';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {readGliffy} from './gliffy-import.mjs';
+import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
@@ -1789,14 +1789,16 @@ function openSharedCircuit(){
  }catch(error){notice(error.message||'Could not open shared circuit')}
 }
 function importFile({gliffy=false}={}){
- const input=document.createElement('input');input.type='file';input.accept=gliffy?'.gliffy,.json':'.json,.gliffy';
+ const input=document.createElement('input');input.type='file';input.accept=gliffy?'.gliffy,.json,.zip':'.json,.gliffy';
+ const target=doc;
  input.onchange=async()=>{
   try{
    const file=input.files[0];
    if(!file)return;
-   if(gliffy&&file.size>8_000_000)throw Error('Choose a Gliffy JSON diagram up to 8 MB.');
-   const value=JSON.parse(await file.text());
-   if(gliffy)openProjectData(readGliffy(value));else openCircuit(value);
+   if(gliffy||file.name.toLowerCase().endsWith('.gliffy')){
+     const project=await readGliffyFile(file);
+     if(target===doc)openProjectData(project);
+   }else openCircuit(JSON.parse(await file.text()));
   }catch(error){notice(error.message||'Could not read this circuit file')}
  };
  input.click();
