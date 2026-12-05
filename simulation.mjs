@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=497';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=498';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1019,6 +1019,7 @@ const isSchmitt=part=>sourceParts[part.type]?.modelId==='simulator-ideal-schmitt
 const isJkFlipFlop=part=>sourceParts[part.type]?.modelId==='simulator-cd4027-clocked';
 const isTrafficDemo=part=>sourceParts[part.type]?.modelId==='simulator-traffic-demo';
 const isDebounce=part=>sourceParts[part.type]?.modelId==='simulator-clocked-debounce';
+const isRingPair=part=>sourceParts[part.type]?.modelId==='simulator-hc74-ring';
 const isDFlipFlop=part=>sourceParts[part.type]?.modelId==='simulator-hc74-register';
 const isSrLatch=part=>sourceParts[part.type]?.modelId==='simulator-hc02-latch';
 const isDcLogicGate=part=>Boolean(sourceParts[part.type]?.dcGate);
@@ -1222,7 +1223,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isDebounce(p)&&!isTrafficDemo(p)&&!isJkFlipFlop(p)&&!isClockedCounter(p)&&!isKingbrightDisplay(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
+   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isRingPair(p)&&!isDebounce(p)&&!isTrafficDemo(p)&&!isJkFlipFlop(p)&&!isClockedCounter(p)&&!isKingbrightDisplay(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  const unsupportedTransient=transient&&doc.parts.find(p=>(p.type==='L'&&!transient.inductors.has(p.id))||
    (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
@@ -1295,6 +1296,18 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      const previous=relayStates?.get(p.id);
      return [{p,a:q,b:low,comparator:{high,low,active:previous?.q??false,
        debounce:{input,clock,reset,mcuReset,required,previous}}}];
+   }
+   if(isRingPair(p)){
+     const [d1,d2,clk1,clk2,pre1,clr1,pre2,clr2,q1,q2,high,low]=Array.from({length:12},(_,pin)=>terminal(p,pin));
+     if(new Set([high,low,q1,q2]).size!==4||
+       [d1,d2,clk1,clk2,pre1,clr1,pre2,clr2,high,low].some(net=>!net.startsWith('wire:')))
+       throw Error('Wire supply, data, clock and asynchronous inputs on '+p.designator);
+     const previous=relayStates?.get(p.id);
+     return [[q1,d1,clk1,pre1,clr1],[q2,d2,clk2,pre2,clr2]].map(([out,data,clock,preset,clear],channel)=>{
+       const stored=previous?.[channel]?.q??false;
+       return {p,a:out,b:low,comparator:{high,low,active:stored,
+         register:{clear,data,clock,preset,stored,previousClock:previous?.[channel]?.clock,channel}}};
+     });
    }
    if(isDFlipFlop(p)||isJkFlipFlop(p)){
      const jk=isJkFlipFlop(p);
@@ -1382,6 +1395,9 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  }
  const currentBranches=new Map();
  const comparators=[];
+ // Directly connected stages sample their peers' stored output before any stage advances.
+ const ringDrivers=new Map(elements.filter(({comparator})=>comparator?.register?.channel!==undefined)
+   .map(({a,comparator})=>[a,comparator.register.stored]));
  sources.forEach(({p,a,b,resistance,inputs,comparator,coil},i)=>{
    const x=indices.get(a),y=indices.get(b),branch=nodeIds.length+i;
    if(comparator){
@@ -1491,7 +1507,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
          enable?(counter.stored+1)%16:counter.stored;
        next=bit===4?highAt(counter.ent)&&counter.count===15:Boolean(counter.count&(1<<bit));
      }else if(register){
-       const {jk,stored}=register;
+       const {jk=false,stored}=register;
        const [minimum,maximum]=jk?[3,18]:[2,6];
        if(supply<minimum||supply>maximum)throw Error('Use a '+minimum+'–'+maximum+' V supply for '+p.designator);
        const threshold=voltage(low)+0.5*supply;
@@ -1499,7 +1515,8 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
        const clockHigh=highAt(register.clock);
        const preset=highAt(register.preset)===jk,clear=highAt(register.clear)===jk;
        const rising=clockHigh&&register.previousClock===false;
-       const captured=jk&&stored?!highAt(register.k):highAt(register.data);
+       const captured=jk&&stored?!highAt(register.k):
+         register.channel===undefined?highAt(register.data):(ringDrivers.get(register.data)??highAt(register.data));
        register.invalid=preset&&clear;
        next=preset||(!clear&&(rising?captured:stored));
        register.clockHigh=clockHigh;
@@ -1560,7 +1577,19 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
    }
    if(comparator?.register){
      const {register,active}=comparator;
-     relayStates?.set(p.id,{q:register.invalid?register.stored:active,clock:register.clockHigh});
+     const next={q:register.invalid?register.stored:active,clock:register.clockHigh};
+     if(register.channel!==undefined){
+       const prior=relayStates?.get(p.id)??[];
+       const current=prior.slice();
+       current[register.channel]=next;
+       relayStates?.set(p.id,current);
+       const outputs=readings.get(p.id)?.outputs??{};
+       outputs['Q'+(register.channel+1)]=active;
+       const state=Object.entries(outputs).map(([name,value])=>name+' '+(value?'high':'low')).join(' · ');
+       readings.set(p.id,{id:p.id,designator:p.designator,outputs,state});
+       continue;
+     }
+     relayStates?.set(p.id,next);
      const state=register.reason+' · Q '+(active?'high':'low');
      readings.set(p.id,{id:p.id,designator:p.designator,active,voltage:voltage(a)-voltage(b),state});
      continue;

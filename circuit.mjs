@@ -2539,6 +2539,21 @@ for(const [code,logic,symbol] of [
    documentation:'Simulates the source traffic-light demonstration one state per rising clock edge. Assert reset low to initialize the demonstration.'};
  parts[type]=[name,'ATmega328P-PU',path,points];
 }
+{
+ const type='simulator:active.sn74hc74n-ring-pair',name='SN74HC74N · Dual D flip-flop';
+ const pins=['D1','D2','CLK1','CLK2','PRE1','CLR1','PRE2','CLR2','Q1','Q2','VCC','GND'];
+ const points=[[-120,-60],[-120,20],[-120,-40],[-120,40],[-120,-80],[-120,-20],[-120,0],[-120,60],[120,-40],[120,40],[0,-120],[0,100]];
+ const path='M -80 -92 H 80 V -8 H -80 Z M -80 -6 H 80 V 80 H -80 Z M 0 -120 V -92 M 0 80 V 100 '+
+   points.filter(([x])=>x!==0).map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*80).join(' ')+
+   ' M -80 -47 L -70 -40 L -80 -33 M -80 33 L -70 40 L -80 47';
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Digital logic',family:'Logic gates',model:name,short:'Dual D flip-flop',prefix:'U',
+   modelId:'simulator-hc74-ring',pins,terminals:pins.map(id=>({id,label:id})),
+   labels:points.map(([x,y],index)=>[pins[index],x<0?-68:x>0?77:7,y+4,x>0?'end':'start']),
+   previewBounds:'-134 -132 268 248',
+   documentation:'Two rising-edge D flip-flops with active-low preset and clear. Wire the outputs to the next data inputs to build the Simulator ring circuit.'};
+ parts[type]=[name,'SN74HC74N',path,points];
+}
 // Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
 for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
  ['st.lm358dt','STMicroelectronics','LM358DT','SO-8',['OUT1','IN1-','IN1+','VCC-','IN2+','IN2-','OUT2','VCC+'],3,30,
