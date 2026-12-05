@@ -15,13 +15,13 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=40';
-import {solveDC,solveRcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=467';
+import {solveDC,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=468';
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
 import {readSimulatorSchematic} from './simulator-project-import.mjs?v=7';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
-import {menus} from './menus.mjs?v=18';
+import {menus} from './menus.mjs?v=19';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
@@ -2946,43 +2946,44 @@ function openSimulationResults(){
  };
  refreshSimulationPanel();start.focus();
 }
-function openRcTransient(){
- openMenuPanel('RC Transient Analysis');
+function openReactiveTransient(includeInductors=false){
+ openMenuPanel(includeInductors?'RLC Transient Analysis':'RC Transient Analysis');
  const form=document.createElement('form'),duration=document.createElement('input'),label=document.createElement('label');
- duration.type='number';duration.step='any';duration.min='0.000001';duration.required=true;duration.value='1';
+ duration.type='number';duration.step='any';duration.min='0.000001';duration.required=true;duration.value=includeInductors?'0.01':'1';
  label.append('Duration (seconds) ',duration);
  const run=document.createElement('button');run.type='submit';run.textContent='Calculate transient';
- const capacitor=document.createElement('select');capacitor.setAttribute('aria-label','Capacitor');capacitor.hidden=true;
+ const component=document.createElement('select');component.setAttribute('aria-label',includeInductors?'Component':'Capacitor');component.hidden=true;
  const samples=document.createElement('div'),status=document.createElement('p');status.setAttribute('role','status');
  let traces=[];
  const format=value=>Number(value.toPrecision(5));
  const render=()=>{
    samples.replaceChildren();
-   const trace=traces[Number(capacitor.value)];
+   const trace=traces[Number(component.value)];
    if(!trace)return;
    const table=document.createElement('table');
    const header=table.insertRow();
-   for(const heading of ['Time (s)','Voltage (V)']){
+   for(const heading of ['Time (s)',trace.quantity==='currentA'?'Current (A)':'Voltage (V)']){
      const column=document.createElement('th');column.scope='col';column.textContent=heading;header.append(column);
    }
-   for(const {time,voltage} of trace.samples){
-     const row=table.insertRow();row.insertCell().textContent=format(time);row.insertCell().textContent=format(voltage);
+   for(const sample of trace.samples){
+     const row=table.insertRow();row.insertCell().textContent=format(sample.time);row.insertCell().textContent=format(sample[trace.quantity]);
    }
    samples.append(table);
  };
- capacitor.onchange=render;
+ component.onchange=render;
  form.onsubmit=event=>{
    event.preventDefault();
-   traces=[];capacitor.hidden=true;samples.replaceChildren();
+   traces=[];component.hidden=true;samples.replaceChildren();
    try{
-     traces=solveRcTransient(linkedSimulationCircuit(pages,page),duration.valueAsNumber);
-     capacitor.replaceChildren(...traces.map(({designator},index)=>new Option(designator,index)));
-     capacitor.hidden=false;
+     const solve=includeInductors?solveRlcTransient:solveRcTransient;
+     traces=solve(linkedSimulationCircuit(pages,page),duration.valueAsNumber);
+     component.replaceChildren(...traces.map(({designator},index)=>new Option(designator,index)));
+     component.hidden=false;
      status.textContent='Transient calculated.';
      render();
    }catch(error){status.textContent=error.message}
  };
- form.append(label,run);flyout.append(form,status,capacitor,samples);duration.focus();
+ form.append(label,run);flyout.append(form,status,component,samples);duration.focus();
 }
 function openCrossSheetConnections(){
  openMenuPanel('Off-page wiring');
@@ -4213,7 +4214,7 @@ const menuActions={
  'Validate Circuit':openCircuitValidation,
  'Wiring Reference':openWiringReference,
  'Cross-sheet Connections':openCrossSheetConnections,
- 'Simulation Results':openSimulationResults,'RC Transient':openRcTransient,
+ 'Simulation Results':openSimulationResults,'RC Transient':()=>openReactiveTransient(),'RLC Transient':()=>openReactiveTransient(true),
  'Bill of Materials':openBillOfMaterials,
  Plugins:openPlugins,
  Tags:openTags,

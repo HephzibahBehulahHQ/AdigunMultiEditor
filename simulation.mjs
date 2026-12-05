@@ -924,14 +924,15 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
  }
  return readings;
 }
-export function solveDC(doc,relayStates,capacitorRun){
+export function solveDC(doc,relayStates,transient){
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
    (!['L','G'].includes(p.type)&&!isResistor(p)&&!isLed(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
- const unsupportedTransient=capacitorRun&&doc.parts.find(p=>p.type==='L'||(outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
- if(unsupportedTransient)throw Error('RC transient mode does not support '+unsupportedTransient.designator);
+ const unsupportedTransient=transient&&doc.parts.find(p=>(p.type==='L'&&!transient.inductors.has(p.id))||
+   (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
+ if(unsupportedTransient)throw Error('Transient mode does not support '+unsupportedTransient.designator);
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const wireNets=nets(doc,relayStates), terminals=new Map();
  const terminalKey=(p,i)=>p+':'+i;
@@ -965,17 +966,23 @@ export function solveDC(doc,relayStates,capacitorRun){
  const matrix=Array.from({length:size},()=>new Float64Array(size+1));
  const add=(row,col,value)=>{if(row!==undefined&&col!==undefined)matrix[row][col]+=value};
  for(const {p,a,b,resistance} of elements){
-   const capacitor=capacitorRun?.states.get(p.id);
+   const capacitor=transient?.capacitors.get(p.id);
    if(resistance===undefined&&!isResistor(p)&&!capacitor)continue;
    const x=indices.get(a),y=indices.get(b);
-   const g=capacitor?capacitor.farads/capacitorRun.step:1/(resistance??valueOf(p));
+   const g=capacitor?capacitor.farads/transient.step:1/(resistance??valueOf(p));
    add(x,x,g);add(y,y,g);add(x,y,-g);add(y,x,-g);
    if(capacitor){add(x,size,g*capacitor.voltage);add(y,size,-g*capacitor.voltage)}
  }
+ const currentBranches=new Map();
  sources.forEach(({p,a,b},i)=>{
    const x=indices.get(a),y=indices.get(b),branch=nodeIds.length+i;
    add(x,branch,1);add(branch,x,1);add(y,branch,-1);add(branch,y,-1);
-   add(branch,size,isDcSource(p)?valueOf(p):0);
+   const inductor=transient?.inductors.get(p.id);
+   if(inductor){
+     const resistance=inductor.henries/transient.step;
+     add(branch,branch,-resistance);add(branch,size,-resistance*inductor.currentA);
+     currentBranches.set(p.id,branch);
+   }else add(branch,size,isDcSource(p)?valueOf(p):0);
  });
  const leds=elements.filter(({p})=>isLed(p)).map(({p,a,b})=>{
    const drop=valueOf({...p,value:String(p.value??'').replace(/^\s*Vf\s+/i,'')});
@@ -1008,6 +1015,10 @@ export function solveDC(doc,relayStates,capacitorRun){
  const readings=new Map();
  for(const {p,a,b,resistance,label} of elements){
    const drop=voltage(a)-voltage(b);
+   if(currentBranches.has(p.id)){
+     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA:result[currentBranches.get(p.id)]});
+     continue;
+   }
    if(isPolarizedCapacitor(p)){
      const rating=polarizedCapacitorRating(p),reading=Number(drop.toPrecision(4))+' V';
      const state=drop < -1e-8?reading+' · Reverse polarity':
@@ -1041,31 +1052,37 @@ export function solveDC(doc,relayStates,capacitorRun){
  return [...readings.values()];
 }
 
-export function solveRcTransient(doc,duration){
+function solveReactiveTransient(doc,duration,includeInductors){
  if(!Number.isFinite(duration)||duration<=0)throw Error('Enter a positive duration in seconds.');
- const steps=240,states=new Map();
- const capacitors=doc.parts.filter(isCapacitor);
- if(!capacitors.length)throw Error('Place a capacitor to run RC transient analysis.');
- const series=capacitors.map(part=>{
+ const steps=240,capacitors=new Map(),inductors=new Map();
+ const devices=doc.parts.filter(part=>isCapacitor(part)||(includeInductors&&part.type==='L'));
+ if(!devices.length)throw Error(includeInductors?'Place a capacitor or inductor to run RLC transient analysis.':
+   'Place a capacitor to run RC transient analysis.');
+ const series=devices.map(part=>{
+   const inductor=part.type==='L',quantity=inductor?'currentA':'voltage';
    const [value,...details]=String(part.value??'').split(';');
-   const farads=valueOf({...part,value:value.replace(/^\s*C\s+/i,'')});
-   const initial=details.find(detail=>/^\s*Vstart\s+/i.test(detail));
-   const voltage=initial?valueOf({...part,value:initial.replace(/^\s*Vstart\s+/i,'')}):0;
-   if(farads<=0)throw Error('Enter a positive capacitance for '+part.designator);
-   states.set(part.id,{farads,voltage});
-   return {id:part.id,designator:part.designator,samples:[{time:0,voltage}]};
+   const magnitude=valueOf({...part,value:value.replace(inductor?/^\s*L\s+/i:/^\s*C\s+/i,'')});
+   const prefix=inductor?/^\s*Istart\s+/i:/^\s*Vstart\s+/i;
+   const initial=details.find(detail=>prefix.test(detail));
+   const start=initial?valueOf({...part,value:initial.replace(prefix,'').replace(/\s*A\s*$/i,'')}):0;
+   if(magnitude<=0)throw Error('Enter a positive '+(inductor?'inductance':'capacitance')+' for '+part.designator);
+   if(inductor)inductors.set(part.id,{henries:magnitude,currentA:start});
+   else capacitors.set(part.id,{farads:magnitude,voltage:start});
+   return {id:part.id,designator:part.designator,quantity,samples:[{time:0,[quantity]:start}]};
  });
- const capacitorRun={states,step:duration/steps};
+ const transient={capacitors,inductors,step:duration/steps};
  for(let index=1;index<=steps;index++){
-   const readings=new Map(solveDC(doc,undefined,capacitorRun).map(reading=>[reading.id,reading.voltage]));
+   const readings=new Map(solveDC(doc,undefined,transient).map(reading=>[reading.id,reading]));
    for(const trace of series){
-     const voltage=readings.get(trace.id);
-     states.get(trace.id).voltage=voltage;
-     if(index%(steps/12)===0)trace.samples.push({time:duration*index/steps,voltage});
+     const value=readings.get(trace.id)[trace.quantity];
+     (trace.quantity==='currentA'?inductors:capacitors).get(trace.id)[trace.quantity]=value;
+     if(index%(steps/12)===0)trace.samples.push({time:duration*index/steps,[trace.quantity]:value});
    }
  }
  return series;
 }
+export const solveRcTransient=(doc,duration)=>solveReactiveTransient(doc,duration,false);
+export const solveRlcTransient=(doc,duration)=>solveReactiveTransient(doc,duration,true);
 
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
