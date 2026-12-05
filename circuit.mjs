@@ -4800,8 +4800,9 @@ for(const entry of powerLabApcUps){
      name:port.connector+' · '+contact})):
    [{...port,label:port.id==='ac-input'?'AC input':'AC output',name:port.connector}]);
  const input=terminals.filter(pin=>pin.interface==='ups-ac-input').length;
- const points=terminals.map((_,i)=>i<input?[-100,(i-Math.floor(input/2))*20]:
-   [100,(i-input-Math.floor((terminals.length-input)/2))*20]);
+ const reach=terminals.length===2?60:100;
+ const points=terminals.map((_,i)=>i<input?[-reach,(i-Math.floor(input/2))*20]:
+   [reach,(i-input-Math.floor((terminals.length-input)/2))*20]);
  const top=Math.min(-40,...points.map(p=>p[1]-16)),bottom=Math.max(40,...points.map(p=>p[1]+16));
  const path='M -48 '+top+' H 48 V '+bottom+' H -48 Z M -25 0 H -13 M -13 -11 V 11 M -6 -6 V 6 M -6 0 H 5 M 12 0 q 6 -11 12 0 t 12 0 '+
    points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*48).join(' ');
@@ -4820,7 +4821,7 @@ for(const entry of powerLabApcUps){
      outputVoltage:{type:'choice',label:'Output voltage',default:String(entry.ratings.outputNominalV),choices:Object.fromEntries(outputOptions.map(v=>[v,v+' V']))}
    }:{})},
    specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
-   labels:points.map(([x,y],i)=>[terminals[i].label,x*.77,y-5]),previewBounds:'-119 '+(top-4)+' 238 '+(bottom-top+8),
+   labels:points.map(([x,y],i)=>[terminals[i].label,x*.77,y-5]),previewBounds:[-reach-19,top-4,2*(reach+19),bottom-top+8].join(' '),
    documentation:iec?'Ideal AC output from nominal mains or an enabled simulated battery. Battery duration and transfer dynamics are outside the model.':
      'The source specifies hardwired inlet and outlet interfaces. Individual terminal positions and output simulation are outside this model.'
  };
