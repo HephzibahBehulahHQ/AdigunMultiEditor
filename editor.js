@@ -793,6 +793,7 @@ function updatePropertyPanel(){
      ['orientation','Orientation',['Portrait','Landscape']]
    ]){
      const label=document.createElement('label'),field=document.createElement('select');
+     field.dataset.diagramField=key;
      for(const choice of choices)field.add(new Option(choice,choice));
      field.value=choices.includes(doc.format?.[key])?doc.format[key]:choices[0];
      field.onchange=()=>setDiagramFormat(key,field.value);
@@ -1561,6 +1562,21 @@ function editSelected(){
  const part=doc.parts.find(p=>selection.has(p.id));
  if(part)openInspector(part,view.x+part.x*view.k,view.y+part.y*view.k);
 }
+function editStyle(){
+ if(!selection.size){notice('Select a component or wire to edit its style');return}
+ toggleProperties(true);
+ const symbolColor=propertyFields.querySelector('[name="symbolColor"]');
+ const style=symbolColor?.closest('details');
+ if(style){
+   style.open=true;
+   style.querySelector('summary').focus();
+ }else propertyFields.querySelector('[name="wireColor"]')?.focus();
+}
+function openPageSetup(){
+ selectOnly([]);
+ toggleProperties(true);
+ propertyFields.querySelector('[data-diagram-field="paper"]')?.focus();
+}
 function editAnnotation(key){
  const selected=doc.parts.filter(part=>selection.has(part.id));
  if(selected.length!==1){notice('Select one component to edit its '+key);return}
@@ -1775,9 +1791,10 @@ const menuActions={
  'Export as / PNG':()=>downloadImage('png'),'Export as / JPEG':()=>downloadImage('jpg'),
  'Export as / HTML':downloadHtml,'Embed / HTML':()=>embedCircuit('HTML'),'Embed / SVG':()=>embedCircuit('SVG'),'Embed / IFrame':()=>embedCircuit('IFrame'),
  'Publish / Share link':actions.Share,'Publish / Portable HTML':downloadHtml,'Print...':printCircuit,'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
+ 'Page Setup...':openPageSetup,Close:newProject,
  Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
  'Copy as Image':copyCircuitImage,
- 'Edit Data':editSelected,'Edit Geometry':editSelected,'Edit Tooltip':()=>editAnnotation('tooltip'),'Edit Link':()=>editAnnotation('link'),
+ 'Edit Data':editSelected,'Edit Geometry':editSelected,'Edit Style':editStyle,'Edit Tooltip':()=>editAnnotation('tooltip'),'Edit Link':()=>editAnnotation('link'),
  'Select All':()=>selectOnly([...doc.parts,...doc.wires]),
  'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
  'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
@@ -1795,6 +1812,7 @@ const menuActions={
  'Align / Top':()=>align('y','min'),'Align / Middle':()=>align('y','mean'),'Align / Bottom':()=>align('y','max'),
  'Distribute / Horizontal':()=>distribute('x'),'Distribute / Vertical':()=>distribute('y'),'Navigation / Home':fit,
  'Clear Waypoints':clearWaypoints,
+ 'Insert / Rhombus':()=>choose('drawsheet:stencil-general:diamond'),
  'Appearance / Dark':()=>appearance('Dark'),'Appearance / Light':()=>appearance('Light'),'Appearance / Automatic':()=>appearance('Automatic'),
  'Collapse/Expand':()=>studio.classList.toggle('compact-header'),
  'Edit Diagram':importFile,Configuration:()=>openMenuPanel('Settings'),'Keyboard Shortcuts':()=>openMenuPanel('Shortcuts'),
