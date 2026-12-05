@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=440';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=441';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1831,6 +1831,21 @@ function evaluateWiredControl(doc,devices,relayStates){
        return a>=0&&b===(a+1)%3&&c===(a+2)%3&&v>=definition.phaseRating.min&&v<=definition.phaseRating.max;
      });
      return {id:part.id,designator:part.designator,active,relay:true,state:active?'Phase sequence accepted':'Phase sequence, supply or voltage invalid'};
+   }
+   if(definition.modelId==='simulator-omron-g5v1'){
+     const [a,b]=['2','9'].map(terminal);
+     const {voltage,resistance}=definition.coilRating;
+     const result={id:part.id,designator:part.designator,relay:true};
+     const activeBefore=relayStates?.get(part.id)===true;
+     const biases=a===undefined||b===undefined||a===b?[]:supplies.filter(s=>s.dc&&
+       ((a===s.positive&&b===s.negative)||(a===s.negative&&b===s.positive)));
+     const bias=biases.length===1?Math.abs(biases[0].value):0;
+     if(bias>2*voltage)return {...result,active:false,state:'Coil voltage outside modeled range'};
+     const unwired=a===undefined&&b===undefined;
+     const active=unwired?relayEnergized(part.properties):bias>=(activeBefore?0.1:0.8)*voltage;
+     const coilCurrentA=bias/resistance;
+     return {...result,active,coilCurrentA,state:(active?'Energized · COM–NO':'Released · COM–NC')+
+       (bias?' · '+Number((coilCurrentA*1000).toPrecision(4))+' mA coil':'')};
    }
    if(definition.modelId==='sps-wired-contactor'){
      const [positive,negative]=definition.coilTerminals;
