@@ -4690,13 +4690,19 @@ export function importCircuit(input){
  if(!Array.isArray(input?.components)||!Array.isArray(input.wires))throw Error('Invalid circuit');
  const terminalIndices=new Map();
  const imported=input.components.map(component=>{
-   const type='electrocad:'+component.definitionId;
+   const modeledSiemensBreaker=component.definitionId==='iec.industrial-miniature-breaker.01';
+   const definitionId=modeledSiemensBreaker?'siemens.5sy6332-7':component.definitionId;
+   const type='electrocad:'+definitionId;
    if(!Object.hasOwn(parts,type))throw Error('Unsupported ElectroCAD component: '+component.definitionId);
    const custom=type===customSymbolType;
    const terminals=custom?(component.customTerminals??[{id:'t1',label:'T1'},{id:'t2',label:'T2'}]):sourceParts[type]?.terminals??[];
    terminalIndices.set(component.id,new Map(terminals.map(({id},index)=>[id,index])));
    const part={id:component.id,type,x:component.x,y:component.y,r:component.rotation,fx:component.mirrored?-1:1,
      designator:component.reference,value:component.displayName??parts[type][1],properties:component.properties??{}};
+   if(modeledSiemensBreaker){
+     const {closed,...properties}=part.properties;
+     part.properties={...properties,knifePosition:String(closed)==='true'?'closed':'open'};
+   }
    if(custom){
      part.customSymbolGraphics=component.customSymbolGraphics;
      part.customTerminals=terminals.map(({id,label,position},index)=>({
