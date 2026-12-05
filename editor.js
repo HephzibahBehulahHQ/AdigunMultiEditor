@@ -19,7 +19,7 @@ import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evalua
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
-import {readSimulatorSchematic} from './simulator-project-import.mjs';
+import {readSimulatorSchematic} from './simulator-project-import.mjs?v=2';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=16';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
@@ -1916,7 +1916,7 @@ function openCircuit(value){
      const bounds=world.getBBox();
      view.x-=bounds.x+bounds.width/2;view.y-=bounds.y+bounds.height/2;
      draw();
-     notice('AdigunSimulator schematic opened with wires rebuilt from the netlist.');
+     notice('AdigunSimulator schematic opened with saved wire bends and junctions.');
    }
    return opened;
  }
