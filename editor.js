@@ -448,6 +448,9 @@ function draw(){
  for(const {point:a,wires} of junctions.values())if(wires.size>1)element('circle',{cx:a.x,cy:a.y,r:4.5,class:'junction'});
  for(const p of [...orderedContainers(doc.parts),...doc.parts.filter(p=>!isContainer(p))]){
    const group=element('g',{transform:'translate('+p.x+' '+p.y+')',class:'part'+(selection.has(p.id)?' selected':''),'data-part':p.id},isContainer(p)?containerLayer:world);
+   if(doc.format?.tooltips!==false&&typeof p.tooltip==='string'&&p.tooltip){
+     element('title',{},group).textContent=p.tooltip;
+   }
    const shape=element('g',{transform:'rotate('+(p.r||0)+') scale('+(p.fx||1)+' '+(p.fy||1)+')'},group);
    Object.assign(shape.style,componentSymbolStyle(p.symbolStyle??{}));
    const simulationResult=run?dcResults.find(result=>result.id===p.id):undefined;
@@ -1111,6 +1114,8 @@ canvas.addEventListener('pointerdown',e=>{
  if(drag||(e.button!==0&&e.button!==1))return;
  closePanels();
  const a=point(e),partId=e.target.closest('[data-part]')?.dataset.part,wireId=e.target.dataset.wire;
+ const linkedPart=(e.ctrlKey||e.metaKey)&&partId?doc.parts.find(p=>p.id===partId):null;
+ const destination=linkedPart?.type===linkAnnotationType?linkedPart.properties?.Destination??defaultLinkUrl:linkedPart?.link;
  if(e.button===1||space||mode==='Pan'){e.preventDefault();drag={kind:'pan',x:e.clientX-view.x,y:e.clientY-view.y}}
  else if(placement){place(placement,a);choose(null);return}
  else if(pending){
@@ -1129,11 +1134,10 @@ canvas.addEventListener('pointerdown',e=>{
    }
    return;
  }
- else if((e.ctrlKey||e.metaKey)&&partId&&doc.parts.find(p=>p.id===partId)?.type===linkAnnotationType){
-   const part=doc.parts.find(p=>p.id===partId);
-   const url=linkAnnotationUrl(part.properties?.Destination??defaultLinkUrl);
+ else if(destination){
+   const url=linkAnnotationUrl(destination);
    if(url)window.open(url,'_blank','noopener,noreferrer');
-   else notice('Enter an HTTP or HTTPS destination in Properties.');
+   else notice('Enter an HTTP or HTTPS destination.');
    return;
  }
  else if(e.detail<2&&atPin(a)){hover=atPin(a);pending={start:hover,via:[]};cursor=a;draw();return}
@@ -1557,6 +1561,39 @@ function editSelected(){
  const part=doc.parts.find(p=>selection.has(p.id));
  if(part)openInspector(part,view.x+part.x*view.k,view.y+part.y*view.k);
 }
+function editAnnotation(key){
+ const selected=doc.parts.filter(part=>selection.has(part.id));
+ if(selected.length!==1){notice('Select one component to edit its '+key);return}
+ const [part]=selected;
+ const isLink=key==='link',linkSymbol=isLink&&part.type===linkAnnotationType;
+ const caption=isLink?'Component link':'Component tooltip';
+ openMenuPanel(caption);
+ const form=document.createElement('form');
+ const input=document.createElement('input');
+ input.setAttribute('aria-label',caption);
+ input.value=linkSymbol?part.properties?.Destination??defaultLinkUrl:part[key]??'';
+ input.maxLength=isLink?2048:300;
+ const save=document.createElement('button');
+ save.type='submit';save.textContent='Apply';
+ form.append(input,save);flyout.append(form);input.focus();input.select();
+ form.onsubmit=event=>{
+   event.preventDefault();
+   if(!doc.parts.includes(part))return;
+   let value=input.value.trim();
+   if(isLink&&value){
+     const url=linkAnnotationUrl(value);
+     if(!url){notice('Enter an HTTP or HTTPS destination');return}
+     value=url;
+   }
+   edit(()=>{
+     if(linkSymbol)part.properties={...part.properties,Destination:value};
+     else if(value)part[key]=value;
+     else delete part[key];
+   });
+   flyout.hidden=true;
+   if(isLink&&value)notice('Ctrl-click or Cmd-click the component to open its link');
+ };
+}
 function reorder(front,oneStep=false){
  const isSelected=part=>selection.has(part.id);
  let ordered=[...doc.parts];
@@ -1740,13 +1777,15 @@ const menuActions={
  'Publish / Share link':actions.Share,'Publish / Portable HTML':downloadHtml,'Print...':printCircuit,'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
  Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
  'Copy as Image':copyCircuitImage,
- 'Edit Data':editSelected,'Edit Geometry':editSelected,'Select All':()=>selectOnly([...doc.parts,...doc.wires]),
+ 'Edit Data':editSelected,'Edit Geometry':editSelected,'Edit Tooltip':()=>editAnnotation('tooltip'),'Edit Link':()=>editAnnotation('link'),
+ 'Select All':()=>selectOnly([...doc.parts,...doc.wires]),
  'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
  'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
  Grid:actions['Toggle grid'],
  'Page View':()=>setDiagramFormat('pageView',doc.format?.pageView!==true),
  'Connection Points':()=>setDiagramFormat('connectionPoints',doc.format?.connectionPoints===false),
  'Connection Arrows':()=>setDiagramFormat('connectionArrows',doc.format?.connectionArrows!==true),
+ Tooltips:()=>setDiagramFormat('tooltips',doc.format?.tooltips===false),
  Guides:()=>setDiagramFormat('guides',doc.format?.guides!==true),
  Fullscreen:()=>{if(document.fullscreenElement)document.exitFullscreen();else studio.requestFullscreen?.()},
  'Zoom In':actions['Zoom in'],'Zoom Out':actions['Zoom out'],
