@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=482';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=483';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1002,6 +1002,7 @@ function wiredTerminals(doc,relayStates){
  return (part,pin)=>terminals.get(key(part.id,pin))||'terminal:'+key(part.id,pin);
 }
 
+const isIdealOpamp=part=>sourceParts[part.type]?.modelId==='simulator-ideal-opamp';
 const isComparator=part=>sourceParts[part.type]?.modelId==='simulator-ideal-comparator';
 const isBridge=part=>sourceParts[part.type]?.modelId==='simulator-diode-bridge';
 
@@ -1045,15 +1046,7 @@ function solveBridgeWaveform(doc,relayStates,sources){
  });
 }
 
-function solveLinearAc(doc,relayStates,sources,sweepFrequency){
- const frequencies=sources.map(p=>acSourceSettings(p).frequency);
- const frequency=sweepFrequency??frequencies[0];
- if(!Number.isFinite(frequency)||frequency<=0||(sweepFrequency===undefined&&frequencies.some(value=>value!==frequency)))
-   throw Error('Use the same positive frequency for AC sources on this circuit.');
- const omega=2*Math.PI*frequency,terminal=wiredTerminals(doc,relayStates);
- const grounds=new Set(doc.parts.filter(p=>p.type==='G').map(p=>terminal(p,0)));
- if(!grounds.size)throw Error('Place a ground to run AC analysis.');
- const branches=[],meters=[];
+function idealOpampBranch(doc,p,terminal,grounds,allowCapacitor){
  const dcSources=doc.parts.filter(isDcSource);
  const railVoltage=net=>{
    const matches=dcSources.flatMap(part=>{
@@ -1064,25 +1057,36 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    });
    return matches.length===1?matches[0]:NaN;
  };
+ const positiveRail=railVoltage(terminal(p,0)),negativeRail=railVoltage(terminal(p,1));
+ if(!(positiveRail>0&&negativeRail<0))
+   throw Error('Wire positive and negative DC supplies to '+p.designator);
+ const plus=terminal(p,2),minus=terminal(p,3),out=terminal(p,4);
+ const feedback=doc.parts.some(part=>{
+   if(!(isResistor(part)||part.type==='L'||(allowCapacitor&&isCapacitor(part))))return false;
+   const first=terminal(part,0),second=terminal(part,1);
+   return (first===out&&second===minus)||(second===out&&first===minus);
+ });
+ if(grounds.has(out)||plus===out||plus===minus||(!feedback&&out!==minus))
+   throw Error('Wire negative feedback from the output to the inverting input of '+p.designator);
+ return {p,a:out,b:[...grounds][0],voltage:0,inputs:[plus,minus],positiveRail,negativeRail};
+}
+
+function solveLinearAc(doc,relayStates,sources,sweepFrequency){
+ const frequencies=sources.map(p=>acSourceSettings(p).frequency);
+ const frequency=sweepFrequency??frequencies[0];
+ if(!Number.isFinite(frequency)||frequency<=0||(sweepFrequency===undefined&&frequencies.some(value=>value!==frequency)))
+   throw Error('Use the same positive frequency for AC sources on this circuit.');
+ const omega=2*Math.PI*frequency,terminal=wiredTerminals(doc,relayStates);
+ const grounds=new Set(doc.parts.filter(p=>p.type==='G').map(p=>terminal(p,0)));
+ if(!grounds.size)throw Error('Place a ground to run AC analysis.');
+ const branches=[],meters=[];
  for(const p of doc.parts){
    const definition=sourceParts[p.type];
    if(p.type==='G'||definition?.logical||definition?.panelSymbol||definition?.modelId==='ideal-terminal-block')continue;
    const a=terminal(p,0),b=terminal(p,1);
    if(isVoltmeter(p)){meters.push({p,a,b});continue}
-   if(definition?.modelId==='simulator-ideal-opamp'){
-     const positiveRail=railVoltage(a),negativeRail=railVoltage(b);
-     if(!(positiveRail>0&&negativeRail<0))
-       throw Error('Wire positive and negative DC supplies to '+p.designator);
-     const plus=terminal(p,2),minus=terminal(p,3),out=terminal(p,4);
-     const feedback=doc.parts.some(part=>{
-       if(!(isResistor(part)||isCapacitor(part)||part.type==='L'))return false;
-       const first=terminal(part,0),second=terminal(part,1);
-       return (first===out&&second===minus)||(second===out&&first===minus);
-     });
-     if(grounds.has(out)||plus===out||plus===minus||(!feedback&&out!==minus))
-       throw Error('Wire negative feedback from the output to the inverting input of '+p.designator);
-     branches.push({p,a:out,b:[...grounds][0],voltage:0,inputs:[plus,minus],
-       headroom:Math.min(positiveRail,-negativeRail)});
+   if(isIdealOpamp(p)){
+     branches.push(idealOpampBranch(doc,p,terminal,grounds,true));
      continue;
    }
    if(isLinearAcSource(p)||isDcSource(p)){
@@ -1126,12 +1130,12 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
  });
  const format=value=>Number(value.toPrecision(4));
  const peakFactor=sources.some(p=>acSourceSettings(p).rms)?Math.SQRT2:1;
- return [...branches,...meters].map(({p,a,b,headroom})=>{
+ return [...branches,...meters].map(({p,a,b,positiveRail,negativeRail})=>{
    const [re,im]=drop(a,b),voltage=Math.hypot(re,im);
    const phase=voltage>1e-12?Math.atan2(im,re)*180/Math.PI:0;
    const state=Number.isFinite(voltage)?format(voltage)+' V AC · '+format(phase)+'° · '+frequency+' Hz':
      'Connect both meter terminals to solved nodes';
-   const warning=voltage*peakFactor>headroom?' · Exceeds supply swing':'';
+   const warning=voltage*peakFactor>Math.min(positiveRail,-negativeRail)?' · Exceeds supply swing':'';
    return {id:p.id,designator:p.designator,voltage,phase,frequency,state:state+warning};
  });
 }
@@ -1178,7 +1182,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isComparator(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealNmos(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
+   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealNmos(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  const unsupportedTransient=transient&&doc.parts.find(p=>(p.type==='L'&&!transient.inductors.has(p.id))||
    (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
@@ -1191,6 +1195,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
  const elements=doc.parts.filter(p=>p.type!=='G'&&!isVoltmeter(p)&&!outsideDC(p)).flatMap(p=>{
    const a=terminal(p,0);
+   if(isIdealOpamp(p))return [idealOpampBranch(doc,p,terminal,grounds,Boolean(transient))];
    if(isComparator(p)){
      const low=terminal(p,1),plus=terminal(p,2),minus=terminal(p,3),out=terminal(p,4);
      if(a===low||out===a||out===low||[a,low,plus,minus,out].some(net=>!net.startsWith('wire:')))
@@ -1219,9 +1224,9 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  });
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
  const dcPaths=elements.filter(({p})=>!isCapacitor(p)||transient?.capacitors.has(p.id));
- const nodeIds=[...new Set(dcPaths.flatMap(({a,b})=>[a,b]))].filter(id=>!grounds.has(id));
+ const nodeIds=[...new Set(dcPaths.flatMap(({a,b,inputs})=>[a,b,...(inputs??[])]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
- const sources=elements.filter(({p,resistance,comparator})=>comparator||isDcSource(p)||isLinearAcSource(p)||isPwmSource(p)||p.type==='L'||resistance===0);
+ const sources=elements.filter(({p,resistance,inputs,comparator})=>inputs||comparator||isDcSource(p)||isLinearAcSource(p)||isPwmSource(p)||p.type==='L'||resistance===0);
  const size=nodeIds.length+sources.length;
  const matrix=Array.from({length:size},()=>new Float64Array(size+1));
  const add=(row,col,value)=>{if(row!==undefined&&col!==undefined)matrix[row][col]+=value};
@@ -1236,14 +1241,17 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  }
  const currentBranches=new Map();
  const comparators=[];
- sources.forEach(({p,a,b,resistance,comparator},i)=>{
+ sources.forEach(({p,a,b,resistance,inputs,comparator},i)=>{
    const x=indices.get(a),y=indices.get(b),branch=nodeIds.length+i;
    if(comparator){
      comparator.branch=branch;
      comparators.push({a,p,comparator});
      return;
    }
-   add(x,branch,1);add(branch,x,1);add(y,branch,-1);add(branch,y,-1);
+   add(x,branch,1);add(y,branch,-1);
+   const [sensePositive,senseNegative]=inputs??[a,b];
+   add(branch,indices.get(sensePositive),1);add(branch,indices.get(senseNegative),-1);
+   if(inputs)currentBranches.set(p.id,branch);
    const inductor=transient?.inductors.get(p.id);
    if(inductor){
      const resistance=inductor.henries/transient.step;
@@ -1297,7 +1305,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  }
  const switchStates=new Map(switches.map(device=>[device.id,device]));
  const readings=new Map();
- for(const {p,a,b,resistance,label,hold,photocurrent,leg,comparator} of elements){
+ for(const {p,a,b,resistance,label,hold,photocurrent,leg,comparator,inputs,positiveRail,negativeRail} of elements){
    if(comparator){
      const output=voltage(a)-voltage(b);
      const state=(comparator.active?'High':'Low')+' · '+Number(output.toPrecision(4))+' V';
@@ -1321,6 +1329,12 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      const currentA=resistance===0?result[currentBranches.get(p.id)]:drop/resistance;
      readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,
        state:Number(resistance.toPrecision(4))+' Ω · '+Number(drop.toPrecision(4))+' V'});
+     continue;
+   }
+   if(inputs){
+     const warning=drop>positiveRail||drop<negativeRail?' · Exceeds supply swing':'';
+     const state=Number(drop.toPrecision(4))+' V DC'+warning;
+     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA:-result[currentBranches.get(p.id)],state});
      continue;
    }
    if(currentBranches.has(p.id)){

@@ -2411,7 +2411,7 @@ for(const entry of [...simulatorNexperiaMosfet,{
    discipline:'Electronics',category:'Active components',family:'Operational amplifiers',model:name,short:'Op-amp',prefix:'U',
    modelId:'simulator-ideal-opamp',pins,terminals:pins.map(id=>({id,label:id,kind:['VCC','VEE'].includes(id)?'power':'signal'})),
    labels:[['VCC',5,-55,'start'],['VEE',5,66,'start']],previewBounds:'-92 -92 184 184',
-   documentation:'Ideal small-signal AC model with dual supplies and negative feedback. Reports output amplitude and phase. Clipping and device bandwidth are outside the model.'};
+   documentation:'Ideal DC and small-signal AC model with dual supplies and negative feedback. Reports DC output or AC amplitude and phase. Clipping and device bandwidth are outside the model.'};
  parts[type]=[name,'Ideal op-amp, dual supply',
    'M -80 -20 H -45 M -80 20 H -45 M -45 -44 L 53 0 L -45 44 Z M 53 0 H 80 M 0 -80 V -24 M 0 24 V 80 M -37 -20 H -23 M -30 -27 V -13 M -37 20 H -23',
    [[0,-80],[0,80],[-80,-20],[-80,20],[80,0]]];
