@@ -2523,6 +2523,22 @@ for(const [code,logic,symbol] of [
    documentation:'Models the source sampled debounce demonstration. Q changes after consecutive equal rising-edge samples. No firmware is executed.'};
  parts[type]=[name,'ATmega328P-PU; Stable samples 3','M -81 -62 H 81 V 62 H -81 Z M -120 -40 H -81 M -120 -20 H -81 M -120 20 H -81 M -120 40 H -81 M -81 -26 L -70 -20 L -81 -14 M -20 -80 V -62 M 20 -80 V -62 M -20 62 V 80 M 20 62 V 80 M 81 0 H 120',points];
 }
+{
+ const type='simulator:active.atmega328p-traffic-demo',name='ATmega328P-PU · Traffic-light demo';
+ const pins=['CLK','RESET_N','MCU_RESET_N','VCC','AVCC','GND','AGND','NS_R','NS_Y','NS_G','EW_R','EW_Y','EW_G'];
+ const points=[[-120,-40],[-120,0],[-120,40],[-20,-100],[20,-100],[-20,100],[20,100],
+   [120,-60],[120,-40],[120,-20],[120,20],[120,40],[120,60]];
+ const path='M -82 -80 H 82 V 80 H -82 Z M -82 -47 L -70 -40 L -82 -33 '+
+   points.map(([x,y])=>Math.abs(x)===120?'M '+x+' '+y+' H '+Math.sign(x)*82:
+     'M '+x+' '+y+' V '+Math.sign(y)*80).join(' ');
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Digital logic',family:'Microcontroller demonstrations',model:name,short:'Traffic demo',prefix:'U',
+   modelId:'simulator-traffic-demo',pins,terminals:pins.map(id=>({id,label:id})),
+   labels:points.map(([x,y],index)=>[pins[index],x===-120?-68:x===120?77:x,y+(y===-100?33:y===100?-26:4),x===120?'end':Math.abs(y)===100?'middle':'start']),
+   previewBounds:'-134 -114 268 228',
+   documentation:'Simulates the source traffic-light demonstration one state per rising clock edge. Assert reset low to initialize the demonstration.'};
+ parts[type]=[name,'ATmega328P-PU',path,points];
+}
 // Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
 for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
  ['st.lm358dt','STMicroelectronics','LM358DT','SO-8',['OUT1','IN1-','IN1+','VCC-','IN2+','IN2-','OUT2','VCC+'],3,30,
