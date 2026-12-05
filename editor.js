@@ -18,6 +18,7 @@ import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evalua
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=7';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
+import {readVisioFile} from './visio-import.mjs';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=2';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
@@ -1183,7 +1184,7 @@ function updatePropertyPanel(){
  }
  for(const [label,key] of [['Designator','designator'],['Value','value']]){
    const field=document.createElement('label'),input=document.createElement('input');
-   field.textContent=label;input.name=key;input.value=part[key];input.required=key==='designator';
+   field.textContent=label;input.name=key;input.value=part[key];input.required=key==='designator'&&Boolean(part.designator);
    field.append(input);propertyFields.append(field);
  }
  const submit=document.createElement('button');submit.textContent='Apply';propertyFields.append(submit);
@@ -1796,14 +1797,17 @@ function openSharedCircuit(){
    if(openProjectData(JSON.parse(decodeURIComponent(payload))))notice('Shared circuit opened');
  }catch(error){notice(error.message||'Could not open shared circuit')}
 }
-function importFile({gliffy=false}={}){
- const input=document.createElement('input');input.type='file';input.accept=gliffy?'.gliffy,.json,.zip':'.json,.gliffy';
+function importFile({gliffy=false,visio=false}={}){
+ const input=document.createElement('input');input.type='file';input.accept=visio?'.vsdx':gliffy?'.gliffy,.json,.zip':'.json,.gliffy,.vsdx';
  const target=doc;
  input.onchange=async()=>{
   try{
    const file=input.files[0];
    if(!file)return;
-   if(gliffy||file.name.toLowerCase().endsWith('.gliffy')){
+   if(visio||file.name.toLowerCase().endsWith('.vsdx')){
+     const project=await readVisioFile(file);
+     if(target===doc&&openProjectData(project))notice('Visio drawing opened at component library scale');
+   }else if(gliffy||file.name.toLowerCase().endsWith('.gliffy')){
      const project=await readGliffyFile(file);
      if(target===doc)openProjectData(project);
    }else openCircuit(JSON.parse(await file.text()));
@@ -3374,6 +3378,7 @@ async function printCircuit(){
 const menuActions={
  'New Library':newComponentLibrary,'Open Library from / Device':openLibraryFromDevice,
  'Import from / XML':importDrawSheetXml,
+ 'Import from / Visio':()=>importFile({visio:true}),
  'Import from / Gliffy':()=>importFile({gliffy:true}),
  'Export as / XML':exportDrawSheetXml,
  'Open Library from / Browser':openScratchpad,'Open Library from / URL':()=>importUrl({library:true}),
