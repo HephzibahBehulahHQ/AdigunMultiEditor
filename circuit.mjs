@@ -3375,7 +3375,7 @@ for(const entry of hmiPanels){
    manufacturer:entry.manufacturer,model:entry.panelModel,short:entry.panelModel,prefix:entry.prefix,
    modelId:'sps-hmi-power',loadSupply:entry.loadSupply,pins:entry.terminals,terminals,
    fields:{marking:{type:'string',default:'',maximumLength:40}},
-   specifications:{...entry.terminalNotes,'Rated supply':{value:entry.ratedVoltageV,unit:'V DC'},
+   specifications:{'Order code':entry.partNumber,...entry.terminalNotes,'Rated supply':{value:entry.ratedVoltageV,unit:'V DC'},
      'Minimum supply':{value:entry.loadSupply.minimumVoltageV,unit:'V DC'},
      'Maximum supply':{value:entry.loadSupply.maximumVoltageV,unit:'V DC'}},
    evidence:[entry.source,...(entry.sources??[])],documentation:entry.simulationLimitations,
@@ -3875,6 +3875,15 @@ for(const entry of spsDirectMotors){
    documentation:'A manual trip opens the normally closed 95–96 contact. Reset restores continuity.'
  };
  parts[id]=[entry.name,'',switchingPaths[0],[[-60,0],[60,0]]];
+ const lrdId='sps:schneider:lrd12';
+ const lrdName='Schneider Electric TeSys LRD12 · NC trip contact';
+ sourceParts[lrdId]={...sourceParts[id],manufacturer:'Schneider Electric',family:'TeSys LRD overload relays',
+   model:lrdName,short:'LRD12',specifications:{'Order code':'LRD12','Adjustment range':'5.5–8 A',
+     'Trip class':'10A','Auxiliary contacts':'1 NO + 1 NC','Rated operational voltage':'690 V AC','Impulse withstand':'6 kV'},
+   evidence:[{title:'LRD12 product data sheet',url:'https://iportal.se.com/Contents/docs/SQD-LRD12_DATA%20SHEET.PDF'}],
+   documentation:'Models the normally closed 95–96 trip contact with manual reset and trip. Motor current, thermal memory and the trip curve are outside this model.'
+ };
+ parts[lrdId]=[lrdName,'LRD12',switchingPaths[0],parts[id][3]];
 }
 const spsDigitalControls=[{"id":"genericPlc24v4di4do","name":"24 V DC PLC · 4 DI / 4 DO","category":"PLC controllers","prefix":"PLC","terminals":["L+","M","PE","I1","I2","I3","I4","Q1","Q2","Q3","Q4"],"kind":"plc","channels":{"inputs":["I1","I2","I3","I4"],"outputs":["Q1","Q2","Q3","Q4"]}},{"id":"digitalInputModule4","name":"digital input module · 4 channels","category":"PLC I/O modules","prefix":"DI","terminals":["M","I1","I2","I3","I4"],"kind":"digital-input-module","channels":{"inputs":["I1","I2","I3","I4"]}},{"id":"digitalOutputModule4","name":"digital output module · 4 channels","category":"PLC I/O modules","prefix":"DO","terminals":["L+","M","Q1","Q2","Q3","Q4"],"kind":"digital-output-module","channels":{"outputs":["Q1","Q2","Q3","Q4"]}}];
 for(const entry of spsDigitalControls){
