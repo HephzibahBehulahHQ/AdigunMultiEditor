@@ -3,6 +3,74 @@ const shapes=new Map([
  ['rectangle','rectangle'],['ellipse','ellipse'],['rhombus','diamond'],
  ['cylinder','cylinder'],['cylinder2','cylinder']
 ]);
+const exportShapes={
+ rectangle:['shape=rectangle',120,60],
+ 'rounded-rectangle':['shape=rectangle;rounded=1',120,60],
+ diamond:['shape=rhombus',80,80],
+ ellipse:['shape=ellipse',120,80],
+ cylinder:['shape=cylinder2',60,80]
+};
+const ports=[[.5,0],[1,.5],[.5,1],[0,.5]];
+
+export function writeDrawSheetXml(project,wireGeometry){
+ const xml=document.implementation.createDocument(null,'mxfile');
+ const append=(parent,tag,attributes={})=>{
+   const node=xml.createElement(tag);
+   for(const [key,value] of Object.entries(attributes))node.setAttribute(key,String(value));
+   parent.append(node);return node;
+ };
+ xml.documentElement.setAttribute('name',project.title);
+ for(const [index,page] of project.pages.entries()){
+   const name='Page-'+(index+1);
+   const fail=reason=>{throw Error(name+': '+reason+' Export native JSON to keep the full project.');};
+   if(page.graphics?.length||page.format?.backgroundImage)fail('Freehand strokes and background images cannot be exported to DrawSheet XML.');
+   const diagram=append(xml.documentElement,'diagram',{id:name,name});
+   const root=append(append(diagram,'mxGraphModel'),'root');
+   append(root,'mxCell',{id:'0'});
+   const layers=new Map();
+   for(const [i,layer] of [{name:'Default'},...(page.layers??[])].entries()){
+     const id='layer-'+i;
+     append(root,'mxCell',{id,parent:'0',value:layer.name,visible:layer.hidden?'0':'1'});
+     layers.set(layer.id,id);
+   }
+   const layerFor=item=>layers.get(item.layerId)??layers.get(undefined);
+   const partIds=new Map();
+   for(const [i,part] of page.parts.entries()){
+     const kind=part.type.startsWith(stencil)?part.type.slice(stencil.length):'';
+     if(!Object.hasOwn(exportShapes,kind)||part.groupId||part.containerId)fail('Unsupported diagram shape or group.');
+     const [shape,width,height]=exportShapes[kind],props=part.properties??{};
+     const style=[shape,'html=0','whiteSpace=wrap'];
+     for(const [key,field] of [['fillColor','Fill color'],['strokeColor','Line color'],['fontColor','Text color']]){
+       const color=props[field];
+       if(/^(?:#[0-9a-f]{6}|none)$/i.test(color??''))style.push(key+'='+color);
+     }
+     if(part.r)style.push('rotation='+part.r);
+     if(part.fx===-1)style.push('flipH=1');
+     if(part.fy===-1)style.push('flipV=1');
+     const id='vertex-'+i;
+     partIds.set(part.id,id);
+     const node=append(root,'mxCell',{id,parent:layerFor(part),vertex:1,value:props.Caption??part.designator??'',style:style.join(';')+';'});
+     append(node,'mxGeometry',{x:part.x-width/2,y:part.y-height/2,width,height,as:'geometry'});
+   }
+   for(const [i,wire] of page.wires.entries()){
+     const source=partIds.get(wire.a.part),target=partIds.get(wire.b.part),a=ports[wire.a.pin],b=ports[wire.b.pin];
+     if(!source||!target||source===target||!a||!b||wire.via?.some(point=>point.j))fail('Unsupported connector or electrical junction.');
+     const style=wire.style??{};
+     if(style.relationship&&style.relationship!=='uml25-object-flow')fail('Unsupported connector style.');
+     const attrs=['edgeStyle=orthogonalEdgeStyle','html=0','startArrow=none',style.relationship?'endArrow=classic':'endArrow=none',
+       'exitX='+a[0],'exitY='+a[1],'entryX='+b[0],'entryY='+b[1]];
+     if(style.pattern==='Dashed')attrs.push('dashed=1');
+     const edge=append(root,'mxCell',{id:'edge-'+i,parent:layerFor(wire),edge:1,source,target,value:style.caption??'',style:attrs.join(';')+';'});
+     const geometry=append(edge,'mxGeometry',{relative:1,as:'geometry'});
+     const points=wireGeometry(page,wire).slice(1,-1);
+     if(points.length){
+       const array=append(geometry,'Array',{as:'points'});
+       for(const {x,y} of points)append(array,'mxPoint',{x,y});
+     }
+   }
+ }
+ return new XMLSerializer().serializeToString(xml);
+}
 
 export function readDrawSheetXml(source){
  if(source.length>8_000_000||/<!DOCTYPE|<!ENTITY/i.test(source))throw Error('Choose a DrawSheet XML file without a document type, up to 8 MB.');
@@ -29,6 +97,8 @@ export function readDrawSheetXml(source){
      }
    }
    const layerIds=new Set(layers.map(layer=>layer.id));
+   const baseLayer=layers.find(layer=>layer.id==='layer-0'&&layer.name==='Default'&&!layer.hidden);
+   const layerFor=cell=>cell.getAttribute('parent')===baseLayer?.id?undefined:cell.getAttribute('parent');
    const styles=cell=>new Map((cell.getAttribute('style')||'').split(';').filter(token=>token.includes('=')).map(token=>{
      const separator=token.indexOf('=');return [token.slice(0,separator),token.slice(separator+1)];
    }));
@@ -58,7 +128,7 @@ export function readDrawSheetXml(source){
        if(/^(?:#[0-9a-f]{6}|none)$/i.test(value??''))properties[field]=value;
      }
      const part={id,type:stencil+kind,x,y,r:rotation,fx:style.get('flipH')==='1'?-1:1,fy:style.get('flipV')==='1'?-1:1,
-       designator:'',value:'',layerId:cell.getAttribute('parent'),properties};
+       designator:'',value:'',layerId:layerFor(cell),properties};
      parts.push(part);vertices.set(id,part);
    }
    for(const [id,cell] of cells){
@@ -68,18 +138,21 @@ export function readDrawSheetXml(source){
      const style=styles(cell),bounds=cell.querySelector(':scope > mxGeometry');
      if(style.get('curved')==='1'||style.get('html')==='1')fail('Curved connectors and rich text are unsupported.');
      const via=[...(bounds?.querySelectorAll(':scope > Array[as="points"] > mxPoint')??[])].map(point=>({x:number(point,'x'),y:number(point,'y')}));
-     const terminal=(part,target)=>{
+     const terminal=(part,target,prefix)=>{
+       const px=style.get(prefix+'X'),py=style.get(prefix+'Y');
+       const explicit=px!==undefined&&py!==undefined?ports.findIndex(([x,y])=>x===Number(px)&&y===Number(py)):-1;
+       if(explicit>=0)return explicit;
        const angle=part.r*Math.PI/180,dx=target.x-part.x,dy=target.y-part.y;
        const x=(dx*Math.cos(angle)+dy*Math.sin(angle))*part.fx;
        const y=(-dx*Math.sin(angle)+dy*Math.cos(angle))*part.fy;
        return Math.abs(x)>=Math.abs(y)?(x>=0?1:3):(y>=0?2:0);
      };
      const caption=cell.getAttribute('value');
-     wires.push({id,a:{part:a.id,pin:terminal(a,via[0]??b)},b:{part:b.id,pin:terminal(b,via.at(-1)??a)},
-       via,layerId:cell.getAttribute('parent'),style:{...(style.get('endArrow')!=='none'?{relationship:'uml25-object-flow'}:{}),
+     wires.push({id,a:{part:a.id,pin:terminal(a,via[0]??b,'exit')},b:{part:b.id,pin:terminal(b,via.at(-1)??a,'entry')},
+       via,layerId:layerFor(cell),style:{...(style.get('endArrow')!=='none'?{relationship:'uml25-object-flow'}:{}),
          ...(style.get('dashed')==='1'?{pattern:'Dashed'}:{}),...(caption?{caption}:{})}});
    }
-   return {parts,wires,layers};
+   return {parts,wires,layers:layers.filter(layer=>layer!==baseLayer)};
  });
  return {title:root.getAttribute('name')||'Imported DrawSheet',pages};
 }
