@@ -13,10 +13,10 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
-import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=435';
+import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=436';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=6';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=437';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=438';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -1507,8 +1507,8 @@ function toggleRun(value){
    const signals=[...control,...readSensors(),...motors];
    const dcPresent=doc.parts.some(part=>isDcSource(part)||['R','C','L'].includes(part.type));
    const hasGround=doc.parts.some(part=>part.type==='G');
-   const displayFixture=doc.parts.some(part=>sourceParts[part.type]?.modelId==='simulator-kingbright-display');
-   dcResults=displayFixture||(signals.length||thermal.length)&&(!hasGround||((motors.length||thermal.length)&&!dcPresent))
+   const boundedFixture=doc.parts.some(part=>['simulator-kingbright-display','simulator-lm2577-boost'].includes(sourceParts[part.type]?.modelId));
+   dcResults=boundedFixture||(signals.length||thermal.length)&&(!hasGround||((motors.length||thermal.length)&&!dcPresent))
      ?signals:[...solveDC(doc,relayStates),...signals];
  };
  if(value){
