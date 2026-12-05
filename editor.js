@@ -16,7 +16,7 @@ import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=453';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
-import {menus} from './menus.mjs?v=13';
+import {menus} from './menus.mjs?v=14';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
@@ -24,7 +24,7 @@ import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs';
 import {collectWiringNets} from './wiring-reference.mjs';
 import {wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs';
-import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=8';
+import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=9';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
 import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=459';
@@ -48,6 +48,8 @@ let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
 let placementProperties,placementFragment;
 let refreshSimulationPanel;
 let measurement,measurementLayer;
+let waypointLayer,lastWaypointClick;
+const waypointHandles=new WeakMap();
 let editingGroup;
 let tagFilter='';
 let freehandBrush={color:'#22c55e',width:2,opacity:100,erase:false};
@@ -345,6 +347,7 @@ function applyView(){
  zoom.value=value;
  updateOutlineViewport();
  renderMeasurement();
+ renderWaypointHandles();
 }
 function updateOutlineViewport(){
  const frame=flyout.querySelector('[data-outline-viewport]');
@@ -737,6 +740,26 @@ function renderMeasurement(){
  },measurementLayer);
  label.textContent=measurementText(measurement.start,measurement.end);
 }
+function renderWaypointHandles(){
+ if(mode!=='Edit Waypoints'){waypointLayer?.remove();waypointLayer=undefined;return}
+ if(!waypointLayer)waypointLayer=element('g',{'pointer-events':'none','aria-hidden':'true','data-waypoint-handles':''},canvas);
+ waypointLayer.replaceChildren();
+ const seen=new Set();
+ for(const wire of visibleCanvasItems().wires){
+   if(!selection.has(wire.id))continue;
+   const positions=[...((wire.via??[]).map((point,index)=>({point,index}))),
+     ...[wire.a,wire.b].filter(point=>point.j).map(point=>({point}))];
+   for(const {point,index} of positions){
+     if(point.j&&seen.has(point.j))continue;
+     if(point.j)seen.add(point.j);
+     const x=point.x*view.k+view.x,y=point.y*view.k+view.y;
+     const handle=element('rect',{x:x-6,y:y-6,width:12,height:12,rx:point.j?6:2,
+       fill:'var(--canvas)',stroke:'var(--green)','stroke-width':2,'pointer-events':'all',
+       'data-waypoint-handle':point.j?'junction':'bend',style:'cursor:move'},waypointLayer);
+     waypointHandles.set(handle,{wire,point,index});
+   }
+ }
+}
 function atPin(a){
  let best=14/view.k,result;
  for(const p of visibleCanvasItems().parts)for(let i=0;i<pinOffsets(p).length;i++){
@@ -783,26 +806,29 @@ function join(w,hit){
  const junction={...hit.target,j:id()};
  const existing=[w.a,w.b,...(w.via||[])].find(a=>a.j&&a.x===junction.x&&a.y===junction.y);
  if(existing)return existing;
+ insertWireStop(w,hit,junction);
+ return junction;
+}
+function insertWireStop(w,hit,stop){
  const points=geometry(doc,w);
  const same=(a,b)=>a.x===b.x&&a.y===b.y;
  if(!w.via?.length&&Object.hasOwn(drawsheetElbows,w.style?.relationship)){
    // A DrawSheet elbow has three segments and becomes an explicit route once branched.
    const stops=points.slice(1,-1);
-   stops.splice(hit.i-1,0,junction);
-   w.via=stops.filter((point,index)=>point===junction||
-     (!same(point,points[0])&&!same(point,points.at(-1))&&!same(point,junction)&&!same(point,stops[index-1]??points[0])));
-   return junction;
+   stops.splice(hit.i-1,0,stop);
+   w.via=stops.filter((point,index)=>point===stop||
+     (!same(point,points[0])&&!same(point,points.at(-1))&&!same(point,stop)&&!same(point,stops[index-1]??points[0])));
+   return;
  }
  // Each stop-to-stop leg contributes two segments, including degenerate ones.
  const leg=Math.floor((hit.i-1)/2);
  const [start,elbow,end]=points.slice(leg*2,leg*2+3);
- const stops=[junction];
- if(!same(elbow,start)&&!same(elbow,end)&&!same(elbow,junction)){
+ const stops=[stop];
+ if(!same(elbow,start)&&!same(elbow,end)&&!same(elbow,stop)){
    if(hit.i%2)stops.push(elbow);
    else stops.unshift(elbow);
  }
  (w.via??=[]).splice(leg,0,...stops);
- return junction;
 }
 function place(type,a,properties){
  tagFilter='';
@@ -1456,6 +1482,29 @@ canvas.addEventListener('pointerdown',e=>{
  const linkedPart=(e.ctrlKey||e.metaKey)&&partId?doc.parts.find(p=>p.id===partId):null;
  const destination=linkedPart?.type===linkAnnotationType?linkedPart.properties?.Destination??defaultLinkUrl:linkedPart?.link;
  if(e.button===1||space||mode==='Pan'){e.preventDefault();drag={kind:'pan',x:e.clientX-view.x,y:e.clientY-view.y}}
+ else if(mode==='Edit Waypoints'){
+   const handle=waypointHandles.get(e.target);
+   if(!handle){
+     if(!e.shiftKey)selection.clear();
+     if(wireId)selection.add(wireId);
+     const now=performance.now(),previous=lastWaypointClick;
+     lastWaypointClick=wireId?{wireId,x:a.x,y:a.y,time:now}:undefined;
+     if(wireId&&previous?.wireId===wireId&&now-previous.time<420&&Math.hypot(previous.x-a.x,previous.y-a.y)*view.k<9){
+       lastWaypointClick=undefined;
+       const wire=doc.wires.find(wire=>wire.id===wireId),stop=wire&&atWire(wire,a);
+       if(stop&&!stop.endpointKey&&!wire.via?.some(point=>point.x===stop.target.x&&point.y===stop.target.y)){
+         edit(()=>insertWireStop(wire,stop,stop.target));return;
+       }
+     }
+     draw();return;
+   }
+   lastWaypointClick=undefined;
+   const {wire,point,index}=handle;
+   if(e.altKey&&!point.j){edit(()=>wire.via.splice(index,1));return}
+   const anchors=point.j?doc.wires.flatMap(wire=>[wire.a,wire.b,...(wire.via??[])].filter(anchor=>anchor.j===point.j)):[point];
+   e.preventDefault();
+   drag={kind:'waypoint',a,origin:{x:point.x,y:point.y},anchors,before:clone(doc)};
+ }
  else if(isMeasurementMode()){
    const end=measurementPoint(a);
    if(!measurement||measurement.complete){measurement={start:end,end,complete:false};notice('Click the second measurement point')}
@@ -1527,6 +1576,13 @@ canvas.addEventListener('pointermove',e=>{
  if(drag&&e.pointerId!==drag.pointerId)return;
  cursor=point(e);
  if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();applyDiagramFormat();updateCanvasScrollbars();return}
+ if(drag?.kind==='waypoint'){
+   const delta=snapped({x:cursor.x-drag.a.x,y:cursor.y-drag.a.y});
+   const next={x:drag.origin.x+delta.x,y:drag.origin.y+delta.y};
+   for(const anchor of drag.anchors)Object.assign(anchor,next);
+   drag.moved=Boolean(delta.x||delta.y);draw();return;
+ }
+ if(mode==='Edit Waypoints')return;
  if(isMeasurementMode()){
    if(measurement&&!measurement.complete){measurement.end=measurementPoint(cursor);renderMeasurement()}
    return;
@@ -1570,6 +1626,7 @@ function finish(e){
    for(const p of doc.parts)if(drag.members.has(p.id)&&!drag.members.has(p.containerId))assignContainer(doc.parts,p);
    record(drag.before);
  }
+ if(drag.kind==='waypoint'&&drag.moved)record(drag.before);
  if(drag?.kind==='box'){
   const a=drag.a,b=point(e),inside=p=>p.x>=Math.min(a.x,b.x)&&p.x<=Math.max(a.x,b.x)&&p.y>=Math.min(a.y,b.y)&&p.y<=Math.max(a.y,b.y);
    const visible=visibleCanvasItems();
@@ -1585,7 +1642,7 @@ function cancelDrag(){
  const active=drag;
  drag=null;
  if(canvas.hasPointerCapture(active.pointerId))canvas.releasePointerCapture(active.pointerId);
- if(active.kind==='move'){
+ if(active.kind==='move'||active.kind==='waypoint'){
    doc=active.before;
    pages[page]=doc;
  }
@@ -1598,6 +1655,7 @@ canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.pointerI
 canvas.addEventListener('pointerleave',()=>{hover=null;draw()});
 function openInspector(p,x,y){ pending=null;inspectId=p.id;form.elements.designator.value=p.designator;form.elements.value.value=p.value;popover(form,x+12,y+8);form.elements.designator.focus();draw(); } canvas.addEventListener('dblclick',e=>{
  const a=point(e),hit=e.target.closest('[data-part]')?.dataset.part||atPin(a)?.part;
+ if(mode==='Edit Waypoints')return;
  const visible=visibleCanvasItems().parts;
  const p=visible.find(p=>p.id===hit)||visible.find(p=>Math.abs(p.x-a.x)<=40&&Math.abs(p.y-a.y)<=40);if(!p)return;
  if(mode!=='Freehand'&&!isMeasurementMode()&&form.hidden)openInspector(p,e.clientX,e.clientY);
@@ -1684,7 +1742,9 @@ function transform(key){
 }
 function selectMode(value){
  if(!isMeasurementMode(value)&&measurement){measurement=undefined;renderMeasurement()}
+ if(value!=='Edit Waypoints')lastWaypointClick=undefined;
  mode=value;
+ renderWaypointHandles();
  canvas.style.cursor=value==='Freehand'||isMeasurementMode(value)?'crosshair':'';
  document.querySelectorAll('#toolbar button').forEach(b=>b.classList.toggle('active',b.dataset.action===value));
 }
@@ -1767,7 +1827,8 @@ const toolbarTools=[
  ['Wiring Reference','M5 10 14 5m-9 5 9 5M5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm13-6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z'],
  ['Simulation Results','M3 3v14h14M5 13l4-5 3 3 5-6'],
  ['Measure Distance','M2 13 13 2l5 5L7 18zM6 9l2 2m1-5 2 2m1-5 2 2'],
- ['Add Dimension','M3 5v10m14-10v10M3 10h14m-11-3-3 3 3 3m8-6 3 3-3 3']
+ ['Add Dimension','M3 5v10m14-10v10M3 10h14m-11-3-3 3 3 3m8-6 3 3-3 3'],
+ ['Edit Waypoints','M3 16h6V6h8m-8 0h0M7 4h4v4H7zM1 14h4v4H1zM15 4h4v4h-4z']
 ];
 for(const [action,path] of toolbarTools)toolbarIcon(action,path);
 const overflowTrigger=toolbarIcon('More tools','m6 12 4-4 4 4',toolbar);
@@ -1783,7 +1844,7 @@ canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('applicatio
 function setPage(index,persist=true){if(run)toggleRun(false);
  simulationFailure='';
  if(['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();
- if(mode==='Freehand'||isMeasurementMode()){cancelDrag();selectMode('Select')}
+ if(mode==='Freehand'||mode==='Edit Waypoints'||isMeasurementMode()){cancelDrag();selectMode('Select')}
  placementFragment=null;
  tagFilter='';
  editingGroup=undefined;
@@ -2196,6 +2257,10 @@ const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k
  Wire:()=>{choose(null);selectMode('Wire');notice('Click a terminal to start a wire')},
  'Measure Distance':()=>{choose(null);selectMode('Measure Distance');notice('Click two points to measure distance')},
  'Add Dimension':()=>{choose(null);selectMode('Add Dimension');notice('Click two points to add a saved dimension')},
+ 'Edit Waypoints':()=>{
+   choose(null);selectMode('Edit Waypoints');
+   notice('Select a wire, then drag a handle. Double-click wire to add a bend. Alt-click removes a bend.');
+ },
  Resistor:()=>choose('R'),Ground:()=>choose('G'),Fit:fit,'100%':()=>setZoom(1),
  Undo:()=>history(undo,redo),Redo:()=>history(redo,undo),Delete:remove,
  Copy:copy,Paste:()=>duplicate(),Duplicate:()=>{copy();duplicate()},
@@ -3992,6 +4057,7 @@ function renderOverflow(){
  renderMenu(flyout,[
    ['Insert','Resistor','Capacitor','Inductor','Diode','Voltage source','Transistor','AND gate','Integrated circuit','Ground','Text'],
    ['Waypoint Routing','Orthogonal / Right-Angle','Switch elbow'],
+   'Edit Waypoints',
    ['Arrange','To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate'],
    ['Layout','Horizontal Flow','Vertical Flow','Tree','Radial Tree','Circle','Organic','Mindmap','Org Chart'],
    'Select all','Fit','Toggle grid','Clear Waypoints','Measure Distance','Add Dimension','Validate Circuit','Simulation Results','Fullscreen','Export circuit','Wiring Reference','Bill of Materials','Shortcuts',
