@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=430';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=431';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1164,7 +1164,7 @@ function evaluateWiredControl(doc,devices,relayStates){
  const differentialSources=(signal,common)=>signal===undefined||common===undefined||signal===common?[]:
    [...scalarSignals.values(),...channelSignals].filter(item=>item.active&&item.kind==='differential-voltage'&&
      ((item.signal===signal&&item.common===common)||(item.signal===common&&item.common===signal)));
- const logicOutput=label=>/^(?:[1-6]Y|[12]Y[0-3]|Y[0-7]_N|[12]Q(?:BAR)?|Q[0-2]|GS|EO)$/.test(label);
+ const logicOutput=label=>/^(?:[1-6]Y|[12]Y[0-3]|Y[0-7]_N|[12]Q(?:BAR)?|Q[0-2A-D]|GS|EO|RCO)$/.test(label);
  const hcDevices=new Map(),hcDrivers=new Map(),hcValues=new Map(),hcResolving=new Set();
  for(const part of devices.filter(isSimulatorTiHc)){
    const definition=sourceParts[part.type];
@@ -1212,6 +1212,26 @@ function evaluateWiredControl(doc,devices,relayStates){
        else if(label==='EO')value=highest>=0?false:unknown?undefined:true;
        else if(!inputs.slice(highest+1).includes(undefined))value=Boolean(Math.max(highest,0)&(1<<Number(label[1])));
      }
+   }else if(op==='161'){
+     const [clear,clock,load,enp,ent]=['CLR_N','CLK','LOAD_N','ENP','ENT'].map(read);
+     const previousClock=String(part.properties?.clock)==='true';
+     const previousCount=Number(part.properties?.count??0);
+     let count;
+     if(clear===false)count=0;
+     else if(clear===true&&Number.isInteger(previousCount)&&previousCount>=0&&previousCount<=15){
+       if(previousClock||clock===false)count=previousCount;
+       else if(clock===true&&load===false){
+         const bits=['A','B','C','D'].map(read);
+         if(!bits.includes(undefined))count=bits.reduce((total,bit,index)=>total+Number(bit)*2**index,0);
+       }else if(clock===true&&load===true){
+         if(enp===false||ent===false)count=previousCount;
+         else if(enp===true&&ent===true)count=(previousCount+1)%16;
+       }
+     }
+     if(label==='RCO'){
+       if(ent===false||(count!==undefined&&count!==15))value=false;
+       else if(ent===true&&count===15)value=true;
+     }else if(count!==undefined)value=Boolean(count&(1<<'ABCD'.indexOf(label[1])));
    }else if(op==='153'){
      const channel=label[0],disabled=read(channel+'G_N');
      const a=read('A'),b=read('B');

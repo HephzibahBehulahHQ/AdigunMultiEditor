@@ -21,7 +21,7 @@ import {simulatorCoilcraftInductors} from './simulator-coilcraft-inductors.mjs';
 import {rows as simulatorAdditionalBipolar} from './simulator-nexperia-bjt-additional.mjs';
 import {simulatorNexperiaBipolar} from './simulator-nexperia-bipolar.mjs';
 import {simulatorNexperiaMosfet} from './simulator-nexperia-mosfet.mjs';
-import {simulatorTiHc} from './simulator-ti-hc.mjs?v=3';
+import {simulatorTiHc} from './simulator-ti-hc.mjs?v=4';
 import {simulatorStTriac} from './simulator-st-triac.mjs?v=2';
 import {simulatorStLm317} from './simulator-st-lm317.mjs';
 import {simulatorStL78} from './simulator-st-l78.mjs';
@@ -2303,7 +2303,10 @@ for(const [sourceId,order,type,pack,datasheet,names,revision='af52164a13a38ccab4
  const fields=op==='74'?Object.fromEntries([1,2].flatMap(i=>[
    ['q'+i,{type:'boolean',default:false,label:'Channel '+i+' previous Q'}],
    ['clock'+i,{type:'boolean',default:false,label:'Channel '+i+' previous clock'}]
- ])):undefined;
+ ])):op==='161'?{
+   count:{type:'number',default:0,min:0,max:15,step:1,label:'Previous count (0–15)'},
+   clock:{type:'boolean',default:false,label:'Previous clock'}
+ }:undefined;
  sourceParts[id]={
    source:'AdigunSimulator',revision,
    discipline:'Electronics',category:'Digital logic',family:supplyRange?'CMOS encoders':'TI SN74HC logic',
@@ -2312,7 +2315,8 @@ for(const [sourceId,order,type,pack,datasheet,names,revision='af52164a13a38ccab4
    specifications:{Datasheet:datasheet,...(supplyRange&&{'Operating supply':supplyRange.join('–')+' V'})},labels:points.map(([x,y],i)=>[pins[i]+' '+names[i],x<0?-66:66,y+4,x<0?'start':'end']),
    previewBounds:[-116,top-24,232,bottom-top+48].join(' '),
    documentation:'Ideal logic uses direct DC rail levels for inputs. Intermediate voltages, timing, loading and Schmitt hysteresis are outside this model.'+
-     (op==='74'?' Editable previous clock and Q set the starting state for one evaluation step.':'')
+     (op==='74'?' Editable previous clock and Q set the starting state for one evaluation step.':
+       op==='161'?' Set the previous clock level and count to evaluate one transition.':'')
  };
  parts[id]=[name,order,path,points];
 }
