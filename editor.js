@@ -32,7 +32,7 @@ import {collectWiringNets,collectCrossSheetLinks} from './wiring-reference.mjs?v
 import {wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=10';
 import {installDesktopApp} from './desktop-install.mjs';
-import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=5';
+import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=6';
 import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=496';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
@@ -1922,8 +1922,32 @@ function exportFile(value=doc){
  downloadBlob(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),'json');
 }
 function exportProject(){exportFile(projectData())}
+function electricalXmlPins(type){
+ const definition=sourceParts[type];
+ if(!Object.hasOwn(parts,type)||(!definition&&!['R','C','L','D','V','Q','U','IC','G'].includes(type))||
+   type.startsWith('drawsheet:')||definition?.logical||!pinOffsets({type}).length)return undefined;
+ return pinOffsets({type}).length;
+}
+function electricalXmlShape(part){
+ if(!electricalXmlPins(part.type)||part.type==='electrocad:user.drawn-symbol')return;
+ const image=document.createElementNS(svgNS,'svg'),body=element('g',{},image);
+ image.style.position='absolute';image.style.visibility='hidden';
+ symbol(body,part.type,part.properties);
+ document.body.append(image);
+ let bounds;
+ try{bounds=body.getBBox()}finally{image.remove()}
+ const pins=pinOffsets(part);
+ const x=Math.min(bounds.x,...pins.map(([x])=>x))-4,y=Math.min(bounds.y,...pins.map(([,y])=>y))-4;
+ const width=Math.max(bounds.x+bounds.width,...pins.map(([x])=>x))+4-x;
+ const height=Math.max(bounds.y+bounds.height,...pins.map(([,y])=>y))+4-y;
+ image.removeAttribute('style');
+ for(const [key,value] of Object.entries({xmlns:svgNS,viewBox:[x,y,width,height].join(' '),width,height,color:'#172635'}))
+   image.setAttribute(key,value);
+ return {width,height,ports:pins.map(([px,py])=>[(px-x)/width,(py-y)/height]),
+   image:'data:image/svg+xml,'+encodeURIComponent(new XMLSerializer().serializeToString(image))};
+}
 function exportDrawSheetXml(){
- try{downloadBlob(new Blob([writeDrawSheetXml(projectData(),geometry)],{type:'application/xml'}),'xml')}
+ try{downloadBlob(new Blob([writeDrawSheetXml(projectData(),geometry,electricalXmlShape)],{type:'application/xml'}),'xml')}
  catch(error){notice(error.message||'Could not export DrawSheet XML')}
 }
 function openProjectData(value){
@@ -2055,7 +2079,7 @@ function importDrawSheetXml(){
    if(!file)return;
    try{
      if(file.size>8_000_000)throw Error('Choose a DrawSheet XML file up to 8 MB.');
-     const project=await readDrawSheetXml(await file.text());
+     const project=await readDrawSheetXml(await file.text(),electricalXmlPins);
      if(target===doc&&openCircuit(project))notice('DrawSheet XML opened at component library scale');
    }catch(error){notice(error.message||'Could not open DrawSheet XML');}
  };

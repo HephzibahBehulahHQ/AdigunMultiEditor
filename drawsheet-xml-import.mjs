@@ -28,7 +28,7 @@ const shapes=new Map(Object.entries(exportShapes).reverse().map(([kind,[style]])
 shapes.set('cylinder','cylinder');shapes.set('cylinder2','cylinder');
 const portsFor=type=>cloudXmlShapes.get(type)?.ports??exportShapes[type.slice(stencil.length)]?.[3]??ports;
 
-export function writeDrawSheetXml(project,wireGeometry){
+export function writeDrawSheetXml(project,wireGeometry,electricalShape){
  const xml=document.implementation.createDocument(null,'mxfile');
  const append=(parent,tag,attributes={})=>{
    const node=xml.createElement(tag);
@@ -54,8 +54,9 @@ export function writeDrawSheetXml(project,wireGeometry){
    for(const [i,part] of page.parts.entries()){
      const kind=part.type.startsWith(stencil)?part.type.slice(stencil.length):'';
      const cloud=cloudXmlShapes.get(part.type);
-     if((!Object.hasOwn(exportShapes,kind)&&!cloud?.asset&&!cloud?.shape)||part.groupId||part.containerId)fail('Unsupported diagram shape or group.');
-     const [shape,width,height]=cloud?
+     const electrical=!cloud&&!Object.hasOwn(exportShapes,kind)?electricalShape?.(part):undefined;
+     if((!Object.hasOwn(exportShapes,kind)&&!cloud?.asset&&!cloud?.shape&&!electrical)||part.groupId||part.containerId)fail('Unsupported diagram shape or group.');
+     const [shape,width,height]=electrical?['shape=image;image='+electrical.image,electrical.width,electrical.height]:cloud?
        [cloud.asset?'shape=image;image='+cloud.asset:'shape='+cloud.shape,cloud.width,cloud.height]:exportShapes[kind];
      const props=part.properties??{}, style=[shape,'html=0','whiteSpace=wrap'];
      if(cloud)style.push('adigunStencil='+cloud.marker);
@@ -67,9 +68,13 @@ export function writeDrawSheetXml(project,wireGeometry){
      if(part.fx===-1)style.push('flipH=1');
      if(part.fy===-1)style.push('flipV=1');
      const id='vertex-'+i;
-     partIds.set(part.id,{id,ports:portsFor(part.type)});
+     partIds.set(part.id,{id,ports:electrical?.ports??portsFor(part.type),electrical:Boolean(electrical)});
      const node=append(root,'mxCell',{id,parent:layerFor(part),vertex:1,
-       value:cloud?(part.value||part.designator||''):(props.Caption??part.designator??''),style:style.join(';')+';'});
+       value:electrical?[part.designator,part.value].filter(Boolean).join(' '):
+         cloud?(part.value||part.designator||''):(props.Caption??part.designator??''),style:style.join(';')+';',
+       ...(electrical?{'adigun-electrical':JSON.stringify({
+         type:part.type,designator:part.designator,value:part.value,properties:part.properties
+       })}:{})});
      append(node,'mxGeometry',{x:part.x-width/2,y:part.y-height/2,width,height,as:'geometry'});
    }
    for(const [i,wire] of page.wires.entries()){
@@ -80,7 +85,9 @@ export function writeDrawSheetXml(project,wireGeometry){
      const attrs=['edgeStyle=orthogonalEdgeStyle','html=0','startArrow=none',style.relationship?'endArrow=classic':'endArrow=none',
        'exitX='+a[0],'exitY='+a[1],'entryX='+b[0],'entryY='+b[1]];
      if(style.pattern==='Dashed')attrs.push('dashed=1');
-     const edge=append(root,'mxCell',{id:'edge-'+i,parent:layerFor(wire),edge:1,source:source.id,target:target.id,value:style.caption??'',style:attrs.join(';')+';'});
+     const edge=append(root,'mxCell',{id:'edge-'+i,parent:layerFor(wire),edge:1,source:source.id,target:target.id,value:style.caption??'',style:attrs.join(';')+';',
+       ...(source.electrical?{'adigun-source-pin':wire.a.pin}:{}),
+       ...(target.electrical?{'adigun-target-pin':wire.b.pin}:{})});
      const geometry=append(edge,'mxGeometry',{relative:1,as:'geometry'});
      const points=wireGeometry(page,wire).slice(1,-1);
      if(points.length){
@@ -121,7 +128,7 @@ async function inflatePage(payload,budget){
    if(reader){await reader.cancel().catch(()=>{});reader.releaseLock()}
  }
 }
-export async function readDrawSheetXml(source){
+export async function readDrawSheetXml(source,electricalPins){
  const root=parseXml(source);
  const models=root.localName==='mxfile'?[...root.children]:root.localName==='mxGraphModel'?[root]:[];
  if(!models.length||models.length>100)throw Error('Expected DrawSheet XML with 1 to 100 pages.');
@@ -173,21 +180,29 @@ export async function readDrawSheetXml(source){
      if(!bounds||bounds.getAttribute('relative')==='1')fail('Expected absolute shape geometry.');
      const width=number(bounds,'width'),height=number(bounds,'height');
      if(width<=0||height<=0)fail('Expected a positive shape size.');
-     const cloud=matchCloudXmlShape(style,shape,width,height);
-     if((!cloud&&(!kind||(bare&&!bare.includes('=')&&!shapes.has(bare))||style.has('image')||style.has('adigunStencil')))||
+     const nativeMetadata=cell.getAttribute('adigun-electrical');
+     let electrical;
+     if(nativeMetadata!==null){
+       try{electrical=JSON.parse(nativeMetadata)}catch{fail('Invalid electrical component in cell '+id+'.')}
+       if(shape!=='image'||typeof electrical?.type!=='string'||!electricalPins?.(electrical.type)||
+         typeof electrical.designator!=='string'||typeof electrical.value!=='string')
+         fail('Unsupported electrical component in cell '+id+'.');
+     }
+     const cloud=electrical?undefined:matchCloudXmlShape(style,shape,width,height);
+     if(!electrical&&((!cloud&&(!kind||(bare&&!bare.includes('=')&&!shapes.has(bare))||style.has('image')||style.has('adigunStencil')))||
        (!cloud&&style.get('html')==='1')||style.get('sketch')==='1'||style.get('container')==='1'||
-       style.has('direction')&&style.get('direction')!=='east')
+       style.has('direction')&&style.get('direction')!=='east'))
        fail('Unsupported shape or rich text in cell '+id+'.');
      const x=number(bounds,'x')+width/2,y=number(bounds,'y')+height/2;
      const rotation=Number(style.get('rotation')||0);
      if(!Number.isFinite(rotation)||rotation%90)fail('Only right-angle rotations are supported.');
-     const caption=cell.getAttribute('value')||'',properties=cloud?{}:{Caption:caption};
+     const caption=cell.getAttribute('value')||'',properties=electrical?{...electrical.properties}:cloud?{}:{Caption:caption};
      for(const [key,field] of [['fillColor','Fill color'],['strokeColor','Line color'],['fontColor','Text color']]){
        const value=style.get(key);
        if(/^(?:#[0-9a-f]{6}|none)$/i.test(value??''))properties[field]=value;
      }
-     const part={id,type:cloud?.type??stencil+kind,x,y,r:rotation,fx:style.get('flipH')==='1'?-1:1,fy:style.get('flipV')==='1'?-1:1,
-       designator:'',value:cloud?caption:'',layerId:layerFor(cell),properties};
+     const part={id,type:electrical?.type??cloud?.type??stencil+kind,x,y,r:rotation,fx:style.get('flipH')==='1'?-1:1,fy:style.get('flipV')==='1'?-1:1,
+       designator:electrical?.designator??'',value:electrical?.value??(cloud?caption:''),layerId:layerFor(cell),properties};
      parts.push(part);vertices.set(id,part);
    }
    for(const [id,cell] of cells){
@@ -198,6 +213,13 @@ export async function readDrawSheetXml(source){
      if(style.get('curved')==='1'||style.get('html')==='1')fail('Curved connectors and rich text are unsupported.');
      const via=[...(bounds?.querySelectorAll(':scope > Array[as="points"] > mxPoint')??[])].map(point=>({x:number(point,'x'),y:number(point,'y')}));
      const terminal=(part,target,prefix)=>{
+       const pinCount=electricalPins?.(part.type);
+       if(pinCount){
+         const attribute=cell.getAttribute(prefix==='exit'?'adigun-source-pin':'adigun-target-pin');
+         const pin=Number(attribute);
+         if(attribute===null||!Number.isInteger(pin)||pin<0||pin>=pinCount)fail('Invalid electrical terminal on edge '+id+'.');
+         return pin;
+       }
        const px=style.get(prefix+'X'),py=style.get(prefix+'Y');
        const explicit=px!==undefined&&py!==undefined?portsFor(part.type).findIndex(([x,y])=>Math.abs(x-Number(px))<.001&&Math.abs(y-Number(py))<.001):-1;
        if(explicit>=0)return explicit;
