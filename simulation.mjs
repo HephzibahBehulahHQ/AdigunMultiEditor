@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=457';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=458';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -419,8 +419,8 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
      if(end.part)terminalNets.set(end.part+':'+end.pin,wireNets.get(wire.id));
    }
  }
- const readNumber=(part,key)=>{
-   const value=part.properties?.[key]??sourceParts[part.type].fields[key].default;
+ const readNumber=(part,key,fallback)=>{
+   const value=part.properties?.[key]??sourceParts[part.type].fields[key]?.default??fallback;
    return value===''?NaN:Number(value);
  };
  const phaseInputs=part=>[0,1,2].map(pin=>terminalNets.get(part.id+':'+pin));
@@ -469,7 +469,7 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
    return source?.gridTie||(sensorModels.has(source?.modelId)&&!(safetyRun&&source.modelId==='safety-dual-relay'));
  }).map(part=>{
    const source=sourceParts[part.type];
-   const read=key=>readNumber(part,key);
+   const read=(key,fallback)=>readNumber(part,key,fallback);
    const fail=message=>{throw Error(part.designator+': '+message)};
    if(source.modelId==='simulator-coilcraft-ideal-inductor'){
      const frequency=read('analysisFrequencyHz'),inductance=read('inductanceMicrohenries');
@@ -678,7 +678,9 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
      const primary=read('primaryA'),rating=read('ratedPrimaryA');
      if(!Number.isFinite(primary)||primary<0||!Number.isFinite(rating)||rating<=0)fail('CT current must be nonnegative and the primary rating positive');
      const value=primary/rating*5;
-     return {id:part.id,designator:part.designator,state:'S1 '+value.toPrecision(5)+' A',measurement:{kind:'Current',value,pin:0}};
+     const pin=source.terminals.findIndex(terminal=>terminal.id==='signal');
+     return {id:part.id,designator:part.designator,state:(pin===-1?'S1 ':source.terminals[pin].label+' · ')+value.toPrecision(5)+' A',
+       measurement:{kind:'Current',value,pin:pin===-1?0:pin}};
    }
    if(source.modelId==='sensor-encoder-frequency'){
      const rpm=Math.abs(read('shaftSpeedRpm')),resolution=read('pulsesPerRevolution'),limit=read('maxResponseHz');
@@ -688,7 +690,9 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
      return {id:part.id,designator:part.designator,state:`A/B ${phase.toPrecision(4)} Hz · Z ${index.toPrecision(4)} Hz`,
        measurement:{kind:'Frequency',value:phase,pin:source.terminals.findIndex(t=>t.id==='phase-a')}};
    }
-   const capacity=read('capacityN'),force=read('forceN'),sensitivity=read('sensitivityMvPerV'),excitation=read('excitationV');
+   const capacity=read('capacityN'),force=read('forceN');
+   // The functional load cell uses the source model's implicit 2 mV/V and 5 V defaults.
+   const sensitivity=read('sensitivityMvPerV',2),excitation=read('excitationV',5);
    if(!Number.isFinite(capacity)||capacity<=0||!Number.isFinite(force)||force<0||force>capacity)fail('Load-cell force or capacity is outside the model range');
    if(!Number.isFinite(sensitivity)||sensitivity<=0||!Number.isFinite(excitation)||excitation<0.5||excitation>12)fail('Check load-cell sensitivity and excitation (0.5–12 V)');
    const value=force/capacity*sensitivity*excitation;

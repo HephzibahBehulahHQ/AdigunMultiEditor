@@ -1699,14 +1699,17 @@ const measurementSymbols={
    path:'M -60 0 H -25 L 0 22 L 25 0 H 60',circles:[[0,22,3]]
  }
 };
-// ElectroCAD functionalCatalog and FunctionalSymbol temperature transmitters.
-for(const [id,name,modelId,short,path,decoration,propertiesSchema,standard] of [
- ['sensor.pt100','RTD / PT100 temperature sensor','sensor-pt100','Pt100 RTD',
+// ElectroCAD functionalCatalog three-terminal instrumentation symbols.
+for(const [id,name,modelId,short,family,path,decoration,propertiesSchema,standard] of [
+ ['sensor.pt100','RTD / PT100 temperature sensor','sensor-pt100','Pt100 RTD','Temperature sensors',
    'M -22 -12 H 22 Q 25 -12 25 -9 V 9 Q 25 12 22 12 H -22 Q -25 12 -25 9 V -9 Q -25 -12 -22 -12 Z',
    {labels:[['PT',0,5]]},{temperatureC:20},'IEC 60751'],
- ['sensor.thermocouple','Type K thermocouple','sensor-thermocouple','Type K',
+ ['sensor.thermocouple','Type K thermocouple','sensor-thermocouple','Type K','Temperature sensors',
    'M -24 -12 V 12 M 24 -12 V 12 M -16 -12 L 16 12',
-   {circles:[[0,0,4]]},{temperatureC:20,referenceJunctionC:0},'IEC 60584']
+   {circles:[[0,0,4]]},{temperatureC:20,referenceJunctionC:0},'IEC 60584'],
+ ['sensor.load-cell','Load cell','sensor-load-cell','Load cell','Load cells',
+   'M -25 -10 H 25 M -16 10 H 16 M -12 -10 L -6 10 M 12 -10 L 6 10',
+   {},{forceN:500,capacityN:1000},'IEC 60688']
 ]){
  const key='electrocad:'+id;
  const pinPoints=[[-60,-20],[60,0],[-60,20]];
@@ -1717,13 +1720,33 @@ for(const [id,name,modelId,short,path,decoration,propertiesSchema,standard] of [
  ];
  sourceParts[key]={
    source:'AdigunElectroCAD',revision:'37add1103ff1146a39bd0e8f99eb82c0db34da5c',
-   discipline:'Engineering',category:'Advanced Sensors & Instrumentation',family:'Temperature sensors',
+   discipline:'Engineering',category:'Advanced Sensors & Instrumentation',family,
    model:name,short,prefix:'B',modelId,terminals,pins:terminals.map(terminal=>terminal.label),
    fields:Object.fromEntries(Object.entries(propertiesSchema).map(([field,value])=>[field,{type:'number',default:value}])),
    evidence:[standard],previewBounds:'-70 -45 140 90',...decoration,
    labels:[...(decoration.labels??[]),['+24 V',-48,-28],['SIG',48,-8],['0 V',-48,34]]
  };
- parts[key]=[name,short,path+' M -60 -20 H -34 V -8 H -24 M -60 20 H -34 V 8 H -24 M 24 0 H 60',pinPoints];
+ const leads=id==='sensor.load-cell'?'M -60 -20 H -34 V -10 H -25 M -60 20 H -34 V 10 H -16 M 25 -10 H 34 V 0 H 60':
+   'M -60 -20 H -34 V -8 H -24 M -60 20 H -34 V 8 H -24 M 24 0 H 60';
+ parts[key]=[name,short,path+' '+leads,pinPoints];
+}
+{
+ const key='electrocad:sensor.current-transformer',name='Current transformer';
+ const pinPoints=[[-60,-40],[-60,-20],[-60,20],[-60,40],[60,0]];
+ const terminals=['L1','L2','L3','PE'].map((label,index)=>({
+   id:label.toLowerCase(),label,kind:index===3?'protective-earth':'power',direction:'bidirectional'
+ }));
+ terminals.push({id:'signal',label:'I₂ A',kind:'control',direction:'output'});
+ sourceParts[key]={
+   source:'AdigunElectroCAD',revision:'37add1103ff1146a39bd0e8f99eb82c0db34da5c',
+   discipline:'Engineering',category:'Advanced Sensors & Instrumentation',family:'Current transformers',
+   model:name,short:'CT · I₂ A',prefix:'TA',modelId:'sensor-current-transformer',
+   terminals,pins:terminals.map(terminal=>terminal.label),
+   fields:{primaryA:{type:'number',default:50,min:0},ratedPrimaryA:{type:'number',default:100,min:0}},
+   evidence:['IEC 61869-2'],circles:[[0,-7,14]],previewBounds:'-70 -55 140 110',
+   labels:[['CT',0,13],...pinPoints.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*12,y-6])]
+ };
+ parts[key]=[name,'CT','M -28 -7 H 28 M 14 0 H 60 M -60 -40 H -36 V -7 H -28 M -60 -20 H -42 M -60 20 H -42 M -60 40 H -42',pinPoints];
 }
 for(const record of physicalMeasurements){
  const {id,name,symbolId,terminals,propertiesSchema,simulationModelId}=record;
