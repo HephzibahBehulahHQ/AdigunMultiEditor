@@ -345,6 +345,7 @@ import {siemensG2Modules} from './sps-siemens-g2-modules.mjs?v=1';
 import {hmiPanels} from './sps-hmi-panels.mjs?v=1';
 import {throughWagoTerminals} from './eplan-wago-through-terminals.mjs';
 import {schneiderControls} from './eplan-schneider-controls.mjs';
+import {siemensSwitchgear} from './eplan-siemens-switchgear.mjs';
 import {stackableWagoPcbTerminals} from './eplan-wago-pcb-stackable.mjs';
 import {wagoPcbTerminals} from './eplan-wago-pcb-terminals.mjs';
 import {eplanWagoCables} from './eplan-wago-cables.mjs';
@@ -4123,6 +4124,43 @@ for(const entry of schneiderControls){
    documentation:entry.symbol.numberingNote,
    ...(pilot?{}:{modelId:'ideal-terminal-block',normallyClosed:false,wiring:[[0,1]],
      knife:{open:entry.symbol.artwork[0].d,closed:'M -55 0 H 55'}})
+ };
+ parts[id]=[name,orderCode,path,offsets];
+}
+for(const entry of siemensSwitchgear){
+ const id='eplan:'+entry.id,orderCode=entry.manufacturerPartNumber;
+ const support=entry.family==='terminal-support';
+ const terminals=entry.symbol.pins;
+ const offsets=terminals.map(({x,y})=>support?[Math.sign(x)*80,Math.sign(y)*20]:[Math.sign(x)*60,Math.sign(y)*60]);
+ const labels=terminals.map((terminal,index)=>{
+   const [x,y]=offsets[index];
+   return [terminal.localNumber,support?x*.75:x,y+(support?-6:Math.sign(y)*14)];
+ });
+ if(support)labels.push(['MATE = relay interface',0,48]);
+ const poleXs=offsets.filter(([,y])=>y<0).map(([x])=>x);
+ const path=support
+   ?'M -60 -36 H 60 V 36 H -60 Z M -80 -20 H 80 M -80 0 H 80 M -80 20 H 80'
+   :poleXs.map(x=>`M ${x} -60 V -12 M ${x} 12 V 60`).join(' ');
+ const name=entry.manufacturer+' '+orderCode+' · '+entry.name;
+ sourceParts[id]={
+   source:'adigunEplanAI',revision:'b28eb02ab9dd15625f929ef5dbc4e6089f4bdf94',discipline:'Electrical',
+   category:'Protection & Switchgear',family:support?'Overload relay supports':'Switch disconnectors',
+   manufacturer:entry.manufacturer,model:name,short:orderCode,prefix:entry.referencePrefix,
+   pins:terminals.map(terminal=>terminal.localNumber),terminals,schematic:entry.symbol.id,
+   labels,previewBounds:support?'-96 -52 192 108':'-90 -84 180 170',
+   modelId:'ideal-terminal-block',
+   wiring:support?entry.symbol.internalConnections.map(group=>group.map(key=>terminals.findIndex(terminal=>terminal.id===key))):[[0,1],[2,3],[4,5]],
+   fields:{...entry.instanceProperties,...(support?{}:{knifePosition:{type:'choice',label:'Switch position',default:'open',choices:{open:'0 · Open',closed:'1 · Closed'}}})},
+   specifications:entry.specifications,datasheet:entry.sources[0].url,evidence:entry.sources,
+   documentation:entry.symbol.numberingNote,
+   ...(support?{}:{
+     circles:poleXs.flatMap(x=>[[x,-12,2.6],[x,12,2.6]]),
+     dashedPath:'M -60 0 H 60',
+     knife:{
+       open:poleXs.map(x=>`M ${x} -12 L ${x+12} 9`).join(' '),
+       closed:poleXs.map(x=>`M ${x} -12 V 12`).join(' ')
+     }
+   })
  };
  parts[id]=[name,orderCode,path,offsets];
 }
