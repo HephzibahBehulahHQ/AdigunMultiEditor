@@ -1688,7 +1688,30 @@ function cancelDrag(){
 canvas.addEventListener('pointercancel',e=>{if(e.pointerId===drag?.pointerId)cancelDrag()});
 canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.pointerId)cancelDrag()});
 canvas.addEventListener('pointerleave',()=>{hover=null;draw()});
-function openInspector(p,x,y){ pending=null;inspectId=p.id;form.elements.designator.value=p.designator;form.elements.value.value=p.value;popover(form,x+12,y+8);form.elements.designator.focus();draw(); } canvas.addEventListener('dblclick',e=>{
+function openInspector(part,x,y){
+ pending=null;
+ inspectId=part.id;
+ const {designator,value,caption}=form.elements;
+ const textField=part.type.startsWith('drawsheet:stencil-general-text:')?sourceParts[part.type]?.fields?.Caption:undefined;
+ const editingCaption=Boolean(textField);
+ for(const input of [designator,value]){
+   input.disabled=editingCaption;
+   input.closest('label').hidden=editingCaption;
+ }
+ caption.disabled=!editingCaption;
+ caption.closest('label').hidden=!editingCaption;
+ if(editingCaption){
+   caption.value=part.properties?.Caption??textField.default??'';
+   caption.maxLength=textField.maximumLength??2000;
+ }else{
+   designator.value=part.designator;
+   value.value=part.value;
+ }
+ popover(form,x+12,y+8);
+ (editingCaption?caption:designator).focus();
+ draw();
+}
+canvas.addEventListener('dblclick',e=>{
  const a=point(e),hit=e.target.closest('[data-part]')?.dataset.part||atPin(a)?.part;
  if(mode==='Edit Waypoints')return;
  const visible=visibleCanvasItems().parts;
@@ -1697,7 +1720,15 @@ function openInspector(p,x,y){ pending=null;inspectId=p.id;form.elements.designa
 });
 form.addEventListener('submit',e=>{
  e.preventDefault();const p=doc.parts.find(p=>p.id===inspectId);
- if(p)edit(()=>{p.designator=form.elements.designator.value.trim()||p.designator;p.value=form.elements.value.value.trim();displayedPart=null});
+ if(p)edit(()=>{
+   const {designator,value,caption}=form.elements;
+   if(!caption.disabled)p.properties={...p.properties,Caption:caption.value};
+   else{
+     p.designator=designator.value.trim()||p.designator;
+     p.value=value.value.trim();
+   }
+   displayedPart=null;
+ });
  form.hidden=true;
 });
 function setZoom(k,x=innerWidth/2,y=innerHeight/2){const prev=view.k;view.k=Math.min(4,Math.max(Math.min(.12,prev),k));view.x=x-(x-view.x)*view.k/prev;view.y=y-(y-view.y)*view.k/prev;draw()}
