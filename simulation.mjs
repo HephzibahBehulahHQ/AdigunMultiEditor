@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=491';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=492';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1014,6 +1014,7 @@ function wiredTerminals(doc,relayStates){
 
 const isIdealOpamp=part=>sourceParts[part.type]?.modelId==='simulator-ideal-opamp';
 const isSchmitt=part=>sourceParts[part.type]?.modelId==='simulator-ideal-schmitt';
+const isDFlipFlop=part=>sourceParts[part.type]?.modelId==='simulator-hc74-register';
 const isSrLatch=part=>sourceParts[part.type]?.modelId==='simulator-hc02-latch';
 const isDcLogicGate=part=>Boolean(sourceParts[part.type]?.dcGate);
 const isComparator=part=>isSchmitt(part)||sourceParts[part.type]?.modelId==='simulator-ideal-comparator';
@@ -1216,7 +1217,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
  const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
+   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
  const unsupportedTransient=transient&&doc.parts.find(p=>(p.type==='L'&&!transient.inductors.has(p.id))||
    (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
@@ -1230,6 +1231,16 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const elements=doc.parts.filter(p=>p.type!=='G'&&!isVoltmeter(p)&&!outsideDC(p)).flatMap(p=>{
    const a=terminal(p,0);
    if(isIdealOpamp(p))return [idealOpampBranch(doc,p,terminal,grounds,Boolean(transient))];
+   if(isDFlipFlop(p)){
+     const [clear,data,clock,preset,q,low,high]=[0,1,2,3,4,5,10].map(pin=>terminal(p,pin));
+     if(new Set([q,low,high]).size!==3||[clear,data,clock,preset,q,low,high].some(net=>!net.startsWith('wire:'))||
+       [6,9].some(pin=>terminal(p,pin)!==high)||[7,8].some(pin=>terminal(p,pin)!==low))
+       throw Error('Wire supply, data, clock and asynchronous inputs, and tie unused inputs on '+p.designator);
+     const previous=relayStates?.get(p.id);
+     const stored=previous?.q??p.properties?.initialOutput==='high';
+     return [{p,a:q,b:low,comparator:{high,low,active:stored,
+       register:{clear,data,clock,preset,stored,previousClock:previous?.clock}}}];
+   }
    if(isSrLatch(p)){
      const [qBar,set,feedbackQ,q,reset,feedbackQBar,low,high]=[0,1,2,3,4,5,6,11].map(pin=>terminal(p,pin));
      if(q!==feedbackQ||qBar!==feedbackQBar||new Set([q,qBar,low,high]).size!==4||
@@ -1362,11 +1373,21 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
    result=solve(system);
    let stable=true;
    for(const {p,comparator} of comparators){
-     const {high,low,plus,minus,active,logic,latch,inverted}=comparator;
+     const {high,low,plus,minus,active,logic,latch,inverted,register}=comparator;
      const supply=voltage(high)-voltage(low);
      if(!(supply>0))throw Error('Use a positive supply for '+p.designator);
      let next;
-     if(logic||latch){
+     if(register){
+       if(supply<2||supply>6)throw Error('Use a 2–6 V supply for '+p.designator);
+       const threshold=voltage(low)+0.5*supply;
+       const clockHigh=voltage(register.clock)>=threshold;
+       const preset=voltage(register.preset)<threshold,clear=voltage(register.clear)<threshold;
+       const rising=clockHigh&&register.previousClock===false;
+       register.invalid=preset&&clear;
+       next=preset||(!clear&&(rising?voltage(register.data)>=threshold:register.stored));
+       register.clockHigh=clockHigh;
+       register.reason=register.invalid?'Invalid preset/clear':preset?'Preset':clear?'Cleared':rising?'Captured D':'Hold';
+     }else if(logic||latch){
        if(supply<2||supply>6)throw Error('Use a 2–6 V supply for '+p.designator);
        const threshold=voltage(low)+0.7*supply;
        const inputA=voltage(plus)>=threshold,inputB=voltage(minus)>=threshold;
@@ -1396,6 +1417,13 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const switchStates=new Map(switches.map(device=>[device.id,device]));
  const readings=new Map();
  for(const {p,a,b,resistance,label,hold,photocurrent,leg,comparator,inputs,positiveRail,negativeRail,coil} of elements){
+   if(comparator?.register){
+     const {register,active}=comparator;
+     relayStates?.set(p.id,{q:register.invalid?register.stored:active,clock:register.clockHigh});
+     const state=register.reason+' · Q '+(active?'high':'low');
+     readings.set(p.id,{id:p.id,designator:p.designator,active,voltage:voltage(a)-voltage(b),state});
+     continue;
+   }
    if(comparator?.latch){
      if(comparator.inverted)continue;
      const {latch}=comparator;

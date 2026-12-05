@@ -2476,6 +2476,23 @@ for(const [code,logic,symbol] of [
    documentation:'Cross-coupled NOR latch. 1A is Set, 2A is Reset, and 2Y is Q. Simultaneous Set and Reset drives both outputs low. Releasing both together restores the last valid state in this ideal model.'};
  parts[type]=[name,'SN74HC02N',path,points];
 }
+{
+ const type='simulator:active.sn74hc74n-register',name='SN74HC74N · D flip-flop';
+ const pins=['CLR','D','CLK','PRE','Q','GND','2PRE','2CLK','2D','2CLR','VCC'];
+ const points=[[-120,-60],[-120,-20],[-120,20],[-120,-40],[120,0],[0,100],
+   [120,-60],[120,-20],[120,20],[120,60],[0,-100]];
+ const path='M -83 -76 H 83 V 76 H -83 Z M 0 -100 V -76 M 0 76 V 100 '+
+   points.filter(([x])=>x!==0).map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*83).join(' ')+
+   ' M -83 13 L -71 20 L -83 27 M -83 -63 A3 3 0 1 1 -83 -57 A3 3 0 1 1 -83 -63 M -83 -43 A3 3 0 1 1 -83 -37 A3 3 0 1 1 -83 -43';
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Active components',family:'Logic gates',model:name,short:'D flip-flop',prefix:'U',
+   modelId:'simulator-hc74-register',pins,terminals:pins.map(id=>({id,label:id,kind:['VCC','GND'].includes(id)?'power':'signal'})),
+   labels:points.map(([x,y],index)=>[pins[index],x<0?-68:x>0?77:7,y+4,x>0?'end':'start']),
+   fields:{initialOutput:{type:'choice',label:'Initial Q',default:'low',choices:{low:'Low',high:'High'}}},
+   previewBounds:'-134 -114 268 228',
+   documentation:'First flip-flop captures D on a rising clock edge. Preset and clear are active low. Tie unused preset and clear high and unused data and clock low.'};
+ parts[type]=[name,'SN74HC74N',path,points];
+}
 // Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
 for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
  ['st.lm358dt','STMicroelectronics','LM358DT','SO-8',['OUT1','IN1-','IN1+','VCC-','IN2+','IN2-','OUT2','VCC+'],3,30,
