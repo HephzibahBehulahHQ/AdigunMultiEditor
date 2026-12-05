@@ -1,6 +1,6 @@
 import {processBarType,processStepType,processStepOffsets} from './drawsheet-process-bar.mjs';
 import {assignContainer,containerMembers,isContainer,orderedContainers} from './drawsheet-containers.mjs?v=3';
-import {linkAnnotationType,defaultLinkUrl,linkAnnotationUrl} from './drawsheet-general-shapes.mjs?v=12';
+import {autosizeTextType,autosizeTextLayout,linkAnnotationType,defaultLinkUrl,linkAnnotationUrl} from './drawsheet-general-shapes.mjs?v=12';
 import {linkRailPath} from './drawsheet-link-connector.mjs';
 import {taperedArrowPath} from './drawsheet-tapered-arrow.mjs';
 import {drawsheetElbows} from './drawsheet-elbows.mjs';
@@ -1775,6 +1775,87 @@ function openMenuPanel(name){
  const anchor=document.getElementById('menus').firstElementChild.getBoundingClientRect();
  popover(flyout,anchor.left,anchor.bottom+5);
 }
+function openInsertForm(name,label,configure,submit){
+ openMenuPanel(name);
+ const form=document.createElement('form'),caption=document.createElement('textarea');
+ caption.setAttribute('aria-label',label);caption.rows=4;caption.required=true;caption.maxLength=2000;
+ form.append(caption);
+ const read=configure?.(form);
+ const button=document.createElement('button'),status=document.createElement('p');
+ button.textContent='Insert';status.setAttribute('role','status');
+ form.append(button,status);flyout.append(form);caption.focus();
+ form.onsubmit=event=>{
+   event.preventDefault();
+   try{
+     const value=caption.value.trim();
+     if(!value)throw Error('Enter '+label.toLowerCase());
+     submit(value,read?.());flyout.hidden=true;
+   }catch(error){status.textContent=error.message}
+ };
+}
+function insertAnnotation(link=false){
+ openInsertForm(link?'Link':'Text',link?'Link caption':'Text',link?form=>{
+   const url=document.createElement('input');
+   url.type='url';url.required=true;url.maxLength=2048;url.setAttribute('aria-label','Link destination');
+   form.append(url);
+   return ()=>{
+     const destination=linkAnnotationUrl(url.value.trim());
+     if(!destination)throw Error('Enter an HTTP or HTTPS destination');
+     return destination;
+   };
+ }:null,(caption,destination)=>{
+   choose(link?linkAnnotationType:autosizeTextType,{Caption:caption,...(link?{Destination:destination}:{})});
+   notice('Click the canvas to place the '+(link?'link':'text'));
+ });
+}
+function insertDiagramText(text){
+ const lines=text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+ const explicit=lines.some(line=>line.includes('->')),nodes=[],links=new Map(),indexByLabel=new Map();
+ for(const [index,line] of lines.entries()){
+   const labels=explicit?line.split('->').map(label=>label.trim()):[line];
+   if(labels.some(label=>!label||label.length>120))throw Error('Check the labels on line '+(index+1));
+   const chain=labels.map(label=>{
+     if(explicit&&indexByLabel.has(label))return indexByLabel.get(label);
+     const node=nodes.push(label)-1;
+     indexByLabel.set(label,node);
+     return node;
+   });
+   if(!explicit&&index>0)chain.unshift(index-1);
+   for(let i=1;i<chain.length;i++){
+     const a=chain[i-1],b=chain[i];
+     if(a!==b)links.set(a+':'+b,[a,b]);
+   }
+   if(nodes.length>100||links.size>300)throw Error('Use up to 100 shapes and 300 connections');
+ }
+ const start=snapped({x:(innerWidth*.26-view.x)/view.k,y:(innerHeight*.44-view.y)/view.k});
+ const right=doc.parts.length?Math.max(...doc.parts.map(part=>part.x+Math.max(120,...pinOffsets(part).map(([x,y])=>Math.max(Math.abs(x),Math.abs(y)))))):start.x;
+ let left=Math.max(start.x,Math.ceil(right/20)*20+(doc.parts.length?80:0));
+ const names=new Set(doc.parts.map(part=>part.designator));
+ let next=1;
+ const annotations=nodes.map(Caption=>{
+   while(names.has('SH'+next))next++;
+   const {width}=autosizeTextLayout({Caption});
+   const part={id:id(),type:autosizeTextType,x:left+width/2,y:start.y,designator:'SH'+next++,value:'',properties:{Caption}};
+   left+=width+80;
+   return part;
+ });
+ const wires=[...links.values()].map(([a,b],index)=>{
+   const forwards=a<b;
+   const wire={id:id(),a:{part:annotations[a].id,pin:forwards?1:0},b:{part:annotations[b].id,pin:forwards?0:1},
+     style:{relationship:'uml25-object-flow'}};
+   if(b!==a+1){
+     const start=pin(annotations[a],wire.a.pin),end=pin(annotations[b],wire.b.pin),direction=forwards?1:-1;
+     const lane=start.y+(forwards?-1:1)*(60+20*(index%5));
+     wire.via=[{x:start.x+20*direction,y:start.y},{x:start.x+20*direction,y:lane},
+       {x:end.x-20*direction,y:lane},{x:end.x-20*direction,y:end.y}];
+   }
+   return wire;
+ });
+ edit(()=>{
+   doc.parts.push(...annotations);doc.wires.push(...wires);
+   selection=new Set(annotations.map(part=>part.id));
+ });
+}
 function searchCommands(){
  openMenuPanel('Search commands');
  const search=document.createElement('input'),results=document.createElement('div');
@@ -1974,7 +2055,14 @@ const menuActions={
  'Align / Top':()=>align('y','min'),'Align / Middle':()=>align('y','mean'),'Align / Bottom':()=>align('y','max'),
  'Distribute / Horizontal':()=>distribute('x'),'Distribute / Vertical':()=>distribute('y'),'Navigation / Home':fit,
  'Clear Waypoints':clearWaypoints,
+ 'Insert / Rectangle':()=>choose('drawsheet:stencil-general:rectangle'),
+ 'Insert / Ellipse':()=>choose('drawsheet:stencil-general:ellipse'),
  'Insert / Rhombus':()=>choose('drawsheet:stencil-general:diamond'),
+ 'Insert / Text':()=>insertAnnotation(),'Insert / Link':()=>insertAnnotation(true),
+ 'Insert / From Text':()=>openInsertForm('From Text','Diagram text',form=>{
+   form.querySelector('textarea').placeholder='Start -> Review -> Finish';
+   form.querySelector('textarea').maxLength=18000;
+ },insertDiagramText),
  'Insert / Image':insertLocalImage,
  'Appearance / Dark':()=>appearance('Dark'),'Appearance / Light':()=>appearance('Light'),'Appearance / Automatic':()=>appearance('Automatic'),
  'Collapse/Expand':()=>studio.classList.toggle('compact-header'),
@@ -1982,7 +2070,7 @@ const menuActions={
  Search:searchCommands,'User Manual':openUserManual,
  Quickstart:()=>openMenuPanel('Shortcuts'),'About AdigunMultiEditor':()=>notice('AdigunMultiEditor · Circuit workspace')
 };
-for(const [type,[label]] of Object.entries(parts))menuActions['Insert / '+label]=()=>choose(type);
+for(const [type,[label]] of Object.entries(parts))menuActions['Insert / '+label]??=()=>choose(type);
 for(const action of ['To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate']){
  menuActions['Arrange / '+action]=actions[action]||menuActions[action];
 }
