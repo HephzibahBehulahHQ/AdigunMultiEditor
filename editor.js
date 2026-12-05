@@ -1835,13 +1835,36 @@ function insertLocalImage(){
  };
  input.click();
 }
-function importUrl({library=false}={}){
+function repositoryFileUrl(url,provider){
+ const path=url.pathname.split('/').slice(1);
+ const invalid=()=>{throw Error('Use an HTTPS link to a public '+provider+' project file.')};
+ if(url.protocol!=='https:'||url.port)return invalid();
+ if(provider==='GitHub'){
+   if(url.hostname==='raw.githubusercontent.com'&&path.length>=4&&path.every(Boolean))
+     return new URL(url.pathname,url.origin);
+   if(url.hostname==='github.com'&&path.length>=5&&path[2]==='blob'&&path.every(Boolean)){
+     const [owner,repo,,...file]=path;
+     return new URL('/'+[owner,repo,...file].join('/'),'https://raw.githubusercontent.com');
+   }
+ }else if(provider==='GitLab'&&url.hostname==='gitlab.com'){
+   const marker=path.indexOf('-');
+   if(marker>=2&&['blob','raw'].includes(path[marker+1])&&path.length>=marker+4&&path.every(Boolean)){
+     const project=encodeURIComponent(path.slice(0,marker).map(decodeURIComponent).join('/'));
+     const file=encodeURIComponent(path.slice(marker+3).map(decodeURIComponent).join('/'));
+     const download=new URL('/api/v4/projects/'+project+'/repository/files/'+file+'/raw',url.origin);
+     download.searchParams.set('ref',decodeURIComponent(path[marker+2]));
+     return download;
+   }
+ }
+ return invalid();
+}
+function importUrl({library=false,provider}={}){
  const kind=library?'library':'circuit';
- openMenuPanel('Open '+kind+' from URL');
+ openMenuPanel('Open '+kind+' from '+(provider??'URL'));
  const form=document.createElement('form');
  const input=document.createElement('input');
  input.type='url';input.required=true;
- input.setAttribute('aria-label',library?'Library JSON URL':'Circuit JSON URL');
+ input.setAttribute('aria-label',provider?provider+' project file URL':library?'Library JSON URL':'Circuit JSON URL');
  const submit=document.createElement('button');
  submit.type='submit';submit.textContent='Open '+kind;
  form.append(input,submit);flyout.append(form);input.focus();
@@ -1855,14 +1878,15 @@ function importUrl({library=false}={}){
      if(!['https:','http:'].includes(url.protocol)||url.username||url.password){
        throw Error('Enter an HTTP or HTTPS '+kind+' URL without credentials');
      }
-     const response=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(15000)});
+     const download=provider?repositoryFileUrl(url,provider):url;
+     const response=await fetch(download,{credentials:'omit',signal:AbortSignal.timeout(15000)});
      if(!response.ok)throw Error('Could not open '+kind+': HTTP '+response.status);
      const value=await response.json();
      if(!form.isConnected||flyout.hidden||target!==doc||project!==projectKey)return;
      if(library){loadComponentLibrary(value);return}
      if(!openCircuit(value))return;
      flyout.hidden=true;
-     notice('Circuit opened from URL');
+     notice('Circuit opened from '+(provider??'URL'));
    }catch(error){
      if(form.isConnected)notice(error.message||'Could not read this '+kind+' URL');
    }finally{submit.disabled=false}
@@ -3337,6 +3361,7 @@ const menuActions={
  'Export as / XML':exportDrawSheetXml,
  'Open Library from / Browser':openScratchpad,'Open Library from / URL':()=>importUrl({library:true}),
  'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':importFile,
+ 'Open from / GitHub':()=>importUrl({provider:'GitHub'}),'Open from / GitLab':()=>importUrl({provider:'GitLab'}),
  'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Saved projects'),
  Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportProject,'Export...':()=>openMenuPanel('Export formats'),
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{pages.push(clone(doc));setPage(pages.length-1)},
