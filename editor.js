@@ -1639,6 +1639,52 @@ function distribute(axis){
  const start=selected[0][axis],step=(selected.at(-1)[axis]-start)/(selected.length-1);
  edit(()=>{selected.forEach((p,i)=>{p[axis]=snapped({x:start+i*step,y:0}).x})});
 }
+function layoutSelection(mode){
+ const byId=new Map(doc.parts.map(part=>[part.id,part]));
+ const symbols=new Map([...world.querySelectorAll('[data-part]')].map(node=>[node.dataset.part,node]));
+ const roots=doc.parts.filter(part=>{
+   if(!selection.has(part.id))return false;
+   const seen=new Set([part.id]);
+   for(let id=part.containerId;id&&!seen.has(id);id=byId.get(id)?.containerId){
+     if(selection.has(id))return false;
+     seen.add(id);
+   }
+   return true;
+ });
+ if(roots.length<2){notice('Select at least two components to arrange');return}
+ const center=roots.reduce((point,part)=>({x:point.x+part.x/roots.length,y:point.y+part.y/roots.length}),{x:0,y:0});
+ const members=new Map();
+ let radius=60;
+ for(const root of roots){
+   const group=containerMembers(doc.parts,new Set([root.id]));
+   members.set(root.id,group);
+   for(const id of group){
+     const part=byId.get(id),box=symbols.get(id)?.getBBox();
+     if(!part||!box)continue;
+     const x=part.x-root.x+box.x,y=part.y-root.y+box.y;
+     radius=Math.max(radius,Math.hypot(Math.max(Math.abs(x),Math.abs(x+box.width)),Math.max(Math.abs(y),Math.abs(y+box.height))));
+   }
+ }
+ const spacing=radius*2+40;
+ if(mode!=='circle')roots.sort((a,b)=>a[mode]-b[mode]);
+ const offsets=roots.map((root,index)=>{
+   let target;
+   if(mode==='circle'){
+     const ring=spacing/(2*Math.sin(Math.PI/roots.length));
+     const angle=2*Math.PI*index/roots.length-Math.PI/2;
+     target=snapped({x:center.x+ring*Math.cos(angle),y:center.y+ring*Math.sin(angle)});
+   }else{
+     target=snapped({...center,[mode]:center[mode]+spacing*(index-(roots.length-1)/2)});
+   }
+   return {root,dx:target.x-root.x,dy:target.y-root.y};
+ });
+ if(offsets.some(({dx,dy})=>dx||dy))edit(()=>{
+   for(const {root,dx,dy} of offsets)for(const id of members.get(root.id)){
+     const part=byId.get(id);
+     part.x+=dx;part.y+=dy;
+   }
+ });
+}
 function appearance(value){
  const light=value==='Light'||(value==='Automatic'&&matchMedia('(prefers-color-scheme: light)').matches);
  studio.classList.toggle('light',light);document.getElementById('theme').value=light?'Light':'Dark';
@@ -1824,8 +1870,9 @@ for(const action of ['To Front','To Back','Bring Forward','Send Backward','Rotat
 }
 menuActions['Waypoint Routing / Switch elbow']=actions['Switch elbow'];
 menuActions['Waypoint Routing / Orthogonal / Right-Angle']=actions.Wire;
-menuActions['Layout / Horizontal Flow']=()=>{align('y','mean');distribute('x')};
-menuActions['Layout / Vertical Flow']=()=>{align('x','mean');distribute('y')};
+menuActions['Layout / Horizontal Flow']=()=>layoutSelection('x');
+menuActions['Layout / Vertical Flow']=()=>layoutSelection('y');
+menuActions['Layout / Circle']=()=>layoutSelection('circle');
 function renderMenu(parent,items,prefix=''){
  for(const entry of items){
    if(Array.isArray(entry)&&entry.length>1){
