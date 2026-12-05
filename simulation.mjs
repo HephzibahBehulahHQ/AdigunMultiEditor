@@ -1025,7 +1025,7 @@ export function solveDC(doc,relayStates,transient){
      currentBranches.set(p.id,branch);
    }else{
      if(isColdPtc(p))currentBranches.set(p.id,branch);
-     add(branch,size,isDcSource(p)?valueOf(p):0);
+     add(branch,size,isDcSource(p)?(transient?.sourceVoltages?.get(p.id)??valueOf(p)):0);
    }
  });
  const switches=elements.filter(({p})=>isFixedDiode(p)||isIdealNmos(p)).map(({p,a,b,gate})=>{
@@ -1111,9 +1111,16 @@ export function solveDC(doc,relayStates,transient){
  return [...readings.values()];
 }
 
-function solveReactiveTransient(doc,duration,includeInductors){
+function solveReactiveTransient(doc,duration,includeInductors,sourceStep){
  if(!Number.isFinite(duration)||duration<=0)throw Error('Enter a positive duration in seconds.');
  const steps=240,capacitors=new Map(),inductors=new Map();
+ const sourceVoltages=new Map();
+ if(sourceStep){
+   const source=doc.parts.find(part=>part.id===sourceStep.id&&isDcSource(part));
+   if(!source)throw Error('Select a DC voltage source for the step.');
+   if(!Number.isFinite(sourceStep.time)||sourceStep.time<0||sourceStep.time>=duration||!Number.isFinite(sourceStep.voltage))
+     throw Error('Enter a finite step voltage and a step time within the analysis duration.');
+ }
  const devices=doc.parts.filter(part=>isCapacitor(part)||(includeInductors&&part.type==='L'));
  if(!devices.length)throw Error(includeInductors?'Place a capacitor or inductor to run RLC transient analysis.':
    'Place a capacitor to run RC transient analysis.');
@@ -1127,21 +1134,44 @@ function solveReactiveTransient(doc,duration,includeInductors){
    if(magnitude<=0)throw Error('Enter a positive '+(inductor?'inductance':'capacitance')+' for '+part.designator);
    if(inductor)inductors.set(part.id,{henries:magnitude,currentA:start});
    else capacitors.set(part.id,{farads:magnitude,voltage:start});
-   return {id:part.id,designator:part.designator,quantity,samples:[{time:0,[quantity]:start}]};
+   const minimum=inductor?undefined:details.find(detail=>/^\s*Vmin\s+/i.test(detail));
+   const minimumVoltage=minimum?valueOf({...part,value:minimum.replace(/^\s*Vmin\s+/i,'')}):undefined;
+   return {id:part.id,designator:part.designator,quantity,minimumVoltage,
+     belowMinimumAt:minimumVoltage!==undefined&&start<minimumVoltage?0:undefined,samples:[{time:0,[quantity]:start}]};
  });
- const transient={capacitors,inductors,step:duration/steps};
- for(let index=1;index<=steps;index++){
+ const transient={capacitors,inductors,sourceVoltages,step:duration/steps};
+ let time=0;
+ const advance=nextTime=>{
+   transient.step=nextTime-time;
    const readings=new Map(solveDC(doc,undefined,transient).map(reading=>[reading.id,reading]));
    for(const trace of series){
      const value=readings.get(trace.id)[trace.quantity];
-     (trace.quantity==='currentA'?inductors:capacitors).get(trace.id)[trace.quantity]=value;
-     if(index%(steps/12)===0)trace.samples.push({time:duration*index/steps,[trace.quantity]:value});
+     const state=(trace.quantity==='currentA'?inductors:capacitors).get(trace.id);
+     const previous=state[trace.quantity];
+     if(trace.minimumVoltage!==undefined&&trace.belowMinimumAt===undefined&&value<trace.minimumVoltage&&previous>=trace.minimumVoltage){
+       const fraction=(previous-trace.minimumVoltage)/(previous-value);
+       trace.belowMinimumAt=time+fraction*transient.step;
+     }
+     state[trace.quantity]=value;
+   }
+   time=nextTime;
+ };
+ for(let index=1;index<=steps;index++){
+   const nextTime=duration*index/steps;
+   if(sourceStep&&sourceStep.time<nextTime&&!sourceVoltages.has(sourceStep.id)){
+     if(sourceStep.time>time)advance(sourceStep.time);
+     sourceVoltages.set(sourceStep.id,sourceStep.voltage);
+   }
+   advance(nextTime);
+   if(index%(steps/12)===0)for(const trace of series){
+     const value=(trace.quantity==='currentA'?inductors:capacitors).get(trace.id)[trace.quantity];
+     trace.samples.push({time,[trace.quantity]:value});
    }
  }
  return series;
 }
-export const solveRcTransient=(doc,duration)=>solveReactiveTransient(doc,duration,false);
-export const solveRlcTransient=(doc,duration)=>solveReactiveTransient(doc,duration,true);
+export const solveRcTransient=(doc,duration,sourceStep)=>solveReactiveTransient(doc,duration,false,sourceStep);
+export const solveRlcTransient=(doc,duration,sourceStep)=>solveReactiveTransient(doc,duration,true,sourceStep);
 
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
