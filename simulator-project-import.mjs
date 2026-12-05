@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=472';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=473';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -91,6 +91,8 @@ export function readSimulatorSchematic(project){
    throw Error('Invalid AdigunSimulator schematic');
 
  const terminals=new Map(),componentIds=new Set();
+ const lightSensors=project.components.filter(part=>part?.libraryId==='passive.ldr');
+ const sourceLight=lightSensors.length===1?String(lightSensors[0].value??'').match(/(?:^|;)\s*light\s+(\d+(?:\.\d+)?)\s*%/i)?.[1]:undefined;
  const components=project.components.map(component=>{
    const nativeType='simulator:'+component?.libraryId;
    const [type,pinNames]=Object.hasOwn(standardParts,component?.libraryId)?standardParts[component.libraryId]:
@@ -112,7 +114,9 @@ export function readSimulatorSchematic(project){
      const pin=pinNames.indexOf(physical);
      if(pin>=0)terminals.set(id+':'+label,{part:id,pin});
    }
-   const value=type==='G'?'':component.value??parts[type][1];
+   let value=type==='G'?'':component.value??parts[type][1];
+   if(type==='simulator:power.solar-cell'&&sourceLight!==undefined&&!/(?:^|;)\s*light\s/i.test(value))
+     value+='; Light '+sourceLight+'%';
    const properties=type==='simulator:input.pushbutton'?
      {pressed:String(/^(closed|on|pressed|normally-closed)$/i.test(String(value).trim()))}:
      type==='simulator:input.spdt-switch'?

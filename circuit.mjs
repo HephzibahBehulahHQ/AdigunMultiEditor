@@ -5217,6 +5217,27 @@ registerEplanSymbols(parts,sourceParts,snap);
  parts[fuse]=['Resettable PTC fuse','Ihold 0.5 A; Rcold 0.1 Ω',
    'M -60 0 H -27 M 27 0 H 60 M -27 -11 H 27 V 11 H -27 Z M -33 17 L 33 -17',offsets];
 }
+for(const [id,name,prefix,category,modelId,value,pins,offsets,path,documentation] of [
+ ['power.solar-cell','Solar cell','PV','Power supplies','simulator-linear-solar','Voc 6 V; Isc 100 mA; Light 100%',['+','-'],[[-60,0],[60,0]],
+   'M -60 0 H -15 M 14 0 H 60 M -15 -33 V 33 M 14 -19 V 19 M -32 -37 L -20 -25 M -24 -45 L -12 -33',
+   'Linear current–voltage estimate from Voc and Isc. Optional Light in Value scales both.'],
+ ['passive.ldr','Photoresistor','R','Passive components','simulator-light-resistor','Rbright 10 kΩ; Rdark 1 MΩ; light 100%',['1','2'],[[-60,0],[60,0]],
+   'M -60 0 H -23 M 23 0 H 60 M -23 -12 H 23 V 12 H -23 Z M -33 -43 L -16 -26 M -17 -45 L 0 -28',
+   'Resistance interpolates logarithmically between Rbright and Rdark using the light percentage.'],
+ ['diode.schottky','Schottky diode','D','Diodes','simulator-schottky-dc','Vf 0.3 V',['A','K'],[[-60,0],[60,0]],
+   'M -60 0 H -18 M 18 0 H 60 M -18 -22 V 22 L 18 0 Z M 9 -16 V -24 H 18 V 24 H 27 V 16',
+   'Piecewise DC forward-drop estimate. Set Vf in Value.'],
+ ['active.nmos-switch','N-channel MOSFET switch','Q','Transistors','simulator-ideal-nmos','Vth 2.0 V',['G','D','S'],[[-60,0],[60,-40],[60,40]],
+   'M -60 0 H -12 M -12 -24 V 24 M 0 -25 V -12 M 0 -6 V 6 M 0 12 V 25 M 0 -18 H 28 V -40 H 60 M 0 18 H 28 V 40 H 60 M 0 0 H 18 L 11 -6 M 18 0 L 11 6',
+   'Ideal DC switch controlled by gate-to-source voltage. Set Vth in Value.']
+]){
+ const type='simulator:'+id;
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',discipline:'Electronics',
+   category,family:category,model:name,short:name,prefix,modelId,pins,
+   terminals:pins.map(id=>({id,label:id,kind:'power',direction:'bidirectional'})),
+   labels:pins.map((id,i)=>[id,offsets[i][0]*.78,offsets[i][1]-8]),previewBounds:'-70 -55 140 110',documentation};
+ parts[type]=[name,value,path,offsets];
+}
 for(const [id,name,value] of [
  ['passive.electrolytic-capacitor','Polarized electrolytic capacitor','10 µF; 16 V'],
  ['passive.supercapacitor','Supercapacitor','C 1 F; Vstart 4.7 V; Vmin 3 V; Vmax 5 V']
