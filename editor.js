@@ -1632,6 +1632,52 @@ function circuitSvg(){
  return new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml'});
 }
 function downloadSvg(){downloadBlob(circuitSvg(),'svg')}
+function circuitImageMarkup(svg){
+ const image=document.createElement('img');
+ image.alt=$('title').value||'Circuit diagram';
+ image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+ image.style.cssText='display:block;max-width:100%;height:auto';
+ return image.outerHTML;
+}
+function circuitHtml(svg){
+ const output=document.implementation.createHTMLDocument($('title').value||'Circuit');
+ const charset=output.createElement('meta');
+ charset.setAttribute('charset','utf-8');
+ const viewport=output.createElement('meta');
+ viewport.name='viewport';viewport.content='width=device-width, initial-scale=1';
+ output.head.prepend(charset,viewport);
+ output.body.style.margin='0';
+ output.body.innerHTML=circuitImageMarkup(svg);
+ return '<!doctype html>\n'+output.documentElement.outerHTML;
+}
+async function downloadHtml(){
+ const svg=await circuitSvg().text();
+ downloadBlob(new Blob([circuitHtml(svg)],{type:'text/html;charset=utf-8'}),'html');
+}
+async function embedCircuit(format){
+ const svg=await circuitSvg().text();
+ let markup=svg;
+ if(format==='HTML')markup=circuitImageMarkup(svg);
+ if(format==='IFrame'){
+   const frame=document.createElement('iframe');
+   frame.title=$('title').value||'Circuit diagram';
+   frame.setAttribute('sandbox','');
+   frame.srcdoc=circuitHtml(svg);
+   frame.width=String(innerWidth);frame.height=String(innerHeight);
+   markup=frame.outerHTML;
+ }
+ openMenuPanel('Embed circuit');
+ const field=document.createElement('textarea');
+ field.readOnly=true;field.rows=5;field.value=markup;
+ field.setAttribute('aria-label',format+' embed markup');
+ const copy=document.createElement('button');
+ copy.type='button';copy.textContent='Copy markup';
+ copy.onclick=async()=>{
+   try{await navigator.clipboard.writeText(markup);notice('Embed markup copied')}
+   catch{field.focus();field.select()}
+ };
+ flyout.append(field,copy);field.focus();field.select();
+}
 async function downloadImage(extension){
  const url=URL.createObjectURL(circuitSvg());
  try{
@@ -1656,7 +1702,8 @@ const menuActions={
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{pages.push(clone(doc));setPage(pages.length-1)},
  'Export as / AdigunMultiEditor JSON':exportFile,'Export as / SVG':downloadSvg,'Export as / PDF':()=>window.print(),'Export as / URL':actions.Share,
  'Export as / PNG':()=>downloadImage('png'),'Export as / JPEG':()=>downloadImage('jpg'),
- 'Publish / Share link':actions.Share,'Print...':()=>window.print(),'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
+ 'Export as / HTML':downloadHtml,'Embed / HTML':()=>embedCircuit('HTML'),'Embed / SVG':()=>embedCircuit('SVG'),'Embed / IFrame':()=>embedCircuit('IFrame'),
+ 'Publish / Share link':actions.Share,'Publish / Portable HTML':downloadHtml,'Print...':()=>window.print(),'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
  Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove()},
  'Edit Data':editSelected,'Edit Geometry':editSelected,'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
  'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:fit,'Search Shapes':()=>openMenuPanel('Library'),Shapes:()=>openMenuPanel('Library'),
