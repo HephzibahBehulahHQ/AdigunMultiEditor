@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=471';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=472';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
