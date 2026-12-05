@@ -50,12 +50,12 @@ export function writeDrawSheetXml(project,wireGeometry,electricalShape){
      layers.set(layer.id,id);
    }
    const layerFor=item=>layers.get(item.layerId)??layers.get(undefined);
-   const partIds=new Map();
+   const partIds=new Map(),groups=new Map();
    for(const [i,part] of page.parts.entries()){
      const kind=part.type.startsWith(stencil)?part.type.slice(stencil.length):'';
      const cloud=cloudXmlShapes.get(part.type);
      const electrical=!cloud&&!Object.hasOwn(exportShapes,kind)?electricalShape?.(part):undefined;
-     if((!Object.hasOwn(exportShapes,kind)&&!cloud?.asset&&!cloud?.shape&&!electrical)||part.groupId||part.containerId)fail('Unsupported diagram shape or group.');
+     if((!Object.hasOwn(exportShapes,kind)&&!cloud?.asset&&!cloud?.shape&&!electrical)||part.containerId)fail('Unsupported diagram shape or container.');
      const [shape,width,height]=electrical?['shape=image;image='+electrical.image,electrical.width,electrical.height]:cloud?
        [cloud.asset?'shape=image;image='+cloud.asset:'shape='+cloud.shape,cloud.width,cloud.height]:exportShapes[kind];
      const props=part.properties??{}, style=[shape,'html=0','whiteSpace=wrap'];
@@ -75,7 +75,41 @@ export function writeDrawSheetXml(project,wireGeometry,electricalShape){
        ...(electrical?{'adigun-electrical':JSON.stringify({
          type:part.type,designator:part.designator,value:part.value,properties:part.properties
        })}:{})});
-     append(node,'mxGeometry',{x:part.x-width/2,y:part.y-height/2,width,height,as:'geometry'});
+     const bounds={x:part.x-width/2,y:part.y-height/2,width,height};
+     const geometry=append(node,'mxGeometry',{...bounds,as:'geometry'});
+     if(part.groupId){
+       const members=groups.get(part.groupId)??[];
+       members.push({node,geometry,bounds,layer:layerFor(part)});
+       groups.set(part.groupId,members);
+     }
+   }
+   for(const [index,members] of [...groups.values()].entries()){
+     const groupId='group-'+index;
+     const byLayer=new Map();
+     for(const member of members){
+       const layerMembers=byLayer.get(member.layer)??[];
+       layerMembers.push(member);
+       byLayer.set(member.layer,layerMembers);
+     }
+     for(const [layer,layerMembers] of byLayer){
+       if(layerMembers.length===1){
+         layerMembers[0].node.setAttribute('adigun-group',groupId);
+         continue;
+       }
+       const id=groupId+'-'+layer;
+       const x=Math.min(...layerMembers.map(({bounds})=>bounds.x));
+       const y=Math.min(...layerMembers.map(({bounds})=>bounds.y));
+       const width=Math.max(...layerMembers.map(({bounds})=>bounds.x+bounds.width))-x;
+       const height=Math.max(...layerMembers.map(({bounds})=>bounds.y+bounds.height))-y;
+       const node=append(root,'mxCell',{id,parent:layer,vertex:1,connectable:0,style:'group;', 'adigun-group':groupId});
+       root.insertBefore(node,layerMembers[0].node);
+       append(node,'mxGeometry',{x,y,width,height,as:'geometry'});
+       for(const member of layerMembers){
+         member.node.setAttribute('parent',id);
+         member.geometry.setAttribute('x',member.bounds.x-x);
+         member.geometry.setAttribute('y',member.bounds.y-y);
+       }
+     }
    }
    const junctions=new Map();
    for(const wire of page.wires){
@@ -176,7 +210,12 @@ export async function readDrawSheetXml(source,electricalPins){
    }
    const layerIds=new Set(layers.map(layer=>layer.id));
    const baseLayer=layers.find(layer=>layer.id==='layer-0'&&layer.name==='Default'&&!layer.hidden);
-   const layerFor=cell=>cell.getAttribute('parent')===baseLayer?.id?undefined:cell.getAttribute('parent');
+   const groups=new Map();
+   const layerFor=cell=>{
+     const parent=cell.getAttribute('parent');
+     const layer=groups.get(parent)?.layer??parent;
+     return layer===baseLayer?.id?undefined:layer;
+   };
    const styles=cell=>new Map((cell.getAttribute('style')||'').split(';').filter(token=>token.includes('=')).map(token=>{
      const separator=token.indexOf('=');return [token.slice(0,separator),token.slice(separator+1)];
    }));
@@ -186,8 +225,16 @@ export async function readDrawSheetXml(source,electricalPins){
      return val;
    };
    for(const [id,cell] of cells){
-     if(id===rootId||layerIds.has(id)||cell.getAttribute('edge')==='1')continue;
-     if(cell.getAttribute('vertex')!=='1'||!layerIds.has(cell.getAttribute('parent')))fail('Only top-level flowchart shapes are supported.');
+     if((cell.getAttribute('style')??'').split(';')[0]!=='group')continue;
+     const layer=cell.getAttribute('parent'),bounds=cell.querySelector(':scope > mxGeometry');
+     if(cell.getAttribute('vertex')!=='1'||!layerIds.has(layer)||!bounds||bounds.getAttribute('relative')==='1')
+       fail('Expected a group directly on a layer.');
+     groups.set(id,{layer,id:cell.getAttribute('adigun-group')||id,x:number(bounds,'x'),y:number(bounds,'y')});
+   }
+   for(const [id,cell] of cells){
+     if(id===rootId||layerIds.has(id)||groups.has(id)||cell.getAttribute('edge')==='1')continue;
+     const parent=cell.getAttribute('parent'),group=groups.get(parent);
+     if(cell.getAttribute('vertex')!=='1'||(!layerIds.has(parent)&&!group))fail('Unsupported shape parent.');
      const style=styles(cell),bare=(cell.getAttribute('style')||'').split(';')[0];
      const shape=style.get('shape')||(shapes.has(bare)?bare:'rectangle');
      let kind=shapes.get(shape);
@@ -216,7 +263,7 @@ export async function readDrawSheetXml(source,electricalPins){
        (!cloud&&style.get('html')==='1')||style.get('sketch')==='1'||style.get('container')==='1'||
        style.has('direction')&&style.get('direction')!=='east'))
        fail('Unsupported shape or rich text in cell '+id+'.');
-     const x=number(bounds,'x')+width/2,y=number(bounds,'y')+height/2;
+     const x=number(bounds,'x')+width/2+(group?.x??0),y=number(bounds,'y')+height/2+(group?.y??0);
      const rotation=Number(style.get('rotation')||0);
      if(!Number.isFinite(rotation)||rotation%90)fail('Only right-angle rotations are supported.');
      const caption=cell.getAttribute('value')||'',properties=electrical?{...electrical.properties}:cloud?{}:{Caption:caption};
@@ -226,6 +273,8 @@ export async function readDrawSheetXml(source,electricalPins){
      }
      const part={id,type:electrical?.type??cloud?.type??stencil+kind,x,y,r:rotation,fx:style.get('flipH')==='1'?-1:1,fy:style.get('flipV')==='1'?-1:1,
        designator:electrical?.designator??'',value:electrical?.value??(cloud?caption:''),layerId:layerFor(cell),properties};
+     const groupId=group?.id??cell.getAttribute('adigun-group');
+     if(groupId)part.groupId=groupId;
      parts.push(part);vertices.set(id,part);
    }
    for(const [id,cell] of cells){
