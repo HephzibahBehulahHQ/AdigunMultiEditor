@@ -2992,6 +2992,8 @@ for(const action of ['To Front','To Back','Bring Forward','Send Backward','Rotat
 }
 menuActions['Waypoint Routing / Switch elbow']=actions['Switch elbow'];
 menuActions['Waypoint Routing / Orthogonal / Right-Angle']=actions.Wire;
+menuActions['Import from / Mermaid']=menuActions['Insert / Mermaid'];
+menuActions['Import from / CSV']=menuActions['Insert / CSV'];
 menuActions['Layout / Horizontal Flow']=()=>layoutSelection('x');
 menuActions['Layout / Vertical Flow']=()=>layoutSelection('y');
 menuActions['Layout / Circle']=()=>layoutSelection('circle');
