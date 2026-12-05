@@ -2510,6 +2510,19 @@ for(const [code,logic,symbol] of [
    documentation:'First J-K flip-flop. Captures on rising edges and toggles with J and K high. Preset and clear are active high. Tie the unused inputs low.'};
  parts[type]=[name,'CD4027BE',path,points];
 }
+{
+ const type='simulator:active.atmega328p-debounce',name='ATmega328P-PU · Sampled debounce';
+ const pins=['INPUT','CLK','RESET_N','MCU_RESET_N','VCC','AVCC','GND','AGND','Q'];
+ const points=[[-120,-40],[-120,-20],[-120,20],[-120,40],[-20,-80],[20,-80],[-20,80],[20,80],[120,0]];
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Digital logic',family:'Microcontroller demonstrations',model:name,short:'Debounce',prefix:'U',
+   modelId:'simulator-clocked-debounce',pins,terminals:pins.map(id=>({id,label:id})),
+   labels:points.map(([x,y],index)=>[pins[index],x===-120?-75:x===120?77:x,y+(y===-80?25:y===80?-22:4),x===120?'end':Math.abs(y)===80?'middle':'start']),
+   fields:{sampleCount:{type:'number',label:'Stable samples',min:2,max:20}},
+   previewBounds:'-134 -94 268 188',
+   documentation:'Models the source sampled debounce demonstration. Q changes after consecutive equal rising-edge samples. No firmware is executed.'};
+ parts[type]=[name,'ATmega328P-PU; Stable samples 3','M -81 -62 H 81 V 62 H -81 Z M -120 -40 H -81 M -120 -20 H -81 M -120 20 H -81 M -120 40 H -81 M -81 -26 L -70 -20 L -81 -14 M -20 -80 V -62 M 20 -80 V -62 M -20 62 V 80 M 20 62 V 80 M 81 0 H 120',points];
+}
 // Dual amplifier pin maps and supply ranges from the pinned AdigunSimulator ledger.
 for(const [sourceId,manufacturer,order,pack,names,minimumVoltageV,maximumVoltageV,datasheet] of [
  ['st.lm358dt','STMicroelectronics','LM358DT','SO-8',['OUT1','IN1-','IN1+','VCC-','IN2+','IN2-','OUT2','VCC+'],3,30,
