@@ -2316,6 +2316,26 @@ for(const [sourceId,order,type,pack,datasheet,names] of simulatorTiHc){
  };
  parts[id]=[name,order,path,points];
 }
+{
+ const id='simulator:active.cd4555be-decoder',name='Texas Instruments CD4555BE · Dual 1-of-4 decoder';
+ const names=['1E_N','1A','1B','1Y0','1Y1','1Y2','1Y3','GND','2Y3','2Y2','2Y1','2Y0','2B','2A','2E_N','VCC'];
+ const pins=names.map((_,i)=>String(i+1));
+ const points=names.map((_,i)=>[i<8?-100:100,-80+20*(i<8?i:15-i)]);
+ const shape='M -72 -96 H -10 Q 0 -82 10 -96 H 72 V 76 H -72 Z '+
+   points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*72).join(' ');
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Digital logic',family:'CMOS decoders',
+   manufacturer:'Texas Instruments',model:name,short:'CD4555BE',prefix:'U',package:'PDIP-16',
+   modelId:'simulator-ti-hc',op:'4555',supplyRange:[3,18],pins,
+   terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),
+   labels:points.map(([x,y],i)=>[pins[i]+' '+names[i],x<0?-66:66,y+4,x<0?'start':'end']),
+   previewBounds:'-116 -104 232 188',
+   specifications:{'Operating supply':'3–18 V','Enable polarity':'Active low',Datasheet:'https://www.ti.com/lit/ds/symlink/cd4555b.pdf'},
+   documentation:'Each enabled channel drives the addressed output high. A disabled channel drives all four outputs low. The ideal model accepts direct rail levels and compatible logic outputs.'
+ };
+ parts[id]=[name,'CD4555BE',shape,points];
+}
 for(const entry of simulatorStTriac){
  const id='simulator:'+entry.id,pins=['1','2','3'],names=['A1','A2','G'];
  const points=[[0,60],[0,-60],[-60,40]];
