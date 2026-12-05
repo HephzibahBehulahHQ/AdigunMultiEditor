@@ -362,6 +362,7 @@ import {eplanWagoSupplies} from './eplan-wago-supplies.mjs';
 import {eplanWagoDigitalIo} from './eplan-wago-digital-io.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
 import {eplanParts,eplanFeedThrough} from './eplan-mapped-components.mjs?v=28';
+import {registerEplanSymbols} from './eplan-symbol-components.mjs';
 import {powerLabEatonPvFuses} from './powerlab-eaton-pv-fuses.mjs';
 import {powerLabSpacialEnclosures} from './powerlab-spacial-enclosures.mjs';
 import {powerLabLappCables} from './powerlab-lapp-cables.mjs';
@@ -5179,6 +5180,7 @@ for(const entry of eplanFeedThrough){
 }
 export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
+registerEplanSymbols(parts,sourceParts,snap);
 for(const [id,baseId,name,propertiesSchema,standards] of electroCadImportProfiles){
  const type='electrocad:'+id,baseType='electrocad:'+baseId,base=sourceParts[baseType];
  const {manufacturer,datasheet,...symbol}=base;
