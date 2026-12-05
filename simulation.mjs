@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=417';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=428';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1164,14 +1164,15 @@ function evaluateWiredControl(doc,devices,relayStates){
  const differentialSources=(signal,common)=>signal===undefined||common===undefined||signal===common?[]:
    [...scalarSignals.values(),...channelSignals].filter(item=>item.active&&item.kind==='differential-voltage'&&
      ((item.signal===signal&&item.common===common)||(item.signal===common&&item.common===signal)));
- const logicOutput=label=>/^(?:[1-6]Y|Y[0-7]_N|[12]Q(?:BAR)?)$/.test(label);
+ const logicOutput=label=>/^(?:[1-6]Y|[12]Y[0-3]|Y[0-7]_N|[12]Q(?:BAR)?)$/.test(label);
  const hcDevices=new Map(),hcDrivers=new Map(),hcValues=new Map(),hcResolving=new Set();
  for(const part of devices.filter(isSimulatorTiHc)){
    const definition=sourceParts[part.type];
    const rootsByLabel=new Map(definition.terminals.map(({label},index)=>[label,terminals.get(part.id+':'+index)]));
    const high=rootsByLabel.get('VCC'),low=rootsByLabel.get('GND');
+   const [minimum,maximum]=definition.supplyRange??[2,6];
    const powered=high!==undefined&&low!==undefined&&high!==low&&
-     supplies.some(s=>s.dc&&s.positive===high&&s.negative===low&&s.value>=2&&s.value<=6);
+     supplies.some(s=>s.dc&&s.positive===high&&s.negative===low&&s.value>=minimum&&s.value<=maximum);
    hcDevices.set(part.id,{definition,rootsByLabel,high,low,powered});
    if(!powered)continue;
    for(const [label,root] of rootsByLabel){
@@ -1195,7 +1196,12 @@ function evaluateWiredControl(doc,devices,relayStates){
    };
    const op=definition.op;
    let value;
-   if(op==='138'){
+   if(op==='4555'){
+     const channel=label[0],enable=read(channel+'E_N');
+     const a=read(channel+'A'),b=read(channel+'B');
+     if(enable===true)value=false;
+     else if(enable===false&&a!==undefined&&b!==undefined)value=Number(label[2])===Number(a)+2*Number(b);
+   }else if(op==='138'){
      const enable=[read('G1'),read('G2A_N'),read('G2B_N')],bits=['A','B','C'].map(read);
      const selected=bits.every(b=>b!==undefined)?bits.reduce((n,b,i)=>n+(b?2**i:0),0):undefined;
      value=enable[0]===false||enable[1]===true||enable[2]===true?true:
@@ -1217,9 +1223,9 @@ function evaluateWiredControl(doc,devices,relayStates){
    return value;
  };
  const evaluateHc=part=>{
-   const {rootsByLabel,powered}=hcDevices.get(part.id);
+   const {definition,rootsByLabel,powered}=hcDevices.get(part.id);
    const result={id:part.id,designator:part.designator,active:powered};
-   if(!powered)return {...result,state:'Wire VCC and GND to a 2–6 V DC source'};
+   if(!powered)return {...result,state:'Wire VCC and GND to a '+(definition.supplyRange??[2,6]).join('–')+' V DC source'};
    const outputs=Object.fromEntries([...rootsByLabel.keys()].filter(logicOutput).map(label=>[
      label.replace(/_N$/,''),evaluateHcPin(part,label)
    ]));
