@@ -16,11 +16,12 @@ import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=39';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=452';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
-import {menus} from './menus.mjs?v=7';
+import {menus} from './menus.mjs?v=8';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
-import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=2';
+import {componentInventory,inventoryCsv} from './component-bom.mjs';
+import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=3';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=4';
 import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed} from './circuit.mjs?v=458';
@@ -1684,7 +1685,8 @@ const toolbarTools=[
  ['Insert / Text','M4 5h12m-6 0v11m-3 0h6M4 5v2m12-2v2'],
  ['Insert / Capacitor','M2 10h6m4 0h6M8 4v12m4-12v12'],
  ['Insert / Voltage source','M2 10h3m10 0h3m-3 0a5 5 0 1 1-10 0 5 5 0 1 1 10 0zm-7 0h4m-2-2v4'],
- ['Clear Waypoints','M3 15h5V5h9m-3-2 3 2-3 2']
+ ['Clear Waypoints','M3 15h5V5h9m-3-2 3 2-3 2'],
+ ['Bill of Materials','M4 3h12v14H4zM7 6h6m-6 4h6m-6 4h6']
 ];
 for(const [action,path] of toolbarTools)toolbarIcon(action,path);
 const overflowTrigger=toolbarIcon('More tools','m6 12 4-4 4 4',toolbar);
@@ -2631,6 +2633,48 @@ function openMenuPanel(name){
  }
  const anchor=document.getElementById('menus').firstElementChild.getBoundingClientRect();
  popover(flyout,anchor.left,anchor.bottom+5);
+}
+function openBillOfMaterials(){
+ openMenuPanel('Hardware inventory');
+ const scope=document.createElement('select'),summary=document.createElement('p'),list=document.createElement('div');
+ const download=document.createElement('button');
+ scope.setAttribute('aria-label','Inventory scope');
+ scope.add(new Option('All sheets','all'));scope.add(new Option('Current sheet','current'));
+ summary.setAttribute('role','status');
+ download.type='button';download.textContent='Export BOM CSV';
+ flyout.append(scope,summary,download,list);
+ function render(){
+   const sheets=pages.map((sheet,index)=>({sheet,index}));
+   const rows=componentInventory(scope.value==='current'?[sheets[page]]:sheets,parts,sourceParts);
+   const count=rows.reduce((total,row)=>total+row.references.length,0);
+   summary.textContent=count?`${count} ${count===1?'component':'components'} across ${rows.length} ${rows.length===1?'entry':'entries'}`:
+     'No hardware components in this scope.';
+   download.disabled=!rows.length;
+   download.onclick=()=>downloadBlob(new Blob(['\uFEFF',inventoryCsv(rows)],{type:'text/csv;charset=utf-8'}),'bom.csv');
+   list.replaceChildren();
+   for(const row of rows){
+     const details=document.createElement('details'),heading=document.createElement('summary'),label=document.createElement('p');
+     heading.textContent=row.references.length+' × '+row.name+(row.value?' · '+row.value:'');
+     label.textContent=[row.category,row.manufacturer,row.orderCode].filter(Boolean).join(' · ');
+     details.append(heading);
+     if(label.textContent)details.append(label);
+     const bySheet=Map.groupBy(row.references,ref=>ref.index);
+     for(const [index,refs] of bySheet){
+       const locate=document.createElement('button');locate.type='button';
+       const ids=new Set(refs.map(ref=>ref.id));
+       locate.textContent=refs[0].sheet+' · '+refs.map(ref=>ref.designator).join(', ');
+       locate.onclick=()=>{
+         closePanels();
+         if(index!==page)setPage(index);
+         selectOnly(doc.parts.filter(part=>ids.has(part.id)));
+       };
+       details.append(locate);
+     }
+     list.append(details);
+   }
+ }
+ scope.onchange=render;
+ render();scope.focus();
 }
 function openAutosave(){
  openMenuPanel('Autosave settings');
@@ -3685,6 +3729,7 @@ const menuActions={
    if(enabled)notice('While wiring, Alt-click empty canvas to connect to a copy');
  },
  Autosave:openAutosave,
+ 'Bill of Materials':openBillOfMaterials,
  Plugins:openPlugins,
  Tags:openTags,
  'Edit Diagram':editDiagramSource,Configuration:()=>openMenuPanel('Settings'),'Keyboard Shortcuts':()=>openMenuPanel('Shortcuts'),
@@ -3737,7 +3782,7 @@ function renderOverflow(){
    ['Waypoint Routing','Orthogonal / Right-Angle','Switch elbow'],
    ['Arrange','To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate'],
    ['Layout','Horizontal Flow','Vertical Flow','Tree','Radial Tree','Circle','Organic','Mindmap','Org Chart'],
-   'Select all','Fit','Toggle grid','Clear Waypoints','Fullscreen','Export circuit','Shortcuts',
+   'Select all','Fit','Toggle grid','Clear Waypoints','Fullscreen','Export circuit','Bill of Materials','Shortcuts',
    toolbarExpanded?'Hide toolbar tools':'Show toolbar tools'
  ]);
 } studio.addEventListener('click',e=>{
