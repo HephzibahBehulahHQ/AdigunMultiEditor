@@ -2071,18 +2071,25 @@ function editGeometry(){
      ['Horizontal','false'],['Vertical','true']
    ],String(Boolean(wire.bend)));
    const vertices=document.createElement('div'),add=document.createElement('button'),rows=new Map();
+   const junctionFields=new Map();
    add.type='button';add.textContent='Add waypoint';form.append(vertices,add);
-   const addRow=point=>{
+   const addRow=(point,isEndpoint=false)=>{
+     if(point.j&&junctionFields.has(point.j)){
+       if(!isEndpoint)rows.set({},()=>point);
+       return;
+     }
      const row=document.createElement('fieldset'),heading=document.createElement('legend');
      heading.textContent=point.j?'Shared junction':'Waypoint';row.append(heading);vertices.append(row);
      const x=geometryCoordinate(row,'X (px)',point.x),y=geometryCoordinate(row,'Y (px)',point.y);
-     rows.set(row,()=>point.j?point:snapped({x:x.valueAsNumber,y:y.valueAsNumber}));
-     if(point.j){x.readOnly=true;y.readOnly=true;return}
+     const read=()=>snapped({x:x.valueAsNumber,y:y.valueAsNumber});
+     if(!isEndpoint)rows.set(row,()=>point.j?point:read());
+     if(point.j){junctionFields.set(point.j,{point,read});return}
      const remove=document.createElement('button');
      remove.type='button';remove.textContent='Remove waypoint';row.append(remove);
      remove.onclick=()=>{rows.delete(row);row.remove()};
    };
    for(const point of wire.via??[])addRow(point);
+   for(const end of [wire.a,wire.b])if(end.j)addRow(end,true);
    add.onclick=()=>{
      if(rows.size>=100){notice('This wire already has 100 waypoints');return}
      const last=[...rows.values()].at(-1)?.()??endpoint(doc,wire.a),end=endpoint(doc,wire.b);
@@ -2092,8 +2099,20 @@ function editGeometry(){
      event.preventDefault();
      if(!doc.wires.includes(wire)){flyout.hidden=true;return}
      const via=[...rows.values()].map(point=>point()),bend=bendChoice.value==='true';
-     if(JSON.stringify(via)!==JSON.stringify(wire.via??[])||bend!==Boolean(wire.bend))
-       edit(()=>Object.assign(wire,{via,bend}));
+     const junctions=new Map();
+     for(const [id,{point,read}] of junctionFields){
+       const next=read();
+       if(next.x!==point.x||next.y!==point.y)junctions.set(id,next);
+     }
+     if(junctions.size||JSON.stringify(via)!==JSON.stringify(wire.via??[])||bend!==Boolean(wire.bend))edit(()=>{
+       Object.assign(wire,{via,bend});
+       if(junctions.size)for(const connection of doc.wires){
+         for(const point of [connection.a,connection.b,...(connection.via??[])]){
+           const next=junctions.get(point.j);
+           if(next)Object.assign(point,next);
+         }
+       }
+     });
      flyout.hidden=true;
    };
  }
