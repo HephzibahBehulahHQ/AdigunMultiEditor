@@ -15,7 +15,7 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=40';
-import {solveDC,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=470';
+import {solveDC,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=471';
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
@@ -2954,12 +2954,36 @@ function openReactiveTransient(includeInductors=false){
  const run=document.createElement('button');run.type='submit';run.textContent='Calculate transient';
  const component=document.createElement('select');component.setAttribute('aria-label',includeInductors?'Component':'Capacitor');component.hidden=true;
  const samples=document.createElement('div'),status=document.createElement('p');status.setAttribute('role','status');
+ const sourceStep=document.createElement('details'),summary=document.createElement('summary');
+ summary.textContent='DC source step';sourceStep.append(summary);
+ const source=document.createElement('select'),sourceLabel=document.createElement('label');
+ source.setAttribute('aria-label','DC source');
+ source.add(new Option('No source step',''));
+ try{
+   for(const part of linkedSimulationCircuit(pages,page).parts.filter(isDcSource))source.add(new Option(part.designator,part.id));
+ }catch(error){status.textContent=error.message}
+ sourceLabel.append('DC source ',source);sourceStep.append(sourceLabel);
+ const [stepTime,stepVoltage]=['Step time (seconds)','Voltage after step (V)'].map(caption=>{
+   const label=document.createElement('label'),input=document.createElement('input');
+   input.type='number';input.step='any';input.value='0';input.disabled=true;input.required=true;
+   label.append(caption+' ',input);sourceStep.append(label);
+   return input;
+ });
+ stepTime.min='0';
+ source.onchange=()=>{stepTime.disabled=stepVoltage.disabled=!source.value};
  let traces=[];
  const format=value=>Number(value.toPrecision(5));
  const render=()=>{
    samples.replaceChildren();
    const trace=traces[Number(component.value)];
    if(!trace)return;
+   if(trace.minimumVoltage!==undefined){
+     const minimum=document.createElement('p');
+     const low=trace.belowMinimumAt;
+     minimum.textContent=low===undefined?'Stayed at or above '+format(trace.minimumVoltage)+' V':
+       'Below '+format(trace.minimumVoltage)+' V at '+format(low)+' s';
+     samples.append(minimum);
+   }
    const table=document.createElement('table');
    const header=table.insertRow();
    for(const heading of ['Time (s)',trace.quantity==='currentA'?'Current (A)':'Voltage (V)']){
@@ -2976,14 +3000,15 @@ function openReactiveTransient(includeInductors=false){
    traces=[];component.hidden=true;samples.replaceChildren();
    try{
      const solve=includeInductors?solveRlcTransient:solveRcTransient;
-     traces=solve(linkedSimulationCircuit(pages,page),duration.valueAsNumber);
+     const step=source.value?{id:source.value,time:stepTime.valueAsNumber,voltage:stepVoltage.valueAsNumber}:undefined;
+     traces=solve(linkedSimulationCircuit(pages,page),duration.valueAsNumber,step);
      component.replaceChildren(...traces.map(({designator},index)=>new Option(designator,index)));
      component.hidden=false;
      status.textContent='Transient calculated.';
      render();
    }catch(error){status.textContent=error.message}
  };
- form.append(label,run);flyout.append(form,status,component,samples);duration.focus();
+ form.append(label,sourceStep,run);flyout.append(form,status,component,samples);duration.focus();
 }
 function openCrossSheetConnections(){
  openMenuPanel('Off-page wiring');
