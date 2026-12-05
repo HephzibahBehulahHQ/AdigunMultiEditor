@@ -1775,6 +1775,61 @@ function openMenuPanel(name){
  const anchor=document.getElementById('menus').firstElementChild.getBoundingClientRect();
  popover(flyout,anchor.left,anchor.bottom+5);
 }
+function searchCommands(){
+ openMenuPanel('Search commands');
+ const search=document.createElement('input'),results=document.createElement('div');
+ search.type='search';search.placeholder='Search commands';search.setAttribute('aria-label','Search commands');
+ flyout.append(search,results);
+ const commands=[];
+ function collect(menu,items,prefix=''){
+   for(const entry of items){
+     if(Array.isArray(entry)&&entry.length>1){
+       collect(menu,entry.slice(1),prefix+entry[0]+' / ');
+       continue;
+     }
+     const command=prefix+(Array.isArray(entry)?entry[0]:entry);
+     if(command!=='Search'&&(Object.hasOwn(actions,command)||Object.hasOwn(menuActions,command))){
+       commands.push({command,label:menu+' / '+command});
+     }
+   }
+ }
+ for(const [menu,items] of Object.entries(menus))collect(menu,items);
+ function render(){
+   const words=search.value.toLowerCase().trim().split(/\s+/);
+   const matches=commands.filter(({label})=>words.every(word=>label.toLowerCase().includes(word)));
+   results.replaceChildren();
+   for(const {command,label} of matches.slice(0,30)){
+     const item=button(results,label,command);
+     item.setAttribute('aria-label',label);
+   }
+   if(!matches.length)results.textContent='No matching commands';
+ }
+ search.oninput=render;
+ search.onkeydown=event=>{
+   if(event.key==='Enter'){
+     event.preventDefault();
+     results.firstElementChild?.click();
+   }else if(event.key==='ArrowDown'&&results.firstElementChild){
+     event.preventDefault();
+     results.firstElementChild.focus();
+   }
+ };
+ render();search.focus();
+}
+function openUserManual(){
+ openMenuPanel('MultiEditor manual');
+ const entries=[
+   ['Place and edit','Drag a component from Shapes to the canvas, or select it and click where it belongs. Double-click to edit its designator or value. Use Properties for device-specific fields.'],
+   ['Wire components','Click a terminal, then the destination terminal. Click empty canvas while routing to add a bend. Press Space to switch the elbow.'],
+   ['Navigate and arrange','Pan with the middle mouse button or Space and drag. Scroll to zoom at the cursor. Press F to fit, R to rotate, or X and Y to flip.'],
+   ['Save and simulate','Save keeps the project in this browser. Save as downloads all sheets. Run evaluates circuits made from supported models.']
+ ];
+ for(const [label,body] of entries){
+   const heading=document.createElement('strong'),paragraph=document.createElement('p');
+   heading.textContent=label;paragraph.textContent=body;
+   flyout.append(heading,paragraph);
+ }
+}
 function circuitSvg(){
  const copy=canvas.cloneNode(true);
  copy.setAttribute('xmlns',svgNS);copy.setAttribute('width',innerWidth);copy.setAttribute('height',innerHeight);
@@ -1924,6 +1979,7 @@ const menuActions={
  'Appearance / Dark':()=>appearance('Dark'),'Appearance / Light':()=>appearance('Light'),'Appearance / Automatic':()=>appearance('Automatic'),
  'Collapse/Expand':()=>studio.classList.toggle('compact-header'),
  'Edit Diagram':importFile,Configuration:()=>openMenuPanel('Settings'),'Keyboard Shortcuts':()=>openMenuPanel('Shortcuts'),
+ Search:searchCommands,'User Manual':openUserManual,
  Quickstart:()=>openMenuPanel('Shortcuts'),'About AdigunMultiEditor':()=>notice('AdigunMultiEditor · Circuit workspace')
 };
 for(const [type,[label]] of Object.entries(parts))menuActions['Insert / '+label]=()=>choose(type);
