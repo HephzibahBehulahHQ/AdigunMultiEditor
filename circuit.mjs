@@ -347,6 +347,7 @@ import {throughWagoTerminals} from './eplan-wago-through-terminals.mjs';
 import {schneiderControls} from './eplan-schneider-controls.mjs';
 import {siemensSwitchgear} from './eplan-siemens-switchgear.mjs?v=2';
 import {isolatorPressure} from './eplan-isolator-pressure.mjs';
+import {motorSwitchgear} from './eplan-siemens-motor-switchgear.mjs';
 import {stackableWagoPcbTerminals} from './eplan-wago-pcb-stackable.mjs';
 import {wagoPcbTerminals} from './eplan-wago-pcb-terminals.mjs';
 import {eplanWagoCables} from './eplan-wago-cables.mjs';
@@ -4213,6 +4214,65 @@ for(const entry of [...siemensSwitchgear,...isolatorPressure].filter(entry=>['te
    fields:{...entry.instanceProperties,actuated:{type:'choice',label:'Auxiliary state',default:'false',choices:{false:'Released',true:'Actuated'}}},
    specifications:entry.specifications,datasheet:entry.sources[0].url,evidence:entry.sources,
    documentation:entry.symbol.numberingNote+' MultiEditor models the two settled contact states with manual actuation.'
+ };
+ parts[id]=[name,orderCode,path,offsets];
+}
+for(const entry of motorSwitchgear){
+ const id='eplan:'+entry.id,orderCode=entry.manufacturerPartNumber;
+ const name=entry.manufacturer+' '+orderCode+' · '+entry.name;
+ const terminals=entry.symbol.pins;
+ const grid=n=>Math.sign(n)*Math.round(Math.abs(n)/20)*20;
+ const offsets=terminals.map(({x,y})=>[grid(x),grid(y)]);
+ const contactor=entry.family==='contactor',overload=entry.family==='motor-overload-relay';
+ const labels=terminals.map((terminal,index)=>{
+   const [x,y]=offsets[index];
+   return [terminal.localNumber,overload&&index>=6?x+20:x,y+(overload&&index>=6?3:Math.sign(y)*12)];
+ });
+ const xs=contactor?offsets.slice(2).filter(([,y])=>y<0).map(([x])=>x):offsets.slice(0,3).map(([x])=>x);
+ const phasePairs=contactor?[[2,3],[4,5],[6,7]]:[[0,3],[1,4],[2,5]];
+ let path,contactPaths,switchedContacts;
+ if(contactor){
+   path='M -120 -20 H -98 V -17 M -120 20 H -98 V 17 M -98 -17 H -70 V 17 H -98 Z M -92 -8 a 4 8 0 0 1 8 0 a 4 8 0 0 1 8 0 ';
+   path+=xs.map(x=>`M ${x} -60 V -15 M ${x} 15 V 60`).join(' ');
+   contactPaths={
+     released:xs.map((x,i)=>i===4?`M ${x} -15 V 15`:`M ${x} -15 L ${x+10} 6`).join(' '),
+     energized:xs.map((x,i)=>i===4?`M ${x} -15 L ${x+10} 6`:`M ${x} -15 V 15`).join(' ')
+   };
+   switchedContacts={released:[[10,11]],energized:[...phasePairs,[8,9]]};
+ }else if(overload){
+   const [[x,y95],[,y96],[,y97],[,y98]]=offsets.slice(6);
+   path=xs.map(x=>`M ${x} -100 V -18 M ${x-7} -18 H ${x+7} V 18 H ${x-7} Z M ${x} 18 V 100`).join(' ');
+   labels.push(...xs.map(x=>['θ',x,4]));
+   contactPaths={
+     released:`M ${x} ${y95} V ${y96} M ${x} ${y97} l 10 12`,
+     energized:`M ${x} ${y95} l 10 12 M ${x} ${y97} V ${y98}`
+   };
+   switchedContacts={released:[...phasePairs,[6,7]],energized:[...phasePairs,[8,9]]};
+ }else{
+   path=xs.map(x=>`M ${x} -100 V -34 M ${x} -14 V 30 l -5 6 10 6 -10 6 5 6 V 100`).join(' ');
+   labels.push(...xs.map(x=>['I>',x+17,47]));
+   contactPaths={
+     released:xs.map(x=>`M ${x} -34 L ${x+12} -14`).join(' '),
+     energized:xs.map(x=>`M ${x} -34 V -14`).join(' ')
+   };
+   switchedContacts={released:[],energized:phasePairs};
+ }
+ const stateLabel=contactor?'Manual coil state':overload?'Manual trip state':'Breaker position';
+ const stateChoices=contactor?{false:'Released',true:'Actuated'}:overload?{false:'Reset',true:'Tripped'}:{false:'Open',true:'Closed'};
+ const fields=Object.fromEntries(Object.entries(entry.instanceProperties).map(([key,field])=>[
+   key,field.type==='number'?{...field,min:field.minimum,max:field.maximum}:field
+ ]));
+ sourceParts[id]={
+   source:'adigunEplanAI',revision:'b28eb02ab9dd15625f929ef5dbc4e6089f4bdf94',discipline:'Electrical',
+   category:'Protection & Switchgear',family:contactor?'Motor contactors':overload?'Motor overload relays':'Magnetic starter breakers',
+   manufacturer:entry.manufacturer,model:name,short:orderCode,prefix:entry.referencePrefix,
+   pins:terminals.map(terminal=>terminal.localNumber),terminals,schematic:entry.symbol.id,
+   labels,previewBounds:contactor?'-145 -88 322 178':'-88 -122 228 244',
+   modelId:'ideal-terminal-block',contactStateProperty:'actuated',contactPaths,switchedContacts,
+   dashedPath:contactor?'M -40 -32 V 32':overload?'M -60 0 H 75':'M -60 0 H 60',
+   fields:{...fields,actuated:{type:'choice',label:stateLabel,default:'false',choices:stateChoices}},
+   specifications:entry.specifications,datasheet:entry.sources[0].url,evidence:entry.sources,
+   documentation:entry.symbol.numberingNote+' MultiEditor provides ideal settled contacts with manual state selection.'
  };
  parts[id]=[name,orderCode,path,offsets];
 }
