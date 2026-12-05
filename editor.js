@@ -15,11 +15,11 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=40';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=482';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=483';
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
-import {readSimulatorSchematic} from './simulator-project-import.mjs?v=19';
+import {readSimulatorSchematic} from './simulator-project-import.mjs?v=20';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=20';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
@@ -33,7 +33,7 @@ import {wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=10';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=5';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=483';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=484';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -1051,6 +1051,11 @@ function updatePropertyPanel(){
    const winding=propertyFields.querySelector('[data-winding-connection]');
    if(winding)winding.textContent='Winding connection · '+windingConnection(doc,part.id,run?relayStates:undefined);
    updateSimulationReadout();
+   const liveVoltage=propertyFields.querySelector('[data-live-voltage]');
+   if(liveVoltage){
+     liveVoltage.closest('label').hidden=!setRunVoltage;
+     if(!setRunVoltage)liveVoltage.value=liveVoltage.dataset.liveVoltage;
+   }
    const momentary=propertyFields.querySelector('[data-momentary]');
    if(momentary)momentary.disabled=!run;
    const safety=propertyFields.querySelector('[data-safety-controls]');
@@ -1175,6 +1180,20 @@ function updatePropertyPanel(){
  propertyFields.append(readout);
  updateSimulationReadout();
  const source=sourceParts[part.type];
+ const numericVoltage=String(part.value).trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*V?$/i);
+ if(isDcSource(part)&&numericVoltage){
+   const label=document.createElement('label'),input=document.createElement('input');
+   label.hidden=!setRunVoltage;
+   input.type='number';input.step='any';input.required=true;
+   input.dataset.liveVoltage=String(Number(numericVoltage[1]));
+   input.value=String(runVoltages.get(part.id)??input.dataset.liveVoltage);
+   input.onchange=()=>{
+     if(!setRunVoltage||!input.reportValidity())return;
+     try{setRunVoltage(part.id,input.valueAsNumber)}
+     catch(error){input.value=String(runVoltages.get(part.id)??Number(numericVoltage[1]));notice(error.message)}
+   };
+   label.append('Run voltage (V)',input);propertyFields.append(label);
+ }
  if(source){
    if(['catalog-safety-relay','safety-dual-relay'].includes(source.modelId)){
      const controls=document.createElement('fieldset'),legend=document.createElement('legend');
@@ -2208,7 +2227,8 @@ function openCloudProject(provider){
    }
  };
 }
-let dcResults=[],relayStates,simulationTimer,recalculateRun,simulationFailure='';
+let dcResults=[],relayStates,simulationTimer,recalculateRun,setRunVoltage,simulationFailure='';
+const runVoltages=new Map();
 function simulationReading(result){
  return result?.state??(Number.isFinite(result?.voltage)?Number(result.voltage.toPrecision(4))+' V':'');
 }
@@ -2256,13 +2276,22 @@ function toggleRun(value){
    }
    catch(error){simulationFailure=error.message;refreshSimulationPanel?.();notice(error.message);return}
  }
- if(!value){safetyInputs.clear();safetyMemory.clear()}
+ if(!value){safetyInputs.clear();safetyMemory.clear();runVoltages.clear()}
  clearInterval(simulationTimer);
  simulationTimer=undefined;
  const status=$('simStatus');
  status.removeAttribute('title');
  run=value;status.textContent=run?'Running':'Ready';$('run').textContent=run?'■ Stop':'▶ Run';
  recalculateRun=run?calculate:undefined;
+ setRunVoltage=run&&simulationDoc.parts.some(part=>sourceParts[part.type]?.modelId==='simulator-ideal-schmitt')
+   ?(id,voltage)=>{
+     const previous=simulationDoc;
+     simulationDoc={...previous,parts:previous.parts.map(part=>part.id===id?{...part,value:voltage+' V'}:part)};
+     try{calculate()}
+     catch(error){simulationDoc=previous;throw error}
+     runVoltages.set(id,voltage);
+     draw();refreshSimulationPanel?.();
+   }:undefined;
  draw();
  if(run&&(thermal.length||motors.some(result=>result.advance)||dcResults.some(result=>result.moving)||plcRun.scans.size)){
    const showResults=()=>{
