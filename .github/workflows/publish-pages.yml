@@ -1,0 +1,88 @@
+name: Publish verified MultiEditor
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: read
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test public staging and real archive metadata
+        run: node --test scripts/stage-pages.test.mjs
+      - name: Stage only public application assets
+        run: node scripts/stage-pages.mjs "$RUNNER_TEMP/public-site"
+      - name: Verify the existing Pages domain before publication
+        if: github.ref == 'refs/heads/main'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const expected = require('node:fs').readFileSync('CNAME','utf8').trim();
+            const {data: site} = await github.rest.repos.getPages(context.repo);
+            core.info(JSON.stringify({expected,configuredDomain:site.cname,buildType:site.build_type}));
+            if(site.cname !== expected || site.build_type !== 'workflow') throw new Error('Restore the original custom domain and Actions publishing in Pages settings. No domain is changed by this workflow.');
+      - name: Archive public assets including approved well-known metadata
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          tar -C "$RUNNER_TEMP/public-site" -cf "$RUNNER_TEMP/artifact.tar" .
+          tar -xOf "$RUNNER_TEMP/artifact.tar" ./.well-known/hb-product.json | cmp - .well-known/hb-product.json
+      - name: Save the verified Pages archive
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: multieditor-pages-production
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Require this exact release to remain current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+      - uses: actions/deploy-pages@v4
+        id: deploy
+      - name: Verify the original public address and metadata
+        run: |
+          set -euo pipefail
+          origin="https://$(tr -d '\r\n' < CNAME)"
+          for attempt in {1..12}; do
+            if curl -fsS --max-time 15 "$origin/" -o "$RUNNER_TEMP/live-index.html" &&
+               cmp -s index.html "$RUNNER_TEMP/live-index.html" &&
+               curl -fsS --max-time 15 "$origin/.well-known/hb-product.json" -o "$RUNNER_TEMP/live-metadata.json" &&
+               cmp -s .well-known/hb-product.json "$RUNNER_TEMP/live-metadata.json"; then
+              echo 'Verified the original public address, exact entry page and metadata.'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'The expected public release is not yet verified.' >&2
+          exit 1

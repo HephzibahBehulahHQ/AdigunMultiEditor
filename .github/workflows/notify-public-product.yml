@@ -1,7 +1,9 @@
 name: Notify company homepage
 on:
-  # Branch-based Pages builds emit this event; there is no checked-in deployment workflow.
-  page_build:
+  workflow_run:
+    workflows: ["Publish verified MultiEditor"]
+    types: [completed]
+    branches: [main]
   release:
     types: [published]
   workflow_dispatch:
@@ -13,9 +15,9 @@ concurrency:
 jobs:
   notify:
     if: >-
-      github.event_name != 'page_build' ||
-      (github.event.build.status == 'built' &&
-       github.event.repository.full_name == github.repository)
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
