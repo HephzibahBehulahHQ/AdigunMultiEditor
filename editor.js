@@ -17,6 +17,7 @@ import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=40';
 import {solveDC,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=457';
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
+import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=15';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
@@ -1906,6 +1907,16 @@ function openProjectData(value){
 }
 function openCircuit(value){
  if(value?.contentType==='application/gliffy+json')return openProjectData(readGliffy(value));
+ if(value?.electrical&&typeof value.name==='string'&&Array.isArray(value.tags)){
+   const opened=openProjectData(readSpsElectricalProject(value));
+   if(opened){
+     const bounds=world.getBBox();
+     view.x-=bounds.x+bounds.width/2;view.y-=bounds.y+bounds.height/2;
+     draw();
+     notice('AdigunSPs electrical schematic opened. PLC logic and HMI stay in AdigunSPs.');
+   }
+   return opened;
+ }
  if(value?.format==='adigun-ai-autocad-workspace'){
    if(!openProjectData(readAutoCadProject(value,{sourceParts,parts})))return false;
    const bounds=world.getBBox();
