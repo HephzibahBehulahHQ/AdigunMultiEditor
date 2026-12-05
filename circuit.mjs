@@ -2532,6 +2532,32 @@ for(const entry of simulatorEeprom){
  };
  parts[id]=[name,'LM2577-ADJ',path,points];
 }
+for(const [sourceId,voltage,resistance] of [
+ ['relay.omron-g5v1-dc5',5,167],['relay.omron-g5v1-dc12-coil',12,960]
+]){
+ const id='simulator:'+sourceId,order='G5V-1 DC'+voltage,name='Omron '+order+' · SPDT signal relay';
+ const pins=['2','9','5','6','1','10'];
+ const labels=['Coil 1','Coil 2','COM','COM','NC','NO'];
+ const points=[[-80,-20],[-80,20],[20,-60],[60,-60],[0,60],[60,60]];
+ const path='M -80 -20 H -51 M -80 20 H -51 M -51 -27 H -24 V 27 H -51 Z M -47 1 L -28 -9'+
+   ' M 20 -60 V -28 H 60 V -60 M 20 -28 V -5 M 0 60 V 20 M 60 60 V 20 M -18 0 H -8 M -4 0 H 6';
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Relays and contactors',family:'Omron G5V-1 signal relays',
+   manufacturer:'Omron',model:name,short:order,prefix:'K',package:'G5V-1 through-hole',
+   modelId:'simulator-omron-g5v1',pins,coilRating:{voltage,resistance},
+   terminals:pins.map((id,i)=>({id,label:id+' '+labels[i],name:labels[i]})),
+   labels:points.map(([x,y],i)=>[pins[i]+' '+labels[i],x,y+(y===60?15:-8)]),
+   switchedContacts:{released:[[2,3,4]],energized:[[2,3,5]]},
+   contactPaths:{released:'M 20 -5 L 0 20',energized:'M 20 -5 L 60 20'},
+   fields:{energized:{type:'choice',default:'false',choices:{false:'Released',true:'Energized'},label:'Unwired coil state'}},
+   previewBounds:'-108 -79 196 161',
+   specifications:{'Coil voltage':voltage+' V DC','Coil resistance':resistance+' Ω',
+     'Resistive DC contact rating':'1 A at 24 V DC',Datasheet:'https://omronfs.omron.com/en_US/ecb/products/pdf/en-g5v_1.pdf'},
+   documentation:'Pins 5 and 6 share the common contact. Run models direct, non-polar DC coil drive with separate ideal pickup and release thresholds. Contact bounce and coil transients are outside the model.'
+ };
+ parts[id]=[name,order,path,points];
+}
 {
  const id='simulator:diode.rectifier-1n4007',name='Vishay 1N4007 · Axial rectifier';
  const pins=['1','2'];
