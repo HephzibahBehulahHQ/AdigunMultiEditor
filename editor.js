@@ -611,9 +611,9 @@ function place(type,a,properties){
    });
    return;
  }
- const names=new Set(doc.parts.map(p=>p.designator));let n=1;const prefix=sourceParts[type]?.prefix||type;while(names.has(prefix+n))n++;
+ const names=new Set(doc.parts.map(p=>p.designator)),designator=nextDesignator(type,names);
  edit(()=>{
-   const p={id:id(),type,...snapped(a),designator:prefix+n,value:parts[type][1]};
+   const p={id:id(),type,...snapped(a),designator,value:parts[type][1]};
    if(properties)p.properties=properties;
    assignContainer(doc.parts,p);
    doc.parts.push(p);
@@ -628,6 +628,32 @@ function place(type,a,properties){
      }
    }
    selection=new Set([p.id]);
+ });
+}
+function nextDesignator(type,names){
+ const prefix=sourceParts[type]?.prefix||type;
+ let number=1;
+ while(names.has(prefix+number))number++;
+ return prefix+number;
+}
+function connectToCopy(position){
+ const {start,via}=pending;
+ const source=doc.parts.find(part=>part.id===start.part);
+ if(!source)return;
+ const copy={...clone(source),...snapped(position),id:id(),
+   designator:nextDesignator(source.type,new Set(doc.parts.map(part=>part.designator)))};
+ delete copy.groupId;delete copy.containerId;delete copy.locked;
+ const previous=via.at(-1)??endpoint(doc,start);
+ const nearest=pinOffsets(copy).reduce((best,_,index)=>{
+   const location=pin(copy,index);
+   const distance=Math.abs(location.x-previous.x)+Math.abs(location.y-previous.y);
+   return distance<best.distance?{index,distance}:best;
+ },{index:start.pin,distance:Infinity});
+ edit(()=>{
+   assignContainer(doc.parts,copy);
+   doc.parts.push(copy);
+   doc.wires.push({id:id(),a:start,b:{part:copy.id,pin:nearest.index},via,bend});
+   pending=null;selection=new Set([copy.id]);
  });
 }
 function notice(value){const n=$('notice');n.textContent=value;n.hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>n.hidden=true,4200)}
@@ -1211,6 +1237,8 @@ canvas.addEventListener('pointerdown',e=>{
    if(destination?.part===start.part&&destination.pin===start.pin)return;
    if(destination||target){
      edit(()=>{doc.wires.push({id:id(),a:start,b:destination||join(target.wire,target.hit),via,bend});pending=null});
+   }else if(e.altKey&&!partId&&doc.format?.copyOnConnect===true){
+     e.preventDefault();connectToCopy(a);
    }else{
      const previous=via.at(-1)||endpoint(doc,start);
      for(const next of route(previous,snapped(a),bend).slice(1)){
@@ -1346,7 +1374,7 @@ function duplicate(offset={x:40,y:40}){
    const groupCounts=new Map();
    for(const p of clipboard.parts)if(p.groupId)groupCounts.set(p.groupId,(groupCounts.get(p.groupId)??0)+1);
    const names=new Set(doc.parts.map(p=>p.designator));selection.clear();
-   for(const p of clipboard.parts){const next=id();remap.set(p.id,next);let n=1;const prefix=sourceParts[p.type]?.prefix||p.type;while(names.has(prefix+n))n++;const designator=prefix+n;names.add(designator);doc.parts.push({...p,id:next,x:p.x+offset.x,y:p.y+offset.y,designator});selection.add(next)}
+   for(const p of clipboard.parts){const next=id();remap.set(p.id,next);const designator=nextDesignator(p.type,names);names.add(designator);doc.parts.push({...p,id:next,x:p.x+offset.x,y:p.y+offset.y,designator});selection.add(next)}
    for(const p of clipboard.parts){
      const copy=doc.parts.find(part=>part.id===remap.get(p.id));
      if(remap.has(p.containerId))copy.containerId=remap.get(p.containerId);
@@ -2764,6 +2792,11 @@ const menuActions={
  'Insert / Image':insertLocalImage,
  'Appearance / Dark':()=>appearance('Dark'),'Appearance / Light':()=>appearance('Light'),'Appearance / Automatic':()=>appearance('Automatic'),
  'Collapse/Expand':()=>studio.classList.toggle('compact-header'),
+ 'Copy on Connect':()=>{
+   const enabled=doc.format?.copyOnConnect!==true;
+   setDiagramFormat('copyOnConnect',enabled);
+   if(enabled)notice('While wiring, Alt-click empty canvas to connect to a copy');
+ },
  'Edit Diagram':importFile,Configuration:()=>openMenuPanel('Settings'),'Keyboard Shortcuts':()=>openMenuPanel('Shortcuts'),
  Search:searchCommands,'User Manual':openUserManual,
  Quickstart:()=>openMenuPanel('Shortcuts'),'About AdigunMultiEditor':()=>notice('AdigunMultiEditor · Circuit workspace')
@@ -2792,6 +2825,7 @@ function renderMenu(parent,items,prefix=''){
    const item=button(parent,label+(label==='Save'?'    Ctrl+S':label==='Print...'?'    Ctrl+P':''),command);
    item.disabled=!Object.hasOwn(actions,command)&&!Object.hasOwn(menuActions,command);
    if(command==='Ruler'||command==='Shadow')item.setAttribute('aria-pressed',String(doc.format?.[command.toLowerCase()]===true));
+   if(command==='Copy on Connect')item.setAttribute('aria-pressed',String(doc.format?.copyOnConnect===true));
  }
 }
 let toolbarExpanded=true;
