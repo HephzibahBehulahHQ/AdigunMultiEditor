@@ -349,6 +349,7 @@ import {siemensSwitchgear} from './eplan-siemens-switchgear.mjs?v=2';
 import {isolatorPressure} from './eplan-isolator-pressure.mjs';
 import {motorSwitchgear} from './eplan-siemens-motor-switchgear.mjs';
 import {phoenixElectronicBreaker} from './eplan-phoenix-electronic-breaker.mjs';
+import {panelAccessories} from './eplan-panel-accessories.mjs';
 import {stackableWagoPcbTerminals} from './eplan-wago-pcb-stackable.mjs';
 import {wagoPcbTerminals} from './eplan-wago-pcb-terminals.mjs';
 import {eplanWagoCables} from './eplan-wago-cables.mjs';
@@ -4300,6 +4301,33 @@ for(const entry of motorSwitchgear){
    specifications:entry.specifications,datasheet:entry.sources[0].url,evidence:entry.sources,documentation:entry.symbol.numberingNote
  };
  parts[id]=[name,orderCode,path,offsets];
+}
+for(const entry of panelAccessories){
+ const id='eplan:'+entry.id,orderCode=entry.manufacturerPartNumber;
+ const name=entry.manufacturer+' '+orderCode+' · '+entry.name;
+ const enclosure=entry.family==='mechanical-enclosure';
+ const {width:{value:width},height:{value:height},depth:{value:depth}}=entry.specifications.dimensions;
+ const scale=enclosure ? .5 : Math.max(entry.panelFootprint?1:.5,120/Math.max(width,height));
+ const w=width*scale,h=height*scale;
+ const rectangle=(w,h)=>`M ${-w/2} ${-h/2} h ${w} v ${h} h ${-w} Z`;
+ let path=rectangle(w,h);
+ const labels=[[entry.model,0,-h/2-12],[`${width} × ${height} × ${depth} mm`,0,h/2+17]];
+ if(enclosure){
+   const plate=entry.specifications.mountingPlate;
+   path+=' '+rectangle(plate.width.value*scale,plate.height.value*scale);
+   labels.push([`Mounting plate ${plate.width.value} × ${plate.height.value} mm`,0,0]);
+ }else if(entry.family==='mechanical-support')labels.push(['SUPPORT',0,0]);
+ const halfWidth=Math.max(w/2+16,85);
+ sourceParts[id]={
+   source:'adigunEplanAI',revision:'b28eb02ab9dd15625f929ef5dbc4e6089f4bdf94',discipline:'Mechanical',
+   category:'Panel Hardware',family:enclosure?'Enclosures':entry.family==='mechanical-support'?'Overload relay mounts':'Terminal accessories',
+   manufacturer:entry.manufacturer,model:name,short:orderCode,prefix:entry.referencePrefix,
+   pins:[],terminals:[],schematic:entry.symbol.id,labels,
+   previewBounds:`${-halfWidth} ${-h/2-25} ${halfWidth*2} ${h+55}`,
+   fields:entry.instanceProperties,specifications:entry.specifications,
+   datasheet:entry.sources[0].url,evidence:entry.sources,documentation:entry.symbol.numberingNote
+ };
+ parts[id]=[name,orderCode,path,[]];
 }
 for(const entry of powerLabEatonPvFuses){
  const id='powerlab:'+entry.id, name=entry.manufacturer+' '+entry.orderCode+' · PV fuse';
