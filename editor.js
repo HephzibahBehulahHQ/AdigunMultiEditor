@@ -15,13 +15,13 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=40';
-import {solveDC,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=475';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=476';
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
 import {readSimulatorSchematic} from './simulator-project-import.mjs?v=13';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
-import {menus} from './menus.mjs?v=19';
+import {menus} from './menus.mjs?v=20';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
@@ -3010,6 +3010,61 @@ function openReactiveTransient(includeInductors=false){
  };
  form.append(label,sourceStep,run);flyout.append(form,status,component,samples);duration.focus();
 }
+function openAcSweep(){
+ openMenuPanel('AC Frequency Sweep Results');
+ const form=document.createElement('form'),status=document.createElement('p'),readings=document.createElement('div');
+ status.setAttribute('role','status');
+ const [start,stop,count]=[['Start frequency (Hz)',1],['Stop frequency (Hz)',10000],['Samples',25]].map(([caption,initial])=>{
+   const label=document.createElement('label'),input=document.createElement('input');
+   input.type='number';input.step='any';input.value=String(initial);input.required=true;
+   label.append(caption+' ',input);form.append(label);
+   return input;
+ });
+ count.min='2';count.max='100';count.step='1';
+ const source=document.createElement('select'),sourceLabel=document.createElement('label');
+ source.setAttribute('aria-label','Reference AC source');
+ let circuit;
+ try{
+   circuit=linkedSimulationCircuit(pages,page);
+   source.replaceChildren(...circuit.parts.filter(part=>sourceParts[part.type]?.modelId==='simulator-linear-ac-source')
+     .map(part=>new Option(part.designator,part.id)));
+ }catch(error){status.textContent=error.message}
+ sourceLabel.append('Reference AC source ',source);form.append(sourceLabel);
+ const calculate=document.createElement('button');calculate.type='submit';calculate.textContent='Calculate sweep';
+ calculate.disabled=!source.options.length;
+ if(calculate.disabled&&!status.textContent)status.textContent='Place an AC source to run a sweep.';
+ const component=document.createElement('select');component.setAttribute('aria-label','Sweep component');component.hidden=true;
+ let traces=[];
+ const format=value=>value===-Infinity?'−∞':Number.isFinite(value)?Number(value.toPrecision(5)):'—';
+ const render=()=>{
+   readings.replaceChildren();
+   const trace=traces[Number(component.value)];
+   if(!trace)return;
+   const table=document.createElement('table'),header=table.insertRow();
+   for(const name of ['Hz','V AC','Phase (°)','Gain (dB)']){
+     const column=document.createElement('th');column.scope='col';column.textContent=name;header.append(column);
+   }
+   for(const sample of trace.samples){
+     const row=table.insertRow();
+     for(const key of ['frequency','voltage','phase','gainDb'])row.insertCell().textContent=format(sample[key]);
+   }
+   readings.append(table);
+ };
+ component.onchange=render;
+ form.onsubmit=event=>{
+   event.preventDefault();
+   traces=[];component.hidden=true;readings.replaceChildren();
+   try{
+     traces=solveAcSweep(circuit,{start:start.valueAsNumber,stop:stop.valueAsNumber,count:count.valueAsNumber,referenceId:source.value});
+     component.replaceChildren(...traces.map(({designator},index)=>new Option(designator,index)));
+     const selected=traces.findIndex(trace=>selection.has(trace.id));
+     if(selected>=0)component.selectedIndex=selected;
+     component.hidden=false;status.textContent='Sweep calculated relative to '+source.selectedOptions[0].text+'.';
+     render();
+   }catch(error){status.textContent=error.message}
+ };
+ form.append(calculate);flyout.append(form,status,component,readings);start.focus();
+}
 function openCrossSheetConnections(){
  openMenuPanel('Off-page wiring');
  const links=collectCrossSheetLinks(pages,{nets,sourceParts});
@@ -4239,7 +4294,8 @@ const menuActions={
  'Validate Circuit':openCircuitValidation,
  'Wiring Reference':openWiringReference,
  'Cross-sheet Connections':openCrossSheetConnections,
- 'Simulation Results':openSimulationResults,'RC Transient':()=>openReactiveTransient(),'RLC Transient':()=>openReactiveTransient(true),
+ 'Simulation Results':openSimulationResults,'AC Frequency Sweep':openAcSweep,
+ 'RC Transient':()=>openReactiveTransient(),'RLC Transient':()=>openReactiveTransient(true),
  'Bill of Materials':openBillOfMaterials,
  Plugins:openPlugins,
  Tags:openTags,
