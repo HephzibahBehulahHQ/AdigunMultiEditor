@@ -21,7 +21,7 @@ import {menus} from './menus.mjs?v=14';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
-import {readAutoCadProject} from './autocad-project-import.mjs';
+import {readAutoCadProject} from './autocad-project-import.mjs?v=2';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs';
 import {collectWiringNets} from './wiring-reference.mjs';
