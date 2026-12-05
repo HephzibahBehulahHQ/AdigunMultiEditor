@@ -1,3 +1,5 @@
+import {cloudXmlShapes,matchCloudXmlShape} from './drawsheet-cloud-xml.mjs';
+
 const stencil='drawsheet:stencil-general:';
 const exportShapes={
  rectangle:['shape=rectangle',120,60],
@@ -24,7 +26,7 @@ const exportShapes={
 const ports=[[.5,0],[1,.5],[.5,1],[0,.5]];
 const shapes=new Map(Object.entries(exportShapes).reverse().map(([kind,[style]])=>[style.slice(6).split(';')[0],kind]));
 shapes.set('cylinder','cylinder');shapes.set('cylinder2','cylinder');
-const portsFor=type=>exportShapes[type.slice(stencil.length)]?.[3]??ports;
+const portsFor=type=>cloudXmlShapes.get(type)?.ports??exportShapes[type.slice(stencil.length)]?.[3]??ports;
 
 export function writeDrawSheetXml(project,wireGeometry){
  const xml=document.implementation.createDocument(null,'mxfile');
@@ -35,10 +37,10 @@ export function writeDrawSheetXml(project,wireGeometry){
  };
  xml.documentElement.setAttribute('name',project.title);
  for(const [index,page] of project.pages.entries()){
-   const name='Page-'+(index+1);
+   const pageId='Page-'+(index+1),name=page.name||pageId;
    const fail=reason=>{throw Error(name+': '+reason+' Export native JSON to keep the full project.');};
    if(page.graphics?.length||page.format?.backgroundImage)fail('Freehand strokes and background images cannot be exported to DrawSheet XML.');
-   const diagram=append(xml.documentElement,'diagram',{id:name,name});
+   const diagram=append(xml.documentElement,'diagram',{id:pageId,name});
    const root=append(append(diagram,'mxGraphModel'),'root');
    append(root,'mxCell',{id:'0'});
    const layers=new Map();
@@ -51,9 +53,12 @@ export function writeDrawSheetXml(project,wireGeometry){
    const partIds=new Map();
    for(const [i,part] of page.parts.entries()){
      const kind=part.type.startsWith(stencil)?part.type.slice(stencil.length):'';
-     if(!Object.hasOwn(exportShapes,kind)||part.groupId||part.containerId)fail('Unsupported diagram shape or group.');
-     const [shape,width,height]=exportShapes[kind],props=part.properties??{};
-     const style=[shape,'html=0','whiteSpace=wrap'];
+     const cloud=cloudXmlShapes.get(part.type);
+     if((!Object.hasOwn(exportShapes,kind)&&!cloud?.asset&&!cloud?.shape)||part.groupId||part.containerId)fail('Unsupported diagram shape or group.');
+     const [shape,width,height]=cloud?
+       [cloud.asset?'shape=image;image='+cloud.asset:'shape='+cloud.shape,cloud.width,cloud.height]:exportShapes[kind];
+     const props=part.properties??{}, style=[shape,'html=0','whiteSpace=wrap'];
+     if(cloud)style.push('adigunStencil='+cloud.marker);
      for(const [key,field] of [['fillColor','Fill color'],['strokeColor','Line color'],['fontColor','Text color']]){
        const color=props[field];
        if(/^(?:#[0-9a-f]{6}|none)$/i.test(color??''))style.push(key+'='+color);
@@ -63,7 +68,8 @@ export function writeDrawSheetXml(project,wireGeometry){
      if(part.fy===-1)style.push('flipV=1');
      const id='vertex-'+i;
      partIds.set(part.id,{id,ports:portsFor(part.type)});
-     const node=append(root,'mxCell',{id,parent:layerFor(part),vertex:1,value:props.Caption??part.designator??'',style:style.join(';')+';'});
+     const node=append(root,'mxCell',{id,parent:layerFor(part),vertex:1,
+       value:cloud?(part.value||part.designator||''):(props.Caption??part.designator??''),style:style.join(';')+';'});
      append(node,'mxGeometry',{x:part.x-width/2,y:part.y-height/2,width,height,as:'geometry'});
    }
    for(const [i,wire] of page.wires.entries()){
@@ -163,23 +169,25 @@ export async function readDrawSheetXml(source){
      if(shape==='rectangle'&&style.get('rounded')==='1')kind='rounded-rectangle';
      else if(style.get('aspect')==='fixed'&&shape==='rectangle')kind='square';
      else if(style.get('aspect')==='fixed'&&shape==='ellipse')kind='circle';
-     if(!kind||(bare&&!bare.includes('=')&&!shapes.has(bare))||style.has('image')||style.get('html')==='1'||style.get('sketch')==='1'||
-       style.has('adigunStencil')||style.get('container')==='1'||style.has('direction')&&style.get('direction')!=='east')
-       fail('Unsupported shape or rich text in cell '+id+'.');
      const bounds=cell.querySelector(':scope > mxGeometry');
      if(!bounds||bounds.getAttribute('relative')==='1')fail('Expected absolute shape geometry.');
      const width=number(bounds,'width'),height=number(bounds,'height');
      if(width<=0||height<=0)fail('Expected a positive shape size.');
+     const cloud=matchCloudXmlShape(style,shape,width,height);
+     if((!cloud&&(!kind||(bare&&!bare.includes('=')&&!shapes.has(bare))||style.has('image')||style.has('adigunStencil')))||
+       (!cloud&&style.get('html')==='1')||style.get('sketch')==='1'||style.get('container')==='1'||
+       style.has('direction')&&style.get('direction')!=='east')
+       fail('Unsupported shape or rich text in cell '+id+'.');
      const x=number(bounds,'x')+width/2,y=number(bounds,'y')+height/2;
      const rotation=Number(style.get('rotation')||0);
      if(!Number.isFinite(rotation)||rotation%90)fail('Only right-angle rotations are supported.');
-     const properties={Caption:cell.getAttribute('value')||''};
+     const caption=cell.getAttribute('value')||'',properties=cloud?{}:{Caption:caption};
      for(const [key,field] of [['fillColor','Fill color'],['strokeColor','Line color'],['fontColor','Text color']]){
        const value=style.get(key);
        if(/^(?:#[0-9a-f]{6}|none)$/i.test(value??''))properties[field]=value;
      }
-     const part={id,type:stencil+kind,x,y,r:rotation,fx:style.get('flipH')==='1'?-1:1,fy:style.get('flipV')==='1'?-1:1,
-       designator:'',value:'',layerId:layerFor(cell),properties};
+     const part={id,type:cloud?.type??stencil+kind,x,y,r:rotation,fx:style.get('flipH')==='1'?-1:1,fy:style.get('flipV')==='1'?-1:1,
+       designator:'',value:cloud?caption:'',layerId:layerFor(cell),properties};
      parts.push(part);vertices.set(id,part);
    }
    for(const [id,cell] of cells){
@@ -196,14 +204,17 @@ export async function readDrawSheetXml(source){
        const angle=part.r*Math.PI/180,dx=target.x-part.x,dy=target.y-part.y;
        const x=(dx*Math.cos(angle)+dy*Math.sin(angle))*part.fx;
        const y=(-dx*Math.sin(angle)+dy*Math.cos(angle))*part.fy;
-       return Math.abs(x)>=Math.abs(y)?(x>=0?1:3):(y>=0?2:0);
+       if(!cloudXmlShapes.has(part.type))return Math.abs(x)>=Math.abs(y)?(x>=0?1:3):(y>=0?2:0);
+       const anchors=portsFor(part.type);
+       const score=([px,py])=>(px-.5)*x+(py-.5)*y;
+       return anchors.reduce((best,anchor,index)=>score(anchor)>score(anchors[best])?index:best,0);
      };
      const caption=cell.getAttribute('value');
      wires.push({id,a:{part:a.id,pin:terminal(a,via[0]??b,'exit')},b:{part:b.id,pin:terminal(b,via.at(-1)??a,'entry')},
        via,layerId:layerFor(cell),style:{...(style.get('endArrow')!=='none'?{relationship:'uml25-object-flow'}:{}),
          ...(style.get('dashed')==='1'?{pattern:'Dashed'}:{}),...(caption?{caption}:{})}});
    }
-   pages.push({parts,wires,layers:layers.filter(layer=>layer!==baseLayer)});
+   pages.push({name:entry.getAttribute('name')||'Page-'+(index+1),parts,wires,layers:layers.filter(layer=>layer!==baseLayer)});
  }
  return {title:root.getAttribute('name')||'Imported DrawSheet',pages};
 }
