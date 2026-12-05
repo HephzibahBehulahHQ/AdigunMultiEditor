@@ -21,7 +21,7 @@ import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
 import {readSimulatorSchematic} from './simulator-project-import.mjs?v=2';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
-import {menus} from './menus.mjs?v=16';
+import {menus} from './menus.mjs?v=17';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
 import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
@@ -1797,6 +1797,15 @@ const toolbar=$('toolbar');
 const toolbarStrip=document.createElement('div');
 toolbarStrip.className='toolbar-strip';
 toolbar.append(toolbarStrip);
+for(const row of [$('menus'),toolbarStrip]){
+ row.addEventListener('wheel',event=>{
+   if(event.ctrlKey||event.metaKey||event.shiftKey||event.deltaX||!event.deltaY||event.target.closest('select'))return;
+   if(row.scrollWidth<=row.clientWidth)return;
+   const distance=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?row.clientWidth:1);
+   row.scrollLeft+=distance;
+   event.preventDefault();
+ },{passive:false});
+}
 function toolbarIcon(action,path,parent=toolbarStrip){
  const control=button(parent,'',action);
  const icon=element('svg',{viewBox:'0 0 20 20','aria-hidden':'true',fill:'none',stroke:'currentColor','stroke-width':'1.45','stroke-linecap':'round','stroke-linejoin':'round'},control);
@@ -2850,7 +2859,8 @@ function openBrowserWorkspace(){
  const download=panelButton('Download project backup',exportProject);
  download.disabled=!workspaceActive;
  panelButton(autosaveEnabled?'Autosave on · Settings':'Autosave off · Settings',openAutosave);
- const anchor=studio.querySelector('.account [data-action="Account"]').getBoundingClientRect();
+ const launcher=studio.querySelector('.account [data-action="Account"]');
+ const anchor=(launcher.getClientRects().length?launcher:$('menus').firstElementChild).getBoundingClientRect();
  popover(flyout,anchor.left,anchor.bottom+5);
  open.focus();
 }
@@ -4062,6 +4072,7 @@ async function printCircuit(){
 }
 const menuActions={
  'Ohm’s Law':openOhmsLaw,
+ 'Browser workspace':openBrowserWorkspace,
  'New Library':newComponentLibrary,'Open Library from / Device':openLibraryFromDevice,
  'Import from / XML':importDrawSheetXml,
  'Import from / Visio':()=>importFile({visio:true}),

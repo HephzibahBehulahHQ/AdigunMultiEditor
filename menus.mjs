@@ -15,6 +15,7 @@ export const menus = {
       [
         "Open Recent"
       ],
+      "Browser workspace",
       "Save",
       "Save as...",
       "Share...",
