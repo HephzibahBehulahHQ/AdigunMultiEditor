@@ -45,6 +45,22 @@
 .hud > #dock{transform-origin:bottom center}
 .hud > #simulation{transform-origin:bottom right}
 #toolbar button svg{display:block;width:16px;height:16px;margin:auto;pointer-events:none}
+#toolbar{overflow:hidden}
+#toolbar .toolbar-strip{display:flex;align-items:center;gap:inherit;min-width:0;overflow-x:auto;scrollbar-width:none;pointer-events:auto}
+.hud>header{max-width:calc(100vw - var(--account-width, 0px) - 48px)}
+.hud>header .brand,.hud>header #title{flex-shrink:0}
+.hud>header #menus{position:static;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap;pointer-events:auto;background:transparent}
+.hud>header #menus button{flex:none}
+@media(max-width:1000px){
+ .hud>header{gap:7px;padding-inline:8px}
+ .hud>header #menus{gap:0;padding-left:4px}
+ .hud>header #menus button{font-size:14px;padding-inline:6px}
+ .hud>header #title{width:clamp(70px,12vw,125px)}
+}
+@media(max-width:620px){
+ .hud>header .corporate-name{display:none}
+ .hud>header .product-name strong{display:block;max-width:18vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
 .library-panel{pointer-events:auto;position:absolute;top:clamp(130px,19vh,184px);width:min(290px,calc(100vw - 32px));max-height:calc(100vh - clamp(130px,19vh,184px) - 76px);padding:12px;display:grid;align-content:start;gap:10px;overflow:auto;overscroll-behavior:contain;background:var(--surface)}
 .library-panel header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .library-panel header button{padding:2px 8px}
