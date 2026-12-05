@@ -5188,6 +5188,18 @@ export const snap = n => Math.round(n/20)*20;
 export const snapped = ({x,y}) => ({x:snap(x),y:snap(y)});
 registerEplanSymbols(parts,sourceParts,snap);
 // AdigunSimulator core.mjs and schematic-primitive-svg.mjs, revision 35e9dee2a628e47568270b56251c8bd4d6b07563.
+{
+ const type='simulator:power.ac-source';
+ sourceParts[type]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Power supplies',family:'AC sources',model:'AC voltage source',short:'AC source',prefix:'V',
+   modelId:'simulator-linear-ac-source',pins:['+','-'],
+   terminals:[{id:'+',label:'Positive',kind:'power'},{id:'-',label:'Return',kind:'power'}],
+   fields:{frequencyHz:{type:'number',label:'Frequency (Hz)',default:1000,min:0.000001}},
+   previewBounds:'-70 -50 140 100',
+   documentation:'Single-frequency AC for linear RLC networks. Set amplitude in Value and frequency in Properties.'};
+ parts[type]=['AC voltage source','1 V',
+   'M -60 0 H -39 M 39 0 H 60 M 39 0 A39 39 0 1 0 -39 0 A39 39 0 1 0 39 0 M -25 0 C -17 -28 -7 -28 0 0 C 8 28 17 28 25 0',[[-60,0],[60,0]]];
+}
 for(const [id,name,prefix,category,value] of [
  ['diode.zener-ideal','Zener shunt diode','DZ','Diodes','Vz 5.1 V; Pmax 0.5 W'],
  ['protection.tvs-ideal','TVS clamp diode','D','Protection and related devices','Vclamp 18 V; Pmax 12 W; Emax 0.01 J']
