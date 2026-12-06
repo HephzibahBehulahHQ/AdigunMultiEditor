@@ -15,7 +15,7 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=43';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset,formatOnboardAnalogInputs} from './simulation.mjs?v=567';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset,formatOnboardAnalogInputs} from './simulation.mjs?v=568';
 import {linkedSimulationCircuit} from './linked-simulation.mjs?v=43';
 import {readSpsElectricalProject} from './sps-project-import.mjs?v=43';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';

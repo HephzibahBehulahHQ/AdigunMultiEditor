@@ -1078,6 +1078,9 @@ function acSourceSettings(part){
    embeddedFrequency.trim().replace(/\s*Hz$/i,''):sourceParts[part.type].fields.frequencyHz.default));
  return {amplitude,rms,frequency};
 }
+function acAmplitude({amplitude,rms},rmsBasis){
+ return rmsBasis&&!rms?amplitude*Math.SQRT1_2:amplitude;
+}
 
 function solveBridgeWaveform(doc,relayStates,sources){
  const ac=sources.map(part=>({id:part.id,...acSourceSettings(part)}));
@@ -1190,7 +1193,9 @@ function referenceIsolatedSecondaries(branches,grounds){
  return isolatedReferences;
 }
 function solveLinearAc(doc,relayStates,sources,sweepFrequency){
- const frequencies=sources.map(p=>acSourceSettings(p).frequency);
+ const settings=new Map(sources.map(part=>[part.id,acSourceSettings(part)]));
+ const rmsBasis=[...settings.values()].some(source=>source.rms);
+ const frequencies=[...settings.values()].map(source=>source.frequency);
  const frequency=sweepFrequency??frequencies[0];
  if(!Number.isFinite(frequency)||frequency<=0||(sweepFrequency===undefined&&frequencies.some(value=>value!==frequency)))
    throw Error('Use the same positive frequency for AC sources on this circuit.');
@@ -1236,7 +1241,7 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
      continue;
    }
    if(isLinearAcSource(p)||isDcSource(p)){
-     branches.push({p,a,b,voltage:isLinearAcSource(p)?acSourceSettings(p).amplitude:0});continue;
+     branches.push({p,a,b,voltage:isLinearAcSource(p)?acAmplitude(settings.get(p.id),rmsBasis):0});continue;
    }
    if(isXglInductor(p)){
      const model=definition.acModel;
@@ -1296,8 +1301,7 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    return potential(a)-potential(b);
  });
  const format=value=>Number(value.toPrecision(4));
- const rmsSources=sources.filter(p=>acSourceSettings(p).rms).length;
- const peakFactor=rmsSources?Math.SQRT2:1;
+ const peakFactor=rmsBasis?Math.SQRT2:1;
  return [...branches,...meters].map(({p,a,b,positiveRail,negativeRail,collector,gm,point,saturation,branch,imaginary})=>{
    const indicator=sourceParts[p.type]?.indicatorSupply;
    const surgeDevice=sourceParts[p.type]?.surgeDevice;
@@ -1310,8 +1314,7 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
      const limit=surgeDevice.continuousAcVoltage;
      const result={id:p.id,designator:p.designator,frequency,voltage,phase,continuousRatingV:limit};
      if(!Number.isFinite(voltage))return {...result,state:'Connect both surge terminals to solved AC nodes'};
-     if(rmsSources&&rmsSources!==sources.length)return {...result,state:'Use consistent RMS or peak source ratings for the surge voltage check'};
-     const rmsVoltage=voltage*(rmsSources?1:Math.SQRT1_2);
+     const rmsVoltage=voltage*(rmsBasis?1:Math.SQRT1_2);
      const aboveContinuousRating=rmsVoltage>limit+1e-9;
      return {...result,rmsVoltage,aboveContinuousRating,
        state:format(rmsVoltage)+' V RMS · '+(aboveContinuousRating?'Above':'Within')+' '+limit+' V continuous rating'};
@@ -1341,7 +1344,9 @@ export function solveAcSweep(doc,{start,stop,count=25,referenceId}){
  const sources=doc.parts.filter(isLinearAcSource);
  const reference=referenceId===undefined?sources[0]:sources.find(p=>p.id===referenceId);
  if(!reference)throw Error('Select an AC voltage source for the sweep.');
- const amplitude=Math.abs(acSourceSettings(reference).amplitude);
+ const rmsBasis=sources.some(part=>acSourceSettings(part).rms);
+ const signedAmplitude=acAmplitude(acSourceSettings(reference),rmsBasis);
+ const amplitude=Math.abs(signedAmplitude);
  if(!amplitude)throw Error('Use a non-zero reference source amplitude.');
  const results=new Map();
  const lower=Math.log(start),upper=Math.log(stop);
@@ -1350,7 +1355,8 @@ export function solveAcSweep(doc,{start,stop,count=25,referenceId}){
    for(const reading of solveLinearAc(doc,undefined,sources,frequency)){
      const key=JSON.stringify([reading.id,reading.branch]);
      if(!results.has(key))results.set(key,{id:reading.id,designator:reading.designator,samples:[]});
-     const {voltage,phase}=reading;
+     const {voltage}=reading;
+     const phase=signedAmplitude<0&&voltage>1e-12?(reading.phase+360)%360-180:reading.phase;
      results.get(key).samples.push({frequency,voltage,phase,gainDb:20*Math.log10(voltage/amplitude)});
    }
  }
