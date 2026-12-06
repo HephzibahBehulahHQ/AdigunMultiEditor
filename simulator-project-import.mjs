@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=504';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=505';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -13,6 +13,7 @@ const standardParts={
 // Logical pin names in AdigunSimulator core.mjs mapped to physical package pins.
 const logicalPins={
  'active.atmega328p-blink':{D13:'19',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
+ 'active.atmega328p-uart-tx':{TX:'3',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-pwm-dimmer':{A0:'23',D9:'15',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20',AREF:'21'},
  'input.bourns-3296w-adc':{GND:'1',OUT:'2',VCC:'3'},
  'active.2n7000-d74z':{S:'1',G:'2',D:'3'},
@@ -146,7 +147,13 @@ export function readSimulatorSchematic(project){
      value+='; Light '+sourceLight+'%';
    const temperature=sourceParts[type]?.modelId==='simulator-analog-temperature'?
      String(value).match(/\bTemperature\s+([-+]?(?:\d+(?:\.\d+)?|\.\d+))\s*°?C\b/i):null;
+   const uartByte=type==='simulator:active.atmega328p-uart-tx'?
+     String(value).match(/(?:^|;)\s*Byte\s+(0x[0-9a-f]+|\d+)(?=\s*(?:;|$))/i)?.[1]:undefined;
    const properties=temperature?{temperatureC:Number(temperature[1])}:
+     type==='simulator:active.atmega328p-uart-tx'?{
+       byte:uartByte===undefined?'':Number(uartByte),
+       baud:String(value).match(/(?:^|;)\s*Baud\s+(\d+(?:\.\d+)?)(?=\s*(?:;|$))/i)?.[1]??''
+     }:
      type==='simulator:active.atmega328p-pwm-dimmer'?{frequencyHz:String(value).match(/(?:^|;)\s*Frequency\s+([^;]+)/i)?.[1].trim()??''}:
      type==='simulator:input.bourns-3296w-adc'&&/\bPosition\b/i.test(value)?
        {positionPercent:String(value).match(/(?:^|;)\s*Position\s+([\d.]+)\s*%(?=\s*(?:;|$))/i)?.[1]??''}:

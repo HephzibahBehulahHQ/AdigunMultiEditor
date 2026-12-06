@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=504';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=505';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -2483,19 +2483,32 @@ function evaluateWiredControl(doc,devices,relayStates){
        return {...result,active:true,adcCount,frequency,dutyCycle,peakCurrentA,averageCurrentA,
          state:'D9 PWM · ADC '+adcCount+' / 1023 · '+frequency+' Hz · '+(100*dutyCycle).toFixed(2)+'% · '+(1000*averageCurrentA).toFixed(3)+' mA avg'};
      }
-     if(part.type==='simulator:active.atmega328p-blink'){
+     const blink=part.type==='simulator:active.atmega328p-blink',uart=part.type==='simulator:active.atmega328p-uart-tx';
+     if(blink||uart){
        const supply=supplies.find(s=>s.dc&&s.positive===positive&&s.negative===ground&&s.value>=2.7&&s.value<=5.5);
        const reset=terminal('1');
        const pullup=doc.parts.some(p=>isResistor(p)&&across(p,reset,positive)&&valueOf(p)>0);
        const bypass=doc.parts.filter(p=>isCapacitor(p)&&across(p,positive,ground)&&valueOf(p)>0);
        if(!supply||!pullup||bypass.length<2)return {...result,state:'Fit a reset pull-up and two supply bypass capacitors'};
-       const load=ledLoad(terminal('19'),ground,positive);
-       if(!load)return {...result,state:'Wire D13 through a series resistor and LED to ground'};
+       const load=ledLoad(terminal(uart?'3':'19'),ground,positive);
+       if(!load)return {...result,state:'Wire '+(uart?'TXD':'D13')+' through a series resistor and LED to ground'};
+       const ledCurrentA=Math.max(0,(supply.value-load.forwardVoltage)/load.resistance);
+       if(uart){
+         const raw=part.properties?.byte??definition.fields.byte.default;
+         const byte=String(raw).trim()===''?NaN:Number(raw),baud=Number(part.properties?.baud??definition.fields.baud.default);
+         if(!Number.isInteger(byte)||byte<0||byte>255||!(baud>=300&&baud<=1000000))
+           return {...result,state:'Set a byte from 0 to 255 and a rate from 300 to 1,000,000 baud'};
+         const byteHex='0x'+byte.toString(16).padStart(2,'0').toUpperCase();
+         const dataBits=Array.from({length:8},(_,bit)=>Boolean(byte&(1<<bit))),frameBits=[false,...dataBits,true];
+         return {...result,active:true,byte,byteHex,baud,dataBits,frameBits,bitPeriodSeconds:1/baud,frameDurationSeconds:10/baud,
+           txIdleVoltage:supply.value,idleIndicatorCurrentA:ledCurrentA,
+           state:'TXD 8N1 · '+byteHex+' · '+frameBits.map(Number).join('')+' · '+baud+' baud'};
+       }
        const [highMs,lowMs,runtimeMs]=Object.entries(definition.fields).map(([key,field])=>Number(part.properties?.[key]??field.default));
        const periodMs=highMs+lowMs;
        if(![highMs,lowMs,runtimeMs].every(ms=>ms>0&&ms<=60000)||Math.ceil(runtimeMs/periodMs)>999)
          return {...result,state:'Set positive timings up to 60 s and a trace of at most 999 cycles'};
-       const ledCurrentA=Math.max(0,(supply.value-load.forwardVoltage)/load.resistance),trace=[];
+       const trace=[];
        for(let start=0;start<runtimeMs;start+=periodMs){
          const low=start+highMs;
          trace.push({timeMs:start,intervalMs:Math.min(low,runtimeMs)-start,gpioHigh:true,ledOn:ledCurrentA>.0005});
