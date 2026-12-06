@@ -2412,6 +2412,44 @@ for(const entry of [...simulatorNexperiaMosfet,{
  sourceParts[temperature]={...sourceParts[blink],model:temperatureName,short:'LCD temperature monitor',fields:{},
    documentation:'The source demonstration samples an LM35DZ on A0 (PC0, package pin 23) and sends a one-decimal reading to the serial LCD on D8 (PB0, pin 14).'};
  parts[temperature]=[temperatureName,'Program Temperature monitor; ADC A0; Output D8; Format 0.0 C',path,points];
+ const ranger='simulator:active.atmega328p-ultrasonic-ranger',rangerName='Microchip ATmega328P-PU · Ultrasonic ranger';
+ sourceParts[ranger]={...sourceParts[blink],model:rangerName,short:'Ultrasonic ranger',fields:{},
+   documentation:'The source model uses D9 for trigger, D8 for echo, and PC4/PC5 for the I²C display. Run converts the configured echo duration to distance.'};
+ parts[ranger]=[rangerName,'Program Ultrasonic ranger; Trigger D9; Echo D8; Display I2C',path,points];
+}
+{
+ const id='simulator:sensor.us100-echo-port',name='US-100 · Ultrasonic trigger and echo';
+ const pins=['VCC','TRIG','ECHO','GND','GND2'],points=pins.map((_,i)=>[-40+i*20,60]);
+ sourceParts[id]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Sensors',family:'Ultrasonic range sensors',
+   model:name,short:'US-100',prefix:'J',modelId:'ideal-terminal-block',pins,wiring:[[3,4]],
+   terminals:pins.map(id=>({id,label:id==='GND2'?'GND':id})),
+   fields:{echoUs:{type:'number',label:'Echo pulse (µs)',default:5882,min:1,max:25000},
+     minimumMm:{type:'number',label:'Minimum distance (mm)',default:20,min:.01},
+     maximumMm:{type:'number',label:'Maximum distance (mm)',default:4000,min:.01}},
+   labels:[['US-100',0,24],...points.map(([x],i)=>[pins[i]==='GND2'?'GND':pins[i],x,76])],
+   specifications:{'Pinout':'https://learn.adafruit.com/ultrasonic-sonar-distance-sensors/pinouts'},
+   previewBounds:'-110 -65 220 145',
+   documentation:'Trigger and echo mode with a configurable echo pulse. The two connector ground pins share a return.'};
+ parts[id]=[name,'Echo 5882 us; Minimum 20 mm; Maximum 4000 mm',
+   'M -98 -50 H 98 V 42 H -98 Z M -79 -12 a29 29 0 1 0 58 0 a29 29 0 1 0 -58 0 M 21 -12 a29 29 0 1 0 58 0 a29 29 0 1 0 -58 0 '+
+   points.map(([x])=>'M '+x+' 42 V 60').join(' '),points];
+}
+{
+ const id='simulator:output.ssd1306-oled-port',name='Adafruit 4440 · SSD1306 OLED port';
+ const pins=['GND','VCC','SDA','SCL'],points=pins.map((_,i)=>[-20+i*20,60]);
+ sourceParts[id]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Displays',family:'Adafruit SSD1306 OLEDs',manufacturer:'Adafruit',
+   model:name,short:'4440 OLED',prefix:'J',modelId:'ideal-terminal-block',pins,wiring:[],
+   terminals:pins.map(id=>({id,label:id==='VCC'?'VIN':id})),
+   fields:{address:{type:'string',label:'I²C address',default:'0x3C',maximumLength:4}},
+   labels:[['SSD1306',0,-32],...points.map(([x],i)=>[pins[i]==='VCC'?'VIN':pins[i],x,76])],
+   specifications:{'Display':'128 × 32 monochrome OLED','Product guide':'https://www.adafruit.com/product/4440'},
+   previewBounds:'-105 -60 210 141',
+   documentation:'The original off-board 4440 connection exposes VIN, GND, SDA and SCL. The ultrasonic example expects address 0x3C.'};
+ parts[id]=[name,'Adafruit 4440 SSD1306; I2C 0x3C',
+   'M -95 -49 H 95 V 43 H -95 Z M -76 -22 H 76 V 20 H -76 Z M -85 32 H -59 V 39 H -85 Z M 59 32 H 85 V 39 H 59 Z '+
+   points.map(([x])=>'M '+x+' 43 V 60').join(' '),points];
 }
 {
  const id='simulator:output.parallax-serial-lcd-port',name='Parallax 27977 · Off-board serial LCD port';
