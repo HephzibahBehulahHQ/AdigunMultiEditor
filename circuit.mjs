@@ -3445,6 +3445,12 @@ for(const {links,artwork} of [...mediumVoltageFuses1,...mediumVoltageFuses2,...m
 for(const {links,artwork} of bottleFuses)for(const entry of links){
  addEtiFuse(entry,artwork,'Bottle fuse links');
 }
+function fuseSocketFields(pairs){
+ return Object.fromEntries(pairs.map((_,index)=>['fusePole'+(index+1),{
+   type:'choice',default:'empty',label:'Fuse pole '+(index+1),
+   choices:{empty:'Empty',intact:'Fuse intact',operated:'Fuse operated'}
+ }]));
+}
 for(const {artwork,bases} of [...singlePoleFuseBases,...threePoleFuseBases]){
  const {pins,segments,circles,groups}=artwork;
  const scale=value=>Number((value*5/3).toFixed(3));
@@ -3455,6 +3461,12 @@ for(const {artwork,bases} of [...singlePoleFuseBases,...threePoleFuseBases]){
  };
  const path=segments.map(([x,y,a,b])=>`M ${coordinate(x,y).join(' ')} L ${coordinate(a,b).join(' ')}`).join(' ');
  const wiring=groups.map(group=>group.map(id=>pins.findIndex(pin=>pin.id===id)));
+ const fuseSocketPairs=pins.flatMap(({id},index)=>{
+   const pole=id.match(/^terminal-a(\d+)(?:\.1)?$/)?.[1];
+   if(!pole)return [];
+   const opposite=pins.findIndex(pin=>pin.id==='terminal-b'+pole||pin.id==='terminal-b'+pole+'.1');
+   return [[index,opposite]];
+ });
  const extent=Math.max(60,...points.flat().map(Math.abs))+14;
  for(const entry of bases){
    const id='autocad:'+entry.id;
@@ -3462,11 +3474,11 @@ for(const {artwork,bases} of [...singlePoleFuseBases,...threePoleFuseBases]){
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:'Protection Devices',family:'NH fuse bases',manufacturer:'ETI',model:entry.model,
      short:entry.manufacturerPartNumber,prefix:'F',pins:pins.map(pin=>pin.localNumber),terminals:pins,
-     schematic:artwork.symbol,numberingNote:artwork.numberingNote,wiring,
-     fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
+     schematic:artwork.symbol,numberingNote:artwork.numberingNote,wiring,fuseSocketPairs,modelId:'ideal-fuse-holder',
+     fields:{...entry.instanceProperties,...fuseSocketFields(fuseSocketPairs)},specifications:entry.specifications,evidence:entry.sources,
      circles:circles.map(circle=>circle.map(scale)),previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`,
      labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y+Math.sign(y)*10]),
-     documentation:'Each empty fuse socket separates its two ends. Twin conductor entries on the same end share a terminal.'
+     documentation:'Only poles with an intact fuse conduct across the socket. Twin conductor entries on the same end share a terminal.'
    };
    parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
  }
@@ -3475,7 +3487,9 @@ for(const entry of fuseHolders){
  const {pins,id:schematic,numberingNote}=entry.symbol;
  const points=pins.map(({x,y})=>[Math.round(x/12)*20,Math.round(y/12)*20]);
  const paths=[],circles=[],labels=[];
+ const fuseSocketPairs=[];
  for(let index=0;index<pins.length;index+=2){
+   fuseSocketPairs.push([index,index+1]);
    const [x,top]=points[index],bottom=points[index+1][1];
    // AiAutoCad cylindrical-fuse-holder: open cartridge sockets and terminal leads.
    paths.push(`M ${x-12} -20 H ${x+12} V 20 H ${x-12} Z M ${x} ${top} V -20 M ${x} 20 V ${bottom}`);
@@ -3487,9 +3501,10 @@ for(const entry of fuseHolders){
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
    category:'Protection Devices',family:'Cylindrical fuse holders',manufacturer:'ETI',model:entry.model,
    short:entry.manufacturerPartNumber,prefix:'F',pins:pins.map(pin=>pin.localNumber),terminals:pins,
-   schematic,numberingNote,fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
+   schematic,numberingNote,fuseSocketPairs,wiring:[],modelId:'ideal-fuse-holder',
+   fields:{...entry.instanceProperties,...fuseSocketFields(fuseSocketPairs)},specifications:entry.specifications,evidence:entry.sources,
    circles,labels,previewBounds:'-60 -70 120 140',
-   documentation:'Each protected pole requires a fuse link. An empty holder leaves each pole open.'
+   documentation:'Only poles with an intact fuse conduct across the socket.'
  };
  parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,paths.join(' '),points];
 }
@@ -5945,6 +5960,9 @@ export function conductiveGroups(part,relayStates){
    return [...definition.wiring,...forced.map(pin=>[rail,definition.pins.indexOf(pin)])];
  }
  const indicator=definition?.fuseIndicator;
+ if(definition?.fuseSocketPairs){
+   return [...definition.wiring,...definition.fuseSocketPairs.filter((_,index)=>part.properties?.['fusePole'+(index+1)]==='intact')];
+ }
  if(definition?.modelId==='ideal-fuse-link'){
    const operated=String(part.properties?.switchingStep)==='2';
    const groups=operated?[]:[[0,1]];
