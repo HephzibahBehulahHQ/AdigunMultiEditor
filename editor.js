@@ -92,6 +92,16 @@ function rememberProject(key){
    localStorage.setItem(recentProjectStorageKey,JSON.stringify([key,...recentProjectKeys().filter(item=>item!==key)].slice(0,20)));
  }catch{}
 }
+function savedProjectKeys(recent=false){
+ return (recent?recentProjectKeys():Object.keys(localStorage))
+   .filter(key=>key===legacyProjectKey||key.startsWith(projectPrefix));
+}
+function readSavedProject(key){
+ try{
+   const saved=JSON.parse(localStorage.getItem(key));
+   return Array.isArray(saved?.pages)&&saved.pages.length?saved:null;
+ }catch{return null}
+}
 function store(key=projectKey||projectPrefix+id(),title=$('title').value){
  try{
    localStorage.setItem(key,JSON.stringify({pages,title,saveMode:'manual'}));
@@ -105,7 +115,7 @@ function store(key=projectKey||projectPrefix+id(),title=$('title').value){
 }
 function openProject(key){
  try{
-   const saved=JSON.parse(localStorage.getItem(key));
+   const saved=readSavedProject(key);
    const loaded=saved.pages.map(normalizeCircuit);
    if(!loaded.length)throw Error('Empty project');
    if(!canReplaceWorkspace())return;
@@ -3022,12 +3032,9 @@ function setStudioTheme(theme){
  else studio.dataset.studioTheme=theme;
 }
 function renderSavedProjects(recent=false){
- for(const key of recent?recentProjectKeys():Object.keys(localStorage)){
-   if(key!==legacyProjectKey&&!key.startsWith(projectPrefix))continue;
-   try{
-     const saved=JSON.parse(localStorage.getItem(key));
-     if(!saved?.pages?.length)continue;
-     const item=button(flyout,saved.title||'Untitled Circuit','Open saved project');
+ const legacy=[];
+ function renderProject(parent,key,saved){
+     const item=button(parent,saved.title||'Untitled Circuit','Open saved project');
      item.setAttribute('aria-label',item.textContent);
      item.onclick=()=>openProject(key);
      if(!recent){
@@ -3044,9 +3051,25 @@ function renderSavedProjects(recent=false){
        };
        item.after(remove);
      }
-   }catch{}
  }
- if(!flyout.childElementCount)flyout.textContent=recent?'No recently opened projects':'No saved projects';
+ for(const key of savedProjectKeys(recent)){
+   const saved=readSavedProject(key);
+   if(!saved)continue;
+   if(saved.saveMode==='manual')renderProject(flyout,key,saved);
+   else if(!recent)legacy.push([key,saved]);
+ }
+ if(!flyout.childElementCount){
+   const empty=document.createElement('p');
+   empty.textContent=recent?'No recently opened projects':'No manually saved projects';
+   flyout.append(empty);
+ }
+ if(legacy.length){
+   const review=document.createElement('details'),summary=document.createElement('summary');
+   summary.textContent='Review older projects ('+legacy.length+')';
+   review.append(summary);
+   for(const [key,saved] of legacy)renderProject(review,key,saved);
+   flyout.append(review);
+ }
 }
 function openMenuPanel(name){
  const control=document.querySelector('[data-action="'+name+'"]');
