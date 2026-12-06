@@ -104,6 +104,7 @@ export function registerEplanSymbols(parts,sourceParts,snap){
    const {field:switchingStep,documentation:switchDocumentation,...switching}=switchModel(symbol,artwork,variant)??{};
    const {field:coilVoltageV,documentation:coilDocumentation,...coil}=coilModel(symbol,artwork,variant)??{};
    const battery=symbol.id==='battery',value=battery?'12 V':'';
+   const meter=symbol.id==='voltmeter'?'voltage':symbol.id==='ammeter'?'current':undefined;
    const width=Math.ceil(symbol.width*scale)+32,height=Math.ceil(symbol.height*scale)+32;
    sourceParts[type]={
      source:'adigunEplanAI',revision:'b28eb02ab9dd15625f929ef5dbc4e6089f4bdf94',discipline,category,
@@ -114,6 +115,7 @@ export function registerEplanSymbols(parts,sourceParts,snap){
      ...(mechanical?{logical:true,mechanical:true}:{}),
      ...(wiring?{wiring,modelId:'ideal-terminal-block'}:{}),
      ...(battery?{modelId:'sps-dc-supply'}:{}),
+     ...(meter?{modelId:meter==='voltage'?'simulator-dc-voltmeter':'eplan-ideal-ammeter'}:{}),
      ...switching,
      ...coil,
      fields:{
@@ -125,6 +127,8 @@ export function registerEplanSymbols(parts,sourceParts,snap){
      documentation:mechanical?'Mechanical engineering symbol with no electrical terminals.':
        wiring?'Ideal continuity between the mapped conductor terminals.':
        battery?'Ideal DC source. Set the voltage in Value.':
+       meter==='voltage'?'Ideal voltage probe. Connect in parallel to measure AC or DC voltage.':
+       meter==='current'?'Ideal zero-burden current probe. Connect in series to measure AC or DC current.':
        (switchDocumentation??coilDocumentation??'Source engineering symbol with wireable terminals. Use it for schematic drafting.')
    };
    parts[type]=[symbol.name,value,'',points];

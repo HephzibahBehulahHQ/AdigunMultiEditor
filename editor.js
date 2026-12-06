@@ -15,11 +15,11 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=43';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset,formatOnboardAnalogInputs} from './simulation.mjs?v=568';
-import {linkedSimulationCircuit} from './linked-simulation.mjs?v=43';
-import {readSpsElectricalProject} from './sps-project-import.mjs?v=43';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset,formatOnboardAnalogInputs} from './simulation.mjs?v=569';
+import {linkedSimulationCircuit} from './linked-simulation.mjs?v=44';
+import {readSpsElectricalProject} from './sps-project-import.mjs?v=44';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
-import {readSimulatorSchematic} from './simulator-project-import.mjs?v=94';
+import {readSimulatorSchematic} from './simulator-project-import.mjs?v=95';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=20';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
@@ -33,7 +33,7 @@ import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=10';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=9';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=558';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=559';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -3569,12 +3569,13 @@ function openAcSweep(){
    const trace=traces[Number(component.value)];
    if(!trace)return;
    const table=document.createElement('table'),header=table.insertRow();
-   for(const name of ['Hz','V AC','Phase (°)','Gain (dB)']){
+   const current=trace.measurement==='current';
+   for(const name of current?['Hz','A AC','Phase (°)']:['Hz','V AC','Phase (°)','Gain (dB)']){
      const column=document.createElement('th');column.scope='col';column.textContent=name;header.append(column);
    }
    for(const sample of trace.samples){
      const row=table.insertRow();
-     for(const key of ['frequency','voltage','phase','gainDb'])row.insertCell().textContent=format(sample[key]);
+     for(const key of current?['frequency','currentA','phase']:['frequency','voltage','phase','gainDb'])row.insertCell().textContent=format(sample[key]);
    }
    readings.append(table);
  };
