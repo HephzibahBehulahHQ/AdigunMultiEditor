@@ -1969,11 +1969,11 @@ function setPage(index,persist=true){if(run)toggleRun(false);
  page=index;doc=pages[page];selection.clear();pending=null;hover=null;
  const pageHistory=pageHistories[index]??={undo:[],redo:[]};
  undo=pageHistory.undo;redo=pageHistory.redo;
- if(switching)view=pageHistory.view?{...pageHistory.view}:{x:innerWidth/2,y:innerHeight/2,k:1};
+ if(!previous||switching)view=pageHistory.view?{...pageHistory.view}:{x:innerWidth/2,y:innerHeight/2,k:1};
  if(persist)markWorkspaceEdited();
  else updatePagePicker();
  draw();
- if(switching&&!pageHistory.view){
+ if((!previous||switching)&&!pageHistory.view){
    const bounds=world.getBBox();
    view.x-=bounds.x+bounds.width/2;view.y-=bounds.y+bounds.height/2;
    applyView();applyDiagramFormat();updateCanvasScrollbars();
@@ -2047,31 +2047,15 @@ function openCircuit(value){
  if(value?.contentType==='application/gliffy+json')return openProjectData(readGliffy(value));
  if(typeof value?.metadata?.name==='string'&&Array.isArray(value.components)&&Array.isArray(value.nets)){
    const opened=openProjectData(readSimulatorSchematic(value));
-   if(opened){
-     const bounds=world.getBBox();
-     view.x-=bounds.x+bounds.width/2;view.y-=bounds.y+bounds.height/2;
-     draw();
-     notice('AdigunSimulator schematic opened with saved wire bends and junctions.');
-   }
+   if(opened)notice('AdigunSimulator schematic opened with saved wire bends and junctions.');
    return opened;
  }
  if(value?.electrical&&typeof value.name==='string'&&Array.isArray(value.tags)){
    const opened=openProjectData(readSpsElectricalProject(value));
-   if(opened){
-     const bounds=world.getBBox();
-     view.x-=bounds.x+bounds.width/2;view.y-=bounds.y+bounds.height/2;
-     draw();
-     notice('AdigunSPs electrical schematic opened. PLC logic and HMI stay in AdigunSPs.');
-   }
+   if(opened)notice('AdigunSPs electrical schematic opened. PLC logic and HMI stay in AdigunSPs.');
    return opened;
  }
- if(value?.format==='adigun-ai-autocad-workspace'){
-   if(!openProjectData(readAutoCadProject(value,{sourceParts,parts})))return false;
-   const bounds=world.getBBox();
-   view.x-=bounds.x+bounds.width/2;view.y-=bounds.y+bounds.height/2;
-   draw();
-   return true;
- }
+ if(value?.format==='adigun-ai-autocad-workspace')return openProjectData(readAutoCadProject(value,{sourceParts,parts}));
  if(value&&Object.hasOwn(value,'pages'))return openProjectData(value);
  if(value&&Object.hasOwn(value,'sheets'))return openProjectData(importElectroCadProject(value));
  const next=importCircuit(value);
