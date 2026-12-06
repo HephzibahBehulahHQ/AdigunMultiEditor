@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 const product = 'multieditor';
 const extensions = new Set(['.html','.css','.js','.mjs','.json','.png','.jpg','.jpeg','.svg','.webp','.gif','.ico','.woff','.woff2','.ttf','.webmanifest','.txt']);
 const drawRoot = new Set(['index.html','overview.js','overview.css','image.png']);
-const multiImages = new Set(['app-icon-192.png','app-icon-512.png','landing-circuit.png']);
+const multiImages = new Set(['app-icon-192.png','app-icon-512.png','landing-circuit.png','hb-official.jpg']);
 const special = new Set(['CNAME','.nojekyll','.well-known/hb-product.json']);
 function allowed(file) {
   if (special.has(file)) return true;
