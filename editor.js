@@ -1166,6 +1166,7 @@ function updatePropertyPanel(){
  const part=doc.parts.find(item=>selection.has(item.id));
  const wire=part?undefined:doc.wires.find(item=>selection.has(item.id));
  if(part===displayedPart&&wire===displayedWire&&propertyFields.childElementCount&&(part||wire||displayedFormat===doc.format)){
+   if(part)syncPropertyGeometry(part);
    const winding=propertyFields.querySelector('[data-winding-connection]');
    if(winding)winding.textContent='Winding connection · '+windingConnection(doc,part.id,run?relayStates:undefined);
    updateSimulationReadout();
@@ -1465,13 +1466,13 @@ function updatePropertyPanel(){
  arrangeHeading.textContent='Arrange';arrange.append(arrangeHeading);propertyFields.insertBefore(arrange,submit);
  for(const [key,caption,value,step] of [['x','X',part.x,20],['y','Y',part.y,20],['r','Angle',part.r??0,90]]){
    const input=document.createElement('input'),label=document.createElement('label');
-   input.type='number';input.name=key;input.value=value;input.step=step;input.required=true;
+   input.type='number';input.name=key;input.defaultValue=String(value);input.step=step;input.required=true;
    input.disabled=part.locked===true;
    label.append(caption,input);arrange.append(label);
  }
  for(const [key,caption] of [['fx','Flip horizontal'],['fy','Flip vertical']]){
    const input=document.createElement('input'),label=document.createElement('label');
-   input.type='checkbox';input.name=key;input.checked=part[key]===-1;
+   input.type='checkbox';input.name=key;input.defaultChecked=part[key]===-1;
    input.disabled=part.locked===true;
    label.append(caption,input);arrange.append(label);
  }
@@ -1522,6 +1523,24 @@ function updatePropertyPanel(){
      if(source.knife)specifications.condition='Contacts closed';
      propertyFields.append(renderSpecifications({specifications},'Internal connections'));
    }
+ }
+}
+function syncPropertyGeometry(part){
+ for(const key of ['x','y','r']){
+   const field=propertyPanel.elements.namedItem(key);
+   const value=String(part[key]??0);
+   if(field.defaultValue===value)continue;
+   const pristine=field.value===field.defaultValue&&!field.validity.badInput;
+   field.defaultValue=value;
+   if(pristine)field.value=value;
+ }
+ for(const key of ['fx','fy']){
+   const field=propertyPanel.elements.namedItem(key);
+   const checked=part[key]===-1;
+   if(field.defaultChecked===checked)continue;
+   const pristine=field.checked===field.defaultChecked;
+   field.defaultChecked=checked;
+   if(pristine)field.checked=checked;
  }
 }
 function toggleProperties(open=propertyPanel.hidden){
