@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=553';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=554';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1181,7 +1181,7 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    undefined;
  for(const p of doc.parts){
    const definition=sourceParts[p.type];
-   if(p.type==='G'||definition?.logical||definition?.panelSymbol||isFeedthrough(p))continue;
+   if(p.type==='G'||definition?.logical||definition?.panelSymbol||isFeedthrough(p)||definition?.starDeltaTimer)continue;
    if(definition?.surgeDevice){
      const [from,to]=definition.surgeDevice.ratedPair??[];
      if(from!==undefined)meters.push({p,a:terminal(p,from),b:terminal(p,to)});
@@ -1353,7 +1353,8 @@ function isManualContact(part){
 }
 const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block'||isManualContact(p)||isManualCoilContact(p);
 const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
-const outsideDC=p=>isSurgeDevice(p)||p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorPico(p)||isSimulatorXiao(p)||isSimulatorPic(p)||isSimulatorTps3710(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
+const isStarDeltaTimer=p=>Boolean(sourceParts[p.type]?.starDeltaTimer);
+const outsideDC=p=>isStarDeltaTimer(p)||isSurgeDevice(p)||p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorPico(p)||isSimulatorXiao(p)||isSimulatorPic(p)||isSimulatorTps3710(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
 const unsupportedInDC=p=>!isXglInductor(p)&&!isFestoDcWinding(p)&&
    (p.type!=='G'&&!isInductor(p)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isRingPair(p)&&!isDebounce(p)&&!isTrafficDemo(p)&&!isJkFlipFlop(p)&&!isClockedCounter(p)&&!isKingbrightDisplay(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p));
@@ -2195,16 +2196,22 @@ export const solveRcTransient=(doc,duration,sourceStep)=>solveReactiveTransient(
 export const solveRlcTransient=(doc,duration,sourceStep,initialSteadyState)=>solveReactiveTransient(doc,duration,true,sourceStep,initialSteadyState);
 
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
-export function evaluateControl(doc,runtime=new Map()){
+export function evaluateControl(doc,runtime=new Map(),timerClock){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorTc74(part)||isSimulatorBoost(part)||isSimulator1n4007(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorTiHc(part)||isSimulatorAnalogTemperature(part)||isSimulatorOpamp(part)||isSimulator555(part)||isSimulatorIr(part)||isSimulatorAvr(part)||isSimulatorPico(part)||isSimulatorXiao(part)||isSimulatorPic(part)||isSimulatorTps3710(part)||isSimulatorStm32(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
+ const devices=doc.parts.filter(part=>isStarDeltaTimer(part)||isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorTc74(part)||isSimulatorBoost(part)||isSimulator1n4007(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorTiHc(part)||isSimulatorAnalogTemperature(part)||isSimulatorOpamp(part)||isSimulator555(part)||isSimulatorIr(part)||isSimulatorAvr(part)||isSimulatorPico(part)||isSimulatorXiao(part)||isSimulatorPic(part)||isSimulatorTps3710(part)||isSimulatorStm32(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=devices.length*2+1;iteration++){
-   const results=evaluateWiredControl(doc,devices,states);
+   const results=evaluateWiredControl(doc,devices,states,timerClock);
    const next=new Map(states);
    for(const result of results)if(result.relay)next.set(result.id,result.relayState??result.active);
-   if(results.every(result=>!result.relay||states.get(result.id)===next.get(result.id)))return results;
+   if(results.every(result=>!result.relay||states.get(result.id)===next.get(result.id))){
+     if(timerClock)for(const {id,timerStartedAt} of results){
+       if(timerStartedAt===null)timerClock.started.delete(id);
+       else if(timerStartedAt!==undefined)timerClock.started.set(id,timerStartedAt);
+     }
+     return results;
+   }
    states=next;
  }
  throw Error('Relay contacts did not settle');
@@ -2212,7 +2219,7 @@ export function evaluateControl(doc,runtime=new Map()){
 export function evaluatePlcInputs(doc){
  return evaluateWiredControl(doc,doc.parts.filter(isPlc));
 }
-function evaluateWiredControl(doc,devices,relayStates){
+function evaluateWiredControl(doc,devices,relayStates,timerClock){
  if(!devices.length)return [];
  const roots=nets(doc,relayStates), terminals=new Map();
  for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
@@ -3570,6 +3577,30 @@ function evaluateWiredControl(doc,devices,relayStates){
      const [a,b]=definition.indicatorTerminals,{dc,ac,frequencies}=definition.indicatorSupply;
      const active=hasSupply(part,a,b,dc,true,true)||hasSupply(part,a,b,ac,false,true,frequencies);
      return {id:part.id,designator:part.designator,active,state:active?'Lit':'Off · check supply'};
+   }
+   if(definition.starDeltaTimer){
+     const {power,supply,changeoverSeconds}=definition.starDeltaTimer;
+     const [a,b]=power;
+     const dcPowered=hasSupply(part,a,b,supply,true,true);
+     const controlAc=hasSupply(part,a,b,supply,false,true,[50,60]);
+     const first=terminal(a),second=terminal(b);
+     const acPowered=first!==undefined&&second!==undefined&&first!==second&&doc.parts.some(source=>{
+       if(!isLinearAcSource(source)||!across(source,first,second))return false;
+       const {amplitude,rms,frequency}=acSourceSettings(source);
+       const voltage=amplitude*(rms?1:Math.SQRT1_2);
+       return [50,60].includes(frequency)&&voltage>=supply.minimumVoltageV-1e-9&&voltage<=supply.maximumVoltageV+1e-9;
+     });
+     const delay=Number(part.properties?.delaySeconds??definition.fields.delaySeconds.default);
+     const configured=Number.isFinite(delay)&&delay>=3&&delay<=60;
+     const active=configured&&(dcPowered||controlAc||acPowered);
+     const now=timerClock?.nowSeconds??0;
+     const timerStartedAt=active?(timerClock?.started.get(part.id)??now):null;
+     const changeoverAt=timerStartedAt+delay,deltaAt=changeoverAt+changeoverSeconds;
+     const stage=!active?'off':now<changeoverAt?'star':now<deltaAt?'pause':'delta';
+     const nextTimerAt=stage==='star'?changeoverAt:stage==='pause'?deltaAt:undefined;
+     const state=stage==='star'?'Star contact closed':stage==='pause'?'Changeover · both contacts open':
+       stage==='delta'?'Delta contact closed':configured?'Control supply incomplete or out of range':'Set a star delay of 3–60 s';
+     return {id:part.id,designator:part.designator,active,relay:true,relayState:stage,timerStartedAt,nextTimerAt,state};
    }
    if(definition.modelId==='eplan-wired-relay'||definition.modelId==='powerlab-wired-contactor'){
      const [a1,a2]=definition.coilTerminals,mode=definition.coilMode;

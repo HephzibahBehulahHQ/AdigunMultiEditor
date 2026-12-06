@@ -4073,14 +4073,20 @@ for(const entry of industrialDevices){
    d:`M ${x} ${y} L ${points[index][0]/scale} ${points[index][1]/scale}`
  }]);
  const id='autocad:'+entry.id,extent=Math.max(width*scale/2,height*scale/2,...points.flat().map(Math.abs))+20;
+ const starDelta=entry.id==='siemens-3rp2576-2nw30';
  sourceParts[id]={
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',category,family,
    manufacturer:entry.manufacturer,model:entry.model,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,
    pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,
-   fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
+   ...(starDelta?{modelId:'siemens-star-delta-timer',starDeltaTimer:{
+     power:['supply-a1','supply-a2'],supply:{minimumVoltageV:12,maximumVoltageV:240},
+     star:[2,3],delta:[2,4],changeoverSeconds:0.05
+   }}:{}),
+   fields:starDelta?{...entry.instanceProperties,delaySeconds:{type:'number',default:3,min:3,max:60,label:'Star delay (s)'}}:entry.instanceProperties,
+   specifications:entry.specifications,evidence:entry.sources,
    transform:`scale(${scale})`,artwork:[...entry.artwork,...leads],
    previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`,
-   documentation:entry.electricalFunctions?.simulationNote
+   documentation:starDelta?'Ideal timed star and delta contacts. Run starts the star phase; the delta contact closes after the set delay and a 50 ms open interval. Power loss resets the timing.':entry.electricalFunctions?.simulationNote
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,'',points];
 }
@@ -6254,6 +6260,10 @@ export function fusePoleClosed(properties,pole){
 }
 export function conductiveGroups(part,relayStates){
  const definition=sourceParts[part.type];
+ if(definition?.starDeltaTimer){
+   const stage=relayStates?.get(part.id);
+   return stage==='star'||stage==='delta'?[definition.starDeltaTimer[stage]]:[];
+ }
  if(definition?.outputModule){
    const {supplyPositive,supplyNegative,outputPins,commonPins,pushPull}=definition.outputModule;
    const state=relayStates?.get(part.id)??0;

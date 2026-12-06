@@ -455,6 +455,38 @@ test('G2 signal-board push-pull outputs drive both rails and release when unpowe
   }
 });
 
+test('Siemens star-delta timer switches through a break-before-make interval and resets on power loss',()=>{
+  const timer=makePart('t','autocad:siemens-3rp2576-2nw30',{delaySeconds:3});
+  const supply={...makePart('v','V'),value:'24 V'},ground=makePart('g','G');
+  const loads=['star','delta'].map(id=>({...makePart(id,'R'),value:'1 kΩ'}));
+  const feed=wire('timer-l','v',0,'t',0);
+  const fixed=[wire('timer-m','t',1,'g',0),wire('source-return','v',1,'g',0),
+    wire('common','v',0,'t',2),wire('star','t',3,'star',0),wire('delta','t',4,'delta',0),
+    wire('star-return','star',1,'g',0),wire('delta-return','delta',1,'g',0)];
+  const doc={parts:[supply,timer,ground,...loads],wires:[...fixed,feed]};
+  for(const ac of [false,true]){
+    if(ac)setAc(doc,'24 V RMS');
+    const clock={started:new Map(),nowSeconds:0};
+    const check=(time,stage,star,delta)=>{
+      clock.nowSeconds=time;
+      const state=evaluateControl(doc,new Map(),clock).find(result=>result.id==='t');
+      assert.equal(state.relayState,stage);
+      const results=solveDC(doc,new Map([['t',state.relayState]]));
+      near(results.find(result=>result.id==='star').voltage,star,stage+' star');
+      near(results.find(result=>result.id==='delta').voltage,delta,stage+' delta');
+    };
+    check(0,'star',24,0);
+    check(2.999,'star',24,0);
+    check(3,'pause',0,0);
+    check(3.049,'pause',0,0);
+    check(3.05,'delta',0,24);
+    doc.wires=fixed;
+    check(4,'off',0,0);
+    doc.wires=[...fixed,feed];
+    check(5,'star',24,0);
+  }
+});
+
 test('fuse states isolate the main terminals and switch any auxiliary alarm',()=>{
   const fuses=Object.entries(sourceParts).filter(([,source])=>source.modelId==='ideal-fuse-link');
   assert.ok(fuses.length>=3677);
