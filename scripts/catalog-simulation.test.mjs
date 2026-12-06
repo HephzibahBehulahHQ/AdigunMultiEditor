@@ -1,10 +1,39 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {parts,sourceParts} from '../circuit.mjs';
-import {dcSimulationSupport,solveAcSweep,solveDC,solveRlcTransient} from '../simulation.mjs';
+import {dcSimulationSupport,evaluateControl,solveAcSweep,solveDC,solveRlcTransient} from '../simulation.mjs';
 
 const wire=(id,a,aPin,b,bPin)=>({id,a:{part:a,pin:aPin},b:{part:b,pin:bPin}});
 const makePart=(id,type,properties={})=>({id,type,designator:id.toUpperCase(),value:parts[type][1],properties});
+test('classic SM 1221 inputs require their own group common and a powered compatible CPU',()=>{
+  const cpu=makePart('cpu','autocad:siemens-6es7212-1ae40-0xb0');
+  const channels=sourceParts[cpu.type].plcChannels;
+  const supply={...makePart('v','V'),value:'24 V'};
+  const pinIndex=(part,terminal)=>sourceParts[part.type].terminals.findIndex(pin=>pin.id===terminal);
+  const power=[wire('p','v',0,'cpu',pinIndex(cpu,channels.powerPositivePin)),
+    wire('n','v',1,'cpu',pinIndex(cpu,channels.powerNegativePin))];
+  for(const [suffix,count] of [['1bf32',8],['1bh32',16]]){
+    const module=makePart('di','autocad:siemens-6es7221-'+suffix+'-0xb0',{backplaneCpu:'id:cpu'});
+    const spec=sourceParts[module.type].inputModule;
+    assert.equal(Object.keys(spec.channels.inputPins).length,count);
+    for(const [channel,pin] of Object.entries(spec.channels.inputPins)){
+      const group=spec.inputGroups.find(group=>group.inputs.includes(pin));
+      const other=spec.inputGroups.find(candidate=>candidate!==group);
+      for(const polarity of [0,1]){
+        const signal=wire('signal','v',polarity,'di',pinIndex(module,pin));
+        const common=terminal=>wire('common','v',1-polarity,'di',pinIndex(module,terminal));
+        const read=(wires,controller=cpu)=>evaluateControl({parts:[supply,controller,module],wires})
+          .find(result=>result.id==='di');
+        const result=read([...power,signal,common(group.common)]);
+        assert.ok(result.active);
+        assert.deepEqual(Object.keys(result.inputs).filter(key=>result.inputs[key]),[channel]);
+        assert.equal(read([...power,signal,common(other.common)]).inputs[channel],false);
+        assert.equal(read([signal,common(group.common)]).active,false);
+        assert.equal(read([...power,signal,common(group.common)],{...cpu,type:'autocad:siemens-6es7211-1ae40-0xb0'}).active,false);
+      }
+    }
+  }
+});
 function seriesCircuit(device,from,to){
   return {
     parts:[{...makePart('v','V'),value:'5 V'},device,{...makePart('r','R'),value:'10 Ω'},makePart('g','G')],
