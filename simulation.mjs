@@ -23,6 +23,7 @@ function xglImpedance(model,frequency){
 const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simulator-vishay-resistor';
 const isFixedDiode=part=>['simulator-led-dc','simulator-schottky-dc'].includes(sourceParts[part.type]?.modelId);
 const isDc12Coil=part=>sourceParts[part.type]?.modelId==='simulator-dc12-coil';
+const isTransientInductor=part=>isInductor(part)||isXglInductor(part)||isDc12Coil(part);
 function dc12CoilSettings(part){
  const [rated,ohms,inductance]=String(part.value).split(';');
  const nominal=valueOf({...part,value:rated}),resistance=valueOf({...part,value:ohms});
@@ -1255,8 +1256,9 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
    return solvePwmAverage(doc,relayStates,pwm);
  }
  const unsupported=doc.parts.find(unsupportedInDC);
- const unsupportedTransient=transient&&doc.parts.find(p=>(isInductor(p)&&!transient.inductors.has(p.id))||
-   (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
+ const unsupportedTransient=transient&&doc.parts.find(p=>isTransientInductor(p)
+   ?!transient.inductors.has(p.id)&&!isDc12Coil(p)
+   :outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p));
  if(unsupportedTransient)throw Error('Transient mode does not support '+unsupportedTransient.designator);
  const unsupportedPulse=sourceOverrides&&doc.parts.find(p=>outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)&&!isXglInductor(p));
  if(unsupportedPulse)throw Error('Switching estimate does not support '+unsupportedPulse.designator);
@@ -1266,7 +1268,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
  const elements=doc.parts.filter(p=>p.type!=='G'&&!isVoltmeter(p)&&(!outsideDC(p)||isXglInductor(p))).flatMap(p=>{
    const a=terminal(p,0);
-   if(isXglInductor(p))return [{p,a,b:terminal(p,1),resistance:sourceParts[p.type].acModel.r2}];
+   if(isXglInductor(p))return [{p,a,b:terminal(p,1),resistance:transient?undefined:sourceParts[p.type].acModel.r2}];
    if(isIdealOpamp(p))return [idealOpampBranch(doc,p,terminal,grounds,Boolean(transient))];
    if(isKingbrightDisplay(p)){
      const definition=sourceParts[p.type],commons=['3','8'].map(pin=>terminal(p,definition.pins.indexOf(pin)));
@@ -1419,7 +1421,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const dcPaths=elements.filter(({p})=>!isCapacitor(p)||transient?.capacitors.has(p.id));
  const nodeIds=[...new Set(dcPaths.flatMap(({a,b,inputs})=>[a,b,...(inputs??[])]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
- const sources=elements.filter(({p,resistance,inputs,comparator})=>inputs||comparator||(isDc12Coil(p)&&transient?.inductors.has(p.id))||isDcSource(p)||isLinearAcSource(p)||isPwmSource(p)||isInductor(p)||resistance===0);
+ const sources=elements.filter(({p,resistance,inputs,comparator})=>inputs||comparator||transient?.inductors.has(p.id)||isDcSource(p)||isLinearAcSource(p)||isPwmSource(p)||isInductor(p)||resistance===0);
  const size=nodeIds.length+sources.length;
  const matrix=Array.from({length:size},()=>new Float64Array(size+1));
  const add=(row,col,value)=>{if(row!==undefined&&col!==undefined)matrix[row][col]+=value};
@@ -1451,7 +1453,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
    const inductor=transient?.inductors.get(p.id);
    if(inductor){
      const resistance=inductor.henries/transient.step;
-     add(branch,branch,-resistance-(coil?.resistance??0));add(branch,size,-resistance*inductor.currentA);
+     add(branch,branch,-resistance-(coil?.resistance??inductor.seriesResistance??0));add(branch,size,-resistance*inductor.currentA);
      currentBranches.set(p.id,branch);
    }else{
      if(resistance===0||isInductor(p))currentBranches.set(p.id,branch);
@@ -1677,7 +1679,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
        state:Number(resistance.toPrecision(4))+' Ω · '+Number(drop.toPrecision(4))+' V'});
      continue;
    }
-   if(isXglInductor(p)){
+   if(isXglInductor(p)&&!transient){
      readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA:drop/resistance,
        state:Number((resistance*1000).toPrecision(4))+' mΩ winding resistance · DC'});
      continue;
@@ -1879,15 +1881,15 @@ function solveReactiveTransient(doc,duration,includeInductors,sourceStep,initial
    if(!Number.isFinite(sourceStep.time)||sourceStep.time<0||sourceStep.time>=duration||!Number.isFinite(sourceStep.voltage))
      throw Error('Enter a finite step voltage and a step time within the analysis duration.');
  }
- const devices=doc.parts.filter(part=>isCapacitor(part)||(includeInductors&&(isInductor(part)||isDc12Coil(part))));
+ const devices=doc.parts.filter(part=>isCapacitor(part)||(includeInductors&&isTransientInductor(part)));
  if(!devices.length)throw Error(includeInductors?'Place a capacitor or inductor to run RLC transient analysis.':
    'Place a capacitor to run RC transient analysis.');
- const monitors=includeInductors&&devices.some(part=>isInductor(part)||isDc12Coil(part))
+ const monitors=includeInductors&&devices.some(isTransientInductor)
    ?doc.parts.filter(part=>isIdealMosfet(part)||isFixedDiode(part)||isSourceNpn(part)):[];
  const operatingPoint=initialSteadyState?
    new Map(solveDC(doc).map(reading=>[reading.id,reading])):undefined;
  const reactiveTraces=devices.map(part=>{
-   const inductor=isInductor(part)||isDc12Coil(part),quantity=inductor?'currentA':'voltage';
+   const inductor=isTransientInductor(part),quantity=inductor?'currentA':'voltage';
    const details=String(part.value??'').split(';').slice(1);
    const magnitude=isDc12Coil(part)?dc12CoilSettings(part).henries:reactiveValue(part,inductor);
    const prefix=inductor?/^\s*Istart\s+/i:/^\s*Vstart\s+/i;
@@ -1895,11 +1897,13 @@ function solveReactiveTransient(doc,duration,includeInductors,sourceStep,initial
    const start=initialSteadyState?operatingPoint.get(part.id)?.[quantity]:
      initial?valueOf({...part,value:initial.replace(prefix,'').replace(/\s*A\s*$/i,'')}):0;
    if(!Number.isFinite(start))throw Error('Missing initial '+quantity+' for '+part.designator);
-   if(inductor)inductors.set(part.id,{henries:magnitude,currentA:start});
+   const xglModel=isXglInductor(part)?sourceParts[part.type].acModel:undefined;
+   if(inductor)inductors.set(part.id,{henries:magnitude,currentA:start,seriesResistance:xglModel?.r2});
    else capacitors.set(part.id,{farads:magnitude,voltage:start});
    const minimum=inductor?undefined:details.find(detail=>/^\s*Vmin\s+/i.test(detail));
    const minimumVoltage=minimum?valueOf({...part,value:minimum.replace(/^\s*Vmin\s+/i,'')}):undefined;
    return {id:part.id,designator:part.designator,quantity,minimumVoltage,
+     ...(xglModel?{modelNote:'Uses the part’s inductance value and catalog winding resistance. Frequency-dependent parasitics and saturation are excluded.'}:{}),
      ...(includeInductors&&!inductor?{peakMagnitude:{time:0,voltage:start}}:{}),
      belowMinimumAt:minimumVoltage!==undefined&&start<minimumVoltage?0:undefined,samples:[{time:0,[quantity]:start}]};
  });
