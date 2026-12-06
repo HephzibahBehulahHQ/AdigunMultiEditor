@@ -1160,8 +1160,9 @@ function renderSpecifications(source,title='Source specifications'){
 function updateSimulationReadout(){
  const readout=propertyFields.querySelector('[data-simulation-readout]');
  if(!readout)return;
- const result=run?dcResults.find(result=>result.id===displayedPart?.id):undefined;
- const value=simulationReading(result);
+ const partId=displayedPart?.id;
+ const readings=run&&partId?dcResults.filter(result=>result.id===partId||result.displayId===partId).map(labeledSimulationReading):[];
+ const value=[...new Set(readings.filter(Boolean))].join(' · ');
  readout.hidden=!value;
  if(readout.textContent!==value)readout.textContent=value;
 }
@@ -3427,11 +3428,13 @@ function openSimulationResults(){
    const readings=new Map();
    if(run){
      for(const result of dcResults){
-       const value=simulationReading(result);
+       const value=labeledSimulationReading(result);
        if(!value)continue;
        const part=partsById.get(result.id)??doc.parts.find(item=>item.designator===result.designator);
-       const key=part?.id??result.designator;
-       if(!readings.has(key))readings.set(key,{name:result.designator||part?.designator||part?.type,part,values:[]});
+       const key=part?.id??result.id??result.designator;
+       const name=part?.designator||(result.branch&&result.designator?.endsWith(' '+result.branch)
+         ?result.designator.slice(0,-result.branch.length-1):result.designator)||part?.type;
+       if(!readings.has(key))readings.set(key,{name,part,values:[]});
        const values=readings.get(key).values;
        if(!values.includes(value))values.push(value);
      }
@@ -3452,6 +3455,10 @@ function openSimulationResults(){
    }
  };
  refreshSimulationPanel();start.focus();
+}
+function labeledSimulationReading(result){
+ const value=simulationReading(result);
+ return value&&result.branch?result.branch+': '+value:value;
 }
 function openReactiveTransient(includeInductors=false){
  openMenuPanel(includeInductors?'RLC Transient Analysis':'RC Transient Analysis');
