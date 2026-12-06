@@ -15,7 +15,7 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=41';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=519';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=520';
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
@@ -1026,7 +1026,9 @@ function renderLibrary(){
      for(const type of batch){
      const [name,value]=parts[type];
      const source=sourceParts[type]; const tile=button(tiles,source?.short||type,name);tile.dataset.partType=type;
-     tile.draggable=true;tile.title=[name,value,source?.package,source?.tolerance!=null?'Tolerance ±'+source.tolerance+'%':'',source?.pins.join(' / ')].filter(Boolean).join(' · ');
+     const dcSupport=dcSimulationSupport({type});
+     const simulationNote=dcSupport==='unavailable'?'No DC simulation model':dcSupport==='drawing'?'Drawing symbol':'';
+     tile.draggable=true;tile.title=[name,value,source?.package,source?.tolerance!=null?'Tolerance ±'+source.tolerance+'%':'',source?.pins.join(' / '),simulationNote].filter(Boolean).join(' · ');
      const preview=element('svg',{viewBox:source?.previewBounds||'-65 -45 130 90','aria-hidden':'true'},tile);
      symbol(preview,type);
      if(type===processBarType)for(const [i,{x,y}] of processStepOffsets.entries()){
@@ -3353,6 +3355,11 @@ function openWiringReference(){
 function openCircuitValidation(){
  openMenuPanel('Schematic validation');
  const findings=validateSchematic(doc,{nets,normalizeCircuit,pinOffsets,sourceParts,isDcSource});
+ for(const part of doc.parts){
+   if(dcSimulationSupport(part)==='unavailable'){
+     findings.push({severity:'Warning',message:part.designator+' has no DC simulation model.',ids:[part.id]});
+   }
+ }
  const status=document.createElement('p');status.setAttribute('role','status');
  const errors=findings.filter(finding=>finding.severity==='Error').length,warnings=findings.length-errors;
  status.textContent=findings.length?`${errors} ${errors===1?'error':'errors'}, ${warnings} ${warnings===1?'warning':'warnings'}`:
