@@ -3974,14 +3974,27 @@ for(const entry of siemensPlcDevices){
  });
  const id='autocad:'+entry.id;
  const width=Math.max(...points.map(([x])=>Math.abs(x)))+18;
+ const dcCpu=entry.family==='plc-cpu'&&pins.some(pin=>pin.name==='L+ / 24 V DC')&&pins.some(pin=>pin.name==='M / 24 V DC');
  sourceParts[id]={
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',category:'PLC & I/O',
    family:siemensPlcFamilies[entry.family],manufacturer:entry.manufacturer,model:entry.model,
    short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
    schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,fields:entry.instanceProperties,
+   ...(dcCpu?{
+     modelId:'simatic-s7-1200-dc-cpu',
+     controllerSupply:{minimumVoltageV:20.4,maximumVoltageV:28.8},
+     plcChannels:{
+       powerPositivePin:pins.find(pin=>pin.name==='L+ / 24 V DC').id,
+       powerNegativePin:pins.find(pin=>pin.name==='M / 24 V DC').id,
+       inputPins:Object.fromEntries(pins.filter(pin=>pin.name.startsWith('DI ')).map(pin=>[pin.name.slice(3),pin.id])),
+       inputCommonPins:pins.filter(pin=>pin.name==='1M').map(pin=>pin.id),
+       inputPolarity:'sink-source',inputSignalVoltage:{minimumVoltageV:15,maximumVoltageV:30}
+     }
+   }:{}),
    specifications:entry.specifications,evidence:entry.sources,labels,
    circles:points.map(([x,y])=>[x,y,3.5]),previewBounds:`${-width} ${-bodyY-10} ${2*width} ${2*bodyY+20}`,
-   documentation:'Manufacturer terminal map for wiring. This catalog model preserves each terminal as a distinct electrical endpoint.'
+   documentation:dcCpu?'Reports DC supply and onboard digital input states using the wired 1M reference. Program execution, outputs, analog inputs, and sensor power are excluded.':
+     'Manufacturer terminal map for wiring. This catalog model preserves each terminal as a distinct electrical endpoint.'
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,paths.join(' '),points];
 }
