@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=531';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=532';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1176,7 +1176,7 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    undefined;
  for(const p of doc.parts){
    const definition=sourceParts[p.type];
-   if(p.type==='G'||definition?.logical||definition?.panelSymbol||isFeedthrough(p))continue;
+   if(p.type==='G'||definition?.logical||definition?.panelSymbol||isFeedthrough(p)||isSurgeAlarm(p))continue;
    if(definition?.acTransformer){
      branches.push(...transformerAcBranches(p,definition,terminal));
      continue;
@@ -1311,6 +1311,7 @@ const manualContactFamilies=new Set([
  'Rotary cam switches','SIRIUS ACT contact modules'
 ]);
 const manualCoilContactFamilies=new Set(['Industrial motor contactors','Modular contactors','Modular step relays']);
+const isSurgeAlarm=part=>sourceParts[part.type]?.modelId==='manual-surge-alarm';
 function isManualCoilContact(part){
  const definition=sourceParts[part.type];
  return definition?.modelId==='manual-relay-contacts'||Boolean(definition?.switchingSequence?.length&&manualCoilContactFamilies.has(definition.family));
@@ -1322,11 +1323,12 @@ function isManualContact(part){
 }
 const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block'||isManualContact(p)||isManualCoilContact(p);
 const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
-const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorPico(p)||isSimulatorXiao(p)||isSimulatorPic(p)||isSimulatorTps3710(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
+const outsideDC=p=>isSurgeAlarm(p)||p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorPico(p)||isSimulatorXiao(p)||isSimulatorPic(p)||isSimulatorTps3710(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
 const unsupportedInDC=p=>!isXglInductor(p)&&
    (p.type!=='G'&&!isInductor(p)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isRingPair(p)&&!isDebounce(p)&&!isTrafficDemo(p)&&!isJkFlipFlop(p)&&!isClockedCounter(p)&&!isKingbrightDisplay(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p));
 export function dcSimulationSupport(part){
+ if(isSurgeAlarm(part))return 'manual-surge-alarm';
  if(unsupportedInDC(part))return 'unavailable';
  if(isDrafting(part))return 'drawing';
  if(isManualContact(part))return 'manual-contact';
