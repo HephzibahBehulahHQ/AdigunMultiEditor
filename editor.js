@@ -3475,12 +3475,16 @@ function openLayers(){
      const row=document.createElement('fieldset'),heading=document.createElement('legend');
      heading.textContent=layer.name;row.append(heading);rows.append(row);
      const move=document.createElement('button');move.textContent='Move selection to '+layer.name;
-     move.onclick=()=>update(()=>{
-       for(const item of allItems())if(selection.has(item.id)){
+     move.onclick=()=>{
+       const selected=allItems().filter(item=>selection.has(item.id));
+       if(!selected.length){notice('Select components or wires to move to a layer');return}
+       const changed=selected.filter(item=>item.layerId!==layer.id);
+       if(!changed.length){notice('Selection is already on '+layer.name);return}
+       update(()=>{for(const item of changed){
          if(layer.id)item.layerId=layer.id;
          else delete item.layerId;
-       }
-     });
+       }});
+     };
      row.append(move);
      if(!layer.id)continue;
      const toggle=document.createElement('button');toggle.textContent=(layer.hidden?'Show ':'Hide ')+layer.name;
