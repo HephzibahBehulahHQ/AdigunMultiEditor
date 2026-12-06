@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=512';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=513';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -20,6 +20,7 @@ const logicalPins={
  'active.atmega328p-servo-control':{A0:'23',D9:'15',AREF:'21',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-stepper-control':{D2:'4',D3:'5',D4:'6',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.raspberry-pi-pico-voltmeter':{ADC0:'31',AGND:'33',VCC:'36',GND:'38',SDA:'6',SCL:'7'},
+ 'active.seeed-xiao-esp32c3-telemetry':{ADC:'2',TX:'7',VCC:'12',GND:'13'},
  'input.b3f-1000-sample-sequence':{VCC:'1',OUT:'3'},
  'active.atmega328p-alu4':{A0:'2',A1:'3',A2:'4',A3:'5',B0:'6',B1:'11',B2:'12',B3:'13',SUB:'14',
    SUM0:'23',SUM1:'24',SUM2:'25',SUM3:'26',CARRY:'27',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
@@ -159,6 +160,10 @@ export function readSimulatorSchematic(project){
    const uartByte=type==='simulator:active.atmega328p-uart-tx'?
      String(value).match(/(?:^|;)\s*Byte\s+(0x[0-9a-f]+|\d+)(?=\s*(?:;|$))/i)?.[1]:undefined;
    const properties=temperature?{temperatureC:Number(temperature[1])}:
+     type==='simulator:active.seeed-xiao-esp32c3-telemetry'?{
+       device:String(value).match(/(?:^|;)\s*Device\s+([^;]+)/i)?.[1].trim()??'',
+       sequence:String(value).match(/(?:^|;)\s*Sequence\s+(\d+)(?=\s*(?:;|$))/i)?.[1]??''
+     }:
      type==='simulator:active.atmega328p-stepper-control'?{
        steps:String(value).match(/(?:^|;)\s*Steps\s+(\d+)(?=\s*(?:;|$))/i)?.[1]??'',
        stepRateHz:String(value).match(/(?:^|;)\s*StepRate\s+(\d+(?:\.\d+)?)(?=\s*(?:;|$))/i)?.[1]??'',
