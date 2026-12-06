@@ -26,7 +26,7 @@ export function createLibraryGroups(sourceParts){
  const groups=new Map([
    ['Electrical / Sources',['V','G']],
    ['Electronics / Passive',['R','C','L','D']],
-   ['Electronics / Semiconductors',['Q','U','IC']]
+   ['Electronics / Semiconductors',['Q','U']]
  ]);
  const orderedParts=Object.entries(sourceParts).sort(([,a],[,b])=>
    repositoryOrder.indexOf(a.source)-repositoryOrder.indexOf(b.source));
