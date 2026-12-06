@@ -689,6 +689,25 @@ test('AC solves peak and RMS sources on a common basis and references sweep phas
   }
 });
 
+test('imported Eplan meters measure the wired series current and parallel voltage',()=>{
+  const doc={parts:[{...makePart('v','V'),value:'5 V'},makePart('a','eplan:symbol:ammeter'),
+    makePart('meter','eplan:symbol:voltmeter'),{...makePart('r','R'),value:'100 Ω'},makePart('g','G')],wires:[
+    wire('feed','v',0,'a',0),wire('series','a',1,'r',0),wire('return','v',1,'r',1),
+    wire('ground','v',1,'g',0),wire('sense+','meter',0,'r',0),wire('sense-','meter',1,'r',1)
+  ]};
+  const result=()=>new Map(solveDC(doc).map(item=>[item.id,item]));
+  near(result().get('a').currentA,0.05,'DC ammeter');
+  near(result().get('meter').voltage,5,'DC voltmeter');
+  setAc(doc,'5 V RMS');
+  near(result().get('a').currentA,0.05,'AC ammeter');
+  near(result().get('meter').voltage,5,'AC voltmeter');
+  const trace=solveAcSweep(doc,{start:10,stop:50,count:2}).find(item=>item.id==='a');
+  assert.equal(trace.measurement,'current');
+  assert.ok(trace.samples.every(sample=>Math.abs(sample.currentA-0.05)<1e-10&&sample.gainDb===undefined));
+  doc.wires=doc.wires.filter(w=>w.id!=='feed');
+  assert.equal(result().get('a').state,'Connect the ammeter in series');
+});
+
 test('winding-only XGL models preserve DC resistance and reject AC extrapolation',()=>{
   const type='coilcraft.xgl5020-500mec';
   assert.equal(dcSimulationSupport({type}),'supported');

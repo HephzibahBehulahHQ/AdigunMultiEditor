@@ -366,7 +366,7 @@ import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
 import {eplanParts,eplanFeedThrough} from './eplan-mapped-components.mjs?v=28';
 import {siprotec7sj82} from './eplan-siprotec-7sj82.mjs';
 import {wagoPfc200} from './eplan-wago-pfc200.mjs';
-import {registerEplanSymbols} from './eplan-symbol-components.mjs?v=3';
+import {registerEplanSymbols} from './eplan-symbol-components.mjs?v=4';
 import {powerLabEatonPvFuses} from './powerlab-eaton-pv-fuses.mjs';
 import {powerLabSpacialEnclosures} from './powerlab-spacial-enclosures.mjs';
 import {powerLabLappCables} from './powerlab-lapp-cables.mjs';

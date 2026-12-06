@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=558';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=559';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -48,6 +48,8 @@ const isColdPtc=part=>sourceParts[part.type]?.modelId==='simulator-cold-ptc';
 const isRheostat=part=>sourceParts[part.type]?.modelId==='simulator-rheostat';
 const isNtc=part=>sourceParts[part.type]?.modelId==='simulator-ntc-beta';
 const isVoltmeter=part=>sourceParts[part.type]?.modelId==='simulator-dc-voltmeter';
+const isAmmeter=part=>sourceParts[part.type]?.modelId==='eplan-ideal-ammeter';
+const canMeasureSeriesCurrent=(a,b)=>a!==b&&a.startsWith('wire:')&&b.startsWith('wire:');
 const isBussedResistorNetwork=part=>sourceParts[part.type]?.modelId==='simulator-bourns-bussed-resistors';
 const isTrimmer=part=>sourceParts[part.type]?.modelId==='simulator-bourns-trimmer';
 const isPolarizedCapacitor=part=>sourceParts[part.type]?.modelId==='simulator-polarized-capacitor';
@@ -1226,6 +1228,11 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    }
    const a=terminal(p,0),b=terminal(p,1);
    if(isVoltmeter(p)||definition?.indicatorSupply){meters.push({p,a,b});continue}
+   if(isAmmeter(p)){
+     if(canMeasureSeriesCurrent(a,b))branches.push({p,a,b,voltage:0});
+     else meters.push({p,a,b});
+     continue;
+   }
    if(isSourceNpn(p)){
      const point=bias.get(p.id);
      const settings=namedValues(p),beta=Number(settings.get('β')??settings.get('beta'));
@@ -1302,7 +1309,16 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
  });
  const format=value=>Number(value.toPrecision(4));
  const peakFactor=rmsBasis?Math.SQRT2:1;
+ const ammeterBranches=new Map(voltageBranches.flatMap(({p},index)=>isAmmeter(p)?[[p.id,nodeIds.length+index]]:[]));
  return [...branches,...meters].map(({p,a,b,positiveRail,negativeRail,collector,gm,point,saturation,branch,imaginary})=>{
+   if(isAmmeter(p)){
+     const index=ammeterBranches.get(p.id);
+     const result={id:p.id,designator:p.designator,frequency,measurement:'current'};
+     if(index===undefined)return {...result,state:'Connect the ammeter in series'};
+     const re=solution[index],im=solution[index+size],currentA=Math.hypot(re,im);
+     const phase=currentA>1e-12?Math.atan2(im,re)*180/Math.PI:0;
+     return {...result,voltage:0,currentA,phase,state:`${format(currentA)} A ${rmsBasis?'RMS':'peak'} · ${format(phase)}° · ${frequency} Hz`};
+   }
    const indicator=sourceParts[p.type]?.indicatorSupply;
    const surgeDevice=sourceParts[p.type]?.surgeDevice;
    if((isVoltmeter(p)||indicator||surgeDevice)&&isolatedReferences?.get(a)!==isolatedReferences?.get(b)){
@@ -1354,10 +1370,11 @@ export function solveAcSweep(doc,{start,stop,count=25,referenceId}){
    const frequency=index===0?start:index===count-1?stop:Math.exp(lower+(upper-lower)*index/(count-1));
    for(const reading of solveLinearAc(doc,undefined,sources,frequency)){
      const key=JSON.stringify([reading.id,reading.branch]);
-     if(!results.has(key))results.set(key,{id:reading.id,designator:reading.designator,samples:[]});
-     const {voltage}=reading;
-     const phase=signedAmplitude<0&&voltage>1e-12?(reading.phase+360)%360-180:reading.phase;
-     results.get(key).samples.push({frequency,voltage,phase,gainDb:20*Math.log10(voltage/amplitude)});
+     const current=reading.measurement==='current';
+     if(!results.has(key))results.set(key,{id:reading.id,designator:reading.designator,...(current?{measurement:'current'}:{}),samples:[]});
+     const magnitude=current?reading.currentA:reading.voltage;
+     const phase=signedAmplitude<0&&magnitude>1e-12?(reading.phase+360)%360-180:reading.phase;
+     results.get(key).samples.push(current?{frequency,currentA:magnitude,phase}:{frequency,voltage:magnitude,phase,gainDb:20*Math.log10(magnitude/amplitude)});
    }
  }
  return [...results.values()];
@@ -1387,7 +1404,7 @@ const isReversingStarter=p=>Boolean(sourceParts[p.type]?.reversingStarter);
 const outsideDC=p=>isReversingStarter(p)||isWiredProximity(p)||isStarDeltaTimer(p)||isSurgeDevice(p)||p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorPico(p)||isSimulatorXiao(p)||isSimulatorPic(p)||isSimulatorTps3710(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
 const unsupportedInDC=p=>!isXglInductor(p)&&!isFestoDcWinding(p)&&
    (p.type!=='G'&&!isInductor(p)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isRingPair(p)&&!isDebounce(p)&&!isTrafficDemo(p)&&!isJkFlipFlop(p)&&!isClockedCounter(p)&&!isKingbrightDisplay(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
-    !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p));
+    !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isAmmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p));
 export function dcSimulationSupport(part){
  if(isSurgeAlarm(part))return 'manual-surge-alarm';
  if(isSurgeDevice(part))return 'steady-state-surge-device';
@@ -1474,6 +1491,10 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
  const elements=doc.parts.filter(p=>p.type!=='G'&&!isVoltmeter(p)&&(!outsideDC(p)||isXglInductor(p))).flatMap(p=>{
    const a=terminal(p,0);
+   if(isAmmeter(p)){
+     const b=terminal(p,1);
+     return canMeasureSeriesCurrent(a,b)?[{p,a,b,resistance:0}]:[];
+   }
    if(isXglInductor(p)){
      return [{p,a,b:terminal(p,1),resistance:transient?undefined:xglResistance(p)}];
    }
@@ -2029,6 +2050,9 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
    const drop=voltage(terminal(part,0))-voltage(terminal(part,1));
    const state=Number.isFinite(drop)?Number(drop.toPrecision(4))+' V':'Connect both meter terminals to solved nodes';
    readings.set(part.id,{id:part.id,designator:part.designator,voltage:drop,state});
+ }
+ for(const part of doc.parts.filter(isAmmeter)){
+   if(!readings.has(part.id))readings.set(part.id,{id:part.id,designator:part.designator,state:'Connect the ammeter in series'});
  }
  for(const part of doc.parts){
    const definition=sourceParts[part.type];
