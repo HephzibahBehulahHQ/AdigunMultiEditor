@@ -2369,6 +2369,14 @@ for(const entry of [...simulatorNexperiaMosfet,{
    documentation:'Run checks that VCC and AVCC share the positive rail and both GND pins share the return. It indicates when PC6/RESET is held low. Firmware and GPIO execution are outside this model.'
  };
  parts[id]=[name,'ATmega328P-PU',path,points];
+ const blink='simulator:active.atmega328p-blink',blinkName='Microchip ATmega328P-PU · D13 blink';
+ sourceParts[blink]={...sourceParts[id],revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   model:blinkName,short:'D13 blink',fields:{
+     highMs:{type:'number',label:'High interval (ms)',default:500,min:0,max:60000},
+     lowMs:{type:'number',label:'Low interval (ms)',default:500,min:0,max:60000},
+     runtimeMs:{type:'number',label:'Trace duration (ms)',default:2000,min:0,max:60000}
+   },documentation:'D13 (PB5, package pin 19) drives an ideal LED and series resistor. Run estimates LED current and generates the timed high/low trace without executing firmware.'};
+ parts[blink]=[blinkName,'Program Blink; Pin D13; High 500 ms; Low 500 ms; Runtime 2000 ms',path,points];
 }
 // Vishay TSOP38438 pin map and supply ratings from the Simulator ledger.
 {

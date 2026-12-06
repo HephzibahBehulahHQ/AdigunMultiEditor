@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=502';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=503';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1939,6 +1939,21 @@ function evaluateWiredControl(doc,devices,relayStates){
  for(const wire of doc.wires)for(const end of [wire.a,wire.b]){
    if(end.part)terminals.set(end.part+':'+end.pin,roots.get(wire.id));
  }
+ const across=(component,a,b)=>{
+   const first=terminals.get(component.id+':0'),second=terminals.get(component.id+':1');
+   return a!==undefined&&b!==undefined&&a!==b&&((first===a&&second===b)||(first===b&&second===a));
+ };
+ const ledLoad=(output,ground,supply)=>{
+   if(output===undefined||output===ground||output===supply)return null;
+   const loads=doc.parts.filter(led=>sourceParts[led.type]?.modelId==='simulator-led-dc'&&terminals.get(led.id+':1')===ground).flatMap(led=>{
+     const anode=terminals.get(led.id+':0');
+     if(anode===ground||anode===supply)return [];
+     return doc.parts.filter(resistor=>isResistor(resistor)&&across(resistor,output,anode)).map(resistor=>({
+       resistance:valueOf(resistor),forwardVoltage:valueOf({...led,value:String(led.value).replace(/^\s*Vf\s+/i,'')})
+     }));
+   });
+   return loads.length===1&&loads[0].forwardVoltage>0?loads[0]:null;
+ };
  const supplies=doc.parts.filter(p=>isDcSource(p)||isControlAC(p)).map(p=>({
    value:isDcSource(p)?valueOf(p):Number(p.properties?.voltageV??sourceParts[p.type].fields.voltageV.default),
    frequency:sourceParts[p.type]?.fields?.frequencyHz?Number(p.properties?.frequencyHz??sourceParts[p.type].fields.frequencyHz.default):undefined,
@@ -2418,15 +2433,8 @@ function evaluateWiredControl(doc,devices,relayStates){
      if(board){
        if(compare>reload||frequency<1||frequency>1000000)return {...result,state:'Invalid TIM2 compare or PWM frequency'};
        const output=terminal('PA0'),ground=terminal('GND');
-       const net=(device,pin)=>terminals.get(device.id+':'+pin);
-       const loads=output===undefined||output===ground||output===supply.positive?[]:doc.parts.filter(isResistor).flatMap(resistor=>{
-         const a=net(resistor,0),b=net(resistor,1),middle=a===output?b:b===output?a:undefined;
-         if(middle===undefined||middle===output||middle===ground||middle===supply.positive)return [];
-         return doc.parts.filter(led=>sourceParts[led.type]?.modelId==='simulator-led-dc'&&net(led,0)===middle&&net(led,1)===ground)
-           .map(led=>({resistance:valueOf(resistor),forwardVoltage:valueOf({...led,value:String(led.value).replace(/^\s*Vf\s+/i,'')})}));
-       });
-       const load=loads.length===1?loads[0]:null;
-       if(!load||!(load.resistance>0)||!(load.forwardVoltage>0))return {...result,state:'Wire PA0 through a series resistor and LED to ground'};
+       const load=ledLoad(output,ground,supply.positive);
+       if(!load)return {...result,state:'Wire PA0 through a series resistor and LED to ground'};
        const peakCurrentA=Math.max(0,(supply.value-load.forwardVoltage)/load.resistance);
        const averageCurrentA=peakCurrentA*dutyCycle;
        return {...result,active:true,frequency,dutyCycle,peakCurrentA,averageCurrentA,
@@ -2441,6 +2449,28 @@ function evaluateWiredControl(doc,devices,relayStates){
      if(!powered)return {...result,state:'Wire VCC and GND to a 2.7–5.5 V DC source'};
      if(terminal('20')!==positive||terminal('22')!==ground)return {...result,state:'Connect AVCC and both GND pins'};
      if(terminal('1')===ground)return {...result,state:'Reset held low'};
+     if(part.type==='simulator:active.atmega328p-blink'){
+       const supply=supplies.find(s=>s.dc&&s.positive===positive&&s.negative===ground&&s.value>=2.7&&s.value<=5.5);
+       const reset=terminal('1');
+       const pullup=doc.parts.some(p=>isResistor(p)&&across(p,reset,positive)&&valueOf(p)>0);
+       const bypass=doc.parts.filter(p=>isCapacitor(p)&&across(p,positive,ground)&&valueOf(p)>0);
+       if(!supply||!pullup||bypass.length<2)return {...result,state:'Fit a reset pull-up and two supply bypass capacitors'};
+       const load=ledLoad(terminal('19'),ground,positive);
+       if(!load)return {...result,state:'Wire D13 through a series resistor and LED to ground'};
+       const [highMs,lowMs,runtimeMs]=Object.entries(definition.fields).map(([key,field])=>Number(part.properties?.[key]??field.default));
+       const periodMs=highMs+lowMs;
+       if(![highMs,lowMs,runtimeMs].every(ms=>ms>0&&ms<=60000)||Math.ceil(runtimeMs/periodMs)>999)
+         return {...result,state:'Set positive timings up to 60 s and a trace of at most 999 cycles'};
+       const ledCurrentA=Math.max(0,(supply.value-load.forwardVoltage)/load.resistance),trace=[];
+       for(let start=0;start<runtimeMs;start+=periodMs){
+         const low=start+highMs;
+         trace.push({timeMs:start,intervalMs:Math.min(low,runtimeMs)-start,gpioHigh:true,ledOn:ledCurrentA>.0005});
+         if(low<runtimeMs)trace.push({timeMs:low,intervalMs:Math.min(start+periodMs,runtimeMs)-low,gpioHigh:false,ledOn:false});
+       }
+       const frequency=1000/periodMs;
+       return {...result,active:true,frequency,ledCurrentA,trace,
+         state:'D13 blink · '+Number(frequency.toPrecision(6))+' Hz · '+(1000*ledCurrentA).toFixed(3)+' mA high · '+trace.length+' intervals'};
+     }
      return {...result,active:true,state:'Power pins connected'};
    }
    if(isSimulatorIr(part)){
