@@ -3520,7 +3520,7 @@ const residualBreakerVariants=[
  ...residualKzs1mFn1pN, ...residualKzsafdd2p, ...residualEfi2NeutralRight, ...residualEfi2NeutralLeft, ...residualEfi4NeutralRight, ...residualEfi4NeutralLeft
 ];
 for(const {artwork,breakers} of [...miniatureBreakerVariants,...moldedCaseBreakerVariants,...residualBreakerVariants]){
- const {pins,segments,circles,groups,sequence}=artwork;
+ const {pins,segments,circles,groups}=artwork;
  const scale=value=>Number((value*10/7).toFixed(3));
  const points=pins.map(({x,y})=>[Math.round(scale(x)/20)*20,Math.round(scale(y)/20)*20]);
  const coordinate=(x,y)=>{
@@ -3530,11 +3530,26 @@ for(const {artwork,breakers} of [...miniatureBreakerVariants,...moldedCaseBreake
  const drawSegments=lines=>lines.map(([x,y,a,b])=>`M ${coordinate(x,y).join(' ')} L ${coordinate(a,b).join(' ')}`).join(' ');
  const terminalIndex=id=>pins.findIndex(pin=>pin.id===id);
  const wiring=groups.map(group=>group.map(terminalIndex));
- const switchingSequence=sequence?.map(step=>step.map(group=>group.map(terminalIndex)));
- const closed=switchingSequence?(artwork.closedSegments??segments.map(([x,y,a,b],i)=>i%3===2?[x,y,x,-12]:[x,y,a,b])):null;
  const residual=artwork.symbol.match(/^(rccb|breaker\.eti\.kzs)/)?.[1];
  const family=residual?(residual==='rccb'?'Residual-current switches':'Residual-current circuit breakers'):
    artwork.symbol.startsWith('breaker.eti.eb2')?'Molded-case circuit breakers':'Miniature circuit breakers';
+ const drawnContacts=!artwork.sequence&&!residual?segments.flatMap(([x,y,a,b],index)=>{
+   if(x===a||y===b)return [];
+   const lower=segments.find(([x1,y1,x2])=>x1===x&&y1===y&&x2===x);
+   const upper=segments.find(([x1,y1,x2,y2])=>x1===x&&x2===x&&y1<y2&&y2<y);
+   if(!lower||!upper)return [];
+   const upperPin=pins.find(pin=>pin.x===x&&pin.y===upper[1]);
+   const lowerPin=pins.find(pin=>pin.x===x&&pin.y===lower[3]);
+   return upperPin&&lowerPin?[{index,top:upper[3],pins:[upperPin.id,lowerPin.id]}]:[];
+ }):[];
+ const inferredContacts=drawnContacts.length*2===pins.length&&new Set(drawnContacts.flatMap(contact=>contact.pins)).size===pins.length;
+ const sequence=artwork.sequence??(inferredContacts?[[],drawnContacts.map(contact=>contact.pins)]:undefined);
+ const switchingSequence=sequence?.map(step=>step.map(group=>group.map(terminalIndex)));
+ const closed=switchingSequence?(artwork.closedSegments??segments.map(([x,y,a,b],index)=>{
+   const contact=drawnContacts.find(contact=>contact.index===index);
+   if(inferredContacts&&contact)return [x,y,x,contact.top];
+   return artwork.sequence&&index%3===2?[x,y,x,-12]:[x,y,a,b];
+ })):null;
  const extent=Math.max(60,...points.flat().map(Math.abs))+14;
  for(const entry of breakers){
    const id='autocad:'+entry.id;
@@ -3553,7 +3568,9 @@ for(const {artwork,breakers} of [...miniatureBreakerVariants,...moldedCaseBreake
      short:entry.manufacturerPartNumber,prefix:'Q',pins:pins.map(pin=>pin.localNumber),terminals:pins,
      schematic:artwork.symbol,numberingNote:artwork.numberingNote,wiring,switchingSequence,
      switchedPath:switchingSequence?drawSegments(closed):undefined,
-     fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
+     fields:inferredContacts?{...entry.instanceProperties,switchingStep:{type:'choice',default:'1',label:'Breaker position',
+       choices:{'1':'Open','2':'Closed'}}}:entry.instanceProperties,
+     specifications:entry.specifications,evidence:entry.sources,
      circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
      labels,
      previewBounds:residual?`${-extent} -108 ${2*extent} 216`:`${-extent} ${-extent} ${2*extent} ${2*extent}`
