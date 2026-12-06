@@ -2071,6 +2071,17 @@ for(const entry of simulatorOmronSwitches){
  };
  parts[id]=[name,order,path,points];
 }
+{
+ const base='simulator:omron.b3f-1000',id='simulator:input.b3f-1000-sample-sequence',name='Omron B3F-1000 · Sampled pushbutton';
+ sourceParts[id]={...sourceParts[base],revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   model:name,short:'Sampled B3F-1000',fields:{
+     samples:{type:'string',label:'Binary sample sequence',default:'0,1,0,1,1,1,0,0,0,1,1,1',maximumLength:799},
+     sampleRateHz:{type:'number',label:'Sample rate (Hz)',default:1000,min:1,max:100000}
+   },
+   documentation:'The sampled button model keeps the physical terminal pairs and sends the configured binary contact sequence to the connected debounce controller during Run.'};
+ const [, ,path,points]=parts[base];
+ parts[id]=[name,'Samples 0,1,0,1,1,1,0,0,0,1,1,1; Rate 1000 Hz',path,points];
+}
 for(const entry of simulatorKingbrightDisplays){
  const id='simulator:'+entry.id,order=entry.manufacturerPartNumber;
  const pins=Object.keys(entry.symbolPinMap),segments=['7','6','4','2','1','9','10','5'];
@@ -2392,6 +2403,11 @@ for(const entry of [...simulatorNexperiaMosfet,{
  sourceParts[alu]={...sourceParts[blink],model:aluName,short:'Four-bit ALU',fields:{},
    documentation:'The source demonstration reads operands on PD0–PD7 and the subtract selector on PB0. PC0–PC4 carry the four result bits and carry or no-borrow flag. Run evaluates the combinational behavior.'};
  parts[alu]=[aluName,'ATmega328P-PU',path,points];
+ const debounce='simulator:active.atmega328p-button-toggle',debounceName='Microchip ATmega328P-PU · Button debounce toggle';
+ sourceParts[debounce]={...sourceParts[blink],model:debounceName,short:'Button toggle',
+   fields:{stableSamples:{type:'number',label:'Stable samples',default:3,min:1,max:20}},
+   documentation:'D2 (PD2, package pin 4) samples the button; D13 (PB5, pin 19) toggles after an accepted rising press. Run evaluates the digital sequence.'};
+ parts[debounce]=[debounceName,'Program Button debounce; Input D2; Output D13; Mode Toggle; Stable 3',path,points];
 }
 // Vishay TSOP38438 pin map and supply ratings from the Simulator ledger.
 {

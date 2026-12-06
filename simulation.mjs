@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=506';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=507';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -2485,7 +2485,8 @@ function evaluateWiredControl(doc,devices,relayStates){
      }
      const blink=part.type==='simulator:active.atmega328p-blink',uart=part.type==='simulator:active.atmega328p-uart-tx';
      const alu=part.type==='simulator:active.atmega328p-alu4';
-     if(blink||uart||alu){
+     const debounce=part.type==='simulator:active.atmega328p-button-toggle';
+     if(blink||uart||alu||debounce){
        const supply=supplies.find(s=>s.dc&&s.positive===positive&&s.negative===ground&&s.value>=2.7&&s.value<=5.5);
        const reset=terminal('1');
        const pullup=doc.parts.some(p=>isResistor(p)&&across(p,reset,positive)&&valueOf(p)>0);
@@ -2516,6 +2517,34 @@ function evaluateWiredControl(doc,devices,relayStates){
        const load=ledLoad(terminal(uart?'3':'19'),ground,positive);
        if(!load)return {...result,state:'Wire '+(uart?'TXD':'D13')+' through a series resistor and LED to ground'};
        const ledCurrentA=Math.max(0,(supply.value-load.forwardVoltage)/load.resistance);
+       if(debounce){
+         const input=terminal('4');
+         const buttons=input===undefined||input===ground||input===positive?[]:doc.parts.filter(p=>
+           p.type==='simulator:input.b3f-1000-sample-sequence'&&terminalOf(p,'1')===positive&&terminalOf(p,'3')===input);
+         const pulldown=doc.parts.some(p=>isResistor(p)&&across(p,input,ground)&&valueOf(p)===10000);
+         if(buttons.length!==1||!pulldown)return {...result,state:'Wire the sampled button to D2 with a 10 kΩ pulldown'};
+         const button=buttons[0],fields=sourceParts[button.type].fields;
+         const tokens=String(button.properties?.samples??fields.samples.default).split(',').map(s=>s.trim());
+         const sampleRateHz=Number(button.properties?.sampleRateHz??fields.sampleRateHz.default);
+         const stableSamples=Number(part.properties?.stableSamples??definition.fields.stableSamples.default);
+         if(tokens.length<3||tokens.length>200||tokens.some(token=>!['0','1'].includes(token))||
+           !(sampleRateHz>=1&&sampleRateHz<=100000)||!Number.isInteger(stableSamples)||stableSamples<1||stableSamples>20)
+           return {...result,state:'Set 3–200 binary samples, a valid sample rate, and 1–20 stable samples'};
+         const samples=tokens.map(Number);
+         let stableInput=0,candidate=null,count=0,outputOn=false,toggleCount=0;
+         const trace=samples.map((sample,sampleIndex)=>{
+           count=sample===candidate?count+1:1;
+           candidate=sample;
+           const acceptedTransition=count>=stableSamples&&stableInput!==candidate;
+           if(acceptedTransition){
+             stableInput=candidate;
+             if(stableInput===1){outputOn=!outputOn;toggleCount++}
+           }
+           return {sampleIndex,sample,stableInput,acceptedTransition,gpioHigh:outputOn,ledOn:outputOn&&ledCurrentA>0};
+         });
+         return {...result,active:true,stableSamples,sampleRateHz,samples,trace,toggleCount,outputOn,ledCurrentA:outputOn?ledCurrentA:0,
+           state:'D13 '+(outputOn?'on':'off')+' · '+toggleCount+' accepted presses · '+sampleRateHz+' Hz'};
+       }
        if(uart){
          const raw=part.properties?.byte??definition.fields.byte.default;
          const byte=String(raw).trim()===''?NaN:Number(raw),baud=Number(part.properties?.baud??definition.fields.baud.default);
