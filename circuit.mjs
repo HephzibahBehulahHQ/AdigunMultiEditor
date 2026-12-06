@@ -5311,11 +5311,17 @@ for(const entry of powerLabTransformers){
    manufacturer:entry.manufacturer,model:name,short:entry.orderCode,prefix:'T',
    modelId:single?'powerlab-abl6-transformer':undefined,pins:terminals.map(pin=>pin.id),terminals,
    transformerProfile:single?{inputVoltages:entry.ratings.primaryV,secondaryVoltage:entry.ratings.secondaryV}:undefined,
+   acTransformer:{
+     primary:primary.map(({group},pin)=>({pin,voltage:Number(group.match(/[-+]?\d+/)?.[0])})),
+     secondaries:(single?[['secondary-2','secondary-1']]:[
+       ['secondary-1-start','secondary-1-end'],['secondary-2-start','secondary-2-end']
+     ]).map(ids=>({pins:ids.map(id=>terminals.findIndex(pin=>pin.id===id)),secondaryVolts:entry.ratings.secondaryV}))
+   },
    fields:{marking:{type:'string',default:'',maximumLength:40},comment:{type:'string',default:'',maximumLength:160}},
    specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.page},
    labels:points.map(([x,y],i)=>[terminals[i].label,x*.85,y-5]),previewBounds:'-109 -57 218 114',
-   documentation:single?'Ideal nominal secondary voltage when the matching primary tap is wired to an AC supply. Tap adjustment and load regulation are outside the model.':
-     'Documented winding terminals are individually wireable. Secondary jumper configuration is outside the simulation.'
+   documentation:single?'Ideal AC winding ratio with the selected primary taps. Winding losses and saturation are excluded.':
+     'Ideal AC with two separately exposed windings. Draw the secondary jumper connections to model series or parallel operation. Winding losses and saturation are excluded.'
  };
  parts[id]=[name,entry.orderCode,path,points];
 }
