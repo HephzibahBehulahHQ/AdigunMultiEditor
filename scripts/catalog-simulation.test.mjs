@@ -228,6 +228,43 @@ test('classic CPU analog inputs read direct voltage and DC divider nodes against
   }
 });
 
+test('G2 analog voltage modules read signed counts within the configured range',()=>{
+  const cpu=makePart('cpu','sps:siemensS71212CG2');
+  const pin=(part,id)=>sourceParts[part.type].terminals.findIndex(terminal=>terminal.id===id);
+  const {powerPositivePin,powerNegativePin}=sourceParts[cpu.type].plcChannels;
+  const power=[wire('cpu-l','v',0,'cpu',pin(cpu,powerPositivePin)),
+    wire('cpu-m','v',1,'cpu',pin(cpu,powerNegativePin))];
+  const types=Object.keys(sourceParts).filter(type=>sourceParts[type].analogModule);
+  assert.equal(types.length,4);
+  let channels=0;
+  for(const type of types){
+    const profile=sourceParts[type].analogModule;
+    for(const [channel,{positive,negative,rangeField}] of Object.entries(profile.channels)){
+      channels++;
+      const io=makePart('io',type,{backplaneCpu:'id:cpu',[rangeField]:'5'});
+      const parts=[cpu,io,makePart('g','G'),{...makePart('v','V'),value:'24 V'},
+        {...makePart('signal','V'),value:'5 V'}];
+      const field=[wire('field-l','v',0,'io',pin(io,profile.powerPositive)),
+        wire('field-m','v',1,'io',pin(io,profile.powerNegative))];
+      const signal=[wire('plus','signal',1,'io',pin(io,positive)),wire('minus','signal',0,'io',pin(io,negative)),
+        wire('ground','signal',1,'g',0),wire('dc-ground','v',1,'g',0)];
+      const doc={parts,wires:[...power,...field,...signal]};
+      const read=results=>results.find(result=>result.id==='io').analogInputs[channel];
+      assert.deepEqual(read(evaluateControl(doc)),{voltage:-5,raw:-27648});
+      assert.deepEqual(read(solveDC(doc)),{voltage:-5,raw:-27648});
+      io.properties[rangeField]='2.5';
+      assert.deepEqual(read(evaluateControl(doc)),{voltage:-5,raw:null});
+      io.properties[rangeField]='10';
+      assert.deepEqual(read(evaluateControl(doc)),{voltage:-5,raw:-13824});
+      doc.wires=[...power,...signal];
+      assert.deepEqual(read(evaluateControl(doc)),{voltage:null,raw:null});
+      doc.wires=[...field,...signal];
+      assert.deepEqual(read(evaluateControl(doc)),{voltage:null,raw:null});
+    }
+  }
+  assert.equal(channels,18);
+});
+
 test('fuse states isolate the main terminals and switch any auxiliary alarm',()=>{
   const fuses=Object.entries(sourceParts).filter(([,source])=>source.modelId==='ideal-fuse-link');
   assert.ok(fuses.length>=3677);

@@ -4082,11 +4082,16 @@ const g2Families={
  'analog-output-module':'G2 analog outputs','analog-io-module':'G2 analog I/O'
 };
 const g2OutputModuleIds=new Set(['siemensSM1222G2Relay16','siemensSM1222G2Transistor16','siemensSM1223G2DI8DQ8','siemensSM1223G2DI8Relay8']);
+const g2VoltageInputIds=new Set(['siemensSB1231G2AI4','siemensSM1231G2AI8','siemensSB1233G2AI2AQ2','siemensSM1233G2AI4AQ4']);
 for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
  const layout=entry.terminalLayout??entry.terminals,sideCount=Math.ceil(layout.length/2),halfHeight=sideCount*10;
  const cpu=entry.kind==='plc';
  const digitalInputs=!cpu&&entry.channels?.inputs?.length>0;
  const digitalOutputs=g2OutputModuleIds.has(entry.id);
+ const analogInputs=g2VoltageInputIds.has(entry.id);
+ const voltageChannels=analogInputs?Object.fromEntries(Object.entries(entry.channels.analogInputPins).map(([channel,pins],index)=>[
+   channel,{...pins,rangeField:entry.id==='siemensSM1231G2AI8'?'rangePair'+(Math.floor(index/2)+1):'range'+channel}
+ ])):{};
  const points=[],terminals=[],terminalArtwork=[];
  for(const [index,id] of layout.entries()){
    const left=index<sideCount,side=left?-1:1,slot=left?index:index-sideCount;
@@ -4128,6 +4133,10 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
      supplyVoltage:{minimumVoltageV:20.4,maximumVoltageV:28.8}
    }}:{}),
    ...(digitalInputs?{modelId:'sps-siemens-g2-digital-input',inputModule:entry}:{}),
+   ...(analogInputs?{modelId:'sps-siemens-g2-analog-voltage-input',analogModule:{
+     channels:voltageChannels,fieldSupply:entry.fieldSupply,backplaneCpuTypes:entry.backplaneCpuTypes,
+     powerPositive:entry.channels.powerPositivePin,powerNegative:entry.channels.powerNegativePin
+   }}:{}),
    ...(digitalOutputs?{
      modelId:'sps-siemens-g2-digital-io',
      outputModule:{backplaneCpuTypes:entry.backplaneCpuTypes,outputPins,supplyPositive,supplyNegative,
@@ -4143,16 +4152,20 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
      }
    }:{}),
    artwork:[['rect',{x:-150,y:-halfHeight-62,width:300,height:halfHeight*2+82,rx:5}],...glyph,...terminalArtwork],
-   fields:{marking:{type:'string',default:'',maximumLength:40},...(digitalInputs||digitalOutputs?{
+   fields:{marking:{type:'string',default:'',maximumLength:40},...(digitalInputs||digitalOutputs||analogInputs?{
      backplaneCpu:{type:'string',default:'',label:'Backplane CPU'},
      ...(entry.selectableInputCommon?{inputCommonRail:{type:'choice',default:'negative',label:'Input common rail',
        choices:{negative:'Negative',positive:'Positive'}}}:{})
    }:{}),...(digitalOutputs||cpuOutputs?Object.fromEntries(Object.keys(outputPins).map(channel=>[
      'force'+channel,{type:'choice',default:'false',label:'Force '+channel,choices:{false:'Off',true:'On'}}
-   ])):{})},
+   ])):{}),...Object.fromEntries([...new Set(Object.values(voltageChannels).map(channel=>channel.rangeField))].map(field=>[
+     field,{type:'choice',default:'10',label:field.startsWith('rangePair')?'Input pair '+field.slice(9)+' voltage range':field.slice(5)+' voltage range',
+       choices:{'10':'±10 V','5':'±5 V','2.5':'±2.5 V'}}
+   ]))},
    specifications:entry.terminalNotes,evidence:entry.source,
    documentation:cpu?'Run shows CPU power, wired digital inputs, and manually forced outputs. Output switches are ideal and PLC program execution and timing are excluded.':
      digitalOutputs?'Run reads wired inputs where present and applies manually forced outputs with a powered compatible G2 CPU and the correct field supply. Output timing and PLC program execution are excluded.':
+     analogInputs?'Run reads differential voltage and nominal raw counts with a powered G2 CPU and field supply. Current mode, analog outputs, and input filtering are excluded.':
      digitalInputs?'Run reads wired digital inputs when the selected compatible backplane CPU is powered. Output and analog simulation are pending.':
      'Verified schematic and terminal map. Backplane and channel simulation are pending.',
    previewBounds:`-195 ${-halfHeight-72} 390 ${halfHeight*2+102}`
@@ -4219,7 +4232,7 @@ export function backplaneCpuCandidates(doc,module){
    return doc.parts.filter(part=>sourceParts[part.type]?.modelId==='simatic-s7-1200-dc-cpu'&&
      /^autocad:siemens-6es721[24]-/.test(part.type));
  }
- const compatible=(definition?.inputModule??definition?.outputModule)?.backplaneCpuTypes??[];
+ const compatible=(definition?.inputModule??definition?.outputModule??definition?.analogModule)?.backplaneCpuTypes??[];
  return doc.parts.filter(part=>part.type.startsWith('sps:')&&compatible.includes(part.type.slice(4)));
 }
 export function resolveBackplaneCpu(doc,module){
