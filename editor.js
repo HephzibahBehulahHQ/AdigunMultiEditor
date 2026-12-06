@@ -1632,7 +1632,7 @@ canvas.addEventListener('pointerdown',e=>{
    const anchor=snapped(fragment.parts.reduce((sum,part)=>({
      x:sum.x+part.x/fragment.parts.length,y:sum.y+part.y/fragment.parts.length
    }),{x:0,y:0}));
-   choose(null);duplicate({x:target.x-anchor.x,y:target.y-anchor.y},fragment);return;
+   choose(null);duplicate(fragment,{x:target.x-anchor.x,y:target.y-anchor.y});return;
  }
  else if(placement){place(placement,a,placementProperties);choose(null);return}
  else if(pending){
@@ -1826,7 +1826,7 @@ function fit(){
  const k=Math.min(2,availableWidth/Math.max(1,content.width),availableHeight/Math.max(1,content.height));
  view={k,x:(left+right)/2-(content.x+content.width/2)*k,y:(top+bottom)/2-(content.y+content.height/2)*k};draw();
 }
-function duplicate(offset={x:40,y:40},fragment=clipboard){
+function duplicate(fragment=clipboard,offset={x:40,y:40}){
  if(!fragment?.parts.length&&!fragment?.wires.length)return;
  if(tagFilter&&fragment.parts.some(part=>!componentTags(part).includes(tagFilter)))tagFilter='';
  const layers=new Set((doc.layers??[]).filter(layer=>!layer.hidden).map(layer=>layer.id));
@@ -1905,7 +1905,7 @@ function selectMode(value){
  canvas.style.cursor=value==='Freehand'||isMeasurementMode(value)?'crosshair':'';
  document.querySelectorAll('#toolbar button').forEach(b=>b.classList.toggle('active',b.dataset.action===value));
 }
-const shortcuts='F fit · R rotate · X/Y mirror · Space + drag pan · Click to place a wire waypoint · Space switches wire elbow · Ctrl+A select all · Ctrl+C/V copy/paste · Ctrl+D duplicate · Ctrl+Z/Y undo/redo';
+const shortcuts='F fit · R rotate · X/Y mirror · Space + drag pan · Click to place a wire waypoint · Space switches wire elbow · Ctrl+A select all · Ctrl+X/C/V cut/copy/paste · Ctrl+D duplicate · Ctrl+Z/Y undo/redo';
 function button(parent,label,action){
  const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.action=action;b.title=action;b.setAttribute('aria-label',action);parent.append(b);return b;
 }
@@ -2525,7 +2525,7 @@ const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k
  },
  Resistor:()=>choose('R'),Ground:()=>choose('G'),Fit:fit,'100%':()=>setZoom(1),
  Undo:()=>history(undo,redo),Redo:()=>history(redo,undo),Delete:remove,
- Copy:copy,Paste:()=>duplicate(),Duplicate:()=>{copy();duplicate()},
+ Cut:cut,Copy:copy,Paste:()=>duplicate(),Duplicate:()=>duplicate(captureSelection()),
  Rotate:()=>transform('r'),'Mirror horizontal':()=>transform('x'),'Mirror vertical':()=>transform('y'),
  'New page':()=>{pages.push({parts:[],wires:[]});setPage(pages.length-1)},
  'Export circuit':exportFile,'Import circuit':importFile,
@@ -4520,7 +4520,7 @@ const menuActions={
  'Export as / HTML':downloadHtml,'Embed / HTML':()=>embedCircuit('HTML'),'Embed / SVG':()=>embedCircuit('SVG'),'Embed / IFrame':()=>embedCircuit('IFrame'),
  'Publish / Share link':actions.Share,'Publish / Portable HTML':downloadHtml,'Print...':printCircuit,'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
  'Page Setup...':openPageSetup,Close:newProject,
- Cut:cut,'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove(true)},
+ 'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove(true)},
  'Copy as Image':copyCircuitImage,
  'Edit Data':editSelected,'Edit Geometry':editGeometry,'Edit Style':editStyle,'Edit Tooltip':()=>editAnnotation('tooltip'),'Edit Link':()=>editAnnotation('link'),
  'Lock/Unlock':togglePositionLock,
@@ -4696,7 +4696,7 @@ addEventListener('keydown',e=>{
  if(ctrl&&key==='a'&&!e.altKey&&document.documentElement.dataset.route==='studio'){
    e.preventDefault();menuActions['Select All']();return;
  }
- const action=ctrl?{c:'Copy',v:'Paste',d:'Duplicate',z:e.shiftKey?'Redo':'Undo',y:'Redo'}[key]:{r:'Rotate',x:'Mirror horizontal',y:'Mirror vertical',f:'Fit',delete:'Delete',backspace:'Delete'}[key];
+ const action=ctrl?{x:'Cut',c:'Copy',v:'Paste',d:'Duplicate',z:e.shiftKey?'Redo':'Undo',y:'Redo'}[key]:{r:'Rotate',x:'Mirror horizontal',y:'Mirror vertical',f:'Fit',delete:'Delete',backspace:'Delete'}[key];
  if(action){e.preventDefault();actions[action]()}
 });
 addEventListener('keyup',e=>{if(e.code==='Space')space=false});
