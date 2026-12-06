@@ -2663,8 +2663,12 @@ function autosizeSelectedText(){
  });
 }
 function editSelected(){
- const part=doc.parts.find(p=>selection.has(p.id));
- if(part)openInspector(part,view.x+part.x*view.k,view.y+part.y*view.k);
+ const selected=visibleCanvasItems().parts.filter(part=>selection.has(part.id));
+ if(selected.length!==1){notice('Select one component to edit its data');return}
+ toggleProperties(true);
+ const field=propertyFields.querySelector('[name^="source:"]:not(:disabled)')??
+   propertyFields.querySelector('[name="value"]');
+ field?.focus();
 }
 function geometryCoordinate(parent,label,value){
  const row=document.createElement('label'),input=document.createElement('input');
