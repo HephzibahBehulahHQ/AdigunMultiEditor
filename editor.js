@@ -1943,13 +1943,15 @@ canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(view.k*Math.exp(-
 function fit(){
  if(!doc.parts.length&&!doc.wires.length&&!doc.graphics?.length){view={x:innerWidth/2,y:innerHeight/2,k:1};draw();return}
  const content=world.getBBox();
- const toolbarBottom=Math.max(...['toolbar','telemetry'].map(name=>document.getElementById(name).getBoundingClientRect().bottom));
- const controlsTop=Math.min(...['dock','simulation','pages'].map(name=>document.getElementById(name).getBoundingClientRect().top));
+ const visibleBounds=control=>control.getClientRects().length&&getComputedStyle(control).visibility==='visible'?control.getBoundingClientRect():null;
+ const edges=(names,side)=>names.map(name=>visibleBounds($(name))).filter(Boolean).map(bounds=>bounds[side]);
+ const toolbarBottom=Math.max(0,...edges(['toolbar','telemetry'],'bottom'));
+ const controlsTop=Math.min(innerHeight,...edges(['dock','simulation','pages'],'top'));
  const top=toolbarBottom+18,bottom=controlsTop-18;
  const availableHeight=Math.max(1,bottom-top);
- const library=componentPanel.getBoundingClientRect(),properties=propertyPanel.getBoundingClientRect();
- let left=componentPanel.hidden?45:Math.max(45,library.right+18);
- let right=propertyPanel.hidden?innerWidth-45:Math.min(innerWidth-45,properties.left-18);
+ const library=visibleBounds(componentPanel),properties=visibleBounds(propertyPanel);
+ let left=library?Math.max(45,library.right+18):45;
+ let right=properties?Math.min(innerWidth-45,properties.left-18):innerWidth-45;
  if(right-left<80){left=18;right=innerWidth-18}
  const availableWidth=Math.max(1,right-left);
  const k=Math.min(2,availableWidth/Math.max(1,content.width),availableHeight/Math.max(1,content.height));
