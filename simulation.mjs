@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=510';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=511';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -2489,12 +2489,57 @@ function evaluateWiredControl(doc,devices,relayStates){
      const temperatureMonitor=part.type==='simulator:active.atmega328p-temperature-monitor';
      const ranger=part.type==='simulator:active.atmega328p-ultrasonic-ranger';
      const servoController=part.type==='simulator:active.atmega328p-servo-control';
-     if(blink||uart||alu||debounce||temperatureMonitor||ranger||servoController){
+     const stepper=part.type==='simulator:active.atmega328p-stepper-control';
+     if(blink||uart||alu||debounce||temperatureMonitor||ranger||servoController||stepper){
        const supply=supplies.find(s=>s.dc&&s.positive===positive&&s.negative===ground&&s.value>=2.7&&s.value<=5.5);
        const reset=terminal('1');
        const pullup=doc.parts.some(p=>isResistor(p)&&across(p,reset,positive)&&valueOf(p)>0);
        const bypass=doc.parts.filter(p=>isCapacitor(p)&&across(p,positive,ground)&&valueOf(p)>0);
        if(!supply||!pullup||bypass.length<2)return {...result,state:'Fit a reset pull-up and two supply bypass capacitors'};
+       if(stepper){
+         const [dir,step,enable]=['4','5','6'].map(terminal);
+         const controls=[dir,step,enable];
+         if(supply.value!==5||bypass.length!==2||controls.some(net=>net===undefined||net===positive||net===ground)||new Set(controls).size!==3)
+           return {...result,state:'Use 5 V, two supply bypasses and separate DIR, STEP and EN signals'};
+         const drivers=doc.parts.filter(p=>p.type==='simulator:active.pololu-1182-a4988'&&
+           terminalOf(p,'DIR')===dir&&terminalOf(p,'STEP')===step&&terminalOf(p,'EN')===enable);
+         if(drivers.length!==1)return {...result,state:'Connect D2, D3 and D4 to one A4988 carrier'};
+         const [driver]=drivers,driverNet=pin=>terminalOf(driver,pin);
+         const motorPower=driverNet('VMOT');
+         const rail=motorPower!==undefined&&motorPower!==ground&&motorPower!==positive&&
+           supplies.some(s=>s.dc&&s.value===12&&s.positive===motorPower&&s.negative===ground);
+         const bulk=doc.parts.some(p=>isPolarizedCapacitor(p)&&terminals.get(p.id+':0')===motorPower&&
+           terminals.get(p.id+':1')===ground&&valueOf(p)>=47e-6);
+         const modes=['MS1','MS2','MS3','PGND','GND'].every(pin=>driverNet(pin)===ground)&&
+           ['RST','SLP','VCC'].every(pin=>driverNet(pin)===positive);
+         const biased=(a,b)=>doc.parts.some(p=>isResistor(p)&&across(p,a,b)&&valueOf(p)===10000);
+         if(!rail||!bulk||!modes||!biased(enable,positive)||!biased(step,ground))
+           return {...result,state:'Check 12 V VMOT, bulk capacitor, full-step straps and EN/STEP resistors'};
+         const coils=['A1','A2','B1','B2'],coilNets=coils.map(driverNet);
+         const motors=doc.parts.filter(p=>p.type==='simulator:output.pololu-1204-motor-port'&&
+           coils.every(pin=>terminalOf(p,pin)===driverNet(pin)));
+         if(coilNets.some(net=>net===undefined||net===ground||net===positive||net===motorPower)||new Set(coilNets).size!==4||motors.length!==1)
+           return {...result,state:'Wire all four independent A4988 outputs to one motor port'};
+         const [motor]=motors;
+         const settings=sourceParts[motor.type].fields;
+         const stepsPerRevolution=Number(motor.properties?.stepsPerRevolution??settings.stepsPerRevolution.default);
+         const stepAngleDegrees=Number(motor.properties?.stepAngleDegrees??settings.stepAngleDegrees.default);
+         const steps=Number(part.properties?.steps??definition.fields.steps.default),direction=part.properties?.direction??definition.fields.direction.default;
+         const stepRateHz=Number(part.properties?.stepRateHz??definition.fields.stepRateHz.default);
+         if(stepsPerRevolution!==200||stepAngleDegrees!==1.8||!Number.isInteger(steps)||steps<1||steps>100000||
+           !['CW','CCW'].includes(direction)||!(stepRateHz>=1&&stepRateHz<=10000))
+           return {...result,state:'Use a 200-step motor and valid step count, direction and rate'};
+         const signedSteps=direction==='CW'?steps:-steps,angularTravelDegrees=signedSteps*stepAngleDegrees;
+         const finalPositionDegrees=((angularTravelDegrees%360)+360)%360,motionDurationSeconds=steps/stepRateHz;
+         const phaseTable=[[true,false,false,true],[true,false,true,false],[false,true,true,false],[false,true,false,true]];
+         const phaseSequence=Array.from({length:Math.min(steps,8)},(_,i)=>{
+           const phaseIndex=((signedSteps>0?i:3-i)%4+4)%4;
+           return {step:i+1,phaseIndex,coils:phaseTable[phaseIndex]};
+         });
+         return {...result,active:true,direction,steps,signedSteps,stepRateHz,stepsPerRevolution,stepAngleDegrees,
+           angularTravelDegrees,finalPositionDegrees,motionDurationSeconds,phaseSequence,
+           state:motor.designator+' stepper · '+steps+' '+direction+' · '+angularTravelDegrees.toFixed(1)+'° travel · '+motionDurationSeconds+' s'};
+       }
        if(servoController){
          const reference=terminal('21'),input=terminal('23'),pwm=terminal('15');
          const referenceBypass=reference!==positive&&doc.parts.some(p=>isCapacitor(p)&&across(p,reference,ground)&&valueOf(p)>0);
