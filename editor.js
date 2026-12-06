@@ -45,7 +45,10 @@ const recentProjectStorageKey='adigun-multi-editor:recent-projects';
 const scratchpadStorageKey='adigun-multi-editor:scratchpad';
 const sharedCircuitPrefix='#studio?circuit=';
 const maxSharePayload=32000;
-const drawingReports=new Set(['Electrical nets','Schematic validation','Hardware inventory']);
+const drawingReports=new Set([
+ 'Electrical nets','Schematic validation','Hardware inventory','Off-page wiring',
+ 'AC Frequency Sweep Results','RC Transient Analysis','RLC Transient Analysis'
+]);
 const emptyPage=()=>({parts:[],wires:[]});
 let projectKey=null,pages=[emptyPage()];
 const pageHistories=[];
