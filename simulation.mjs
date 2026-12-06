@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=524';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=525';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1229,7 +1229,8 @@ export function solveAcSweep(doc,{start,stop,count=25,referenceId}){
 }
 
 const manualContactFamilies=new Set([
- 'Miniature circuit breakers','Molded-case circuit breakers','Residual-current circuit breakers','Rotary cam switches','SIRIUS ACT contact modules'
+ 'Miniature circuit breakers','Molded-case circuit breakers','Residual-current circuit breakers','Residual-current switches',
+ 'Rotary cam switches','SIRIUS ACT contact modules'
 ]);
 function isManualContact(part){
  const definition=sourceParts[part.type];
