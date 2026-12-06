@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=513';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=514';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -21,6 +21,10 @@ const logicalPins={
  'active.atmega328p-stepper-control':{D2:'4',D3:'5',D4:'6',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.raspberry-pi-pico-voltmeter':{ADC0:'31',AGND:'33',VCC:'36',GND:'38',SDA:'6',SCL:'7'},
  'active.seeed-xiao-esp32c3-telemetry':{ADC:'2',TX:'7',VCC:'12',GND:'13'},
+ 'active.pic16f886-adc-bargraph':{MCLR:'1',AN0:'2',VSS:'8',VSS2:'19',VDD:'20',
+   BAR0:'21',BAR1:'22',BAR2:'23',BAR3:'24',BAR4:'25',BAR5:'26',BAR6:'11',BAR7:'12',BAR8:'13',BAR9:'14'},
+ 'output.kingbright-dc10ewa':Object.fromEntries(Array.from({length:10},(_,i)=>[['A'+i,String(i+1)],['K'+i,String(20-i)]]).flat()),
+ 'passive.bourns-4606x-bussed':{C:'1',R0:'2',R1:'3',R2:'4',R3:'5',R4:'6'},
  'input.b3f-1000-sample-sequence':{VCC:'1',OUT:'3'},
  'active.atmega328p-alu4':{A0:'2',A1:'3',A2:'4',A3:'5',B0:'6',B1:'11',B2:'12',B3:'13',SUB:'14',
    SUM0:'23',SUM1:'24',SUM2:'25',SUM3:'26',CARRY:'27',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
@@ -36,6 +40,12 @@ const logicalPins={
  'active.cd4532be-encoder':{CODE1:'6',CODE0:'9',VALID:'14'}
 };
 const pairKey=(a,b)=>JSON.stringify([a,b].sort());
+function parseEngineeringResistance(value){
+ const parsed=String(value).trim().match(/^([\d.]+)\s*([kKM]?)\s*(?:Ω|ohms?)\s+per branch$/i);
+ if(!parsed)return '';
+ const number=Number(parsed[1]);
+ return Number.isFinite(number)?number*({k:1000,K:1000,M:1000000}[parsed[2]]??1):'';
+}
 
 function readWires(project,terminals,componentIds){
  const readPoint=point=>{
@@ -160,6 +170,8 @@ export function readSimulatorSchematic(project){
    const uartByte=type==='simulator:active.atmega328p-uart-tx'?
      String(value).match(/(?:^|;)\s*Byte\s+(0x[0-9a-f]+|\d+)(?=\s*(?:;|$))/i)?.[1]:undefined;
    const properties=temperature?{temperatureC:Number(temperature[1])}:
+     type==='simulator:passive.bourns-4606x-bussed'&&/\sper branch/i.test(value)?
+       {resistanceOhm:parseEngineeringResistance(value)}:
      type==='simulator:active.seeed-xiao-esp32c3-telemetry'?{
        device:String(value).match(/(?:^|;)\s*Device\s+([^;]+)/i)?.[1].trim()??'',
        sequence:String(value).match(/(?:^|;)\s*Sequence\s+(\d+)(?=\s*(?:;|$))/i)?.[1]??''

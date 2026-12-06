@@ -2874,6 +2874,39 @@ for(const [sourceId,manufacturer,order,pack,supplyLabel,minimumVoltageV,maximumV
  };
  parts[id]=[name,'4606X-101',path,points];
 }
+{
+ const id='simulator:active.pic16f886-adc-bargraph',name='Microchip PIC16F886 · ADC bargraph controller';
+ const labels=['MCLR','RA0 / AN0','RA1','RA2','RA3','RA4','RA5','VSS','RA7','RA6','RC0','RC1','RC2','RC3',
+   'RC4','RC5','RC6','RC7','VSS','VDD','RB0','RB1','RB2','RB3','RB4','RB5','RB6','RB7'];
+ const pins=labels.map((_,i)=>String(i+1));
+ const points=pins.map((_,i)=>[i<14?-160:160,20*(i<14?i:27-i)-140]);
+ sourceParts[id]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Programmable controllers',family:'Microchip PIC16',manufacturer:'Microchip Technology',
+   model:name,short:'PIC16F886',prefix:'U',modelId:'simulator-pic-adc-bargraph',pins,
+   terminals:pins.map((id,i)=>({id,label:labels[i]})),
+   labels:[['PIC16F886',0,-1],...points.map(([x,y],i)=>[pins[i]+' '+labels[i],x<0?-118:118,y+4,x<0?'start':'end'])],
+   specifications:{'Pin map':'https://www.microchip.com/content/dam/mchp/documents/OTH/ProductDocuments/DataSheets/40001291H.pdf#page=3'},
+   previewBounds:'-177 -168 354 317',
+   documentation:'The source demonstration measures AN0 with a 10-bit ADC and sinks the ten matching display cathodes through PORTB and PORTC.'};
+ parts[id]=[name,'Program ADC bargraph; ADC AN0; Resolution 10 bit; Channels 10',
+   'M -125 -158 H -15 Q 0 -138 15 -158 H 125 V 138 H -125 Z '+points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*125).join(' '),points];
+}
+{
+ const id='simulator:output.kingbright-dc10ewa',name='Kingbright DC10EWA · Ten-segment LED bargraph';
+ const pins=Array.from({length:20},(_,i)=>String(i+1));
+ const labels=pins.map((_,i)=>i<10?'A'+i:'K'+(19-i));
+ const points=pins.map((_,i)=>[(i<10?i:19-i)*20-100,i<10?-60:60]);
+ sourceParts[id]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Displays',family:'Kingbright LED bargraphs',manufacturer:'Kingbright',
+   model:name,short:'DC10EWA',prefix:'DS',modelId:'ideal-terminal-block',pins,wiring:[],
+   terminals:pins.map((id,i)=>({id,label:labels[i]})),
+   labels:points.map(([x,y],i)=>[pins[i],x,y+(y<0?-7:15)]),
+   specifications:{'Pin diagram':'https://www.kingbrightusa.com/images/catalog/spec/DC10EWA.pdf'},
+   previewBounds:'-126 -82 233 165',
+   documentation:'Ten independent LEDs pair physical pins 1–10 with 20–11. The source PIC example lights the segments according to its ADC reading.'};
+ parts[id]=[name,'Segments 10; Mode bar','M -113 -43 H 93 V 43 H -113 Z '+
+   points.map(([x,y])=>'M '+x+' '+y+' V '+Math.sign(y)*43).join(' '),points];
+}
 for(const [sourceId,order,type,pack,datasheet,names,revision='af52164a13a38ccab4f69950ea689ddda0e143ca',supplyRange] of simulatorTiHc){
  const id='simulator:'+sourceId,half=names.length/2,top=-Math.floor(half/2)*20,bottom=top+(half-1)*20;
  const points=names.map((_,i)=>[i<half?-100:100,top+20*(i<half?i:names.length-1-i)]);
