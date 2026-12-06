@@ -2408,6 +2408,27 @@ for(const entry of [...simulatorNexperiaMosfet,{
    fields:{stableSamples:{type:'number',label:'Stable samples',default:3,min:1,max:20}},
    documentation:'D2 (PD2, package pin 4) samples the button; D13 (PB5, pin 19) toggles after an accepted rising press. Run evaluates the digital sequence.'};
  parts[debounce]=[debounceName,'Program Button debounce; Input D2; Output D13; Mode Toggle; Stable 3',path,points];
+ const temperature='simulator:active.atmega328p-temperature-monitor',temperatureName='Microchip ATmega328P-PU · LCD temperature monitor';
+ sourceParts[temperature]={...sourceParts[blink],model:temperatureName,short:'LCD temperature monitor',fields:{},
+   documentation:'The source demonstration samples an LM35DZ on A0 (PC0, package pin 23) and sends a one-decimal reading to the serial LCD on D8 (PB0, pin 14).'};
+ parts[temperature]=[temperatureName,'Program Temperature monitor; ADC A0; Output D8; Format 0.0 C',path,points];
+}
+{
+ const id='simulator:output.parallax-serial-lcd-port',name='Parallax 27977 · Off-board serial LCD port';
+ const pins=['GND','VCC','DATA'];
+ sourceParts[id]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Displays',family:'Parallax serial LCDs',manufacturer:'Parallax',
+   model:name,short:'27977 serial LCD',prefix:'J',modelId:'ideal-terminal-block',pins,wiring:[],
+   terminals:[{id:'GND',label:'GND'},{id:'VCC',label:'5 V'},{id:'DATA',label:'RX'}],
+   fields:{baud:{type:'choice',label:'Receiver baud rate',default:'9600',choices:{2400:'2400',9600:'9600',19200:'19200'}}},
+   labels:[['27977',22,-16],['16 × 2 LCD',22,9],['GND',-44,32],['5 V',-44,-8],['RX',-44,-48]],
+   specifications:{'Connection':'3-pin 0.1-inch header',
+     'Product guide':'https://www.parallax.com/products/parallax-2-x-16-serial-lcd-with-piezo-speaker-backlit'},
+   previewBounds:'-91 -69 174 141',
+   documentation:'The source schematic models the off-board LCD through its ground, 5 V and serial receive pins. The temperature monitor sends its reading at 9600 baud.'};
+ parts[id]=[name,'Parallax 27977 off-board LCD; 9600 baud',
+   'M -63 -58 H 68 V 58 H -63 Z M -80 -40 H -63 M -80 0 H -63 M -80 40 H -63 M -16 -35 H 59 V 27 H -16 Z M -11 36 H 53 M -11 43 H 53',
+   [[-80,40],[-80,0],[-80,-40]]];
 }
 // Vishay TSOP38438 pin map and supply ratings from the Simulator ledger.
 {

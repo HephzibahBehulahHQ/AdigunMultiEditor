@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=507';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=508';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -2486,12 +2486,33 @@ function evaluateWiredControl(doc,devices,relayStates){
      const blink=part.type==='simulator:active.atmega328p-blink',uart=part.type==='simulator:active.atmega328p-uart-tx';
      const alu=part.type==='simulator:active.atmega328p-alu4';
      const debounce=part.type==='simulator:active.atmega328p-button-toggle';
-     if(blink||uart||alu||debounce){
+     const temperatureMonitor=part.type==='simulator:active.atmega328p-temperature-monitor';
+     if(blink||uart||alu||debounce||temperatureMonitor){
        const supply=supplies.find(s=>s.dc&&s.positive===positive&&s.negative===ground&&s.value>=2.7&&s.value<=5.5);
        const reset=terminal('1');
        const pullup=doc.parts.some(p=>isResistor(p)&&across(p,reset,positive)&&valueOf(p)>0);
        const bypass=doc.parts.filter(p=>isCapacitor(p)&&across(p,positive,ground)&&valueOf(p)>0);
        if(!supply||!pullup||bypass.length<2)return {...result,state:'Fit a reset pull-up and two supply bypass capacitors'};
+       if(temperatureMonitor){
+         const reference=terminal('21'),input=terminal('23'),serial=terminal('14');
+         const referenceBypass=reference!==positive&&doc.parts.some(p=>isCapacitor(p)&&across(p,reference,ground)&&valueOf(p)>0);
+         if(supply.value!==5||bypass.length!==3||!referenceBypass)
+           return {...result,state:'Use 5 V with three supply bypass capacitors and an AREF bypass'};
+         const sensors=input===undefined?[]:doc.parts.filter(p=>p.type==='simulator:ti.lm35dz-nopb'&&
+           terminalOf(p,'1')===positive&&terminalOf(p,'2')===input&&terminalOf(p,'3')===ground);
+         const reading=sensors.length===1?scalarSignals.get(sensors[0].id):null;
+         const displays=serial===undefined||serial===positive||serial===ground?[]:doc.parts.filter(p=>
+           p.type==='simulator:output.parallax-serial-lcd-port'&&terminalOf(p,'GND')===ground&&
+           terminalOf(p,'VCC')===positive&&terminalOf(p,'DATA')===serial);
+         const display=displays.length===1?displays[0]:null;
+         if(!reading?.active||!display||Number(display.properties?.baud??sourceParts[display.type].fields.baud.default)!==9600)
+           return {...result,state:'Connect a powered LM35DZ to A0 and a 9600-baud LCD to D8'};
+         const sensorVoltageV=reading.value,adcCount=Math.round(sensorVoltageV/supply.value*1023);
+         const measuredVoltageV=adcCount/1023*supply.value,displayTemperatureC=measuredVoltageV/.01;
+         const displayText=displayTemperatureC.toFixed(1)+' °C';
+         return {...result,active:true,adcCount,sensorVoltageV,measuredVoltageV,displayTemperatureC,displayText,
+           state:display.designator+' LCD · '+displayText+' · ADC '+adcCount+' / 1023'};
+       }
        if(alu){
          const inputPins=['2','3','4','5','6','11','12','13','14'];
          const voltages=inputPins.map(pin=>{
