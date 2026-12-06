@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=552';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=553';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1181,7 +1181,12 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    undefined;
  for(const p of doc.parts){
    const definition=sourceParts[p.type];
-   if(p.type==='G'||definition?.logical||definition?.panelSymbol||isFeedthrough(p)||isSurgeAlarm(p))continue;
+   if(p.type==='G'||definition?.logical||definition?.panelSymbol||isFeedthrough(p))continue;
+   if(definition?.surgeDevice){
+     const [from,to]=definition.surgeDevice.ratedPair??[];
+     if(from!==undefined)meters.push({p,a:terminal(p,from),b:terminal(p,to)});
+     continue;
+   }
    if(definition?.acTransformer){
      branches.push(...transformerAcBranches(p,definition,terminal));
      continue;
@@ -1269,14 +1274,26 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    return potential(a)-potential(b);
  });
  const format=value=>Number(value.toPrecision(4));
- const peakFactor=sources.some(p=>acSourceSettings(p).rms)?Math.SQRT2:1;
+ const rmsSources=sources.filter(p=>acSourceSettings(p).rms).length;
+ const peakFactor=rmsSources?Math.SQRT2:1;
  return [...branches,...meters].map(({p,a,b,positiveRail,negativeRail,collector,gm,point,saturation,branch,imaginary})=>{
    const indicator=sourceParts[p.type]?.indicatorSupply;
-   if((isVoltmeter(p)||indicator)&&isolatedReferences?.get(a)!==isolatedReferences?.get(b)){
+   const surgeDevice=sourceParts[p.type]?.surgeDevice;
+   if((isVoltmeter(p)||indicator||surgeDevice)&&isolatedReferences?.get(a)!==isolatedReferences?.get(b)){
      return {id:p.id,designator:p.designator,frequency,state:'Meter terminals have no common AC reference'};
    }
    const [re,im]=drop(collector??a,b),voltage=Math.hypot(re,im);
    const phase=voltage>1e-12?Math.atan2(im,re)*180/Math.PI:0;
+   if(surgeDevice){
+     const limit=surgeDevice.continuousAcVoltage;
+     const result={id:p.id,designator:p.designator,frequency,voltage,phase,continuousRatingV:limit};
+     if(!Number.isFinite(voltage))return {...result,state:'Connect both surge terminals to solved AC nodes'};
+     if(rmsSources&&rmsSources!==sources.length)return {...result,state:'Use consistent RMS or peak source ratings for the surge voltage check'};
+     const rmsVoltage=voltage*(rmsSources?1:Math.SQRT1_2);
+     const aboveContinuousRating=rmsVoltage>limit+1e-9;
+     return {...result,rmsVoltage,aboveContinuousRating,
+       state:format(rmsVoltage)+' V RMS · '+(aboveContinuousRating?'Above':'Within')+' '+limit+' V continuous rating'};
+   }
    if(indicator){
      const rms=voltage*(peakFactor===1?Math.SQRT1_2:1);
      const active=indicator.frequencies.includes(frequency)&&rms>=indicator.ac.minimumVoltageV-1e-9&&rms<=indicator.ac.maximumVoltageV+1e-9;
@@ -1324,6 +1341,7 @@ const manualContactFamilies=new Set([
 ]);
 const manualCoilContactFamilies=new Set(['Industrial motor contactors','Modular contactors','Modular step relays']);
 const isSurgeAlarm=part=>sourceParts[part.type]?.modelId==='manual-surge-alarm';
+const isSurgeDevice=part=>Boolean(sourceParts[part.type]?.surgeDevice)||isSurgeAlarm(part);
 function isManualCoilContact(part){
  const definition=sourceParts[part.type];
  return definition?.modelId==='manual-relay-contacts'||Boolean(definition?.switchingSequence?.length&&manualCoilContactFamilies.has(definition.family));
@@ -1335,12 +1353,13 @@ function isManualContact(part){
 }
 const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block'||isManualContact(p)||isManualCoilContact(p);
 const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
-const outsideDC=p=>isSurgeAlarm(p)||p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorPico(p)||isSimulatorXiao(p)||isSimulatorPic(p)||isSimulatorTps3710(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
+const outsideDC=p=>isSurgeDevice(p)||p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorPico(p)||isSimulatorXiao(p)||isSimulatorPic(p)||isSimulatorTps3710(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
 const unsupportedInDC=p=>!isXglInductor(p)&&!isFestoDcWinding(p)&&
    (p.type!=='G'&&!isInductor(p)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isRingPair(p)&&!isDebounce(p)&&!isTrafficDemo(p)&&!isJkFlipFlop(p)&&!isClockedCounter(p)&&!isKingbrightDisplay(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p));
 export function dcSimulationSupport(part){
  if(isSurgeAlarm(part))return 'manual-surge-alarm';
+ if(isSurgeDevice(part))return 'steady-state-surge-device';
  if(unsupportedInDC(part))return 'unavailable';
  if(isDrafting(part))return 'drawing';
  if(isManualContact(part))return 'manual-contact';

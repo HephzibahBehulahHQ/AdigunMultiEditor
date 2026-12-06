@@ -3818,16 +3818,24 @@ for(const {artwork,devices} of [...legacySurge1, ...modularSurge1, ...overheadSu
  const extent=Math.max(60,...points.flat().map(Math.abs))+18;
  for(const entry of devices){
    const id='autocad:'+entry.id;
+   const configuration=entry.specifications.protectionConfiguration.value;
+   const continuousAcVoltage=entry.specifications.continuousAcVoltage.value;
+   const pair=[pins.findIndex(pin=>['power-l','power-l-n'].includes(pin.id)),pins.findIndex(pin=>pin.id==='pe')];
+   const ratedPair=['L–PE','1+0'].includes(configuration)&&pair.every(index=>index>=0)&&Number.isFinite(continuousAcVoltage)?pair:null;
    sourceParts[id]={
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:'Protection Devices',family:'Surge protective devices',manufacturer:'ETI',model:entry.model,
      short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
      schematic:artwork.symbol,numberingNote:artwork.note,wiring,
+     surgeDevice:{ratedPair,continuousAcVoltage},
      ...(remote?{modelId:'manual-surge-alarm',switchingSequence:[[[alarmPins[0],alarmPins[1]]],[[alarmPins[0],alarmPins[2]]]],switchingPaths}:{}),
      fields:remote?{...entry.instanceProperties,switchingStep:{type:'choice',default:'1',label:'Remote alarm',
        choices:{'1':'Normal','2':'Fault'}}}:entry.instanceProperties,
      specifications:entry.specifications,evidence:entry.sources,
-     documentation:remote?entry.note+' The remote alarm follows the selected state. Surge clamping is excluded.':entry.note,
+     documentation:entry.note+' Steady-state analysis leaves the surge path open.'+
+       (remote?' The remote alarm follows the selected state.':'')+
+       (ratedPair?' AC analysis compares terminal RMS voltage with the continuous rating.':'')+
+       ' Surge clamping is excluded.',
      circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
      labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y+(y<0?-9:12)]),
      previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`

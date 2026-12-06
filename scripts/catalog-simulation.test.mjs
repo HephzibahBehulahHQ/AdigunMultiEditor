@@ -474,6 +474,34 @@ test('fuse states isolate the main terminals and switch any auxiliary alarm',()=
   }
 });
 
+test('ETITEC surge paths stay open in steady state and single paths report RMS rating',()=>{
+  const devices=Object.entries(sourceParts).filter(([,source])=>source.surgeDevice);
+  assert.equal(devices.length,421);
+  const supply={...makePart('v','V'),value:'5 V'},load={...makePart('load','R'),value:'100 Ω'};
+  const ground=makePart('g','G');
+  for(const [type,source] of devices){
+    const surge=makePart('spd',type);
+    const line=source.terminals.findIndex(pin=>pin.id.startsWith('power-'));
+    const earth=source.terminals.findIndex(pin=>/^pe(?:-|$)/.test(pin.id));
+    const doc={parts:[supply,load,ground,surge],wires:[
+      wire('load-l','v',0,'load',0),wire('load-n','load',1,'g',0),wire('source-n','v',1,'g',0),
+      wire('spd-l','v',0,'spd',line),wire('spd-pe','spd',earth,'g',0)
+    ]};
+    near(solveDC(doc).find(result=>result.id==='load').voltage,5,type);
+    if(!source.surgeDevice.ratedPair)continue;
+    const limit=source.surgeDevice.continuousAcVoltage;
+    setAc(doc,limit+' V RMS');
+    let result=solveDC(doc).find(result=>result.id==='spd');
+    assert.equal(result.aboveContinuousRating,false);
+    near(result.rmsVoltage,limit,type);
+    doc.parts[0].value=(limit+10)*Math.SQRT2+' V';
+    result=solveDC(doc).find(result=>result.id==='spd');
+    assert.equal(result.aboveContinuousRating,true);
+    near(result.rmsVoltage,limit+10,type);
+    Object.assign(supply,{type:'V',value:'5 V',properties:{}});
+  }
+});
+
 test('a three-pole fuse base closes only the socket set to intact',()=>{
   const type=Object.keys(sourceParts).find(id=>sourceParts[id].fuseSocketPairs?.length===3);
   assert.ok(type);
