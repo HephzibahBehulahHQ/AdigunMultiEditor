@@ -1002,7 +1002,11 @@ function connectToCopy(position){
  });
 }
 function notice(value){const n=$('notice');n.textContent=value;n.hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>n.hidden=true,4200)}
-function choose(type,properties){placement=type;placementProperties=properties;placementFragment=null;pending=null;selectMode('Select');document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('active',b.dataset.partType===type));draw()}
+function setPlacement(type,properties){
+ placement=type;placementProperties=properties;placementFragment=null;pending=null;
+ document.querySelectorAll('#dock button').forEach(button=>button.classList.toggle('active',button.dataset.partType===type));
+}
+function choose(type,properties){setPlacement(type,properties);selectMode('Select');draw()}
 const componentPanel=$('componentPanel'), propertyPanel=$('propertyPanel');
 const componentSearch=$('componentSearch'), componentDetails=$('componentDetails'), propertyFields=$('propertyFields');
 let displayedPart=null,displayedFormat,displayedWire;
@@ -2062,7 +2066,8 @@ function setPage(index,persist=true){if(run)toggleRun(false);
  lastPartClick=null;
  if(drawingReports.has(flyout.dataset.name)||['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();
  if(mode==='Freehand'||mode==='Edit Waypoints'||isMeasurementMode())selectMode('Select');
- placementFragment=null;
+ setPlacement(null);
+ cursor=undefined;
  tagFilter='';
  editingGroup=undefined;
  const previous=doc===pages[page]?pageHistories[page]:null;
@@ -2167,6 +2172,7 @@ function replaceCircuitPage(value){
  const next=importCircuit(value);
  cancelDrag();
  const before=clone(doc);
+ if(next.name===undefined&&before.name!==undefined)next.name=before.name;
  selection.clear();hover=null;pending=null;
  replace(next);record(before);fit();
  return true;
