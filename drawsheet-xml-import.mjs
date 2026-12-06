@@ -77,6 +77,7 @@ export function writeDrawSheetXml(project,wireGeometry,electricalShape){
          cloud?(part.value||part.designator||''):(props.Caption??part.designator??''),style:style.join(';')+';',
        ...(electrical?{'adigun-electrical':JSON.stringify({
          type:part.type,designator:part.designator,value:part.value,
+         symbolStyle:part.symbolStyle,labelStyle:part.labelStyle,
          properties:cpuReference.startsWith('id:')?{...props,backplaneCpu:cpu?'id:'+cpu:''}:part.properties
        })}:{})});
      const bounds={x:part.x-width/2,y:part.y-height/2,width,height};
@@ -288,6 +289,10 @@ export async function readDrawSheetXml(source,electricalPins){
      }
      const part={id,type:electrical?.type??cloud?.type??stencil+kind,x,y,r:rotation,fx:style.get('flipH')==='1'?-1:1,fy:style.get('flipV')==='1'?-1:1,
        designator:electrical?.designator??'',value:electrical?.value??(cloud?caption:''),layerId:layerFor(cell),properties};
+     for(const key of ['symbolStyle','labelStyle']){
+       const settings=electrical?.[key];
+       if(settings&&typeof settings==='object'&&!Array.isArray(settings))part[key]=settings;
+     }
      const groupId=group?.id??cell.getAttribute('adigun-group');
      if(groupId)part.groupId=groupId;
      parts.push(part);vertices.set(id,part);
