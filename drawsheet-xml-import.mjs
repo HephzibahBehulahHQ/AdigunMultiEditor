@@ -136,7 +136,12 @@ export function writeDrawSheetXml(project,wireGeometry,electricalShape){
      if(style.relationship&&style.relationship!=='uml25-object-flow')fail('Unsupported connector style.');
      const attrs=['edgeStyle=orthogonalEdgeStyle','html=0','startArrow=none',style.relationship?'endArrow=classic':'endArrow=none',
        ...(a?['exitX='+a[0],'exitY='+a[1]]:[]),...(b?['entryX='+b[0],'entryY='+b[1]]:[])];
-     if(style.pattern==='Dashed')attrs.push('dashed=1');
+     if(style.pattern==='Dashed'||style.pattern==='Dotted')attrs.push('dashed=1');
+     if(style.pattern==='Dotted')attrs.push('dashPattern=2 5');
+     if(style.pattern==='Solid')attrs.push('dashed=0');
+     if(/^#[0-9a-f]{6}$/i.test(style.color??''))attrs.push('strokeColor='+style.color);
+     const strokeWidth=Number(style.width);
+     if(Number.isFinite(strokeWidth)&&strokeWidth>=1&&strokeWidth<=12)attrs.push('strokeWidth='+strokeWidth);
      const edge=append(root,'mxCell',{id:'edge-'+i,parent:layerFor(wire),edge:1,value:style.caption??'',style:attrs.join(';')+';',
        ...(source?{source:source.id}:{}),...(target?{target:target.id}:{}),
        ...(wire.continuations?.length?{'adigun-continuations':JSON.stringify(wire.continuations)}:{}),
@@ -326,9 +331,16 @@ export async function readDrawSheetXml(source,electricalPins){
        try{continuations=JSON.parse(continuationData)}catch{fail('Invalid cross-sheet connection on edge '+id+'.')}
        if(!Array.isArray(continuations))fail('Invalid cross-sheet connection on edge '+id+'.');
      }
+     const wireStyle={};
+     if(style.get('endArrow')!=='none')wireStyle.relationship='uml25-object-flow';
+     if(style.get('dashed')==='1')wireStyle.pattern=/^2\s+5$/.test(style.get('dashPattern')?.trim()??'')?'Dotted':'Dashed';
+     else if(style.get('dashed')==='0')wireStyle.pattern='Solid';
+     const color=style.get('strokeColor'),strokeWidth=Number(style.get('strokeWidth'));
+     if(/^#[0-9a-f]{6}$/i.test(color??''))wireStyle.color=color;
+     if(Number.isFinite(strokeWidth)&&strokeWidth>=1&&strokeWidth<=12)wireStyle.width=strokeWidth;
+     if(caption)wireStyle.caption=caption;
      wires.push({id,a:anchor(a,via[0]??b,'exit'),b:anchor(b,via.at(-1)??a,'entry'),
-       via,layerId:layerFor(cell),...(continuations?{continuations}:{}),style:{...(style.get('endArrow')!=='none'?{relationship:'uml25-object-flow'}:{}),
-         ...(style.get('dashed')==='1'?{pattern:'Dashed'}:{}),...(caption?{caption}:{})}});
+       via,layerId:layerFor(cell),...(continuations?{continuations}:{}),style:wireStyle});
    }
    pages.push({name:entry.getAttribute('name')||'Page-'+(index+1),parts,wires,layers:layers.filter(layer=>layer!==baseLayer)});
  }
