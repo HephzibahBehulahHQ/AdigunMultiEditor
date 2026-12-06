@@ -2329,6 +2329,27 @@ for(const entry of [...simulatorNexperiaMosfet,{
  };
  parts[id]=[name,'STM32G031K8T6',path,points];
 }
+{
+ const id='simulator:active.stm32-timer-ideal',name='ST NUCLEO-G031K8 · TIM2 PWM board';
+ const pins=['PA0','VCC','GND'];
+ sourceParts[id]={
+   source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Programmable controllers',family:'ST STM32G0',
+   manufacturer:'STMicroelectronics',model:name,short:'NUCLEO-G031K8',prefix:'U',modelId:'simulator-stm32-nucleo-pwm',
+   pins,terminals:[{id:'PA0',label:'PA0',name:'CN4 pin 12 · PA0 / A0'},{id:'VCC',label:'VCC',name:'CN4 pin 14 · +3V3'},{id:'GND',label:'GND',name:'CN4 pin 2 · Ground'}],
+   fields:{timerClockHz:{type:'number',default:64000000,min:1000000,max:64000000,label:'TIM2 clock (Hz)'},
+     prescaler:{type:'number',default:63,min:0,max:65535,label:'TIM2 prescaler'},
+     autoReload:{type:'number',default:999,min:1,max:65535,label:'TIM2 auto-reload'},
+     compare:{type:'number',default:499,min:0,max:65535,label:'TIM2 compare'}},
+   labels:[['STM32',0,-14],['Timer PWM',0,9],['ideal model',0,27],['VCC',-60,-48],['GND',-60,32],['PA0',61,-8]],
+   previewBounds:'-92 -72 184 144',
+   documentation:'The AdigunSimulator board model estimates TIM2 PWM and current in an ideal LED and series resistor load. Use a regulated 3.0–3.6 V supply. Firmware and GPIO limits are outside the model.'
+ };
+ // Original source symbol centered on the component, with terminal points aligned to the engineering grid.
+ parts[id]=[name,'ClockHz 64000000; Prescaler 63; AutoReload 999; Compare 499',
+   'M -47 -63 H 47 Q 50 -63 50 -60 V 60 Q 50 63 47 63 H -47 Q -50 63 -50 60 V -60 Q -50 -63 -47 -63 Z M -80 -40 H -50 M -80 40 H -50 M 50 0 H 80',
+   [[80,0],[-80,-40],[-80,40]]];
+}
 // ATmega328P-PU pin map from the pinned AdigunSimulator ledger.
 {
  const id='simulator:microchip.atmega328p-pu',name='Microchip ATmega328P-PU · AVR microcontroller';
