@@ -3673,7 +3673,23 @@ function openCrossSheetConnections(){
    const entry=document.createElement('details'),heading=document.createElement('summary');
    heading.textContent=link.name;entry.append(heading);flyout.append(entry);
    if(new Set(link.endpoints.map(end=>end.index)).size<2){
-     const warning=document.createElement('p');warning.textContent='Other sheet endpoint is missing.';entry.append(warning);
+     const warning=document.createElement('p'),remove=document.createElement('button');
+     warning.textContent='Other sheet endpoint is missing.';
+     remove.type='button';remove.textContent='Remove missing link';
+     remove.setAttribute('aria-label','Remove missing link '+link.name);
+     remove.onclick=()=>{
+       const sheet=link.endpoints[0].index;
+       if(page!==sheet)setPage(sheet,false);
+       edit(()=>{
+         for(const wire of doc.wires){
+           if(!wire.continuations?.some(item=>item.id===link.id))continue;
+           wire.continuations=wire.continuations.filter(item=>item.id!==link.id);
+           if(!wire.continuations.length)delete wire.continuations;
+         }
+       });
+       openCrossSheetConnections();
+     };
+     entry.open=true;entry.append(warning,remove);
    }
    for(const end of link.endpoints){
      const locate=document.createElement('button');locate.type='button';
@@ -3724,6 +3740,10 @@ function openWiringReference(){
 function openCircuitValidation(){
  openMenuPanel('Schematic validation');
  const findings=validateSchematic(doc,{nets,normalizeCircuit,pinOffsets,sourceParts,isDcSource});
+ for(const link of collectCrossSheetLinks(pages,{nets,sourceParts})){
+   if(link.endpoints.every(end=>end.index===page))findings.push({severity:'Error',
+     message:'Missing matching sheet for connection '+link.name+'.',ids:link.endpoints.map(end=>end.wireId)});
+ }
  for(const part of doc.parts){
    if(dcSimulationSupport(part)==='unavailable'){
      findings.push({severity:'Warning',message:part.designator+' has no DC simulation model.',ids:[part.id]});
