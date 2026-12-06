@@ -68,6 +68,42 @@ test('SM 1223 reads isolated inputs and sources only forced outputs on a valid f
     assert.equal(unpowered.outputs[output],false);
   }
 });
+test('SM 1222 forces the documented output and keeps relay commons isolated',()=>{
+  const cpu=makePart('cpu','autocad:siemens-6es7214-1ag40-0xb0');
+  const cpuChannels=sourceParts[cpu.type].plcChannels;
+  const pinIndex=(part,terminal)=>sourceParts[part.type].terminals.findIndex(pin=>pin.id===terminal);
+  const busPower=[wire('cpu-l','v',0,'cpu',pinIndex(cpu,cpuChannels.powerPositivePin)),
+    wire('cpu-m','v',1,'cpu',pinIndex(cpu,cpuChannels.powerNegativePin)),wire('ground','v',1,'g',0)];
+  for(const [suffix,relay,count] of [['1hf32',true,8],['1bh32',false,16]]){
+    const type='autocad:siemens-6es7222-'+suffix+'-0xb0';
+    const {outputPins,commonPins,supplyPositive,supplyNegative}=sourceParts[type].outputModule;
+    assert.equal(Object.keys(outputPins).length,count);
+    for(const [channel,output] of Object.entries(outputPins)){
+      const io=makePart('io',type,{backplaneCpu:'id:cpu',['force'+channel]:'true'});
+      const parts=[cpu,io,makePart('g','G'),{...makePart('v','V'),value:'24 V'},
+        {...makePart('contact','V'),value:'12 V'},{...makePart('load','R'),value:'100 Ω'}];
+      const field=wire('field-l','v',0,'io',pinIndex(io,supplyPositive));
+      const fixed=[...busPower,wire('field-m','v',1,'io',pinIndex(io,supplyNegative)),
+        wire('contact-return','contact',1,'v',1),wire('return','load',1,'v',1),
+        wire('out','io',pinIndex(io,output),'load',0)];
+      const contactFeed=terminal=>wire('feed','contact',0,'io',pinIndex(io,terminal));
+      const expectedCommon=Number(channel.slice(2))<3?'x10-4':'x11-2';
+      if(relay)assert.equal(commonPins[channel],expectedCommon);
+      const feed=relay?[contactFeed(expectedCommon)]:[];
+      const evaluate=wires=>{
+        const doc={parts,wires};
+        const result=evaluateControl(doc).find(item=>item.id==='io');
+        const voltage=solveDC(doc,new Map([['io',result.active]])).find(item=>item.id==='load').voltage;
+        return {result,voltage};
+      };
+      const {result,voltage}=evaluate([...fixed,field,...feed]);
+      assert.deepEqual(Object.keys(result.outputs).filter(key=>result.outputs[key]),[channel]);
+      near(voltage,relay?12:24,channel);
+      near(evaluate([...fixed,...feed]).voltage,0,'Missing module power');
+      if(relay)near(evaluate([...fixed,field,contactFeed(expectedCommon==='x10-4'?'x11-2':'x10-4')]).voltage,0,'Wrong group common');
+    }
+  }
+});
 function seriesCircuit(device,from,to){
   return {
     parts:[{...makePart('v','V'),value:'5 V'},device,{...makePart('r','R'),value:'10 Ω'},makePart('g','G')],

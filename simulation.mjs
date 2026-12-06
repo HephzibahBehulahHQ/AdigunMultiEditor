@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=541';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=542';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -150,7 +150,7 @@ function solve(matrix){
  return values;
 }
 
-const isPlc=p=>['siemens-sm1223-digital-io','simatic-s7-1200-dc-cpu','sps-siemens-g2-cpu','sps-siemens-g2-digital-input','simatic-s7-1200-sm1221-input','sps-digital-control','eplan-digital-io','sps-analog-input-module','sps-analog-output-module'].includes(sourceParts[p.type]?.modelId);
+const isPlc=p=>['siemens-sm1223-digital-io','simatic-s7-1200-dc-cpu','sps-siemens-g2-cpu','sps-siemens-g2-digital-input','simatic-s7-1200-sm1221-input','simatic-s7-1200-sm1222-output','sps-digital-control','eplan-digital-io','sps-analog-input-module','sps-analog-output-module'].includes(sourceParts[p.type]?.modelId);
 const isHmi=p=>sourceParts[p.type]?.modelId==='sps-hmi-power';
 const isScalarSignal=p=>['sps-pressure-scalar','sps-scalar-source','sps-scalar-indicator'].includes(sourceParts[p.type]?.modelId);
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
@@ -3314,20 +3314,19 @@ function evaluateWiredControl(doc,devices,relayStates){
      const state=inputState(active,inputs,'CPU supply incomplete or out of range');
      return {id:part.id,designator:part.designator,active,inputs,state};
    }
-   if(definition.inputModule){
-     const spec=definition.inputModule;
+   if(definition.inputModule||definition.outputModule){
+     const {inputModule:spec,outputModule:output}=definition;
      const cpu=resolveBackplaneCpu(doc,part);
      const linked=cpu&&cpuPowered(cpu);
-     const board=spec.pushPullOutputSupply;
+     const board=spec?.pushPullOutputSupply;
      const active=Boolean(linked&&(!board||hasSupply(part,board.positive,board.negative,spec.fieldSupply,true)));
-     const positive=(spec.fixedInputCommonRail??part.properties?.inputCommonRail)==='positive';
-     const inputs=Object.fromEntries(Object.entries(spec.channels.inputPins).map(([channel,pin])=>{
+     const positive=(spec?.fixedInputCommonRail??part.properties?.inputCommonRail)==='positive';
+     const inputs=Object.fromEntries(Object.entries(spec?.channels.inputPins??{}).map(([channel,pin])=>{
        const group=spec.inputGroups?.find(group=>group.inputs.includes(pin));
        const on=active&&(board?hasSupply(part,positive?board.positive:pin,positive?pin:board.negative,spec.inputSignalVoltage,true):
          !!group&&[group.common,...(group.commonAliases??[])].some(common=>hasSupply(part,pin,common,spec.inputSignalVoltage,true,true)));
        return [channel,on];
      }));
-     const output=definition.outputModule;
      if(output){
        const ready=active&&hasSupply(part,output.supplyPositive,output.supplyNegative,output.supplyVoltage,true);
        const outputs=Object.fromEntries(Object.keys(output.outputPins).map(channel=>[

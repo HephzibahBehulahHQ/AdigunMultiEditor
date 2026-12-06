@@ -3976,14 +3976,32 @@ for(const entry of siemensPlcDevices){
  const width=Math.max(...points.map(([x])=>Math.abs(x)))+18;
  const dcCpu=entry.family==='plc-cpu'&&pins.some(pin=>pin.name==='L+ / 24 V DC')&&pins.some(pin=>pin.name==='M / 24 V DC');
  const sm1221=/^6ES7221-1B[FH]32-0XB0$/i.test(entry.manufacturerPartNumber);
+ const sm1222=/^6ES7222-1(?:HF|BH)32-0XB0$/i.test(entry.manufacturerPartNumber);
  const digitalInputs=pins.filter(pin=>pin.name.startsWith('DI '));
+ const outputPins=sm1222?Object.fromEntries(pins.filter(pin=>pin.name.startsWith('DQ ')).map(pin=>[pin.name.slice(3),pin.id])):{};
+ const relayCommons=pins.filter(pin=>/^[12]L$/.test(pin.name));
  sourceParts[id]={
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',category:'PLC & I/O',
    family:siemensPlcFamilies[entry.family],manufacturer:entry.manufacturer,model:entry.model,
    short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
-   schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,fields:sm1221?{
-     ...entry.instanceProperties,backplaneCpu:{type:'string',default:'',label:'Backplane CPU'}
+   schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,fields:sm1221||sm1222?{
+     ...entry.instanceProperties,backplaneCpu:{type:'string',default:'',label:'Backplane CPU'},
+     ...Object.fromEntries(Object.keys(outputPins).map(channel=>['force'+channel,{
+       type:'choice',default:'false',label:'Force DQ '+channel,choices:{false:'Off',true:'On'}
+     }]))
    }:entry.instanceProperties,
+   ...(sm1222?{
+     modelId:'simatic-s7-1200-sm1222-output',
+     outputModule:{
+       classicBackplane:true,outputPins,
+       supplyPositive:'x10-1',supplyNegative:'x10-2',
+       supplyVoltage:{minimumVoltageV:20.4,maximumVoltageV:28.8},
+       commonPins:Object.fromEntries(Object.entries(outputPins).flatMap(([channel,id])=>{
+         const common=relayCommons.find(pin=>pin.id.split('-')[0]===id.split('-')[0]);
+         return common?[[channel,common.id]]:[];
+       }))
+     }
+   }:{}),
    ...(sm1221?{
      modelId:'simatic-s7-1200-sm1221-input',
      inputModule:{
@@ -4008,7 +4026,8 @@ for(const entry of siemensPlcDevices){
    }:{}),
    specifications:entry.specifications,evidence:entry.sources,labels,
    circles:points.map(([x,y])=>[x,y,3.5]),previewBounds:`${-width} ${-bodyY-10} ${2*width} ${2*bodyY+20}`,
-   documentation:sm1221?'Reports steady-state DC inputs using the wired group common and a powered classic CPU 1212C or 1214C. Input current and filter timing are excluded.':
+   documentation:sm1222?'Manually forced outputs use the documented relay common or sourcing supply when the module and classic backplane CPU are powered. Ideal switching excludes PLC program execution and timing.':
+     sm1221?'Reports steady-state DC inputs using the wired group common and a powered classic CPU 1212C or 1214C. Input current and filter timing are excluded.':
      dcCpu?'Reports DC supply and onboard digital input states using the wired 1M reference. Program execution, outputs, analog inputs, and sensor power are excluded.':
      'Manufacturer terminal map for wiring. This catalog model preserves each terminal as a distinct electrical endpoint.'
  };
@@ -4150,11 +4169,12 @@ for(const entry of hmiPanels){
  parts[id]=[entry.name,entry.partNumber,panelPath+ground,points];
 }
 export function backplaneCpuCandidates(doc,module){
- if(sourceParts[module.type]?.inputModule?.classicBackplane){
+ const definition=sourceParts[module.type];
+ if((definition?.inputModule??definition?.outputModule)?.classicBackplane){
    return doc.parts.filter(part=>sourceParts[part.type]?.modelId==='simatic-s7-1200-dc-cpu'&&
      /^autocad:siemens-6es721[24]-/.test(part.type));
  }
- const compatible=sourceParts[module.type]?.inputModule?.backplaneCpuTypes??[];
+ const compatible=definition?.inputModule?.backplaneCpuTypes??[];
  return doc.parts.filter(part=>part.type.startsWith('sps:')&&compatible.includes(part.type.slice(4)));
 }
 export function resolveBackplaneCpu(doc,module){
@@ -6150,10 +6170,10 @@ export function fusePoleClosed(properties,pole){
 export function conductiveGroups(part,relayStates){
  const definition=sourceParts[part.type];
  if(definition?.outputModule&&relayStates?.get(part.id)===true){
-   const {supplyPositive,outputPins}=definition.outputModule;
+   const {supplyPositive,outputPins,commonPins}=definition.outputModule;
    const indexOf=id=>definition.terminals.findIndex(pin=>pin.id===id);
    return Object.entries(outputPins).filter(([channel])=>String(part.properties?.['force'+channel])==='true')
-     .map(([,id])=>[indexOf(supplyPositive),indexOf(id)]);
+     .map(([channel,id])=>[indexOf(commonPins?.[channel]??supplyPositive),indexOf(id)]);
  }
  if(definition?.modelId==='sps-digital-control'&&relayStates?.get(part.id)===true){
    const positive=definition.pins.indexOf('L+');
