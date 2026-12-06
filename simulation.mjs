@@ -6,6 +6,7 @@ import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad
 
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
 export const isDcSource=part=>part.type==='V'||['sps-dc-supply','powerlab-dc-source','simulator-fixed-dc-source'].includes(sourceParts[part.type]?.modelId);
+const isInductor=part=>part.type==='L'||sourceParts[part.type]?.modelId==='simulator-coilcraft-ideal-inductor';
 const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simulator-vishay-resistor';
 const isFixedDiode=part=>['simulator-led-dc','simulator-schottky-dc'].includes(sourceParts[part.type]?.modelId);
 const isDc12Coil=part=>sourceParts[part.type]?.modelId==='simulator-dc12-coil';
@@ -1048,7 +1049,7 @@ function solveBridgeWaveform(doc,relayStates,sources){
    throw Error('Use the same positive frequency for AC sources on this circuit.');
  const samplesPerCycle=160,step=1/(samplesPerCycle*frequency);
  const capacitors=new Map(doc.parts.filter(isCapacitor).map(p=>[p.id,{farads:reactiveValue(p,false),voltage:0}]));
- const inductors=new Map(doc.parts.filter(p=>p.type==='L').map(p=>[p.id,{henries:reactiveValue(p,true),currentA:0}]));
+ const inductors=new Map(doc.parts.filter(isInductor).map(p=>[p.id,{henries:reactiveValue(p,true),currentA:0}]));
  const stats=new Map();
  for(let sample=1;sample<=samplesPerCycle*6;sample++){
    const sine=Math.sin(2*Math.PI*sample/samplesPerCycle);
@@ -1088,7 +1089,7 @@ function idealOpampBranch(doc,p,terminal,grounds,allowCapacitor){
    throw Error('Wire positive and negative DC supplies to '+p.designator);
  const plus=terminal(p,2),minus=terminal(p,3),out=terminal(p,4);
  const feedback=doc.parts.some(part=>{
-   if(!(isResistor(part)||part.type==='L'||(allowCapacitor&&isCapacitor(part))))return false;
+   if(!(isResistor(part)||isInductor(part)||(allowCapacitor&&isCapacitor(part))))return false;
    const first=terminal(part,0),second=terminal(part,1);
    return (first===out&&second===minus)||(second===out&&first===minus);
  });
@@ -1131,9 +1132,9 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    if(isLinearAcSource(p)||isDcSource(p)){
      branches.push({p,a,b,voltage:isLinearAcSource(p)?acSourceSettings(p).amplitude:0});continue;
    }
-   if(isCapacitor(p)||p.type==='L'){
-     const value=reactiveValue(p,p.type==='L');
-     branches.push({p,a,b,real:0,imaginary:p.type==='L'?-1/(omega*value):omega*value});continue;
+   if(isCapacitor(p)||isInductor(p)){
+     const value=reactiveValue(p,isInductor(p));
+     branches.push({p,a,b,real:0,imaginary:isInductor(p)?-1/(omega*value):omega*value});continue;
    }
    const resistance=isResistor(p)?valueOf(p):isColdPtc(p)?coldPtcSettings(p).resistance:
      isLightResistor(p)?lightDeviceSettings(p).resistance:isNtc(p)||isRheostat(p)?variableResistance(p):undefined;
@@ -1227,11 +1228,11 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  }
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||isSensor(p)||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
- const unsupported=doc.parts.find(p=>['simulator-xgl-impedance','simulator-coilcraft-ideal-inductor'].includes(sourceParts[p.type]?.modelId)||
-   (!['L','G'].includes(p.type)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isRingPair(p)&&!isDebounce(p)&&!isTrafficDemo(p)&&!isJkFlipFlop(p)&&!isClockedCounter(p)&&!isKingbrightDisplay(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
+ const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
+ const unsupported=doc.parts.find(p=>sourceParts[p.type]?.modelId==='simulator-xgl-impedance'||
+   (p.type!=='G'&&!isInductor(p)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isRingPair(p)&&!isDebounce(p)&&!isTrafficDemo(p)&&!isJkFlipFlop(p)&&!isClockedCounter(p)&&!isKingbrightDisplay(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
- const unsupportedTransient=transient&&doc.parts.find(p=>(p.type==='L'&&!transient.inductors.has(p.id))||
+ const unsupportedTransient=transient&&doc.parts.find(p=>(isInductor(p)&&!transient.inductors.has(p.id))||
    (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
  if(unsupportedTransient)throw Error('Transient mode does not support '+unsupportedTransient.designator);
  const unsupportedPulse=sourceOverrides&&doc.parts.find(p=>outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p));
@@ -1386,7 +1387,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const dcPaths=elements.filter(({p})=>!isCapacitor(p)||transient?.capacitors.has(p.id));
  const nodeIds=[...new Set(dcPaths.flatMap(({a,b,inputs})=>[a,b,...(inputs??[])]))].filter(id=>!grounds.has(id));
  const indices=new Map(nodeIds.map((id,index)=>[id,index]));
- const sources=elements.filter(({p,resistance,inputs,comparator})=>inputs||comparator||(isDc12Coil(p)&&transient?.inductors.has(p.id))||isDcSource(p)||isLinearAcSource(p)||isPwmSource(p)||p.type==='L'||resistance===0);
+ const sources=elements.filter(({p,resistance,inputs,comparator})=>inputs||comparator||(isDc12Coil(p)&&transient?.inductors.has(p.id))||isDcSource(p)||isLinearAcSource(p)||isPwmSource(p)||isInductor(p)||resistance===0);
  const size=nodeIds.length+sources.length;
  const matrix=Array.from({length:size},()=>new Float64Array(size+1));
  const add=(row,col,value)=>{if(row!==undefined&&col!==undefined)matrix[row][col]+=value};
@@ -1421,7 +1422,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      add(branch,branch,-resistance-(coil?.resistance??0));add(branch,size,-resistance*inductor.currentA);
      currentBranches.set(p.id,branch);
    }else{
-     if(resistance===0||p.type==='L')currentBranches.set(p.id,branch);
+     if(resistance===0||isInductor(p))currentBranches.set(p.id,branch);
      const override=sourceOverrides?.get(p.id)??transient?.sourceVoltages?.get(p.id);
      add(branch,size,override??(isDcSource(p)?valueOf(p):0));
    }
@@ -1744,7 +1745,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
 }
 
 function solveSurgePulse(doc,relayStates,source){
- if(doc.parts.some(part=>part.type==='L'||isCapacitor(part)))
+ if(doc.parts.some(part=>isInductor(part)||isCapacitor(part)))
    throw Error('The rectangular surge estimate requires a circuit without capacitors or inductors.');
  const fields=String(source.value).match(/^\s*([\d.]+)\s*V\s*idle\s*;\s*([\d.]+)\s*V\s*pulse\s*,\s*([\d.]+)\s*ms\s*$/i);
  const [idleVoltage,pulseVoltage,widthMs]=fields?.slice(1).map(Number)??[];
@@ -1766,7 +1767,7 @@ function solveSurgePulse(doc,relayStates,source){
 }
 
 function solvePwmAverage(doc,relayStates,sources){
- if(doc.parts.some(part=>part.type==='L'||isCapacitor(part)))
+ if(doc.parts.some(part=>isInductor(part)||isCapacitor(part)))
    throw Error('PWM period-average analysis requires a circuit without capacitors or inductors.');
  const definitions=sources.map(part=>{
    const [frequencyText,dutyText,highText,...extra]=String(part.value??'').split(',').map(value=>value.trim());
@@ -1818,6 +1819,13 @@ function solvePwmAverage(doc,relayStates,sources){
 }
 
 function reactiveValue(part,inductor){
+ const coilcraft=sourceParts[part.type]?.fields?.inductanceMicrohenries;
+ if(coilcraft&&isInductor(part)){
+   const microhenries=Number(part.properties?.inductanceMicrohenries??coilcraft.default);
+   if(!Number.isFinite(microhenries)||microhenries<coilcraft.min||microhenries>coilcraft.max)
+     throw Error('Invalid model inductance for '+part.designator);
+   return microhenries*1e-6;
+ }
  const field=String(part.value??'').split(';',1)[0];
  const value=valueOf({...part,value:field.replace(inductor?/^\s*L\s+/i:/^\s*C\s+/i,'')});
  if(value<=0)throw Error('Enter a positive '+(inductor?'inductance':'capacitance')+' for '+part.designator);
@@ -1834,15 +1842,15 @@ function solveReactiveTransient(doc,duration,includeInductors,sourceStep,initial
    if(!Number.isFinite(sourceStep.time)||sourceStep.time<0||sourceStep.time>=duration||!Number.isFinite(sourceStep.voltage))
      throw Error('Enter a finite step voltage and a step time within the analysis duration.');
  }
- const devices=doc.parts.filter(part=>isCapacitor(part)||(includeInductors&&(part.type==='L'||isDc12Coil(part))));
+ const devices=doc.parts.filter(part=>isCapacitor(part)||(includeInductors&&(isInductor(part)||isDc12Coil(part))));
  if(!devices.length)throw Error(includeInductors?'Place a capacitor or inductor to run RLC transient analysis.':
    'Place a capacitor to run RC transient analysis.');
- const monitors=includeInductors&&devices.some(part=>part.type==='L'||isDc12Coil(part))
+ const monitors=includeInductors&&devices.some(part=>isInductor(part)||isDc12Coil(part))
    ?doc.parts.filter(part=>isIdealMosfet(part)||isFixedDiode(part)||isSourceNpn(part)):[];
  const operatingPoint=initialSteadyState?
    new Map(solveDC(doc).map(reading=>[reading.id,reading])):undefined;
  const reactiveTraces=devices.map(part=>{
-   const inductor=part.type==='L'||isDc12Coil(part),quantity=inductor?'currentA':'voltage';
+   const inductor=isInductor(part)||isDc12Coil(part),quantity=inductor?'currentA':'voltage';
    const details=String(part.value??'').split(';').slice(1);
    const magnitude=isDc12Coil(part)?dc12CoilSettings(part).henries:reactiveValue(part,inductor);
    const prefix=inductor?/^\s*Istart\s+/i:/^\s*Vstart\s+/i;
