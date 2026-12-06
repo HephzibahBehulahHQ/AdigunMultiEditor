@@ -3975,11 +3975,25 @@ for(const entry of siemensPlcDevices){
  const id='autocad:'+entry.id;
  const width=Math.max(...points.map(([x])=>Math.abs(x)))+18;
  const dcCpu=entry.family==='plc-cpu'&&pins.some(pin=>pin.name==='L+ / 24 V DC')&&pins.some(pin=>pin.name==='M / 24 V DC');
+ const sm1221=/^6ES7221-1B[FH]32-0XB0$/i.test(entry.manufacturerPartNumber);
+ const digitalInputs=pins.filter(pin=>pin.name.startsWith('DI '));
  sourceParts[id]={
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',category:'PLC & I/O',
    family:siemensPlcFamilies[entry.family],manufacturer:entry.manufacturer,model:entry.model,
    short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
-   schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,fields:entry.instanceProperties,
+   schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,fields:sm1221?{
+     ...entry.instanceProperties,backplaneCpu:{type:'string',default:'',label:'Backplane CPU'}
+   }:entry.instanceProperties,
+   ...(sm1221?{
+     modelId:'simatic-s7-1200-sm1221-input',
+     inputModule:{
+       channels:{inputPins:Object.fromEntries(digitalInputs.map(pin=>[pin.name.slice(3),pin.id]))},
+       inputSignalVoltage:{minimumVoltageV:15,maximumVoltageV:30},
+       inputGroups:pins.filter(pin=>/^[1-4]M$/.test(pin.name)).map(pin=>({
+         common:pin.id,inputs:digitalInputs.filter(input=>input.id.split('-')[0]===pin.id.split('-')[0]).map(input=>input.id)
+       }))
+     }
+   }:{}),
    ...(dcCpu?{
      modelId:'simatic-s7-1200-dc-cpu',
      controllerSupply:{minimumVoltageV:20.4,maximumVoltageV:28.8},
@@ -3993,7 +4007,8 @@ for(const entry of siemensPlcDevices){
    }:{}),
    specifications:entry.specifications,evidence:entry.sources,labels,
    circles:points.map(([x,y])=>[x,y,3.5]),previewBounds:`${-width} ${-bodyY-10} ${2*width} ${2*bodyY+20}`,
-   documentation:dcCpu?'Reports DC supply and onboard digital input states using the wired 1M reference. Program execution, outputs, analog inputs, and sensor power are excluded.':
+   documentation:sm1221?'Reports steady-state DC inputs using the wired group common and a powered classic CPU 1212C or 1214C. Input current and filter timing are excluded.':
+     dcCpu?'Reports DC supply and onboard digital input states using the wired 1M reference. Program execution, outputs, analog inputs, and sensor power are excluded.':
      'Manufacturer terminal map for wiring. This catalog model preserves each terminal as a distinct electrical endpoint.'
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,paths.join(' '),points];
@@ -4134,6 +4149,10 @@ for(const entry of hmiPanels){
  parts[id]=[entry.name,entry.partNumber,panelPath+ground,points];
 }
 export function backplaneCpuCandidates(doc,module){
+ if(sourceParts[module.type]?.modelId==='simatic-s7-1200-sm1221-input'){
+   return doc.parts.filter(part=>sourceParts[part.type]?.modelId==='simatic-s7-1200-dc-cpu'&&
+     /^autocad:siemens-6es721[24]-/.test(part.type));
+ }
  const compatible=sourceParts[module.type]?.inputModule?.backplaneCpuTypes??[];
  return doc.parts.filter(part=>part.type.startsWith('sps:')&&compatible.includes(part.type.slice(4)));
 }
