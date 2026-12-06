@@ -1910,11 +1910,34 @@ function finish(e){
    return;
  }
  if(drag?.kind==='box'){
-  const a=drag.a,b=point(e),inside=p=>p.x>=Math.min(a.x,b.x)&&p.x<=Math.max(a.x,b.x)&&p.y>=Math.min(a.y,b.y)&&p.y<=Math.max(a.y,b.y);
+   const a=drag.a,b=point(e);
+   const left=Math.min(a.x,b.x),right=Math.max(a.x,b.x),top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);
+   const intersects=(x1,y1,x2=x1,y2=y1)=>x2>=left&&x1<=right&&y2>=top&&y1<=bottom;
    const visible=visibleCanvasItems();
-   for(const p of visible.parts)if(inside(p)||pinOffsets(p).some((_,i)=>inside(pin(p,i))))addSelectedPart(p);
-  for(const w of visible.wires){const points=geometry(doc,w);if(points.some((p,i)=>i&&Math.max(p.x,points[i-1].x)>=Math.min(a.x,b.x)&&Math.min(p.x,points[i-1].x)<=Math.max(a.x,b.x)&&Math.max(p.y,points[i-1].y)>=Math.min(a.y,b.y)&&Math.min(p.y,points[i-1].y)<=Math.max(a.y,b.y)))selection.add(w.id);}
-  $('marquee').setAttribute('hidden','');draw();
+   const crossedSymbols=new Set();
+   if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>2){
+     for(const node of world.querySelectorAll('[data-part]')){
+       const bounds=node.querySelector('.part-symbol')?.getBoundingClientRect();
+       if(bounds&&(bounds.width||bounds.height)&&intersects((bounds.left-view.x)/view.k,(bounds.top-view.y)/view.k,
+         (bounds.right-view.x)/view.k,(bounds.bottom-view.y)/view.k))crossedSymbols.add(node.dataset.part);
+     }
+   }
+   for(const part of visible.parts){
+     if(crossedSymbols.has(part.id)||intersects(part.x,part.y)||pinOffsets(part).some((_,i)=>{
+       const terminal=pin(part,i);
+       return intersects(terminal.x,terminal.y);
+     }))addSelectedPart(part);
+   }
+   for(const wire of visible.wires){
+     const points=geometry(doc,wire);
+     if(points.some((point,index)=>{
+       if(!index)return false;
+       const previous=points[index-1];
+       return intersects(Math.min(point.x,previous.x),Math.min(point.y,previous.y),
+         Math.max(point.x,previous.x),Math.max(point.y,previous.y));
+     }))selection.add(wire.id);
+   }
+   $('marquee').setAttribute('hidden','');draw();
  }
  drag=null;
 }
