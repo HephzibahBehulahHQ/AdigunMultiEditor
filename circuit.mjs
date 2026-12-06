@@ -4100,11 +4100,17 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
  const supplyPositive=entry.channels?.powerPositivePin??'X11-1';
  const supplyNegative=entry.channels?.powerNegativePin??'X11-2';
  const outputPins=entry.channels?.outputPins;
+ const cpuOutputSupply=entry.channels?.outputSupplyPin??entry.channels?.relayCommonPins?.[0];
+ const cpuOutputs=cpu&&cpuOutputSupply&&Object.keys(outputPins??{}).length>0;
  sourceParts[key]={
    source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
    category:'PLC & I/O',family:g2Families[entry.kind],manufacturer:entry.manufacturer,
    model:entry.name,short:entry.partNumber,prefix:entry.prefix,pins:terminals.map(pin=>pin.label),terminals,wiring,
    ...(cpu?{modelId:'sps-siemens-g2-cpu',plcChannels:entry.channels,controllerSupply:entry.controllerSupply}:{}),
+   ...(cpuOutputs?{outputModule:{
+     outputPins,supplyPositive:cpuOutputSupply,supplyNegative:entry.channels.outputReturnPin,
+     supplyVoltage:{minimumVoltageV:20.4,maximumVoltageV:28.8}
+   }}:{}),
    ...(digitalInputs?{modelId:'sps-siemens-g2-digital-input',inputModule:entry}:{}),
    ...(digitalOutputs?{
      modelId:'sps-siemens-g2-digital-io',
@@ -4125,11 +4131,11 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
      backplaneCpu:{type:'string',default:'',label:'Backplane CPU'},
      ...(entry.selectableInputCommon?{inputCommonRail:{type:'choice',default:'negative',label:'Input common rail',
        choices:{negative:'Negative',positive:'Positive'}}}:{})
-   }:{}),...(digitalOutputs?Object.fromEntries(Object.keys(outputPins).map(channel=>[
+   }:{}),...(digitalOutputs||cpuOutputs?Object.fromEntries(Object.keys(outputPins).map(channel=>[
      'force'+channel,{type:'choice',default:'false',label:'Force '+channel,choices:{false:'Off',true:'On'}}
    ])):{})},
    specifications:entry.terminalNotes,evidence:entry.source,
-   documentation:cpu?'Run shows CPU supply status and wired digital input levels. Output actuation and tag execution are pending.':
+   documentation:cpu?'Run shows CPU power, wired digital inputs, and manually forced outputs. Output switches are ideal and PLC program execution and timing are excluded.':
      digitalOutputs?'Run reads wired inputs where present and applies manually forced outputs with a powered compatible G2 CPU and the correct field supply. Output timing and PLC program execution are excluded.':
      digitalInputs?'Run reads wired digital inputs when the selected compatible backplane CPU is powered. Output and analog simulation are pending.':
      'Verified schematic and terminal map. Backplane and channel simulation are pending.',

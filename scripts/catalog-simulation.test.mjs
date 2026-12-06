@@ -135,6 +135,43 @@ test('G2 output groups source from their own field supply or isolated relay comm
     }
   }
 });
+test('all six G2 CPUs separate onboard output power from processor power',()=>{
+  const variants=['1212CG2','1212CG2Relay','1212CG2AcRelay','1214CG2Relay','1214CG2Transistor','1214CG2AcRelay'];
+  for(const variant of variants){
+    const type='sps:siemensS7'+variant;
+    const {plcChannels,outputModule,terminals}=sourceParts[type];
+    const relay=Boolean(plcChannels.relayCommonPins);
+    const ac=variant.endsWith('AcRelay');
+    const indexOf=id=>terminals.findIndex(pin=>pin.id===id);
+    const count=variant.startsWith('1212')?6:10;
+    assert.equal(Object.keys(outputModule.outputPins).length,count);
+    for(const [channel,output] of Object.entries(outputModule.outputPins)){
+      const cpu=makePart('cpu',type,{['force'+channel]:'true'});
+      const parts=[cpu,makePart('g','G'),{...makePart('v','V'),value:'24 V'},
+        {...makePart('load','R'),value:'100 Ω'}];
+      if(ac)parts.push(makePart('ac','sps:singlePhaseSupply'));
+      const power=[wire('cpu-l',ac?'ac':'v',0,'cpu',indexOf(plcChannels.powerPositivePin)),
+        wire('cpu-m',ac?'ac':'v',1,'cpu',indexOf(plcChannels.powerNegativePin))];
+      const outputPositive=relay?plcChannels.relayCommonPins[1]:outputModule.supplyPositive;
+      const outputFeed=[wire('field-l','v',0,'cpu',indexOf(outputPositive))];
+      if(!relay)outputFeed.push(wire('field-m','v',1,'cpu',indexOf(outputModule.supplyNegative)));
+      const load=[wire('ground','v',1,'g',0),wire('return','load',1,'v',1),
+        wire('out','cpu',indexOf(output),'load',0)];
+      const doc={parts,wires:[...power,...outputFeed,...load]};
+      const result=evaluateControl(doc).find(item=>item.id==='cpu');
+      assert.deepEqual(Object.keys(result.outputs).filter(key=>result.outputs[key]),[channel]);
+      near(solveDC(doc,new Map([['cpu',result.relayState]])).find(item=>item.id==='load').voltage,24,variant+' '+channel);
+      doc.wires=[...outputFeed,...load];
+      assert.equal(evaluateControl(doc).find(item=>item.id==='cpu').outputs[channel],false);
+      if(!relay){
+        doc.wires=[...power,...load];
+        const noField=evaluateControl(doc).find(item=>item.id==='cpu');
+        assert.equal(noField.active,true);
+        assert.equal(noField.outputs[channel],false);
+      }
+    }
+  }
+});
 function seriesCircuit(device,from,to){
   return {
     parts:[{...makePart('v','V'),value:'5 V'},device,{...makePart('r','R'),value:'10 Ω'},makePart('g','G')],
