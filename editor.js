@@ -1963,12 +1963,21 @@ function setPage(index,persist=true){if(run)toggleRun(false);
  placementFragment=null;
  tagFilter='';
  editingGroup=undefined;
+ const previous=doc===pages[page]?pageHistories[page]:null;
+ const switching=Boolean(previous)&&index!==page;
+ if(switching)previous.view={...view};
  page=index;doc=pages[page];selection.clear();pending=null;hover=null;
  const pageHistory=pageHistories[index]??={undo:[],redo:[]};
  undo=pageHistory.undo;redo=pageHistory.redo;
+ if(switching)view=pageHistory.view?{...pageHistory.view}:{x:innerWidth/2,y:innerHeight/2,k:1};
  if(persist)markWorkspaceEdited();
  else updatePagePicker();
  draw();
+ if(switching&&!pageHistory.view){
+   const bounds=world.getBBox();
+   view.x-=bounds.x+bounds.width/2;view.y-=bounds.y+bounds.height/2;
+   applyView();applyDiagramFormat();updateCanvasScrollbars();
+ }
 }
 function updatePagePicker(){
  const picker=$('page'),active=$('activePageName');
