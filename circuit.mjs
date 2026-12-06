@@ -27,7 +27,7 @@ import {simulatorStLm317} from './simulator-st-lm317.mjs';
 import {simulatorStL78} from './simulator-st-l78.mjs';
 import {simulatorEeprom} from './simulator-eeprom.mjs';
 import {simulatorSamtecHeaders} from './simulator-samtec-headers.mjs';
-import {coilcraftAcModels} from './simulator-coilcraft-ac.mjs?v=2';
+import {coilcraftAcModels} from './simulator-coilcraft-ac.mjs?v=3';
 import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
 import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals,disconnectTerminals} from './autocad-terminals.mjs?v=29';
 import {cylindricalCh10x38} from './autocad-eti-ch10x38.mjs?v=1';
