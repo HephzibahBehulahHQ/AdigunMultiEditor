@@ -4283,6 +4283,29 @@ for(const entry of phoenixTerminalSwitches){
  parts[id]=[entry.name,entry.partNumber,switchingPaths[0],points];
 }
 const siriusMainPairs=[['1/L1','2/T1'],['3/L2','4/T2'],['5/L3','6/T3']];
+for(const id of ['autocad:schneider-electric-lc1d09bd','autocad:siemens-3rt2026-2kb40']){
+ const device=sourceParts[id];
+ const terminalIndex=label=>device.terminals.findIndex(pin=>pin.localNumber===label);
+ const switchingSequence=[[['21','22']],[...siriusMainPairs,['13','14']]].map(groups=>
+   groups.map(pair=>pair.map(terminalIndex)));
+ const contactColumns=new Map(switchingSequence.flat().map(([first,second])=>{
+   const terminal=device.terminals[first];
+   return [terminal.x,switchingSequence[0].some(pair=>pair[1]===second)];
+ }));
+ const energizedArtwork=device.artwork.map(segment=>{
+   const [tag,attrs,content]=segment;
+   const blade=tag==='path'&&attrs.d?.match(/^M(-?\d+) -15L(-?\d+) (?:6|15)$/);
+   if(!blade||!contactColumns.has(Number(blade[1])))return segment;
+   const x=Number(blade[1]),opens=contactColumns.get(x);
+   return [tag,{...attrs,d:`M${x} -15L${opens?x+10:x} ${opens?6:15}`},content];
+ });
+ Object.assign(device,{
+   modelId:'manual-relay-contacts',wiring:[],switchingSequence,switchingArtwork:[device.artwork,energizedArtwork],
+   fields:{...device.fields,switchingStep:{type:'choice',default:'1',label:'Coil position',
+     choices:{1:'De-energized',2:'Energized'}}},
+   documentation:'The selected coil position controls ideal continuity of the three main poles and auxiliary contacts. Coil current and automatic operation are excluded.'
+ });
+}
 function siriusClosedMainArtwork(artwork){
  return artwork.map(([tag,attrs,content])=>{
    const contact=tag==='path'&&attrs.d?.match(/^M(-?\d+) -34L(-?\d+) -14$/);
