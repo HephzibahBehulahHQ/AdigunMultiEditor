@@ -1166,7 +1166,13 @@ function updatePropertyPanel(){
  const part=doc.parts.find(item=>selection.has(item.id));
  const wire=part?undefined:doc.wires.find(item=>selection.has(item.id));
  if(part===displayedPart&&wire===displayedWire&&propertyFields.childElementCount&&(part||wire||displayedFormat===doc.format)){
-   if(part)syncPropertyGeometry(part);
+   if(part){
+     syncPropertyGeometry(part);
+     syncPropertyField(propertyPanel.elements.namedItem('designator'),part.designator);
+     syncPropertyField(propertyPanel.elements.namedItem('value'),part.value);
+     const caption=propertyPanel.elements.namedItem('source:Caption');
+     if(caption&&caption.tagName!=='SELECT')syncPropertyField(caption,part.properties?.Caption??sourceParts[part.type].fields.Caption.default??'');
+   }
    const winding=propertyFields.querySelector('[data-winding-connection]');
    if(winding)winding.textContent='Winding connection · '+windingConnection(doc,part.id,run?relayStates:undefined);
    updateSimulationReadout();
@@ -1417,6 +1423,7 @@ function updatePropertyPanel(){
        if(stored&&!linked)field.add(new Option('Unavailable CPU',stored));
        field.value=linked?'id:'+linked.id:stored??'';
      }else field.value=part.properties?.[key]??schema.default??'';
+     if(key==='Caption'&&field.tagName!=='SELECT')field.defaultValue=field.value;
      if(Number.isInteger(schema.maximumLength))field.maxLength=schema.maximumLength;
      if(source.logical&&/^(?:#[0-9a-f]{3,8}|none|currentColor)$/i.test(schema.default))field.pattern='(?:#[0-9a-fA-F]{3,8}|none|currentColor)';
      label.append(field);propertyFields.append(label);
@@ -1424,7 +1431,7 @@ function updatePropertyPanel(){
  }
  for(const [label,key] of [['Designator','designator'],['Value','value']]){
    const field=document.createElement('label'),input=document.createElement('input');
-   field.textContent=label;input.name=key;input.value=part[key];input.required=key==='designator'&&Boolean(part.designator);
+   field.textContent=label;input.name=key;input.defaultValue=part[key];input.required=key==='designator'&&Boolean(part.designator);
    field.append(input);propertyFields.append(field);
  }
  const submit=document.createElement('button');submit.textContent='Apply';propertyFields.append(submit);
@@ -1525,15 +1532,15 @@ function updatePropertyPanel(){
    }
  }
 }
+function syncPropertyField(field,current){
+ const value=String(current??'');
+ if(field.defaultValue===value)return;
+ const pristine=field.value===field.defaultValue&&!field.validity.badInput;
+ field.defaultValue=value;
+ if(pristine)field.value=value;
+}
 function syncPropertyGeometry(part){
- for(const key of ['x','y','r']){
-   const field=propertyPanel.elements.namedItem(key);
-   const value=String(part[key]??0);
-   if(field.defaultValue===value)continue;
-   const pristine=field.value===field.defaultValue&&!field.validity.badInput;
-   field.defaultValue=value;
-   if(pristine)field.value=value;
- }
+ for(const key of ['x','y','r'])syncPropertyField(propertyPanel.elements.namedItem(key),part[key]??0);
  for(const key of ['fx','fy']){
    const field=propertyPanel.elements.namedItem(key);
    const checked=part[key]===-1;
@@ -1910,7 +1917,6 @@ form.addEventListener('submit',e=>{
      p.designator=designator.value.trim()||p.designator;
      p.value=value.value.trim();
    }
-   displayedPart=null;
  });
  closeInspector();
 });
