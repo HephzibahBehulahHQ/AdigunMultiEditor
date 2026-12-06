@@ -963,6 +963,16 @@ const libraryGroups=createLibraryGroups(sourceParts);
 const librarySearchIndex=new Map();
 const librarySearchText=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const compactPartNumber=value=>librarySearchText(value).replace(/[^a-z0-9]/g,'');
+const orderCodeFields=new Set([
+ 'ordercode','ordernumber','shortordercode','articlenumber','partnumber',
+ 'manufacturerpartnumber','mpn','catalogcode','catalognumber','cataloguecode','cataloguenumber'
+]);
+function componentOrderCodes(source){
+ return Object.entries(source?.specifications??{})
+   .filter(([key])=>orderCodeFields.has(compactPartNumber(key)))
+   .map(([,entry])=>entry&&typeof entry==='object'?entry.value:entry)
+   .filter(value=>typeof value==='string'||typeof value==='number');
+}
 function renderLibrary(){
  const target=$('componentGroups'),query=librarySearchText(componentSearch.value.trim());
  const searchTerms=query.split(/\s+/).filter(Boolean);
@@ -973,11 +983,11 @@ function renderLibrary(){
    const matching=searchTerms.length?types.filter(type=>{
      if(!librarySearchIndex.has(type)){
        const source=sourceParts[type];
-       const order=source?.specifications?.['Order code'];
-       const identifiers=[type.split(':').at(-1),source?.short,source?.model,typeof order==='object'?order?.value:order];
+       const orderCodes=componentOrderCodes(source);
+       const identifiers=[type.split(':').at(-1),source?.short,source?.model,...orderCodes];
        const name=[
          type,category,...parts[type].slice(0,2),source?.short,source?.model,source?.manufacturer,source?.package,
-         source?.source,source?.secondarySource?.name,source?.keywords,identifiers.at(-1),...(source?.pins||[])
+         source?.source,source?.secondarySource?.name,source?.keywords,...orderCodes,...(source?.pins||[])
        ].join(' ');
        librarySearchIndex.set(type,{text:librarySearchText(name),ids:identifiers.map(compactPartNumber).filter(Boolean)});
      }
