@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=511';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=512';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -19,6 +19,7 @@ const logicalPins={
  'active.atmega328p-ultrasonic-ranger':{D9:'15',D8:'14',SDA:'27',SCL:'28',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-servo-control':{A0:'23',D9:'15',AREF:'21',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-stepper-control':{D2:'4',D3:'5',D4:'6',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
+ 'active.raspberry-pi-pico-voltmeter':{ADC0:'31',AGND:'33',VCC:'36',GND:'38',SDA:'6',SCL:'7'},
  'input.b3f-1000-sample-sequence':{VCC:'1',OUT:'3'},
  'active.atmega328p-alu4':{A0:'2',A1:'3',A2:'4',A3:'5',B0:'6',B1:'11',B2:'12',B3:'13',SUB:'14',
    SUM0:'23',SUM1:'24',SUM2:'25',SUM3:'26',CARRY:'27',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
@@ -174,7 +175,8 @@ export function readSimulatorSchematic(project){
      type==='simulator:sensor.us100-echo-port'?Object.fromEntries(
        Object.entries({Echo:'echoUs',Minimum:'minimumMm',Maximum:'maximumMm'}).map(([label,key])=>
          [key,String(value).match(new RegExp('(?:^|;)\\s*'+label+'\\s+([\\d.]+)','i'))?.[1]??''])):
-     type==='simulator:output.ssd1306-oled-port'?{address:String(value).match(/(?:^|;)\s*I2C\s+(0x[0-9a-f]+)\s*(?=;|$)/i)?.[1]??''}:
+     ['simulator:output.ssd1306-oled-port','simulator:output.pico-ssd1306-oled-port'].includes(type)?
+       {address:String(value).match(/(?:^|;)\s*I2C\s+(0x[0-9a-f]+)\s*(?=;|$)/i)?.[1]??''}:
      type==='simulator:output.parallax-serial-lcd-port'?{baud:String(value).match(/(?:^|;)\s*(\d+)\s+baud\s*(?=;|$)/i)?.[1]??''}:
      type==='simulator:active.atmega328p-button-toggle'?{stableSamples:String(value).match(/(?:^|;)\s*Stable\s+(\d+)(?=\s*(?:;|$))/i)?.[1]??''}:
      type==='simulator:input.b3f-1000-sample-sequence'?{
