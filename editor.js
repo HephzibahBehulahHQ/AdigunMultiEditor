@@ -1978,10 +1978,23 @@ function cut(){
 function remove(clearGraphics=false){
  if(!selection.size&&!(clearGraphics&&doc.graphics?.length))return;
  edit(()=>{
+  const survivingWires=doc.wires.filter(wire=>!selection.has(wire.id));
+  const junctionCounts=new Map();
+  for(const wire of survivingWires){
+   const junctions=new Set([wire.a,wire.b,...(wire.via??[])].map(anchor=>anchor.j).filter(Boolean));
+   for(const junction of junctions)junctionCounts.set(junction,(junctionCounts.get(junction)??0)+1);
+  }
+  doc.wires=survivingWires.filter(wire=>{
+   const lostEnds=['a','b'].filter(key=>selection.has(wire[key].part));
+   if(!lostEnds.length)return true;
+   const sharedJunction=[wire.a,wire.b,...(wire.via??[])].some(anchor=>junctionCounts.get(anchor.j)>1);
+   if(!sharedJunction&&!wire.continuations?.length)return false;
+   for(const key of lostEnds)wire[key]=endpoint(doc,wire[key]);
+   return true;
+  });
   doc.parts=doc.parts.filter(p=>!selection.has(p.id));
   for(const p of doc.parts)if(selection.has(p.containerId))delete p.containerId;
   pruneGroups();
-  doc.wires=doc.wires.filter(w=>![w.id,w.a.part,w.b.part].some(k=>selection.has(k)));
   if(clearGraphics)delete doc.graphics;
   selection.clear();pending=null;hover=null;
  });
