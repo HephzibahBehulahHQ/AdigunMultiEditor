@@ -4317,7 +4317,7 @@ const menuActions={
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{
    if(store(projectPrefix+id(),`${$('title').value || 'Untitled Circuit'} (copy)`))notice('Project copy saved in this browser');
  },
- 'Export as / AdigunMultiEditor JSON':exportFile,'Export as / SVG':downloadSvg,'Export as / PDF':printCircuit,'Export as / URL':actions.Share,
+ 'Export as / AdigunMultiEditor JSON':exportProject,'Export as / SVG':downloadSvg,'Export as / PDF':printCircuit,'Export as / URL':actions.Share,
  'Export as / PNG':()=>downloadImage('png'),'Export as / JPEG':()=>downloadImage('jpg'),
  'Export as / HTML':downloadHtml,'Embed / HTML':()=>embedCircuit('HTML'),'Embed / SVG':()=>embedCircuit('SVG'),'Embed / IFrame':()=>embedCircuit('IFrame'),
  'Publish / Share link':actions.Share,'Publish / Portable HTML':downloadHtml,'Print...':printCircuit,'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
