@@ -2388,6 +2388,10 @@ for(const entry of [...simulatorNexperiaMosfet,{
      baud:{type:'number',label:'Baud rate',default:9600,min:300,max:1000000}},
    documentation:'TXD (PD1, package pin 3) generates an ideal 8N1 frame with eight LSB-first data bits. Run reports the frame and idle LED current.'};
  parts[uart]=[uartName,'Byte 0xA5; Baud 9600',path,points];
+ const alu='simulator:active.atmega328p-alu4',aluName='Microchip ATmega328P-PU · Four-bit ALU';
+ sourceParts[alu]={...sourceParts[blink],model:aluName,short:'Four-bit ALU',fields:{},
+   documentation:'The source demonstration reads operands on PD0–PD7 and the subtract selector on PB0. PC0–PC4 carry the four result bits and carry or no-borrow flag. Run evaluates the combinational behavior.'};
+ parts[alu]=[aluName,'ATmega328P-PU',path,points];
 }
 // Vishay TSOP38438 pin map and supply ratings from the Simulator ledger.
 {

@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=505';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=506';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -2484,12 +2484,35 @@ function evaluateWiredControl(doc,devices,relayStates){
          state:'D9 PWM · ADC '+adcCount+' / 1023 · '+frequency+' Hz · '+(100*dutyCycle).toFixed(2)+'% · '+(1000*averageCurrentA).toFixed(3)+' mA avg'};
      }
      const blink=part.type==='simulator:active.atmega328p-blink',uart=part.type==='simulator:active.atmega328p-uart-tx';
-     if(blink||uart){
+     const alu=part.type==='simulator:active.atmega328p-alu4';
+     if(blink||uart||alu){
        const supply=supplies.find(s=>s.dc&&s.positive===positive&&s.negative===ground&&s.value>=2.7&&s.value<=5.5);
        const reset=terminal('1');
        const pullup=doc.parts.some(p=>isResistor(p)&&across(p,reset,positive)&&valueOf(p)>0);
        const bypass=doc.parts.filter(p=>isCapacitor(p)&&across(p,positive,ground)&&valueOf(p)>0);
        if(!supply||!pullup||bypass.length<2)return {...result,state:'Fit a reset pull-up and two supply bypass capacitors'};
+       if(alu){
+         const inputPins=['2','3','4','5','6','11','12','13','14'];
+         const voltages=inputPins.map(pin=>{
+           const signal=terminal(pin);
+           if(signal===undefined)return NaN;
+           const candidates=supplies.filter(s=>s!==supply&&s.dc&&s.negative===ground&&s.positive===signal);
+           return candidates.length===1?candidates[0].value:NaN;
+         });
+         const outputs=['23','24','25','26','27'].map(pin=>ledLoad(terminal(pin),ground,positive));
+         if(voltages.some(v=>!(v>=0&&v<=supply.value))||outputs.some(load=>!load))
+           return {...result,state:'Wire both four-bit operands, SUB, and the five current-limited LED outputs'};
+         const logicThresholdV=supply.value/2,bits=voltages.map(v=>v>=logicThresholdV);
+         const aBits=bits.slice(0,4),bBits=bits.slice(4,8),subtract=bits[8];
+         const number=operand=>operand.reduce((value,bit,i)=>value|(Number(bit)<<i),0);
+         const a=number(aBits),b=number(bBits),adjustedB=subtract?b^15:b;
+         const total=a+adjustedB+Number(subtract),sum=total&15,carryOut=Boolean(total&16),borrow=subtract&&!carryOut;
+         const sumBits=[0,1,2,3].map(bit=>Boolean(sum&(1<<bit))),outputBits=[...sumBits,carryOut];
+         const outputCurrents=outputs.map(({resistance,forwardVoltage},i)=>outputBits[i]?Math.max(0,(supply.value-forwardVoltage)/resistance):0);
+         return {...result,active:true,a,b,aBits,bBits,subtract,adjustedB,sum,sumBits,carryOut,borrow,outputBits,outputCurrents,
+           supplyVoltage:supply.value,logicThresholdV,operation:subtract?'subtract':'add',
+           state:a+(subtract?' − ':' + ')+b+' = '+sum+' (4-bit) · '+(subtract?'borrow '+Number(borrow):'carry '+Number(carryOut))};
+       }
        const load=ledLoad(terminal(uart?'3':'19'),ground,positive);
        if(!load)return {...result,state:'Wire '+(uart?'TXD':'D13')+' through a series resistor and LED to ground'};
        const ledCurrentA=Math.max(0,(supply.value-load.forwardVoltage)/load.resistance);
