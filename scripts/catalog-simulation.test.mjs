@@ -34,6 +34,40 @@ test('classic SM 1221 inputs require their own group common and a powered compat
     }
   }
 });
+test('SM 1223 reads isolated inputs and sources only forced outputs on a valid field supply',()=>{
+  const cpu=makePart('cpu','autocad:siemens-6es7214-1ag40-0xb0');
+  const type='electrocad:siemens.sm1223.6es7223-1bh32-0xb0';
+  const {inputModule,outputModule,terminals}=sourceParts[type];
+  const cpuPins=sourceParts[cpu.type].terminals;
+  const {powerPositivePin,powerNegativePin}=sourceParts[cpu.type].plcChannels;
+  const modulePin=id=>terminals.findIndex(pin=>pin.id===id);
+  const cpuPin=id=>cpuPins.findIndex(pin=>pin.id===id);
+  const parts=[{...makePart('v','V'),value:'24 V'},cpu,makePart('g','G'),
+    {...makePart('load','R'),value:'100 Ω'}];
+  const busPower=[wire('cpu-l','v',0,'cpu',cpuPin(powerPositivePin)),
+    wire('cpu-m','v',1,'cpu',cpuPin(powerNegativePin)),wire('ground','v',1,'g',0)];
+  const fieldPower=[wire('field-l','v',0,'io',modulePin(outputModule.supplyPositive)),
+    wire('field-m','v',1,'io',modulePin(outputModule.supplyNegative))];
+  for(let i=0;i<8;i++){
+    const input='I'+i,output='Q'+i,inputPin=inputModule.channels.inputPins[input];
+    const common=inputModule.inputGroups.find(group=>group.inputs.includes(inputPin)).common;
+    const module=makePart('io',type,{backplaneCpu:'id:cpu',['force'+output]:'true'});
+    const field=[wire('input','v',0,'io',modulePin(inputPin)),wire('common','v',1,'io',modulePin(common)),
+      wire('out','io',modulePin(outputModule.outputPins[output]),'load',0),wire('return','load',1,'v',1)];
+    const doc={parts:[...parts,module],wires:[...busPower,...fieldPower,...field]};
+    const result=evaluateControl(doc).find(item=>item.id==='io');
+    assert.deepEqual(Object.keys(result.inputs).filter(channel=>result.inputs[channel]),[input]);
+    assert.deepEqual(Object.keys(result.outputs).filter(channel=>result.outputs[channel]),[output]);
+    near(solveDC(doc,new Map([['io',result.active]])).find(item=>item.id==='load').voltage,24,output);
+    doc.wires=doc.wires.filter(connection=>connection.id!=='input');
+    doc.wires.push(wire('feedback','io',modulePin(outputModule.outputPins[output]),'io',modulePin(inputPin)));
+    assert.equal(evaluateControl(doc).find(item=>item.id==='io').inputs[input],true);
+    doc.wires=[...busPower,...field];
+    const unpowered=evaluateControl(doc).find(item=>item.id==='io');
+    assert.equal(unpowered.inputs[input],true);
+    assert.equal(unpowered.outputs[output],false);
+  }
+});
 function seriesCircuit(device,from,to){
   return {
     parts:[{...makePart('v','V'),value:'5 V'},device,{...makePart('r','R'),value:'10 Ω'},makePart('g','G')],
