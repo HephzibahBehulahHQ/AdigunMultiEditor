@@ -52,7 +52,7 @@ const drawingReports=new Set([
 const emptyPage=()=>({parts:[],wires:[]});
 let projectKey=null,pages=[emptyPage()];
 const pageHistories=[];
-const sheetImportCommand=Symbol('sheet import');
+const sheetInsertionCommand=Symbol('sheet insertion');
 let workspaceActive=false,workspaceDirty=false;
 let savedProjectState;
 try{localStorage.removeItem('adigun-multi-editor:autosave')}catch{}
@@ -160,9 +160,9 @@ function history(from,to){
  cancelDrag();
  if(!from.length)return;
  const entry=from.pop();
- if(entry[sheetImportCommand]){
-   if(from===redo)insertImportedSheets(entry);
-   else undoImportedSheets(entry);
+ if(entry[sheetInsertionCommand]){
+   if(from===redo)insertSheets(entry);
+   else undoSheetInsertion(entry);
    checkSavedProjectState();
    return;
  }
@@ -1036,7 +1036,7 @@ function setPlacement(type,properties){
 function choose(type,properties){setPlacement(type,properties);selectMode('Select');draw()}
 const componentPanel=$('componentPanel'), propertyPanel=$('propertyPanel');
 const componentSearch=$('componentSearch'), componentDetails=$('componentDetails'), propertyFields=$('propertyFields');
-let displayedPart=null,displayedFormat,displayedWire;
+let displayedPart=null,displayedFormat,displayedWire,displayedDiagram;
 const libraryGroups=createLibraryGroups(sourceParts);
 const librarySearchIndex=new Map();
 const librarySearchText=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
@@ -1178,13 +1178,18 @@ function updatePropertyPanel(){
  if(propertyPanel.hidden)return;
  const part=doc.parts.find(item=>selection.has(item.id));
  const wire=part?undefined:doc.wires.find(item=>selection.has(item.id));
- if(part===displayedPart&&wire===displayedWire&&propertyFields.childElementCount&&(part||wire||displayedFormat===doc.format)){
+ if(part===displayedPart&&wire===displayedWire&&propertyFields.childElementCount&&(part||wire||
+   (displayedDiagram===doc&&displayedFormat===doc.format))){
    if(part){
      syncPropertyGeometry(part);
      syncPropertyField(propertyPanel.elements.namedItem('designator'),part.designator);
      syncPropertyField(propertyPanel.elements.namedItem('value'),part.value);
      const caption=propertyPanel.elements.namedItem('source:Caption');
      if(caption&&caption.tagName!=='SELECT')syncPropertyField(caption,part.properties?.Caption??sourceParts[part.type].fields.Caption.default??'');
+   }
+   if(!part&&!wire){
+     const nameField=propertyFields.querySelector('[data-sheet-name]');
+     if(nameField)syncPropertyField(nameField,sheetName(doc,page));
    }
    const winding=propertyFields.querySelector('[data-winding-connection]');
    if(winding)winding.textContent='Winding connection · '+windingConnection(doc,part.id,run?relayStates:undefined);
@@ -1204,7 +1209,7 @@ function updatePropertyPanel(){
    }
    return;
  }
- displayedPart=part;displayedWire=wire;displayedFormat=doc.format;propertyFields.replaceChildren();
+ displayedPart=part;displayedWire=wire;displayedFormat=doc.format;displayedDiagram=doc;propertyFields.replaceChildren();
  if(wire){
    const heading=document.createElement('strong');heading.textContent='Wire style';propertyFields.append(heading);
    const width=document.createElement('input'),pattern=document.createElement('select'),relation=document.createElement('select');
@@ -1248,6 +1253,18 @@ function updatePropertyPanel(){
  }
  if(!part){
    const heading=document.createElement('strong');heading.textContent='Diagram';propertyFields.append(heading);
+   const nameLabel=document.createElement('label'),nameField=document.createElement('input');
+   nameField.type='text';nameField.maxLength=80;nameField.dataset.sheetName='';
+   nameField.defaultValue=sheetName(doc,page);
+   nameField.onchange=()=>{
+     const name=nameField.value.trim();
+     nameField.value=name||sheetName(doc,page);
+     if(name&&name!==sheetName(doc,page))edit(()=>{doc.name=name});
+   };
+   nameField.onkeydown=event=>{
+     if(event.key==='Enter'){event.preventDefault();nameField.blur()}
+   };
+   nameLabel.append('Sheet name',nameField);propertyFields.append(nameLabel);
    const hint=document.createElement('p');
    hint.textContent='Select a component or wire to edit its properties.';
    propertyFields.append(hint);
@@ -2203,9 +2220,10 @@ function setPage(index,persist=true){if(run)toggleRun(false);
    applyView();applyDiagramFormat();updateCanvasScrollbars();
  }
 }
+const sheetName=(sheet,index)=>typeof sheet.name==='string'&&sheet.name.trim()?sheet.name:'Page-'+(index+1);
 function updatePagePicker(){
  const picker=$('page'),active=$('activePageName');
- picker.replaceChildren(...pages.map((sheet,i)=>new Option(typeof sheet.name==='string'&&sheet.name.trim()?sheet.name:'Page-'+(i+1),i)));
+ picker.replaceChildren(...pages.map((sheet,i)=>new Option(sheetName(sheet,i),i)));
  picker.value=page;
  active.textContent=picker.selectedOptions[0].textContent;
  active.title=active.textContent;
@@ -2256,7 +2274,7 @@ function exportDrawSheetXml(){
  try{downloadBlob(new Blob([writeDrawSheetXml(projectData(),geometry,electricalXmlShape)],{type:'application/xml'}),'xml')}
  catch(error){notice(error.message||'Could not export DrawSheet XML')}
 }
-function insertImportedSheets(batch){
+function insertSheets(batch){
  const nextIndex=pageHistories.indexOf(batch.next);
  const index=nextIndex<0?pages.length:nextIndex;
  const active=pageHistories[page];
@@ -2267,7 +2285,7 @@ function insertImportedSheets(batch){
  batch.histories[0].undo.push(batch);
  setPage(index);
 }
-function undoImportedSheets(batch){
+function undoSheetInsertion(batch){
  const index=pageHistories.indexOf(batch.histories[0]);
  const count=batch.histories.length;
  batch.histories[0].view={...view};
@@ -2278,6 +2296,10 @@ function undoImportedSheets(batch){
  const destination=originIndex<0?Math.max(0,index-1):originIndex;
  setPage(destination);
  redo.push(batch);
+}
+function appendSheets(sheets){
+ insertSheets({[sheetInsertionCommand]:true,origin:pageHistories[page],sheets,
+   histories:sheets.map(()=>({undo:[],redo:[]}))});
 }
 function openProjectData(value,{append=false}={}){
  if(!Array.isArray(value.pages)||!value.pages.length)throw Error('Invalid circuit project');
@@ -2293,8 +2315,7 @@ function openProjectData(value,{append=false}={}){
        return {...link,id:importedLinks.get(link.id)};
      });
    }
-   insertImportedSheets({[sheetImportCommand]:true,origin:pageHistories[page],sheets:loaded,
-     histories:loaded.map(()=>({undo:[],redo:[]}))});
+   appendSheets(loaded);
    return true;
  }
  if(!canReplaceWorkspace())return false;
@@ -2771,7 +2792,7 @@ const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k
  Undo:()=>history(undo,redo),Redo:()=>history(redo,undo),Delete:remove,
  Cut:cut,Copy:copy,Paste:()=>duplicate(),Duplicate:()=>duplicate(captureSelection()),
  Rotate:()=>transform('r'),'Mirror horizontal':()=>transform('x'),'Mirror vertical':()=>transform('y'),
- 'New page':()=>{pages.push({parts:[],wires:[]});setPage(pages.length-1)},
+ 'New page':()=>appendSheets([emptyPage()]),
  'Export circuit':exportFile,'Import circuit':importFile,
  Run:()=>toggleRun(!run),Reset:()=>{dcResults=[];toggleRun(false);notice('Simulation reset')},
  Share:shareCircuit,
