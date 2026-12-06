@@ -3911,6 +3911,7 @@ for(const entry of panelControls){
  const points=pins.map(({x,y})=>[Math.sign(x)*60,y]);
  const circles=[];
  const pushbutton=spsPushbuttons.find(profile=>profile.partNumber===entry.manufacturerPartNumber);
+ const rectifier=entry.id==='vishay-1n4007-e3-54'?sourceParts['simulator:diode.rectifier-1n4007']:undefined;
  let path;
  if(entry.family==='pushbutton'){
    path='M -60 0 H -12 M 12 0 H 60 M -8 -31 H 8 V -26 H -8 Z';
@@ -3935,7 +3936,8 @@ for(const entry of panelControls){
    pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:entry.symbol.id,fields:entry.instanceProperties,
    specifications:entry.specifications,evidence:entry.sources,circles,
    labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y-8]),previewBounds:'-72 -46 144 100',
-   documentation:pushbutton?.simulationLimitations??entry.electricalFunctions.simulationNote,
+   documentation:pushbutton?.simulationLimitations??rectifier?.documentation??entry.electricalFunctions.simulationNote,
+   ...(rectifier?{modelId:rectifier.modelId,fields:{...entry.instanceProperties,...rectifier.fields}}:{}),
    ...(pushbutton?{
      modelId:'ideal-terminal-block',normallyClosed:pushbutton.normallyClosed,wiring:[[0,1]],
      knife:{open:'M -8 -2 L 8 -14 M 0 -24 V -16',closed:'M -8 -1 H 8 M 0 -2 V -24'},

@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=535';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=536';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -3067,7 +3067,7 @@ function evaluateWiredControl(doc,devices,relayStates){
      return {...result,active,state:milliamps.toFixed(2)+' mA estimated · '+(active?'meets ':'below ')+limit+' mA trigger rating'};
    }
    if(isSimulator1n4007(part)){
-     const [a,k]=['1','2'].map(terminal);
+     const [a,k]=definition.terminals.map(({id})=>terminal(id));
      const result={id:part.id,designator:part.designator,active:false};
      if(a===undefined||k===undefined||a===k)return {...result,state:'Wire A and K to separate nets'};
      const direct=supplies.filter(s=>s.dc&&((s.positive===a&&s.negative===k)||(s.positive===k&&s.negative===a)));
