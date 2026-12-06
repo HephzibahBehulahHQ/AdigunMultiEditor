@@ -4,30 +4,35 @@ export function collectWiringNets(sheet,{nets,sourceParts,includeEmpty=false}){
  const roots=nets({parts:[],wires:sheet.wires}),groups=new Map();
  for(const wire of sheet.wires){
    const root=roots.get(wire.id);
-   if(!groups.has(root))groups.set(root,{wireIds:[],terminals:new Map(),looseEnds:[],junctions:new Map()});
+   if(!groups.has(root))groups.set(root,{wireIds:[],terminals:new Map(),ends:[],junctions:new Map()});
    const group=groups.get(root);
    group.wireIds.push(wire.id);
-   for(const anchor of [wire.a,wire.b]){
+   for(const side of ['a','b']){
+     const anchor=wire[side];
      if(anchor.part){
        const part=byId.get(anchor.part),source=sourceParts[part?.type];
        if(!part||source?.logical||source?.source==='AdigunDrawSheet')continue;
        const terminal=part.customTerminals?.[anchor.pin]??source?.terminals?.[anchor.pin];
+       const number=terminal?.localNumber??source?.pins?.[anchor.pin]??String(anchor.pin+1);
        group.terminals.set(JSON.stringify([part.id,anchor.pin]),{
          partId:part.id,type:part.type,designator:part.designator||part.type,pin:anchor.pin,
-         terminalId:terminal?.id??String(anchor.pin+1),label:terminal?.label??String(anchor.pin+1)
+         terminalId:terminal?.id??number,label:terminal?.label??number
        });
-   }else if(!anchor.j&&!wire.continuations?.some(({side})=>wire[side]===anchor)){
-     group.looseEnds.push({wireId:wire.id,x:anchor.x,y:anchor.y});
-   }
+     }else if(!wire.continuations?.some(link=>link.side===side)){
+       group.ends.push({wireId:wire.id,x:anchor.x,y:anchor.y,j:anchor.j});
+     }
    }
    for(const anchor of [wire.a,wire.b,...(wire.via??[])]){
-     if(anchor.j&&!group.junctions.has(anchor.j))group.junctions.set(anchor.j,{id:anchor.j,x:anchor.x,y:anchor.y});
+     if(!anchor.j)continue;
+     if(!group.junctions.has(anchor.j))group.junctions.set(anchor.j,{id:anchor.j,x:anchor.x,y:anchor.y,wires:new Set()});
+     group.junctions.get(anchor.j).wires.add(wire.id);
    }
  }
  return [...groups.values()].filter(group=>includeEmpty||group.terminals.size).map((group,index)=>({
    name:'N'+(index+1),wireIds:group.wireIds,
    terminals:[...group.terminals.values()].sort((a,b)=>a.designator.localeCompare(b.designator)||a.pin-b.pin),
-   looseEnds:group.looseEnds,junctions:[...group.junctions.values()]
+   looseEnds:group.ends.filter(({j})=>!j||group.junctions.get(j).wires.size<2).map(({wireId,x,y})=>({wireId,x,y})),
+   junctions:[...group.junctions.values()].map(({id,x,y})=>({id,x,y}))
  }));
 }
 

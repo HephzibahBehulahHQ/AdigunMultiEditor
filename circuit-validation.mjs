@@ -31,7 +31,7 @@ export function validateSchematic(sheet,{nets,normalizeCircuit,pinOffsets,source
    }else add('Warning','Missing reference designator for '+part.type+'.',[part.id]);
    const open=pinOffsets(part).flatMap((_,index)=>{
      const terminal=definition?.terminals?.[index]??part.customTerminals?.[index];
-     const pin=terminal?.label??String(index+1);
+     const pin=terminal?.label??terminal?.localNumber??definition?.pins?.[index]??String(index+1);
      if(terminal?.optional||/^(?:n\.?c\.?|reserved|no connect)$/i.test(pin)||terminals.has(terminalKey(part.id,index)))return [];
      return [pin];
    });
