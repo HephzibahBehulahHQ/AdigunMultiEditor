@@ -2907,17 +2907,44 @@ function reorder(front,oneStep=false){
 }
 function align(axis,mode){
  const {roots,members,byId}=arrangementGroups();
- if(roots.length<2)return;
- const values=roots.map(p=>p[axis]);
- const target=mode==='min'?Math.min(...values):mode==='max'?Math.max(...values):values.reduce((a,b)=>a+b,0)/values.length;
- moveArrangement(roots.map(root=>arrangementOffset(root,axis,target)),members,byId);
+ if(roots.length<2){notice('Select at least two movable components to align');return}
+ const bounds=arrangementBounds(roots,members,byId,axis);
+ const anchors=bounds.map(({min,max})=>mode==='min'?min:mode==='max'?max:(min+max)/2);
+ const target=mode==='min'?Math.min(...anchors):mode==='max'?Math.max(...anchors):anchors.reduce((a,b)=>a+b,0)/anchors.length;
+ moveArrangement(roots.map((root,i)=>arrangementOffset(root,axis,root[axis]+target-anchors[i])),members,byId);
 }
 function distribute(axis){
  const {roots,members,byId}=arrangementGroups();
- if(roots.length<3)return;
- roots.sort((a,b)=>a[axis]-b[axis]);
- const start=roots[0][axis],step=(roots.at(-1)[axis]-start)/(roots.length-1);
- moveArrangement(roots.map((root,i)=>arrangementOffset(root,axis,start+i*step)),members,byId);
+ if(roots.length<3){notice('Select at least three movable components to distribute');return}
+ const bounds=arrangementBounds(roots,members,byId,axis).sort((a,b)=>a.min-b.min);
+ const span=Math.max(...bounds.map(({max})=>max))-bounds[0].min;
+ const occupied=bounds.reduce((sum,{min,max})=>sum+max-min,0);
+ const gap=(span-occupied)/(bounds.length-1);
+ let edge=bounds[0].min;
+ const offsets=bounds.map(({root,min,max})=>{
+   const offset=arrangementOffset(root,axis,root[axis]+edge-min);
+   edge+=max-min+gap;
+   return offset;
+ });
+ moveArrangement(offsets,members,byId);
+}
+function arrangementBounds(roots,members,byId,axis){
+ const symbols=new Map([...world.querySelectorAll('[data-part]')].map(node=>[node.dataset.part,node]));
+ return roots.map(root=>{
+   let min=Infinity,max=-Infinity;
+   for(const id of members.get(root.id)){
+     const part=byId.get(id),symbol=symbols.get(id)?.querySelector('.part-symbol');
+     if(!symbol)continue;
+     const {x,y,width,height}=symbol.parentNode.getBBox();
+     const matrix=new DOMMatrix().rotate(part.r||0).scale(part.fx||1,part.fy||1);
+     for(const [cornerX,cornerY] of [[x,y],[x+width,y],[x,y+height],[x+width,y+height]]){
+       const value=part[axis]+matrix.transformPoint({x:cornerX,y:cornerY})[axis];
+       min=Math.min(min,value);
+       max=Math.max(max,value);
+     }
+   }
+   return {root,min:Number.isFinite(min)?min:root[axis],max:Number.isFinite(max)?max:root[axis]};
+ });
 }
 function arrangementOffset(root,axis,value){
  const target=snapped({...root,[axis]:value});
