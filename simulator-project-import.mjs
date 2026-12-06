@@ -154,7 +154,8 @@ export function readSimulatorSchematic(project){
      {pressed:String(/^(closed|on|pressed|normally-closed)$/i.test(String(value).trim()))}:
      type==='simulator:input.spdt-switch'?
        {switchingStep:/\(B\)|^(?:Position\s+)?B$|discharge/i.test(String(value).trim())?'2':'1'}:undefined;
-   return {id,type,x,y,r:component.geometry?.schematic?.rotation,
+   const geometry=component.geometry?.schematic;
+   return {id,type,x,y,r:geometry?.rotation,fx:geometry?.mirrorX?-1:1,fy:geometry?.mirrorY?-1:1,
      designator:component.reference,value,...(properties?{properties}:{})};
  });
 
