@@ -1,10 +1,43 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {nets,parts,sourceParts} from '../circuit.mjs';
-import {dcSimulationSupport,evaluateControl,solveAcSweep,solveDC,solveRlcTransient} from '../simulation.mjs';
+import {dcSimulationSupport,evaluateControl,evaluateMotors,solveAcSweep,solveDC,solveRlcTransient} from '../simulation.mjs';
 
 const wire=(id,a,aPin,b,bPin)=>({id,a:{part:a,pin:aPin},b:{part:b,pin:bPin}});
 const makePart=(id,type,properties={})=>({id,type,designator:id.toUpperCase(),value:parts[type][1],properties});
+
+test('imported six-lead motors check winding links, phase sequence and documented SEW ratings',()=>{
+  const star=[[3,4],[4,5]],delta=[[3,2],[4,0],[5,1]];
+  const read=(type,links,{voltageV=400,frequencyHz=50,order=[0,1,2]}={})=>{
+    const motor=makePart('m',type);
+    const supply=makePart('feed','sps:supply3phase',{voltageV,frequencyHz});
+    return evaluateMotors({parts:[supply,motor],wires:[
+      ...order.map((pin,index)=>wire('phase'+index,'feed',pin,'m',index)),
+      ...links.map(([a,b],index)=>wire('link'+index,'m',a,'m',b))
+    ]})[0];
+  };
+  const sewSmall='autocad:sew-eurodrive-drn63ms4';
+  const sewLarge='autocad:sew-eurodrive-drn132m4';
+  const nominal=read(sewSmall,star);
+  assert.equal(nominal.currentA,0.405);
+  assert.equal(nominal.speedRpm,1380);
+  const reversed=read(sewLarge,delta,{order:[2,1,0]});
+  assert.equal(reversed.direction,'Reverse');
+  assert.equal(reversed.speedRpm,-1468);
+  assert.equal(reversed.currentA,15.2);
+  assert.equal(reversed.feeds[0].source,'feed:2');
+  assert.equal(read(sewLarge,star).currentA,undefined);
+  assert.match(read(sewLarge,star).state,/690 V/);
+  assert.match(read(sewLarge,star,{voltageV:690}).state,/matched/);
+  assert.match(read(sewSmall,star,{frequencyHz:60}).state,/Outside/);
+  assert.match(read(sewSmall,[]).state,/open/);
+  assert.match(read(sewSmall,star,{order:[0,0,2]}).state,/invalid/);
+  for(const type of ['sps:wegW22XBCMotor','sps:wegW22IE2Motor']){
+    assert.equal(read(type,star).direction,'Forward');
+    assert.equal(read(type,delta,{order:[2,1,0]}).direction,'Reverse');
+    assert.match(read(type,[[3,4]]).state,/invalid/);
+  }
+});
 test('classic SM 1221 inputs require their own group common and a powered compatible CPU',()=>{
   const cpu=makePart('cpu','autocad:siemens-6es7212-1ae40-0xb0');
   const channels=sourceParts[cpu.type].plcChannels;
