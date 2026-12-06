@@ -45,6 +45,7 @@ jobs:
           name: github-pages
           path: ${{ runner.temp }}/artifact.tar
           retention-days: 1
+          compression-level: 9
           if-no-files-found: error
   publish:
     if: github.ref == 'refs/heads/main'
