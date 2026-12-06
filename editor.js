@@ -4264,7 +4264,7 @@ function circuitSvg(){
  }
  background.setAttribute('fill',colorValue(doc.format?.background,'var(--canvas)'));
  const style=document.createElementNS(svgNS,'style');
- style.textContent='svg{color:var(--ink)}.part text{fill:var(--ink);stroke:none;font:24px system-ui,sans-serif}.part .source-pin-label{font-size:10px;fill:currentColor}.wire{stroke:var(--wire-color,var(--green));fill:none;stroke-width:3}.junction{fill:var(--green)}';
+ style.textContent='svg{color:var(--ink)}.part text{fill:var(--ink);stroke:none;font:24px system-ui,sans-serif}.part-symbol{stroke-width:3.5}.part .source-pin-label{font-size:10px;fill:currentColor}.wire{stroke:var(--wire-color,var(--green));fill:none;stroke-width:3}.junction{fill:var(--green)}';
  copy.prepend(style,background);
  copy.style.removeProperty('background-color');copy.style.removeProperty('cursor');
  return new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml'});
