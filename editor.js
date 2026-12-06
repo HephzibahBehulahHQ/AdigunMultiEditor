@@ -1540,6 +1540,13 @@ propertyPanel.addEventListener('submit',e=>{
    return;
  }
  if(!displayedPart)return;
+ const part=displayedPart;
+ const target=snapped({x:Number(values.get('x')),y:Number(values.get('y'))});
+ const orientation={r:((Number(values.get('r'))%360)+360)%360,fx:values.has('fx')?-1:1,fy:values.has('fy')?-1:1};
+ const members=movableGroupMembers();
+ if(!part.locked&&!members.has(part.id)&&(
+   target.x!==part.x||target.y!==part.y||orientation.r!==(part.r??0)||orientation.fx!==(part.fx??1)||orientation.fy!==(part.fy??1)
+ )){notice('Unlock the components before editing their geometry');return}
  edit(()=>{
    displayedPart.designator=String(values.get('designator')).trim()||displayedPart.designator;
    displayedPart.value=String(values.get('value')).trim();
@@ -1554,9 +1561,7 @@ propertyPanel.addEventListener('submit',e=>{
    for(const key of ['bold','italic','underline','strikethrough'])if(values.has('label:'+key))labelStyle[key]=true;
    if(labelStyle.font==='System'&&Object.keys(labelStyle).length===1)delete displayedPart.labelStyle;
    else displayedPart.labelStyle=labelStyle;
-   if(displayedPart.locked!==true)Object.assign(displayedPart,snapped({x:Number(values.get('x')),y:Number(values.get('y'))}),{
-     r:((Number(values.get('r'))%360)+360)%360,fx:values.has('fx')?-1:1,fy:values.has('fy')?-1:1
-   });
+   if(members.has(part.id))applyComponentGeometry(part,target,orientation,members);
    if(values.has('tolerance'))displayedPart.tolerance=Number(values.get('tolerance'));
    if(displayedPart.type==='electrocad:user.drawn-symbol')displayedPart.customTerminals.forEach((terminal,index)=>{
      terminal.label=String(values.get('terminal:'+index)).trim()||terminal.id;
@@ -2756,6 +2761,19 @@ function geometryOption(parent,label,options,value){
  row.append(select);parent.append(row);
  return select;
 }
+function applyComponentGeometry(part,target,orientation,members){
+ const dx=target.x-part.x,dy=target.y-part.y;
+ if(dx||dy){
+   const movement=new Map();
+   for(const member of doc.parts)if(members.has(member.id)){
+     member.x+=dx;member.y+=dy;
+     movement.set(member.id,{x:dx,y:dy});
+   }
+   translateWireRoutes(doc.wires,doc.wires,wireTranslationPlan(doc.wires,movement));
+   for(const member of doc.parts)if(members.has(member.id)&&!members.has(member.containerId))assignContainer(doc.parts,member);
+ }
+ Object.assign(part,orientation);
+}
 function editGeometry(){
  const part=doc.parts.find(item=>selection.has(item.id));
  const wire=doc.wires.find(item=>selection.has(item.id));
@@ -2779,15 +2797,7 @@ function editGeometry(){
      const members=movableGroupMembers();
      if(dx||dy||r!==(part.r??0)||fx!==(part.fx??1)||fy!==(part.fy??1)){
        if(!members.has(part.id)){notice('Unlock the components before editing their geometry');return}
-       edit(()=>{
-         for(const member of doc.parts)if(members.has(member.id)){
-           member.x+=dx;member.y+=dy;
-         }
-         const movement=new Map([...members].map(id=>[id,{x:dx,y:dy}]));
-         translateWireRoutes(doc.wires,doc.wires,wireTranslationPlan(doc.wires,movement));
-         Object.assign(part,{r,fx,fy});
-         if(dx||dy)for(const member of doc.parts)if(members.has(member.id)&&!members.has(member.containerId))assignContainer(doc.parts,member);
-       });
+       edit(()=>applyComponentGeometry(part,target,{r,fx,fy},members));
      }
      flyout.hidden=true;
    };
