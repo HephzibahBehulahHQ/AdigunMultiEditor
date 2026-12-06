@@ -4342,7 +4342,7 @@ function circuitSvg(){
  const copy=canvas.cloneNode(true);
  if(tagFilter)draw();
  copy.setAttribute('xmlns',svgNS);copy.setAttribute('width',innerWidth);copy.setAttribute('height',innerHeight);
- copy.querySelectorAll('[hidden],.wire-hit,[data-wire-interaction],#marquee,[data-measurement],[data-waypoint-handles],[data-freehand-preview]')
+ copy.querySelectorAll('[hidden],.wire-hit,[data-wire-interaction],#marquee,[data-measurement],[data-waypoint-handles],[data-freehand-preview],[data-canvas-rulers]')
    .forEach(node=>node.remove());
  if(copy.classList.contains('hide-pin-marks'))copy.querySelectorAll('.pin-mark').forEach(node=>node.remove());
  copy.querySelectorAll('.selected').forEach(node=>node.classList.remove('selected'));
@@ -4383,13 +4383,22 @@ function circuitImageMarkup(svg){
  image.style.cssText='display:block;max-width:100%;height:auto';
  return image.outerHTML;
 }
-function circuitHtml(svg){
+function circuitHtml(svg,printFormat){
  const output=document.implementation.createHTMLDocument($('title').value||'Circuit');
  const charset=output.createElement('meta');
  charset.setAttribute('charset','utf-8');
  const viewport=output.createElement('meta');
  viewport.name='viewport';viewport.content='width=device-width, initial-scale=1';
  output.head.prepend(charset,viewport);
+ if(printFormat){
+   const [width,height]=paperDimensions(printFormat);
+   const margin=8;
+   const style=output.createElement('style');
+   style.textContent=`@page{size:${width}mm ${height}mm;margin:${margin}mm}
+@media print{body{width:${width-2*margin}mm;height:${height-2*margin}mm;display:grid;place-items:center}
+body>img{max-height:100%;width:100%;object-fit:contain;print-color-adjust:exact}}`;
+   output.head.append(style);
+ }
  output.body.style.margin='0';
  output.body.innerHTML=circuitImageMarkup(svg);
  return '<!doctype html>\n'+output.documentElement.outerHTML;
@@ -4453,6 +4462,7 @@ async function copyCircuitImage(){
  }
 }
 async function printCircuit(){
+ const format=doc.format??{};
  const svg=await circuitSvg().text();
  const frame=document.createElement('iframe');
  frame.title='Print circuit';
@@ -4465,7 +4475,7 @@ async function printCircuit(){
      printable.print();
    }catch(error){frame.remove();notice(error.message||'Could not print the circuit')}
  };
- frame.srcdoc=circuitHtml(svg);
+ frame.srcdoc=circuitHtml(svg,format);
  document.body.append(frame);
 }
 function renameProject(){
