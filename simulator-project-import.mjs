@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=510';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=511';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -18,6 +18,7 @@ const logicalPins={
  'active.atmega328p-temperature-monitor':{A0:'23',D8:'14',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20',AREF:'21'},
  'active.atmega328p-ultrasonic-ranger':{D9:'15',D8:'14',SDA:'27',SCL:'28',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-servo-control':{A0:'23',D9:'15',AREF:'21',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
+ 'active.atmega328p-stepper-control':{D2:'4',D3:'5',D4:'6',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'input.b3f-1000-sample-sequence':{VCC:'1',OUT:'3'},
  'active.atmega328p-alu4':{A0:'2',A1:'3',A2:'4',A3:'5',B0:'6',B1:'11',B2:'12',B3:'13',SUB:'14',
    SUM0:'23',SUM1:'24',SUM2:'25',SUM3:'26',CARRY:'27',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
@@ -157,6 +158,16 @@ export function readSimulatorSchematic(project){
    const uartByte=type==='simulator:active.atmega328p-uart-tx'?
      String(value).match(/(?:^|;)\s*Byte\s+(0x[0-9a-f]+|\d+)(?=\s*(?:;|$))/i)?.[1]:undefined;
    const properties=temperature?{temperatureC:Number(temperature[1])}:
+     type==='simulator:active.atmega328p-stepper-control'?{
+       steps:String(value).match(/(?:^|;)\s*Steps\s+(\d+)(?=\s*(?:;|$))/i)?.[1]??'',
+       stepRateHz:String(value).match(/(?:^|;)\s*StepRate\s+(\d+(?:\.\d+)?)(?=\s*(?:;|$))/i)?.[1]??'',
+       direction:String(value).match(/(?:^|;)\s*Direction\s+(CW|CCW)(?=\s*(?:;|$))/i)?.[1].toUpperCase()??''
+     }:
+     type==='simulator:active.pololu-1182-a4988'?{currentLimitA:String(value).match(/(?:^|;)\s*CurrentLimit\s+(\d+(?:\.\d+)?)\s*A/i)?.[1]??''}:
+     type==='simulator:output.pololu-1204-motor-port'?{
+       stepsPerRevolution:String(value).match(/(?:^|;)\s*StepsPerRevolution\s+(\d+)/i)?.[1]??'',
+       stepAngleDegrees:String(value).match(/(?:^|;)\s*StepAngle\s+(\d+(?:\.\d+)?)/i)?.[1]??''
+     }:
      type==='simulator:output.fs90c-servo-port'?Object.fromEntries(
        Object.entries({MinPulse:'minPulseUs',MaxPulse:'maxPulseUs',MinAngle:'minAngle',MaxAngle:'maxAngle',Frequency:'frequencyHz'})
          .map(([label,key])=>[key,String(value).match(new RegExp('(?:^|;)\\s*'+label+'\\s+(-?\\d+(?:\\.\\d+)?)','i'))?.[1]??''])):

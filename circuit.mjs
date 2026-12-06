@@ -2420,6 +2420,43 @@ for(const entry of [...simulatorNexperiaMosfet,{
  sourceParts[servo]={...sourceParts[blink],model:servoName,short:'Servo controller',fields:{},
    documentation:'The source demonstration reads the trimmer on A0 (package pin 23) and commands the servo on D9 (pin 15).'};
  parts[servo]=[servoName,'Program Servo control; ADC A0; Servo D9',path,points];
+ const stepper='simulator:active.atmega328p-stepper-control',stepperName='Microchip ATmega328P-PU · Stepper controller';
+ sourceParts[stepper]={...sourceParts[blink],model:stepperName,short:'Stepper controller',
+   fields:{steps:{type:'number',label:'Step count',default:200,min:1,max:100000},
+     direction:{type:'choice',label:'Direction',default:'CW',choices:{CW:'Clockwise',CCW:'Counterclockwise'}},
+     stepRateHz:{type:'number',label:'Step rate (Hz)',default:200,min:1,max:10000}},
+   documentation:'The source demonstration drives DIR, STEP and EN from D2–D4 and calculates ideal full-step travel through the A4988.'};
+ parts[stepper]=[stepperName,'Program Stepper; Step D3; DirectionPin D2; Steps 200; Direction CW; StepRate 200',path,points];
+}
+{
+ const id='simulator:active.pololu-1182-a4988',name='Pololu 1182 · A4988 stepper carrier';
+ const pins=['EN','MS1','MS2','MS3','RST','SLP','STEP','DIR','VMOT','PGND','B2','B1','A1','A2','VCC','GND'];
+ const points=pins.map((_,i)=>[i<8?-120:120,-80+(i%8)*20]);
+ sourceParts[id]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Motor drives',family:'Pololu stepper drivers',manufacturer:'Pololu',
+   model:name,short:'A4988 carrier',prefix:'U',modelId:'ideal-terminal-block',pins,wiring:[],
+   terminals:pins.map(id=>({id,label:id==='VCC'?'VDD':id})),
+   fields:{currentLimitA:{type:'number',label:'Configured current limit (A)',default:.6,min:0,max:2}},
+   labels:[['A4988',0,-2],...points.map(([x,y],i)=>[pins[i]==='VCC'?'VDD':pins[i],x*.66,y+4,x<0?'start':'end'])],
+   specifications:{'Pinout':'https://www.pololu.com/product/1182'},previewBounds:'-134 -108 268 200',
+   documentation:'The example checks power, enable, sleep, reset and full-step straps. The current-limit setting is editable metadata; coil current and heating are outside the motion model.'};
+ parts[id]=[name,'Pololu 1182; Full step; CurrentLimit 0.6 A','M -92 -98 H 92 V 78 H -92 Z M -28 -29 H 28 V 27 H -28 Z M -69 -45 H -41 V -19 H -69 Z M 42 17 H 71 V 44 H 42 Z '+
+   points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*92).join(' '),points];
+}
+{
+ const id='simulator:output.pololu-1204-motor-port',name='Pololu 1204 · Bipolar stepper motor port';
+ const pins=['A1','A2','B1','B2'],points=[[-60,-20],[-60,20],[60,-20],[60,20]];
+ sourceParts[id]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Motors and actuators',family:'Pololu bipolar stepper motors',manufacturer:'Pololu',
+   model:name,short:'1204 Stepper',prefix:'J',modelId:'ideal-terminal-block',pins,wiring:[],
+   terminals:pins.map(id=>({id,label:id})),
+   fields:{stepsPerRevolution:{type:'number',label:'Steps per revolution',default:200,min:1},
+     stepAngleDegrees:{type:'number',label:'Full-step angle (°)',default:1.8,min:.01}},
+   labels:[['A1',-49,-29],['A2',-49,34],['B1',49,-29],['B2',49,34]],
+   specifications:{'Motor reference':'https://www.pololu.com/product/1204'},previewBounds:'-74 -44 148 88',
+   documentation:'A1/A2 and B1/B2 are the ends of the two motor windings. The stepper demo models angle and step sequence with no coil-current solver.'};
+ parts[id]=[name,'StepsPerRevolution 200; StepAngle 1.8 deg',
+   'M -60 -20 H -29 M -60 20 H -29 M 29 -20 H 60 M 29 20 H 60 M -29 -20 C -10 -20 -10 -10 -29 -10 C -10 -10 -10 0 -29 0 C -10 0 -10 10 -29 10 C -10 10 -10 20 -29 20 M 29 -20 C 10 -20 10 -10 29 -10 C 10 -10 10 0 29 0 C 10 0 10 10 29 10 C 10 10 10 20 29 20 M -7 -28 V 28 M 7 -28 V 28',points];
 }
 {
  const id='simulator:output.fs90c-servo-port',name='FEETECH FS90-C · Servo control port';
