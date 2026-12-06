@@ -3176,6 +3176,21 @@ for(const [sourceId,voltage,resistance] of [
    documentation:'Fixed forward drop for the LM2577 boost estimate.'
  };
  parts[id]=[name,'1N5821','M -60 0 H -16 M -16 -18 V 18 L 16 0 Z M 16 -18 H 23 M 16 -18 V 18 H 9 M 16 0 H 60',[[-60,0],[60,0]]];
+ const alternate='simulator:onsemi.1n5822-boost',alternateName='onsemi 1N5822G · Schottky rectifier';
+ sourceParts[alternate]={...sourceParts[id],model:alternateName,short:'1N5822G',
+   fields:{forwardDrop:{...sourceParts[id].fields.forwardDrop,default:.5}},
+   specifications:{...sourceParts[id].specifications,'Repetitive reverse voltage':'40 V'}};
+ parts[alternate]=[alternateName,'Vf 0.5 V; 1N5822G',parts[id][2],parts[id][3]];
+}
+{
+ const id='simulator:output.boost-converter-report',name='LM2577 · CCM output and ripple probe';
+ sourceParts[id]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Instruments',family:'Converter measurements',model:name,short:'CCM output probe',
+   prefix:'SCOPE',modelId:'ideal-terminal-block',pins:['VOUT','GND'],wiring:[],
+   terminals:[{id:'VOUT',label:'VOUT'},{id:'GND',label:'GND'}],
+   labels:[['VOUT',-48,-10],['GND',47,-10]],previewBounds:'-72 -44 144 88',
+   documentation:'Connect across the verified LM2577 output and return to show the calculated DC output and peak-to-peak ripple.'};
+ parts[id]=[name,'Average CCM and output-ripple estimate','M -60 0 H -42 M 42 0 H 60 M -42 -30 H 42 V 30 H -42 Z M -32 15 H 32 M -32 -11 H 32',[[-60,0],[60,0]]];
 }
 {
  const id='simulator:connector.boost-output-2';

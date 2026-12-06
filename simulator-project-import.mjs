@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=515';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=516';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -22,6 +22,9 @@ const logicalPins={
  'active.raspberry-pi-pico-voltmeter':{ADC0:'31',AGND:'33',VCC:'36',GND:'38',SDA:'6',SCL:'7'},
  'active.seeed-xiao-esp32c3-telemetry':{ADC:'2',TX:'7',VCC:'12',GND:'13'},
  'active.tps3710-ideal':{GND1:'1',VDD:'2',GND2:'3',SENSE:'4',GND3:'5',OUT:'6'},
+ 'diode.schottky':{A:'1',K:'2'},
+ 'active.ti-lm2577-adjustable':{COMP:'1',FB:'2',GND:'3',SW:'4',VIN:'5'},
+ 'connector.boost-output-2':{VOUT:'1',GND:'2'},
  'active.pic16f886-adc-bargraph':{MCLR:'1',AN0:'2',VSS:'8',VSS2:'19',VDD:'20',
    BAR0:'21',BAR1:'22',BAR2:'23',BAR3:'24',BAR4:'25',BAR5:'26',BAR6:'11',BAR7:'12',BAR8:'13',BAR9:'14'},
  'output.kingbright-dc10ewa':Object.fromEntries(Array.from({length:10},(_,i)=>[['A'+i,String(i+1)],['K'+i,String(20-i)]]).flat()),
@@ -122,10 +125,12 @@ export function readSimulatorSchematic(project){
    throw Error('Invalid AdigunSimulator schematic');
 
  const terminals=new Map(),componentIds=new Set();
+ const lm2577=project.components.some(part=>part?.libraryId==='active.ti-lm2577-adjustable');
  const lightSensors=project.components.filter(part=>part?.libraryId==='passive.ldr');
  const sourceLight=lightSensors.length===1?String(lightSensors[0].value??'').match(/(?:^|;)\s*light\s+(\d+(?:\.\d+)?)\s*%/i)?.[1]:undefined;
  const definitions=project.components.map(component=>{
-   const nativeType=component?.libraryId==='display.sc56-11ewa'?'simulator:kingbright.sc56-11ewa':'simulator:'+component?.libraryId;
+   const nativeType=component?.libraryId==='display.sc56-11ewa'?'simulator:kingbright.sc56-11ewa':
+     lm2577&&component?.libraryId==='diode.schottky'&&/\b1N5822G?\b/i.test(component.value)?'simulator:onsemi.1n5822-boost':'simulator:'+component?.libraryId;
    const packageRelay=component?.libraryId==='relay.omron-g5v1-dc12-coil'&&project.nets.some(net=>
      net.endpoints?.some(endpoint=>sourceParts[nativeType].pins.some(pin=>endpoint===component.instanceId+':'+pin)));
    const sourceJk=component?.libraryId==='active.cd4027be-toggle'&&project.nets.some(net=>
@@ -171,6 +176,7 @@ export function readSimulatorSchematic(project){
    const uartByte=type==='simulator:active.atmega328p-uart-tx'?
      String(value).match(/(?:^|;)\s*Byte\s+(0x[0-9a-f]+|\d+)(?=\s*(?:;|$))/i)?.[1]:undefined;
    const properties=temperature?{temperatureC:Number(temperature[1])}:
+     type==='simulator:onsemi.1n5822-boost'?{forwardDrop:String(value).match(/\bVf\s+(\d+(?:\.\d+)?)\s*V/i)?.[1]??''}:
      type==='simulator:passive.bourns-4606x-bussed'&&/\sper branch/i.test(value)?
        {resistanceOhm:parseEngineeringResistance(value)}:
      type==='simulator:active.seeed-xiao-esp32c3-telemetry'?{

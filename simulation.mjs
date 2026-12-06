@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=515';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=516';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -3021,19 +3021,23 @@ function evaluateWiredControl(doc,devices,relayStates){
        return Math.abs(cap-0.33e-6)<=0.01e-6?[cap]:[];
      });
      if(compensation.length!==1)return {...result,state:'Wire 2.2 kΩ in series with 0.33 µF from COMP to GND'};
-     const vf=Number(diode.properties?.forwardDrop??0.3);
+     const diodeDefinition=sourceParts[diode.type];
+     const vf=Number(diode.properties?.forwardDrop??diodeDefinition.fields.forwardDrop.default);
      if(![l,c,cin,top,bottom,load].every(v=>Number.isFinite(v)&&v>0)||
        l<1e-6||l>10||c<1e-6||c>10||!(vin>=3.5&&vin<=40)||!(vf>=0.1&&vf<=1.5))
        return {...result,state:'Check the input rail, inductor, capacitors, feedback divider and load'};
      const voltage=1.23*(1+top/bottom),duty=1-vin/(voltage+vf),frequency=52000;
-     if(voltage<=vin||voltage>30||duty<=0||duty>=0.85)
-       return {...result,state:'Requested boost exceeds the modeled duty or 1N5821 reverse-voltage range'};
+     const reverseLimit=Number.parseFloat(diodeDefinition.specifications['Repetitive reverse voltage']);
+     if(voltage<=vin||voltage>reverseLimit||duty<=0||duty>=0.85)
+       return {...result,state:'Requested boost exceeds the modeled duty or '+diodeDefinition.short+' reverse-voltage range'};
      const loadCurrentA=voltage/load,inputCurrentA=(voltage+vf)*loadCurrentA/vin;
      const inductorRipplePpA=vin*duty/(l*frequency),peakSwitchCurrentA=inputCurrentA+inductorRipplePpA/2;
      if(inputCurrentA<=inductorRipplePpA/2||peakSwitchCurrentA>3)
        return {...result,state:peakSwitchCurrentA>3?'Estimated peak switch current exceeds 3 A':'Operating point falls outside continuous conduction'};
      const outputRipplePpV=loadCurrentA*duty/(c*frequency);
-     return {...result,active:true,voltage,duty,loadCurrentA,peakSwitchCurrentA,outputRipplePpV,
+     const probe=doc.parts.find(p=>p.type==='simulator:output.boost-converter-report'&&
+       terminalOf(p,'VOUT')===output&&terminalOf(p,'GND')===ground);
+     return {...result,active:true,voltage,duty,loadCurrentA,peakSwitchCurrentA,outputRipplePpV,displayId:probe?.id,
        state:Number(voltage.toPrecision(4))+' V output · '+Number((outputRipplePpV*1000).toPrecision(3))+' mV p-p · CCM'};
    }
    if(isSimulatorTc74(part)){
