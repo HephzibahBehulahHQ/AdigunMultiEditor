@@ -4273,7 +4273,7 @@ for(const entry of phoenixTerminalSwitches){
  }).join(' '));
  sourceParts[id]={
    source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
-   category:'Protection Devices',family:'Thermal overload relays',manufacturer:entry.manufacturer,
+   category:'Protection Devices',family:'Thermal overload relays',manufacturer:entry.manufacturer,modelId:'ideal-terminal-block',
    model:entry.name,short:entry.partNumber,prefix:entry.prefix,pins:entry.terminals,
    terminals:entry.terminals.map(id=>({id,label:id,name:entry.terminalNotes[id]})),wiring,switchingSequence,switchingPaths,
    fields:{switchingStep:{type:'choice',default:'1',label:'Overload state',choices:{1:'Reset',2:'Tripped'}}},
@@ -4282,21 +4282,42 @@ for(const entry of phoenixTerminalSwitches){
  };
  parts[id]=[entry.name,entry.partNumber,switchingPaths[0],points];
 }
-{
- const id='autocad:siemens-3rv2011-1ja10',device=sourceParts[id];
- const profile={"source":{"title":"Siemens SIRIUS 3RV2011-1JA10 data sheet","url":"https://support.industry.siemens.com/teddatasheet/?caller=SIOS&format=pdf&language=en&mlfbs=3RV2011-1JA10"},"mainPairs":[["1/L1","2/T1"],["3/L2","4/T2"],["5/L3","6/T3"]],"simulationLimitations":"Three main-pole terminal pairs are manually opened and closed together. This is ideal continuity only; thermal/magnetic trip behavior, current adjustment, arc behavior and protective performance are not simulated."};
- const polePairs=profile.mainPairs.map(pair=>pair.map(label=>device.terminals.findIndex(pin=>pin.localNumber===label)));
- if(polePairs.some(pair=>pair.includes(-1)))throw Error('SIRIUS motor breaker terminal mismatch');
- const closedArtwork=device.artwork.map(([tag,attrs,content])=>{
+const siriusMainPairs=[['1/L1','2/T1'],['3/L2','4/T2'],['5/L3','6/T3']];
+function siriusClosedMainArtwork(artwork){
+ return artwork.map(([tag,attrs,content])=>{
    const contact=tag==='path'&&attrs.d?.match(/^M(-?\d+) -34L(-?\d+) -14$/);
    return contact?[tag,{...attrs,d:`M${contact[1]} -34L${contact[1]} -14`},content]:[tag,attrs,content];
  });
+}
+for(const code of ['3rv2011-1ja10','3rv2011-0fa10','3rv2021-4aa10']){
+ const device=sourceParts['autocad:siemens-'+code];
+ const profile={"source":{"title":"Siemens SIRIUS "+code.toUpperCase()+" data sheet","url":"https://support.industry.siemens.com/teddatasheet/?caller=SIOS&format=pdf&language=en&mlfbs="+code.toUpperCase()},"mainPairs":siriusMainPairs,"simulationLimitations":"Three main-pole terminal pairs are manually opened and closed together. This is ideal continuity only; thermal/magnetic trip behavior, current adjustment, arc behavior and protective performance are not simulated."};
+ const polePairs=profile.mainPairs.map(pair=>pair.map(label=>device.terminals.findIndex(pin=>pin.localNumber===label)));
+ if(polePairs.some(pair=>pair.includes(-1)))throw Error('SIRIUS motor breaker terminal mismatch');
+ const closedArtwork=siriusClosedMainArtwork(device.artwork);
  Object.assign(device,{
    modelId:'ideal-terminal-block',wiring:[],switchingSequence:[polePairs,[]],
    switchingArtwork:[closedArtwork,device.artwork],
    fields:{...device.fields,switchingStep:{type:'choice',default:'1',label:'Breaker position',choices:{1:'Closed',2:'Open'}}},
-   secondarySource:{name:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',source:profile.source},
+   ...(code==='3rv2011-1ja10'?{secondarySource:{name:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',source:profile.source}}:{}),
    documentation:profile.simulationLimitations
+ });
+}
+{
+ const device=sourceParts['autocad:siemens-3ru2126-4ab0'];
+ const terminalIndex=label=>device.terminals.findIndex(pin=>pin.localNumber===label);
+ const wiring=siriusMainPairs.map(pair=>pair.map(terminalIndex));
+ const switchingSequence=[[['95','96']],[['97','98']]].map(groups=>groups.map(pair=>pair.map(terminalIndex)));
+ const mainArtwork=siriusClosedMainArtwork(device.artwork);
+ const switchingArtwork=switchingSequence.map(([closed])=>{
+   const a=device.terminals[closed[0]],b=device.terminals[closed[1]];
+   const link=['path',{d:`M ${a.x} ${a.y} H ${a.x-10} V ${b.y} H ${b.x}`},''];
+   return [...mainArtwork,link];
+ });
+ Object.assign(device,{
+   modelId:'ideal-terminal-block',wiring,switchingSequence,switchingArtwork,
+   fields:{...device.fields,switchingStep:{type:'choice',default:'1',label:'Overload state',choices:{1:'Reset',2:'Tripped'}}},
+   documentation:'The three main paths remain continuous. Reset closes 95–96 and Tripped closes 97–98. Thermal trip and clearing behavior are excluded.'
  });
 }
 // AdigunSPs electrical.js and electrical-ui.js · WEG terminal-board profiles.
