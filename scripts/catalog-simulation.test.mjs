@@ -672,6 +672,23 @@ test('isolated transformer load is reflected at the primary',()=>{
   assert.equal(sweep.filter(trace=>trace.id==='t').length,2);
 });
 
+test('AC solves peak and RMS sources on a common basis and references sweep phase to the selected source',()=>{
+  const type='simulator:power.ac-source';
+  const doc={parts:[
+    {...makePart('a',type),value:'10 V RMS'},
+    {...makePart('b',type),value:String(-10*Math.SQRT2)+' V'},
+    {...makePart('load','R'),value:'100 Ω'},makePart('g','G')
+  ],wires:[wire('1','a',0,'b',1),wire('2','b',0,'load',0),wire('3','load',1,'a',1),wire('4','a',1,'g',0)]};
+  near(solveDC(doc).find(result=>result.id==='load').voltage,0,'opposing equal sources');
+  doc.parts[0].value='5 V RMS';
+  const sweep=solveAcSweep(doc,{start:10,stop:100,count:2,referenceId:'b'});
+  for(const sample of sweep.find(trace=>trace.id==='load').samples){
+    near(sample.voltage,5,'RMS load magnitude');
+    near(sample.phase,0,'load phase relative to the negative source');
+    near(sample.gainDb,20*Math.log10(0.5),'gain relative to source RMS');
+  }
+});
+
 test('winding-only XGL models preserve DC resistance and reject AC extrapolation',()=>{
   const type='coilcraft.xgl5020-500mec';
   assert.equal(dcSimulationSupport({type}),'supported');
