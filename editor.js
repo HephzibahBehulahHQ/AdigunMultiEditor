@@ -1826,7 +1826,8 @@ function remove(clearGraphics=false){
  });
 }
 function transform(key){
- const selected=doc.parts.filter(p=>selection.has(p.id)&&p.locked!==true);
+ const movable=movableGroupMembers();
+ const selected=doc.parts.filter(p=>selection.has(p.id)&&movable.has(p.id));
  if(!selected.length)return;
  edit(()=>{for(const p of selected){
   if(key==='r')p.r=((p.r||0)+90)%360;
