@@ -3598,16 +3598,24 @@ for(const {artwork,transformers} of [...standardCenterTap, ...euroCenterTap, ...
  ]));
  for(const entry of transformers){
    const id='autocad:'+entry.id;
+   const secondaryRating=String(entry.specifications.secondaryVoltage.value);
+   const secondaryVolts=Number(secondaryRating.match(/\d+$/)?.[0]);
    sourceParts[id]={
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:'Transformers',family:'Single-phase transformers',manufacturer:'ETI',model:entry.model,
      short:entry.manufacturerPartNumber,prefix:'T',pins:pins.map(pin=>pin.localNumber),terminals:pins,
      schematic:artwork.symbol,numberingNote:artwork.numberingNote,
+     modelId:'eti-ideal-ac-transformer',
+     acTransformer:{
+       primary:windings[0].flatMap(id=>['primary-0','primary-230','primary-400'].includes(id)?
+         [{pin:pins.findIndex(pin=>pin.id===id),voltage:Number(id.split('-')[1])}]:[]),
+       secondaries:windings.slice(1).map(ids=>({pins:ids.map(id=>pins.findIndex(pin=>pin.id===id)),secondaryVolts}))
+     },
      fields:entry.instanceProperties,specifications:{...entry.specifications,...windingTerminals},evidence:entry.sources,
      circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
      labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y+Math.sign(y)*11]),
      previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`,
-     documentation:'Static connectivity retains distinct terminals and primary-to-secondary isolation.'
+     documentation:'Ideal AC model for 0–230 V or 0–400 V primary connections. The model preserves winding isolation and excludes correction taps, losses, and saturation.'
    };
    parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
  }
