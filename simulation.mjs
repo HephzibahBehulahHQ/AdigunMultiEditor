@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=543';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=544';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -2262,6 +2262,19 @@ function evaluateWiredControl(doc,devices,relayStates){
    return hasSupply(part,powerPositivePin,powerNegativePin,rating,!ac,ac);
  };
  const inputState=(active,inputs,inactive)=>active?'Powered · '+Object.entries(inputs).map(([name,on])=>name+'='+Number(on)).join(' '):inactive;
+ const forcedOutputs=(part,profile,active)=>{
+   const channels=Object.keys(profile.outputPins);
+   const powered=channels.map(channel=>{
+     const [positive,negative]=profile.supplyPins?.[channel]??[profile.supplyPositive,profile.supplyNegative];
+     return active&&(!negative||hasSupply(part,positive,negative,profile.supplyVoltage,true));
+   });
+   const outputs=Object.fromEntries(channels.map((channel,index)=>[
+     channel,powered[index]&&String(part.properties?.['force'+channel])==='true'
+   ]));
+   const relayState=channels.reduce((mask,channel,index)=>outputs[channel]?mask|(1<<index):mask,0);
+   return {outputs,relay:true,relayState,powered:powered.some(Boolean),
+     supplyWarning:active&&powered.some(on=>!on)?' · Output field supply incomplete or out of range':''};
+ };
  const scalarSignals=new Map(),analogOutputs=new Map(),channelSignals=[];
  for(const part of devices){
    const definition=sourceParts[part.type];
@@ -3311,8 +3324,9 @@ function evaluateWiredControl(doc,devices,relayStates){
      const inputs=Object.fromEntries(Object.entries(inputPins).map(([channel,pin])=>[
        channel,active&&inputCommonPins.some(common=>hasSupply(part,pin,common,inputSignalVoltage,true,inputPolarity==='sink-source'))
      ]));
-     const state=inputState(active,inputs,'CPU supply incomplete or out of range');
-     return {id:part.id,designator:part.designator,active,inputs,state};
+     const output=definition.outputModule?forcedOutputs(part,definition.outputModule,active):{};
+     const state=inputState(active,{...inputs,...output.outputs},'CPU supply incomplete or out of range')+(output.supplyWarning??'');
+     return {id:part.id,designator:part.designator,active,inputs,state,...output};
    }
    if(definition.inputModule||definition.outputModule){
      const {inputModule:spec,outputModule:output}=definition;
@@ -3328,18 +3342,9 @@ function evaluateWiredControl(doc,devices,relayStates){
        return [channel,on];
      }));
      if(output){
-       const channels=Object.keys(output.outputPins);
-       const powered=channels.map(channel=>{
-         const [positive,negative]=output.supplyPins?.[channel]??[output.supplyPositive,output.supplyNegative];
-         return active&&hasSupply(part,positive,negative,output.supplyVoltage,true);
-       });
-       const outputs=Object.fromEntries(channels.map((channel,index)=>[
-         channel,powered[index]&&String(part.properties?.['force'+channel])==='true'
-       ]));
-       const relayState=channels.reduce((mask,channel,index)=>outputs[channel]?mask|(1<<index):mask,0);
-       const state=inputState(active,{...inputs,...outputs},'Select a powered compatible backplane CPU')+
-         (active&&powered.some(on=>!on)?' · Output field supply incomplete or out of range':'');
-       return {id:part.id,designator:part.designator,active:powered.some(Boolean),inputs,outputs,relay:true,relayState,state};
+       const {powered,supplyWarning,...result}=forcedOutputs(part,output,active);
+       const state=inputState(active,{...inputs,...result.outputs},'Select a powered compatible backplane CPU')+supplyWarning;
+       return {id:part.id,designator:part.designator,active:powered,inputs,state,...result};
      }
      const state=inputState(active,inputs,linked?'Field supply incomplete or out of range':'Select a powered compatible backplane CPU');
      return {id:part.id,designator:part.designator,active,inputs,state};
