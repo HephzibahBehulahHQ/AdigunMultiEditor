@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=538';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=539';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -150,7 +150,7 @@ function solve(matrix){
  return values;
 }
 
-const isPlc=p=>['siemens-sm1223-terminal-map','sps-siemens-g2-cpu','sps-siemens-g2-digital-input','sps-digital-control','eplan-digital-io','sps-analog-input-module','sps-analog-output-module'].includes(sourceParts[p.type]?.modelId);
+const isPlc=p=>['siemens-sm1223-terminal-map','simatic-s7-1200-dc-cpu','sps-siemens-g2-cpu','sps-siemens-g2-digital-input','sps-digital-control','eplan-digital-io','sps-analog-input-module','sps-analog-output-module'].includes(sourceParts[p.type]?.modelId);
 const isHmi=p=>sourceParts[p.type]?.modelId==='sps-hmi-power';
 const isScalarSignal=p=>['sps-pressure-scalar','sps-scalar-source','sps-scalar-indicator'].includes(sourceParts[p.type]?.modelId);
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
@@ -3305,11 +3305,11 @@ function evaluateWiredControl(doc,devices,relayStates){
      const readings=Object.entries({...inputs,...outputs}).map(([pin,on])=>pin+'='+Number(on)).join(' ');
      return {id:part.id,designator:part.designator,active,inputs,outputs,relay:definition.digitalOutputs.length>0,state:powered===false?'DC supply incomplete or out of range':readings};
    }
-   if(definition.modelId==='sps-siemens-g2-cpu'){
-     const {inputPins,inputCommonPins,inputPolarity}=definition.plcChannels;
+   if(definition.modelId==='sps-siemens-g2-cpu'||definition.modelId==='simatic-s7-1200-dc-cpu'){
+     const {inputPins,inputCommonPins,inputPolarity,inputSignalVoltage=g2DcRange}=definition.plcChannels;
      const active=cpuPowered(part);
      const inputs=Object.fromEntries(Object.entries(inputPins).map(([channel,pin])=>[
-       channel,active&&inputCommonPins.some(common=>hasSupply(part,pin,common,g2DcRange,true,inputPolarity==='sink-source'))
+       channel,active&&inputCommonPins.some(common=>hasSupply(part,pin,common,inputSignalVoltage,true,inputPolarity==='sink-source'))
      ]));
      const state=inputState(active,inputs,'CPU supply incomplete or out of range');
      return {id:part.id,designator:part.designator,active,inputs,state};
