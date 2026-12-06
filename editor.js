@@ -1050,18 +1050,10 @@ function updateSimulationReadout(){
  readout.hidden=!value;
  if(readout.textContent!==value)readout.textContent=value;
 }
-let propertySelection;
 function updatePropertyPanel(){
+ if(propertyPanel.hidden)return;
  const part=doc.parts.find(item=>selection.has(item.id));
  const wire=part?undefined:doc.wires.find(item=>selection.has(item.id));
- const selectedId=part?.id??wire?.id;
- const selectionChanged=selectedId!==propertySelection;
- propertySelection=selectedId;
- if(propertyPanel.hidden){
-   if(!selectedId||!selectionChanged)return;
-   toggleProperties(true);
-   return;
- }
  if(part===displayedPart&&wire===displayedWire&&propertyFields.childElementCount&&(part||wire||displayedFormat===doc.format)){
    const winding=propertyFields.querySelector('[data-winding-connection]');
    if(winding)winding.textContent='Winding connection · '+windingConnection(doc,part.id,run?relayStates:undefined);
@@ -1608,7 +1600,6 @@ canvas.addEventListener('pointerdown',e=>{
  else if(e.detail<2&&atPin(a)){hover=atPin(a);pending={start:hover,via:[]};cursor=a;draw();return}
  else if(partId){ const now=performance.now(); if(lastPartClick?.id===partId&&now-lastPartClick.time<420){lastPartClick=null;openInspector(doc.parts.find(p=>p.id===partId),e.clientX,e.clientY);return} lastPartClick={id:partId,time:now};
    if(!selection.has(partId)){if(!e.shiftKey)selection.clear();addSelectedPart(doc.parts.find(part=>part.id===partId))}
-   if(propertyPanel.hidden)toggleProperties(true);
    draw();
    const members=movableGroupMembers();
    if(!members.has(partId))return;
@@ -1617,7 +1608,7 @@ canvas.addEventListener('pointerdown',e=>{
    const movement=new Map([...members].map(id=>[id,{x:1,y:0}]));
    drag={kind:'move',a,before,partId,members,wirePlan:wireTranslationPlan(before.wires,movement)};
  }
- else if(wireId){if(!e.shiftKey)selection.clear();selection.add(wireId);if(propertyPanel.hidden)toggleProperties(true);draw();return}
+ else if(wireId){if(!e.shiftKey)selection.clear();selection.add(wireId);draw();return}
  else{if(!e.shiftKey)selection.clear();drag={kind:'box',a,x:e.clientX,y:e.clientY};draw()}
  drag.pointerId=e.pointerId;
  canvas.setPointerCapture(e.pointerId);
