@@ -1855,6 +1855,7 @@ function solveReactiveTransient(doc,duration,includeInductors,sourceStep,initial
    const minimum=inductor?undefined:details.find(detail=>/^\s*Vmin\s+/i.test(detail));
    const minimumVoltage=minimum?valueOf({...part,value:minimum.replace(/^\s*Vmin\s+/i,'')}):undefined;
    return {id:part.id,designator:part.designator,quantity,minimumVoltage,
+     ...(includeInductors&&!inductor?{peakMagnitude:{time:0,voltage:start}}:{}),
      belowMinimumAt:minimumVoltage!==undefined&&start<minimumVoltage?0:undefined,samples:[{time:0,[quantity]:start}]};
  });
  const monitorTraces=monitors.map(({id,designator})=>{
@@ -1876,6 +1877,8 @@ function solveReactiveTransient(doc,duration,includeInductors,sourceStep,initial
        const fraction=(previous-trace.minimumVoltage)/(previous-value);
        trace.belowMinimumAt=time+fraction*transient.step;
      }
+     if(trace.peakMagnitude&&Math.abs(value)>Math.abs(trace.peakMagnitude.voltage))
+       trace.peakMagnitude={time:nextTime,voltage:value};
      state[trace.quantity]=value;
    }
    for(const trace of monitorTraces){
