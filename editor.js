@@ -2466,7 +2466,7 @@ function toggleRun(value){
  }
  if(run&&dcResults.length&&!refreshSimulationPanel)notice(dcResults.map(result=>result.designator+' '+simulationReading(result)).join(' · '));
 }
-const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));draw()},'Toggle grid':()=>setDiagramFormat('grid',doc.format?.grid===false),'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
+const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>menuActions['Select All'](),'Toggle grid':()=>setDiagramFormat('grid',doc.format?.grid===false),'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
  Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
  Wire:()=>{choose(null);selectMode('Wire');notice('Click a terminal to start a wire')},
  'Measure Distance':()=>{choose(null);selectMode('Measure Distance');notice('Click two points to measure distance')},
