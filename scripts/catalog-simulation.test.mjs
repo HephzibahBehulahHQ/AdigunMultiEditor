@@ -58,7 +58,7 @@ test('SM 1223 reads isolated inputs and sources only forced outputs on a valid f
     const result=evaluateControl(doc).find(item=>item.id==='io');
     assert.deepEqual(Object.keys(result.inputs).filter(channel=>result.inputs[channel]),[input]);
     assert.deepEqual(Object.keys(result.outputs).filter(channel=>result.outputs[channel]),[output]);
-    near(solveDC(doc,new Map([['io',result.active]])).find(item=>item.id==='load').voltage,24,output);
+    near(solveDC(doc,new Map([['io',result.relayState]])).find(item=>item.id==='load').voltage,24,output);
     doc.wires=doc.wires.filter(connection=>connection.id!=='input');
     doc.wires.push(wire('feedback','io',modulePin(outputModule.outputPins[output]),'io',modulePin(inputPin)));
     assert.equal(evaluateControl(doc).find(item=>item.id==='io').inputs[input],true);
@@ -93,7 +93,7 @@ test('SM 1222 forces the documented output and keeps relay commons isolated',()=
       const evaluate=wires=>{
         const doc={parts,wires};
         const result=evaluateControl(doc).find(item=>item.id==='io');
-        const voltage=solveDC(doc,new Map([['io',result.active]])).find(item=>item.id==='load').voltage;
+        const voltage=solveDC(doc,new Map([['io',result.relayState]])).find(item=>item.id==='load').voltage;
         return {result,voltage};
       };
       const {result,voltage}=evaluate([...fixed,field,...feed]);
@@ -101,6 +101,37 @@ test('SM 1222 forces the documented output and keeps relay commons isolated',()=
       near(voltage,relay?12:24,channel);
       near(evaluate([...fixed,...feed]).voltage,0,'Missing module power');
       if(relay)near(evaluate([...fixed,field,contactFeed(expectedCommon==='x10-4'?'x11-2':'x10-4')]).voltage,0,'Wrong group common');
+    }
+  }
+});
+test('G2 output groups source from their own field supply or isolated relay common',()=>{
+  const cpu=makePart('cpu','sps:siemensS71212CG2');
+  const {powerPositivePin,powerNegativePin}=sourceParts[cpu.type].plcChannels;
+  const pinIndex=(part,terminal)=>sourceParts[part.type].terminals.findIndex(pin=>pin.id===terminal);
+  const power=[wire('cpu-l','v',0,'cpu',pinIndex(cpu,powerPositivePin)),
+    wire('cpu-m','v',1,'cpu',pinIndex(cpu,powerNegativePin)),wire('ground','v',1,'g',0)];
+  for(const [suffix,relay,count] of [['SM1222G2Relay16',true,16],['SM1222G2Transistor16',false,16],
+    ['SM1223G2DI8DQ8',false,8],['SM1223G2DI8Relay8',true,8]]){
+    const type='sps:siemens'+suffix,profile=sourceParts[type].outputModule;
+    assert.equal(Object.keys(profile.outputPins).length,count);
+    for(const [channel,output] of Object.entries(profile.outputPins)){
+      const io=makePart('io',type,{backplaneCpu:'id:cpu',['force'+channel]:'true'});
+      const [positive,negative]=profile.supplyPins?.[channel]??['X11-1','X11-2'];
+      const common=profile.commonPins[channel];
+      const parts=[cpu,io,makePart('g','G'),{...makePart('v','V'),value:'24 V'},
+        {...makePart('contact','V'),value:'12 V'},{...makePart('load','R'),value:'100 Ω'}];
+      const field=wire('field-l','v',0,'io',pinIndex(io,positive));
+      const fixed=[...power,wire('field-m','v',1,'io',pinIndex(io,negative)),
+        wire('contact-return','contact',1,'v',1),wire('return','load',1,'v',1),
+        wire('out','io',pinIndex(io,output),'load',0)];
+      const commonAlias=common==='X10-1'?'X10-2':'X11-14';
+      const relayFeed=relay?[wire('feed','contact',0,'io',pinIndex(io,commonAlias))]:[];
+      const doc={parts,wires:[...fixed,field,...relayFeed]};
+      const result=evaluateControl(doc).find(item=>item.id==='io');
+      assert.deepEqual(Object.keys(result.outputs).filter(key=>result.outputs[key]),[channel]);
+      near(solveDC(doc,new Map([['io',result.relayState]])).find(item=>item.id==='load').voltage,relay?12:24,channel);
+      doc.wires=[...fixed,...relayFeed];
+      assert.equal(evaluateControl(doc).find(item=>item.id==='io').outputs[channel],false);
     }
   }
 });

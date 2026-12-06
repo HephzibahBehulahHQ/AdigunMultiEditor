@@ -4065,10 +4065,12 @@ const g2Families={
  'digital-io-module':'G2 digital I/O','analog-input-module':'G2 analog inputs',
  'analog-output-module':'G2 analog outputs','analog-io-module':'G2 analog I/O'
 };
+const g2OutputModuleIds=new Set(['siemensSM1222G2Relay16','siemensSM1222G2Transistor16','siemensSM1223G2DI8DQ8','siemensSM1223G2DI8Relay8']);
 for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
  const layout=entry.terminalLayout??entry.terminals,sideCount=Math.ceil(layout.length/2),halfHeight=sideCount*10;
  const cpu=entry.kind==='plc';
  const digitalInputs=!cpu&&entry.channels?.inputs?.length>0;
+ const digitalOutputs=g2OutputModuleIds.has(entry.id);
  const points=[],terminals=[],terminalArtwork=[];
  for(const [index,id] of layout.entries()){
    const left=index<sideCount,side=left?-1:1,slot=left?index:index-sideCount;
@@ -4094,20 +4096,41 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
  const wiring=commonPairs.filter(pair=>pair?.length>=2).map(([first,second])=>
    [first,second].map(id=>terminals.findIndex(pin=>pin.id===id)));
  if(wiring.some(group=>group.includes(-1)))throw Error('Unknown G2 common terminal: '+entry.id);
+ const splitSupply=entry.id==='siemensSM1222G2Transistor16';
+ const supplyPositive=entry.channels?.powerPositivePin??'X11-1';
+ const supplyNegative=entry.channels?.powerNegativePin??'X11-2';
+ const outputPins=entry.channels?.outputPins;
  sourceParts[key]={
    source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
    category:'PLC & I/O',family:g2Families[entry.kind],manufacturer:entry.manufacturer,
    model:entry.name,short:entry.partNumber,prefix:entry.prefix,pins:terminals.map(pin=>pin.label),terminals,wiring,
    ...(cpu?{modelId:'sps-siemens-g2-cpu',plcChannels:entry.channels,controllerSupply:entry.controllerSupply}:{}),
    ...(digitalInputs?{modelId:'sps-siemens-g2-digital-input',inputModule:entry}:{}),
+   ...(digitalOutputs?{
+     modelId:'sps-siemens-g2-digital-io',
+     outputModule:{backplaneCpuTypes:entry.backplaneCpuTypes,outputPins,supplyPositive,supplyNegative,
+       supplyVoltage:entry.fieldSupply??{minimumVoltageV:20.4,maximumVoltageV:28.8},
+       commonPins:Object.fromEntries(Object.entries(outputPins).map(([channel,pin])=>[
+         channel,entry.relayOutputGroups?.find(group=>group.outputs.includes(pin))?.commonPins[0]??
+           (splitSupply?pin.split('-')[0]+'-1':supplyPositive)
+       ])),
+       ...(splitSupply?{supplyPins:Object.fromEntries(Object.entries(outputPins).map(([channel,pin])=>{
+         const connector=pin.split('-')[0];
+         return [channel,[connector+'-1',connector+'-2']];
+       }))}:{})
+     }
+   }:{}),
    artwork:[['rect',{x:-150,y:-halfHeight-62,width:300,height:halfHeight*2+82,rx:5}],...glyph,...terminalArtwork],
-   fields:{marking:{type:'string',default:'',maximumLength:40},...(digitalInputs?{
+   fields:{marking:{type:'string',default:'',maximumLength:40},...(digitalInputs||digitalOutputs?{
      backplaneCpu:{type:'string',default:'',label:'Backplane CPU'},
      ...(entry.selectableInputCommon?{inputCommonRail:{type:'choice',default:'negative',label:'Input common rail',
        choices:{negative:'Negative',positive:'Positive'}}}:{})
-   }:{})},
+   }:{}),...(digitalOutputs?Object.fromEntries(Object.keys(outputPins).map(channel=>[
+     'force'+channel,{type:'choice',default:'false',label:'Force '+channel,choices:{false:'Off',true:'On'}}
+   ])):{})},
    specifications:entry.terminalNotes,evidence:entry.source,
    documentation:cpu?'Run shows CPU supply status and wired digital input levels. Output actuation and tag execution are pending.':
+     digitalOutputs?'Run reads wired inputs where present and applies manually forced outputs with a powered compatible G2 CPU and the correct field supply. Output timing and PLC program execution are excluded.':
      digitalInputs?'Run reads wired digital inputs when the selected compatible backplane CPU is powered. Output and analog simulation are pending.':
      'Verified schematic and terminal map. Backplane and channel simulation are pending.',
    previewBounds:`-195 ${-halfHeight-72} 390 ${halfHeight*2+102}`
@@ -4174,7 +4197,7 @@ export function backplaneCpuCandidates(doc,module){
    return doc.parts.filter(part=>sourceParts[part.type]?.modelId==='simatic-s7-1200-dc-cpu'&&
      /^autocad:siemens-6es721[24]-/.test(part.type));
  }
- const compatible=definition?.inputModule?.backplaneCpuTypes??[];
+ const compatible=(definition?.inputModule??definition?.outputModule)?.backplaneCpuTypes??[];
  return doc.parts.filter(part=>part.type.startsWith('sps:')&&compatible.includes(part.type.slice(4)));
 }
 export function resolveBackplaneCpu(doc,module){
@@ -6169,11 +6192,13 @@ export function fusePoleClosed(properties,pole){
 }
 export function conductiveGroups(part,relayStates){
  const definition=sourceParts[part.type];
- if(definition?.outputModule&&relayStates?.get(part.id)===true){
+ if(definition?.outputModule){
    const {supplyPositive,outputPins,commonPins}=definition.outputModule;
+   const state=relayStates?.get(part.id)??0;
    const indexOf=id=>definition.terminals.findIndex(pin=>pin.id===id);
-   return Object.entries(outputPins).filter(([channel])=>String(part.properties?.['force'+channel])==='true')
+   const switched=Object.entries(outputPins).filter((_,index)=>state&(1<<index))
      .map(([channel,id])=>[indexOf(commonPins?.[channel]??supplyPositive),indexOf(id)]);
+   return [...(definition.wiring??[]),...switched];
  }
  if(definition?.modelId==='sps-digital-control'&&relayStates?.get(part.id)===true){
    const positive=definition.pins.indexOf('L+');
