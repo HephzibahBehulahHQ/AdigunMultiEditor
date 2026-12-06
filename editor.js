@@ -45,6 +45,7 @@ const recentProjectStorageKey='adigun-multi-editor:recent-projects';
 const scratchpadStorageKey='adigun-multi-editor:scratchpad';
 const sharedCircuitPrefix='#studio?circuit=';
 const maxSharePayload=32000;
+const drawingReports=new Set(['Electrical nets','Schematic validation','Hardware inventory']);
 const emptyPage=()=>({parts:[],wires:[]});
 let projectKey=null,pages=[emptyPage()];
 const pageHistories=[];
@@ -118,8 +119,8 @@ function newProject(){
  view={x:innerWidth/2,y:innerHeight/2,k:1};
  setPage(0,false);
 }
-function replace(next){if(run)toggleRun(false);if(['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();editingGroup=undefined;doc=next;pages[page]=doc;if(tagFilter&&!doc.parts.some(part=>componentTags(part).includes(tagFilter)))tagFilter='';markWorkspaceEdited();draw()}
-function record(before){if(run)toggleRun(false);undo.push(before);redo.length=0;markWorkspaceEdited();draw()}
+function replace(next){if(run)toggleRun(false);if(drawingReports.has(flyout.dataset.name)||['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();editingGroup=undefined;doc=next;pages[page]=doc;if(tagFilter&&!doc.parts.some(part=>componentTags(part).includes(tagFilter)))tagFilter='';markWorkspaceEdited();draw()}
+function record(before){if(run)toggleRun(false);if(drawingReports.has(flyout.dataset.name))closePanels();undo.push(before);redo.length=0;markWorkspaceEdited();draw()}
 function edit(fn){const before=clone(doc);fn();record(before)}
 function history(from,to){if(!from.length)return;to.push(clone(doc));selection.clear();pending=null;hover=null;replace(from.pop())}
 function element(type,attributes,parent=world){
@@ -1957,7 +1958,7 @@ canvas.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('applica
 canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('application/x-adigun-part');if(!Object.hasOwn(parts,type))return;e.preventDefault();place(type,point(e));choose(null)});
 function setPage(index,persist=true){if(run)toggleRun(false);
  simulationFailure='';
- if(['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();
+ if(drawingReports.has(flyout.dataset.name)||['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();
  if(mode==='Freehand'||mode==='Edit Waypoints'||isMeasurementMode()){cancelDrag();selectMode('Select')}
  placementFragment=null;
  tagFilter='';
@@ -3280,7 +3281,7 @@ function openCrossSheetConnections(){
      locate.style.whiteSpace='normal';
      locate.onclick=()=>{
        closePanels();
-       if(page!==end.index)setPage(end.index);
+       if(page!==end.index)setPage(end.index,false);
        const ids=new Set(end.net.wireIds);
        const active=doc.wires.find(wire=>wire.id===end.wireId);
        if(active){
@@ -3369,7 +3370,7 @@ function openBillOfMaterials(){
        locate.textContent=refs[0].sheet+' · '+refs.map(ref=>ref.designator).join(', ');
        locate.onclick=()=>{
          closePanels();
-         if(index!==page)setPage(index);
+         if(index!==page)setPage(index,false);
          selectOnly(doc.parts.filter(part=>ids.has(part.id)));
        };
        details.append(locate);
