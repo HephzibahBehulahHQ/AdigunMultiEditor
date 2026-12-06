@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=506';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=507';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -14,6 +14,8 @@ const standardParts={
 const logicalPins={
  'active.atmega328p-blink':{D13:'19',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-uart-tx':{TX:'3',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
+ 'active.atmega328p-button-toggle':{D2:'4',D13:'19',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
+ 'input.b3f-1000-sample-sequence':{VCC:'1',OUT:'3'},
  'active.atmega328p-alu4':{A0:'2',A1:'3',A2:'4',A3:'5',B0:'6',B1:'11',B2:'12',B3:'13',SUB:'14',
    SUM0:'23',SUM1:'24',SUM2:'25',SUM3:'26',CARRY:'27',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-pwm-dimmer':{A0:'23',D9:'15',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20',AREF:'21'},
@@ -152,6 +154,11 @@ export function readSimulatorSchematic(project){
    const uartByte=type==='simulator:active.atmega328p-uart-tx'?
      String(value).match(/(?:^|;)\s*Byte\s+(0x[0-9a-f]+|\d+)(?=\s*(?:;|$))/i)?.[1]:undefined;
    const properties=temperature?{temperatureC:Number(temperature[1])}:
+     type==='simulator:active.atmega328p-button-toggle'?{stableSamples:String(value).match(/(?:^|;)\s*Stable\s+(\d+)(?=\s*(?:;|$))/i)?.[1]??''}:
+     type==='simulator:input.b3f-1000-sample-sequence'?{
+       samples:String(value).match(/(?:^|;)\s*Samples\s+([^;]+)/i)?.[1].trim()??'',
+       sampleRateHz:String(value).match(/(?:^|;)\s*Rate\s+(\d+(?:\.\d+)?)\s*Hz(?=\s*(?:;|$))/i)?.[1]??''
+     }:
      type==='simulator:active.atmega328p-uart-tx'?{
        byte:uartByte===undefined?'':Number(uartByte),
        baud:String(value).match(/(?:^|;)\s*Baud\s+(\d+(?:\.\d+)?)(?=\s*(?:;|$))/i)?.[1]??''
