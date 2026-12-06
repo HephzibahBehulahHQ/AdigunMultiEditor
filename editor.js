@@ -5049,16 +5049,22 @@ function setToolbarExpanded(expanded){
  for(const control of toolbar.querySelectorAll('button')){
    if(control!==overflowTrigger&&control.dataset.action!=='Library')control.hidden=!expanded;
  }
+ layoutHud();
+ overflowTrigger.focus();
 }
 function overflowMenuItems(){
  return [
+   ...(!toolbarExpanded?[
+     'Show toolbar tools','Undo','Redo','Delete','Select','Pan','Wire',
+     'Zoom in','Zoom out','Grid settings','Toggle telemetry','Settings'
+   ]:[]),
    ['Insert','Resistor','Capacitor','Inductor','Diode','Voltage source','Transistor','AND gate','Integrated circuit','Ground','Text'],
    ['Waypoint Routing','Orthogonal / Right-Angle','Switch elbow'],
    'Edit Waypoints',
    ['Arrange','To Front','To Back','Bring Forward','Send Backward','Rotate','Mirror horizontal','Mirror vertical','Duplicate'],
    ['Layout','Horizontal Flow','Vertical Flow','Tree','Radial Tree','Circle','Organic','Mindmap','Org Chart'],
    'Select all','Fit','Toggle grid','Clear Waypoints','Measure Distance','Add Dimension','Validate Circuit','Simulation Results','Fullscreen','Export circuit','Wiring Reference','Cross-sheet Connections','Bill of Materials','Shortcuts',
-   toolbarExpanded?'Hide toolbar tools':'Show toolbar tools'
+   ...(toolbarExpanded?['Hide toolbar tools']:[])
  ];
 }
 function renderOverflow(){
@@ -5068,6 +5074,7 @@ function renderOverflow(){
  const action=b.dataset.action;
  if(b.dataset.partType){closePanels();choose(b.dataset.partType);return}
  const open=!flyout.hidden&&flyout.dataset.name===action;
+ const anchor=b.closest('#flyout')?overflowTrigger:b;
  closePanels();
  if(open)return;
  if(action==='Library'){toggleLibrary();return}
@@ -5079,7 +5086,7 @@ function renderOverflow(){
    else if(action==='Grid settings')renderGridSettings();
    else if(action==='Settings')renderEditorSettings();
    else renderMenu(flyout,menus[action]);
-   const r=b.getBoundingClientRect();popover(flyout,r.left,r.bottom+5);
+   const r=anchor.getBoundingClientRect();popover(flyout,r.left,r.bottom+5);
  }else (actions[action]||menuActions[action])?.();
 });
 addEventListener('keydown',e=>{
