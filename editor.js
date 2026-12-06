@@ -2580,8 +2580,9 @@ function togglePositionLock(){
 }
 function clearWaypoints(){
  const wires=doc.wires.filter(wire=>selection.has(wire.id)&&wire.via?.some(point=>!point.j));
- if(!wires.length)return;
+ if(!wires.length){notice('Select a wire with removable bends');return}
  edit(()=>{for(const wire of wires)wire.via=wire.via.filter(point=>point.j)});
+ notice(wires.length===1?'Wire bends cleared':'Bends cleared from '+wires.length+' wires');
 }
 function autosizeSelectedText(){
  const textTypes=['drawsheet:stencil-general-text:text','drawsheet:stencil-general-text:textbox'];
