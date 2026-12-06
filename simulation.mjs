@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=522';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=523';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1233,7 +1233,8 @@ const manualContactFamilies=new Set([
 ]);
 function isManualContact(part){
  const definition=sourceParts[part.type];
- return definition?.modelId==='ideal-fuse-link'||Boolean(definition?.switchingSequence?.length&&manualContactFamilies.has(definition.family));
+ return definition?.modelId==='ideal-fuse-link'||definition?.modelId==='ideal-fuse-holder'||
+   Boolean(definition?.switchingSequence?.length&&manualContactFamilies.has(definition.family));
 }
 const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block'||isManualContact(p);
 const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
