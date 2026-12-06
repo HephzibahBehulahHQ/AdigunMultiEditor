@@ -1,4 +1,4 @@
-import {resolveBackplaneCpu,sourceParts} from './circuit.mjs?v=514';
+import {resolveBackplaneCpu,sourceParts} from './circuit.mjs?v=515';
 
 export function linkedSimulationCircuit(sheets,activeIndex){
  const active=sheets[activeIndex];
