@@ -364,6 +364,7 @@ import {eplanWagoSupplies} from './eplan-wago-supplies.mjs';
 import {eplanWagoDigitalIo} from './eplan-wago-digital-io.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
 import {eplanParts,eplanFeedThrough} from './eplan-mapped-components.mjs?v=28';
+import {siprotec7sj82} from './eplan-siprotec-7sj82.mjs';
 import {registerEplanSymbols} from './eplan-symbol-components.mjs?v=3';
 import {powerLabEatonPvFuses} from './powerlab-eaton-pv-fuses.mjs';
 import {powerLabSpacialEnclosures} from './powerlab-spacial-enclosures.mjs';
@@ -4595,7 +4596,7 @@ for(const entry of eplanWagoDigitalIo){
  };
  parts[id]=[name,'24 V DC',path,points];
 }
-for(const entry of eplanParts){
+for(const entry of [...eplanParts,siprotec7sj82]){
  const id='eplan:'+entry.id;
  const {symbol}=entry;
  const smallestGap=Math.min(...symbol.pins.flatMap((pin,i)=>symbol.pins.slice(i+1).map(other=>Math.hypot(pin.x-other.x,pin.y-other.y))));
@@ -4607,20 +4608,26 @@ for(const entry of eplanParts){
    const index=symbol.pins.findIndex(p=>p.x===point.x&&p.y===point.y);
    return index<0?[point.x*scale,point.y*scale]:pinPoints[index];
  };
- const paths=[],circles=[];
+ const paths=[],circles=[],labels=[];
  for(const shape of symbol.artwork){
    if(shape.kind==='line')paths.push('M'+endpoint(shape.from).join(' ')+'L'+endpoint(shape.to).join(' '));
    else if(shape.kind==='circle')circles.push([shape.center.x*scale,shape.center.y*scale,shape.radiusMm*scale]);
+   else if(shape.kind==='rect')paths.push(`M ${shape.x*scale} ${shape.y*scale} h ${shape.width*scale} v ${shape.height*scale} h ${-shape.width*scale} Z`);
+   else if(shape.kind==='text')labels.push([shape.text,shape.x*scale,shape.y*scale]);
+ }
+ if(entry===siprotec7sj82)for(const [index,[x,y]] of pinPoints.entries()){
+   labels.push([symbol.pins[index].localNumber,x*.72,y-4]);
  }
  sourceParts[id]={
-   source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',
+   source:'adigunEplanAI',revision:entry.revision??'08de2baef08e1284926c29277797a1ce6fe83ec3',
    discipline:entry.category==='automation'?'PLC':'Electrical',
    category:entry.category==='automation'?'Automation':'Protection',family:entry.category==='automation'?'WAGO I/O System':'Protection relays',
    manufacturer:entry.manufacturer,model:entry.model,short:entry.model,prefix:'U',
    libraryAliasOf:sourceParts[id+':io']?id+':io':undefined,
    package:symbol.view,pins:symbol.pins.map(p=>p.localNumber),terminals:symbol.pins,
    schematic:symbol.id,numberingNote:symbol.numberingNote,
-   specifications:entry.ratings,fields:entry.fields,datasheet:entry.datasheet,circles,
+   specifications:entry.ratings,fields:entry.fields,datasheet:entry.datasheet,circles,labels,
+   ...(entry===siprotec7sj82?{short:entry.model+' · 51 terminals',modelId:'ideal-terminal-block',wiring:[],documentation:symbol.numberingNote}:{}),
    previewBounds:[-symbol.width*scale/2-12,-symbol.height*scale/2-12,symbol.width*scale+24,symbol.height*scale+24].join(' ')
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.name,entry.model,paths.join(' '),pinPoints];
