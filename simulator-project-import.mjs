@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=502';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=503';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -12,6 +12,7 @@ const standardParts={
 };
 // Logical pin names in AdigunSimulator core.mjs mapped to physical package pins.
 const logicalPins={
+ 'active.atmega328p-blink':{D13:'19',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.cd4027be-toggle':{'2CLR':'4','2PRE':'7',GND:'8',PRE:'9',J:'10',K:'11',CLR:'12',CLK:'13',Q:'15',VCC:'16'},
  'active.cd4026be-decade':{CLK:'1',INHIBIT:'2',ENABLE:'3',SEG_F:'6',SEG_G:'7',GND:'8',SEG_D:'9',SEG_A:'10',SEG_E:'11',SEG_B:'12',SEG_C:'13',RESET:'15',VCC:'16'},
  'display.sc56-11ewa':{E:'1',D:'2',K1:'3',C:'4',DP:'5',B:'6',A:'7',K2:'8',F:'9',G:'10'},
@@ -143,6 +144,11 @@ export function readSimulatorSchematic(project){
    const temperature=sourceParts[type]?.modelId==='simulator-analog-temperature'?
      String(value).match(/\bTemperature\s+([-+]?(?:\d+(?:\.\d+)?|\.\d+))\s*°?C\b/i):null;
    const properties=temperature?{temperatureC:Number(temperature[1])}:
+     type==='simulator:active.atmega328p-blink'?Object.fromEntries(
+       Object.entries({High:'highMs',Low:'lowMs',Runtime:'runtimeMs'}).map(([label,key])=>{
+         const field=String(value).match(new RegExp('(?:^|;)\\s*'+label+' (\\d+(?:\\.\\d+)?)\\s*ms\\s*(?=;|$)','i'));
+         return [key,field?Number(field[1]):''];
+       })):
      type==='simulator:active.stm32-timer-ideal'?Object.fromEntries(
        Object.entries({ClockHz:'timerClockHz',Prescaler:'prescaler',AutoReload:'autoReload',Compare:'compare'})
          .map(([label,key])=>[key,String(value).split(';').map(field=>field.trim()).find(field=>field.startsWith(label+' '))?.slice(label.length).trim()??''])):
