@@ -330,7 +330,7 @@ import {aws17Operations} from './drawsheet-aws17-operations.mjs?v=35';
 import {aws17Platform} from './drawsheet-aws17-platform.mjs?v=36';
 import {azureFamilies} from './drawsheet-azure.mjs';
 import {microsoftCaeFamilies} from './drawsheet-microsoft-cae.mjs';
-import {sm1223} from './electrocad-plc.mjs?v=24';
+import {sm1223} from './electrocad-plc.mjs?v=25';
 import {switchgear} from './electrocad-switchgear.mjs?v=2';
 import {omronEncoderCatalog,hbkLoadCellCatalog,encoderGridTerminalPosition,loadCellBridgeGridLeads} from './electrocad-sensors.mjs?v=1';
 import {festoValveCatalog,festoValveGridLeads} from './electrocad-festo.mjs?v=1';
@@ -3987,6 +3987,7 @@ for(const entry of siemensPlcDevices){
    ...(sm1221?{
      modelId:'simatic-s7-1200-sm1221-input',
      inputModule:{
+       classicBackplane:true,
        channels:{inputPins:Object.fromEntries(digitalInputs.map(pin=>[pin.name.slice(3),pin.id]))},
        inputSignalVoltage:{minimumVoltageV:15,maximumVoltageV:30},
        inputGroups:pins.filter(pin=>/^[1-4]M$/.test(pin.name)).map(pin=>({
@@ -4149,7 +4150,7 @@ for(const entry of hmiPanels){
  parts[id]=[entry.name,entry.partNumber,panelPath+ground,points];
 }
 export function backplaneCpuCandidates(doc,module){
- if(sourceParts[module.type]?.modelId==='simatic-s7-1200-sm1221-input'){
+ if(sourceParts[module.type]?.inputModule?.classicBackplane){
    return doc.parts.filter(part=>sourceParts[part.type]?.modelId==='simatic-s7-1200-dc-cpu'&&
      /^autocad:siemens-6es721[24]-/.test(part.type));
  }
@@ -6148,6 +6149,12 @@ export function fusePoleClosed(properties,pole){
 }
 export function conductiveGroups(part,relayStates){
  const definition=sourceParts[part.type];
+ if(definition?.outputModule&&relayStates?.get(part.id)===true){
+   const {supplyPositive,outputPins}=definition.outputModule;
+   const indexOf=id=>definition.terminals.findIndex(pin=>pin.id===id);
+   return Object.entries(outputPins).filter(([channel])=>String(part.properties?.['force'+channel])==='true')
+     .map(([,id])=>[indexOf(supplyPositive),indexOf(id)]);
+ }
  if(definition?.modelId==='sps-digital-control'&&relayStates?.get(part.id)===true){
    const positive=definition.pins.indexOf('L+');
    return definition.digitalOutputs.filter(pin=>String(part.properties?.['force'+pin])==='true')

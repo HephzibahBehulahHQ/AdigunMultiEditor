@@ -19,6 +19,7 @@ const connectors=[
 ];
 const grid=({x,y})=>[Math.sign(x)*Math.round(Math.abs(x)/20)*20,Math.sign(y)*60];
 const terminals=connectors.flatMap(([, ,pins])=>pins);
+const digitalOutputs=terminals.filter(pin=>pin.direction==='output');
 const labels=[['SM 1223 · 8 DI / 8 DQ',0,4]];
 const paths=['M-156 -35h312v70h-312z'];
 for(const [name,title,pins] of connectors){
@@ -32,8 +33,29 @@ export const sm1223={
  discipline:'PLC',category:'PLC & I/O',family:'Digital I/O',
  manufacturer:'Siemens',model:'S7-1200 SM 1223',short:'SM 1223',prefix:'IO',
  package:'6ES7223-1BH32-0XB0',pins:terminals.map(p=>p.label),terminals,
- modelId:'siemens-sm1223-terminal-map',path:paths.join(' '),labels,
- fields:{nominalVoltageV:{type:'number',default:24,min:0,label:'Nominal voltage (V DC)'}},
+ modelId:'siemens-sm1223-digital-io',path:paths.join(' '),labels,
+ inputModule:{
+   classicBackplane:true,
+   channels:{inputPins:Object.fromEntries(terminals.filter(pin=>/^I\d$/.test(pin.label)).map(pin=>[pin.label,pin.id]))},
+   inputGroups:connectors.slice(0,2).map(([, ,pins])=>({
+     common:pins.find(pin=>/^[12]M$/.test(pin.label)).id,
+     inputs:pins.filter(pin=>/^I\d$/.test(pin.label)).map(pin=>pin.id)
+   })),
+   inputSignalVoltage:{minimumVoltageV:15,maximumVoltageV:30}
+ },
+ outputModule:{
+   supplyPositive:'x10-1',supplyNegative:'x10-2',
+   supplyVoltage:{minimumVoltageV:20.4,maximumVoltageV:28.8},
+   outputPins:Object.fromEntries(digitalOutputs.map(pin=>[pin.label,pin.id]))
+ },
+ fields:{
+   nominalVoltageV:{type:'number',default:24,min:0,label:'Nominal voltage (V DC)'},
+   backplaneCpu:{type:'string',default:'',label:'Backplane CPU'},
+   ...Object.fromEntries(digitalOutputs.map(pin=>['force'+pin.label,{
+     type:'choice',default:'false',label:'Force '+pin.label,choices:{false:'Off',true:'On'}
+   }]))
+ },
+ documentation:'Steady-state DC diagnostics with a compatible powered backplane CPU. Forced outputs act as ideal sourcing switches when the module field supply is in range. Program execution, timing, current limits and leakage are excluded.',
  pinPoints:terminals.map(grid),previewBounds:'-166 -70 332 140',
  specifications:{nominalVoltage:{value:24,unit:'V DC'},digitalInputs:{value:8},digitalOutputs:{value:8}},
  datasheet:'https://cache.industry.siemens.com/dl/files/129/109764129/att_974298/v1/s71200_system_manual_en-US_en-US.pdf'
