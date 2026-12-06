@@ -2248,9 +2248,25 @@ function exportDrawSheetXml(){
  try{downloadBlob(new Blob([writeDrawSheetXml(projectData(),geometry,electricalXmlShape)],{type:'application/xml'}),'xml')}
  catch(error){notice(error.message||'Could not export DrawSheet XML')}
 }
-function openProjectData(value){
+function openProjectData(value,{append=false}={}){
  if(!Array.isArray(value.pages)||!value.pages.length)throw Error('Invalid circuit project');
  const loaded=value.pages.map(importCircuit);
+ if(append&&workspaceActive){
+   const usedLinks=new Set(pages.flatMap(sheet=>sheet.wires.flatMap(wire=>(wire.continuations??[]).map(link=>link.id))));
+   const importedLinks=new Map();
+   for(const sheet of loaded)for(const wire of sheet.wires){
+     if(!wire.continuations)continue;
+     wire.continuations=wire.continuations.map(link=>{
+       if(!usedLinks.has(link.id))return link;
+       if(!importedLinks.has(link.id))importedLinks.set(link.id,id());
+       return {...link,id:importedLinks.get(link.id)};
+     });
+   }
+   const first=pages.length;
+   pages.push(...loaded);
+   setPage(first);
+   return true;
+ }
  if(!canReplaceWorkspace())return false;
  if(run)toggleRun(false);
  projectKey=null;pages=loaded;pageHistories.length=0;
@@ -2260,22 +2276,23 @@ function openProjectData(value){
  setPage(0);
  return true;
 }
-function openCircuit(value,{replaceSheet=false}={}){
- if(value?.contentType==='application/gliffy+json')return openProjectData(readGliffy(value));
+function openCircuit(value,{intoWorkspace=false}={}){
+ const options={append:intoWorkspace};
+ if(value?.contentType==='application/gliffy+json')return openProjectData(readGliffy(value),options);
  if(typeof value?.metadata?.name==='string'&&Array.isArray(value.components)&&Array.isArray(value.nets)){
-   const opened=openProjectData(readSimulatorSchematic(value));
+   const opened=openProjectData(readSimulatorSchematic(value),options);
    if(opened)notice('AdigunSimulator schematic opened with saved wire bends and junctions.');
    return opened;
  }
  if(value?.electrical&&typeof value.name==='string'&&Array.isArray(value.tags)){
-   const opened=openProjectData(readSpsElectricalProject(value));
+   const opened=openProjectData(readSpsElectricalProject(value),options);
    if(opened)notice('AdigunSPs electrical schematic opened. PLC logic and HMI stay in AdigunSPs.');
    return opened;
  }
- if(value?.format==='adigun-ai-autocad-workspace')return openProjectData(readAutoCadProject(value,{sourceParts,parts}));
- if(value&&Object.hasOwn(value,'pages'))return openProjectData(value);
- if(value&&Object.hasOwn(value,'sheets'))return openProjectData(importElectroCadProject(value));
- return replaceSheet?replaceCircuitPage(value):openProjectData({title:value?.title,pages:[value]});
+ if(value?.format==='adigun-ai-autocad-workspace')return openProjectData(readAutoCadProject(value,{sourceParts,parts}),options);
+ if(value&&Object.hasOwn(value,'pages'))return openProjectData(value,options);
+ if(value&&Object.hasOwn(value,'sheets'))return openProjectData(importElectroCadProject(value),options);
+ return intoWorkspace?replaceCircuitPage(value):openProjectData({title:value?.title,pages:[value]});
 }
 function replaceCircuitPage(value){
  const next=importCircuit(value);
@@ -2347,7 +2364,7 @@ function openSharedCircuit(){
    if(openProjectData(JSON.parse(decodeURIComponent(payload))))notice('Shared circuit opened');
  }catch(error){notice(error.message||'Could not open shared circuit')}
 }
-function importFile({gliffy=false,visio=false,lucid=false,replaceSheet=false}={}){
+function importFile({gliffy=false,visio=false,lucid=false,intoWorkspace=false}={}){
  const input=document.createElement('input');input.type='file';
  input.accept=lucid?'.lucid,.json,.vsdx':visio?'.vsdx':gliffy?'.gliffy,.json,.zip':'.json,.gliffy,.vsdx,.lucid';
  const target=doc,projectKeyAtOpen=projectKey;
@@ -2359,16 +2376,16 @@ function importFile({gliffy=false,visio=false,lucid=false,replaceSheet=false}={}
    const name=file.name.toLowerCase();
    if(visio||name.endsWith('.vsdx')){
      const project=await readVisioFile(file);
-     if(targetIsCurrent()&&openProjectData(project))notice('Visio drawing opened at component library scale');
+     if(targetIsCurrent()&&openProjectData(project,{append:intoWorkspace}))notice('Visio drawing loaded at component library scale');
    }else if(lucid||name.endsWith('.lucid')){
      const project=await readLucidFile(file);
-     if(targetIsCurrent()&&openProjectData(project))notice('Lucidchart drawing opened at component library scale');
+     if(targetIsCurrent()&&openProjectData(project,{append:intoWorkspace}))notice('Lucidchart drawing loaded at component library scale');
    }else if(gliffy||name.endsWith('.gliffy')){
      const project=await readGliffyFile(file);
-     if(targetIsCurrent())openProjectData(project);
+     if(targetIsCurrent())openProjectData(project,{append:intoWorkspace});
    }else{
      const contents=await file.text();
-     if(targetIsCurrent())openCircuit(JSON.parse(contents),{replaceSheet});
+     if(targetIsCurrent())openCircuit(JSON.parse(contents),{intoWorkspace});
    }
   }catch(error){if(targetIsCurrent())notice(error.message||'Could not read this circuit file')}
  };
@@ -2380,7 +2397,7 @@ function openLucidImport(){
  instructions.textContent='Choose a Lucid Standard Import .lucid or document.json, or export the diagram from Lucidchart as Visio (.vsdx).';
  flyout.append(instructions);
  const control=button(flyout,'Choose Lucidchart file','Choose Lucidchart file');
- control.onclick=()=>{closePanels();importFile({lucid:true})};
+ control.onclick=()=>{closePanels();importFile({lucid:true,intoWorkspace:true})};
  control.focus();
 }
 function importDrawSheetXml(){
@@ -2395,7 +2412,7 @@ function importDrawSheetXml(){
      const contents=await file.text();
      if(!targetIsCurrent())return;
      const project=await readDrawSheetXml(contents,electricalXmlPins);
-     if(targetIsCurrent()&&openCircuit(project))notice('DrawSheet XML opened at component library scale');
+     if(targetIsCurrent()&&openCircuit(project,{intoWorkspace:true}))notice('DrawSheet XML loaded at component library scale');
    }catch(error){if(targetIsCurrent())notice(error.message||'Could not open DrawSheet XML');}
  };
  input.click();
@@ -4769,12 +4786,12 @@ const menuActions={
  'Browser workspace':openBrowserWorkspace,
  'New Library':newComponentLibrary,'Open Library from / Device':openLibraryFromDevice,
  'Import from / XML':importDrawSheetXml,
- 'Import from / Visio':()=>importFile({visio:true}),
+ 'Import from / Visio':()=>importFile({visio:true,intoWorkspace:true}),
  'Import from / Lucidchart':openLucidImport,
- 'Import from / Gliffy':()=>importFile({gliffy:true}),
+ 'Import from / Gliffy':()=>importFile({gliffy:true,intoWorkspace:true}),
  'Export as / XML':exportDrawSheetXml,
  'Open Library from / Browser':openScratchpad,'Open Library from / URL':()=>importUrl({library:true}),
- 'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':()=>importFile({replaceSheet:true}),
+ 'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':()=>importFile({intoWorkspace:true}),
  'Open from / GitHub':()=>importUrl({provider:'GitHub'}),'Open from / GitLab':()=>importUrl({provider:'GitLab'}),
  ...Object.fromEntries(Object.keys(cloudProjectProviders).map(provider=>['Open from / '+provider,()=>openCloudProject(provider)])),
  'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Recent projects'),
