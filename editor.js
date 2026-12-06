@@ -32,7 +32,7 @@ import {collectWiringNets,collectCrossSheetLinks} from './wiring-reference.mjs?v
 import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs?v=2';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=10';
 import {installDesktopApp} from './desktop-install.mjs';
-import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=12';
+import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=13';
 import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=560';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
@@ -2256,6 +2256,7 @@ function electricalXmlShape(part){
  if(!electricalXmlPins(part.type)||part.type==='electrocad:user.drawn-symbol')return;
  const image=document.createElementNS(svgNS,'svg'),body=element('g',{},image);
  image.style.position='absolute';image.style.visibility='hidden';
+ Object.assign(body.style,componentSymbolStyle(part.symbolStyle??{}));
  symbol(body,part.type,part.properties);
  document.body.append(image);
  let bounds;
