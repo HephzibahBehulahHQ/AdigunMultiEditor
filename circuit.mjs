@@ -3978,14 +3978,15 @@ for(const entry of siemensPlcDevices){
  const sm1221=/^6ES7221-1B[FH]32-0XB0$/i.test(entry.manufacturerPartNumber);
  const sm1222=/^6ES7222-1(?:HF|BH)32-0XB0$/i.test(entry.manufacturerPartNumber);
  const digitalInputs=pins.filter(pin=>pin.name.startsWith('DI '));
- const outputPins=sm1222?Object.fromEntries(pins.filter(pin=>pin.name.startsWith('DQ ')).map(pin=>[pin.name.slice(3),pin.id])):{};
+ const outputPins=sm1222||dcCpu?Object.fromEntries(pins.filter(pin=>pin.name.startsWith('DQ ')).map(pin=>[pin.name.slice(3),pin.id])):{};
  const relayCommons=pins.filter(pin=>/^[12]L$/.test(pin.name));
  sourceParts[id]={
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',category:'PLC & I/O',
    family:siemensPlcFamilies[entry.family],manufacturer:entry.manufacturer,model:entry.model,
    short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
-   schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,fields:sm1221||sm1222?{
-     ...entry.instanceProperties,backplaneCpu:{type:'string',default:'',label:'Backplane CPU'},
+   schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,fields:sm1221||sm1222||dcCpu?{
+     ...entry.instanceProperties,
+     ...(sm1221||sm1222?{backplaneCpu:{type:'string',default:'',label:'Backplane CPU'}}:{}),
      ...Object.fromEntries(Object.keys(outputPins).map(channel=>['force'+channel,{
        type:'choice',default:'false',label:'Force DQ '+channel,choices:{false:'Off',true:'On'}
      }]))
@@ -4016,6 +4017,16 @@ for(const entry of siemensPlcDevices){
    ...(dcCpu?{
      modelId:'simatic-s7-1200-dc-cpu',
      controllerSupply:{minimumVoltageV:20.4,maximumVoltageV:28.8},
+     outputModule:{
+       outputPins,
+       supplyPositive:pins.find(pin=>pin.name==='3L+')?.id??relayCommons[0]?.id,
+       supplyNegative:pins.find(pin=>pin.name==='3M')?.id,
+       supplyVoltage:{minimumVoltageV:20.4,maximumVoltageV:28.8},
+       commonPins:Object.fromEntries(Object.entries(outputPins).flatMap(([channel,id])=>{
+         const common=relayCommons.findLast(pin=>Number(pin.id.split('-')[1])<Number(id.split('-')[1]));
+         return common?[[channel,common.id]]:[];
+       }))
+     },
      plcChannels:{
        powerPositivePin:pins.find(pin=>pin.name==='L+ / 24 V DC').id,
        powerNegativePin:pins.find(pin=>pin.name==='M / 24 V DC').id,
@@ -4028,7 +4039,7 @@ for(const entry of siemensPlcDevices){
    circles:points.map(([x,y])=>[x,y,3.5]),previewBounds:`${-width} ${-bodyY-10} ${2*width} ${2*bodyY+20}`,
    documentation:sm1222?'Manually forced outputs use the documented relay common or sourcing supply when the module and classic backplane CPU are powered. Ideal switching excludes PLC program execution and timing.':
      sm1221?'Reports steady-state DC inputs using the wired group common and a powered classic CPU 1212C or 1214C. Input current and filter timing are excluded.':
-     dcCpu?'Reports DC supply and onboard digital input states using the wired 1M reference. Program execution, outputs, analog inputs, and sensor power are excluded.':
+     dcCpu?'Reports DC supply and onboard digital input states. Manually forced outputs switch from the documented relay common or transistor field supply. PLC program execution, timing, analog inputs, and sensor power are excluded.':
      'Manufacturer terminal map for wiring. This catalog model preserves each terminal as a distinct electrical endpoint.'
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,paths.join(' '),points];

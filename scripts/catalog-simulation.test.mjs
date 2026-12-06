@@ -135,15 +135,18 @@ test('G2 output groups source from their own field supply or isolated relay comm
     }
   }
 });
-test('all six G2 CPUs separate onboard output power from processor power',()=>{
-  const variants=['1212CG2','1212CG2Relay','1212CG2AcRelay','1214CG2Relay','1214CG2Transistor','1214CG2AcRelay'];
-  for(const variant of variants){
-    const type='sps:siemensS7'+variant;
+test('classic and G2 CPUs separate onboard output power from processor power',()=>{
+  const variants=[
+    ...['1212CG2','1212CG2Relay','1212CG2AcRelay','1214CG2Relay','1214CG2Transistor','1214CG2AcRelay']
+      .map(variant=>['sps:siemensS7'+variant,variant.startsWith('1212')?6:10]),
+    ...[['11-1ae40',4],['12-1ae40',6],['14-1ag40',10],['11-1he40',4],['12-1he40',6],['14-1hg40',10]]
+      .map(([variant,count])=>['autocad:siemens-6es72'+variant+'-0xb0',count])
+  ];
+  for(const [type,count] of variants){
     const {plcChannels,outputModule,terminals}=sourceParts[type];
-    const relay=Boolean(plcChannels.relayCommonPins);
-    const ac=variant.endsWith('AcRelay');
+    const relay=!outputModule.supplyNegative;
+    const ac=type.endsWith('AcRelay');
     const indexOf=id=>terminals.findIndex(pin=>pin.id===id);
-    const count=variant.startsWith('1212')?6:10;
     assert.equal(Object.keys(outputModule.outputPins).length,count);
     for(const [channel,output] of Object.entries(outputModule.outputPins)){
       const cpu=makePart('cpu',type,{['force'+channel]:'true'});
@@ -152,7 +155,11 @@ test('all six G2 CPUs separate onboard output power from processor power',()=>{
       if(ac)parts.push(makePart('ac','sps:singlePhaseSupply'));
       const power=[wire('cpu-l',ac?'ac':'v',0,'cpu',indexOf(plcChannels.powerPositivePin)),
         wire('cpu-m',ac?'ac':'v',1,'cpu',indexOf(plcChannels.powerNegativePin))];
-      const outputPositive=relay?plcChannels.relayCommonPins[1]:outputModule.supplyPositive;
+      const classicRelay=relay&&type.startsWith('autocad:');
+      const secondBank=type.includes('7212')&&['a.4','a.5'].includes(channel)||
+        type.includes('7214')&&['a.5','a.6','a.7','b.0','b.1'].includes(channel);
+      const outputPositive=classicRelay?(secondBank?(count===6?'x12-6':'x12-7'):'x12-1'):
+        relay?plcChannels.relayCommonPins[1]:outputModule.supplyPositive;
       const outputFeed=[wire('field-l','v',0,'cpu',indexOf(outputPositive))];
       if(!relay)outputFeed.push(wire('field-m','v',1,'cpu',indexOf(outputModule.supplyNegative)));
       const load=[wire('ground','v',1,'g',0),wire('return','load',1,'v',1),
@@ -160,7 +167,12 @@ test('all six G2 CPUs separate onboard output power from processor power',()=>{
       const doc={parts,wires:[...power,...outputFeed,...load]};
       const result=evaluateControl(doc).find(item=>item.id==='cpu');
       assert.deepEqual(Object.keys(result.outputs).filter(key=>result.outputs[key]),[channel]);
-      near(solveDC(doc,new Map([['cpu',result.relayState]])).find(item=>item.id==='load').voltage,24,variant+' '+channel);
+      near(solveDC(doc,new Map([['cpu',result.relayState]])).find(item=>item.id==='load').voltage,24,type+' '+channel);
+      if(classicRelay&&count>4){
+        const otherCommon=secondBank?'x12-1':count===6?'x12-6':'x12-7';
+        doc.wires=[...power,...load,wire('wrong-common','v',0,'cpu',indexOf(otherCommon))];
+        near(solveDC(doc,new Map([['cpu',result.relayState]])).find(item=>item.id==='load').voltage,0,type+' isolated common');
+      }
       doc.wires=[...outputFeed,...load];
       assert.equal(evaluateControl(doc).find(item=>item.id==='cpu').outputs[channel],false);
       if(!relay){
