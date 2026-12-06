@@ -52,6 +52,7 @@ const drawingReports=new Set([
 const emptyPage=()=>({parts:[],wires:[]});
 let projectKey=null,pages=[emptyPage()];
 const pageHistories=[];
+const sheetImportCommand=Symbol('sheet import');
 let workspaceActive=false,workspaceDirty=false;
 let savedProjectState;
 try{localStorage.removeItem('adigun-multi-editor:autosave')}catch{}
@@ -158,8 +159,15 @@ function edit(fn){const before=clone(doc);fn();record(before)}
 function history(from,to){
  cancelDrag();
  if(!from.length)return;
+ const entry=from.pop();
+ if(entry[sheetImportCommand]){
+   if(from===redo)insertImportedSheets(entry);
+   else undoImportedSheets(entry);
+   checkSavedProjectState();
+   return;
+ }
  to.push(clone(doc));selection.clear();pending=null;hover=null;
- replace(from.pop());checkSavedProjectState();
+ replace(entry);checkSavedProjectState();
 }
 function element(type,attributes,parent=world){
  const node=document.createElementNS(svgNS,type);
@@ -2248,6 +2256,29 @@ function exportDrawSheetXml(){
  try{downloadBlob(new Blob([writeDrawSheetXml(projectData(),geometry,electricalXmlShape)],{type:'application/xml'}),'xml')}
  catch(error){notice(error.message||'Could not export DrawSheet XML')}
 }
+function insertImportedSheets(batch){
+ const nextIndex=pageHistories.indexOf(batch.next);
+ const index=nextIndex<0?pages.length:nextIndex;
+ const active=pageHistories[page];
+ pageHistories.length=pages.length;
+ pages.splice(index,0,...batch.sheets);
+ pageHistories.splice(index,0,...batch.histories);
+ page=pageHistories.indexOf(active);
+ batch.histories[0].undo.push(batch);
+ setPage(index);
+}
+function undoImportedSheets(batch){
+ const index=pageHistories.indexOf(batch.histories[0]);
+ const count=batch.histories.length;
+ batch.histories[0].view={...view};
+ batch.next=pageHistories[index+count];
+ batch.sheets=pages.splice(index,count);
+ pageHistories.splice(index,count);
+ const originIndex=pageHistories.indexOf(batch.origin);
+ const destination=originIndex<0?Math.max(0,index-1):originIndex;
+ setPage(destination);
+ redo.push(batch);
+}
 function openProjectData(value,{append=false}={}){
  if(!Array.isArray(value.pages)||!value.pages.length)throw Error('Invalid circuit project');
  const loaded=value.pages.map(importCircuit);
@@ -2262,9 +2293,8 @@ function openProjectData(value,{append=false}={}){
        return {...link,id:importedLinks.get(link.id)};
      });
    }
-   const first=pages.length;
-   pages.push(...loaded);
-   setPage(first);
+   insertImportedSheets({[sheetImportCommand]:true,origin:pageHistories[page],sheets:loaded,
+     histories:loaded.map(()=>({undo:[],redo:[]}))});
    return true;
  }
  if(!canReplaceWorkspace())return false;
