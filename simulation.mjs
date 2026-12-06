@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=511';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=512';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -164,6 +164,7 @@ const isSimulatorBipolar=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-b
 const isSimulatorMosfet=p=>['simulator-nexperia-mosfet','simulator-onsemi-pwm-mosfet'].includes(sourceParts[p.type]?.modelId);
 const isSimulatorStm32=p=>['simulator-stm32g031','simulator-stm32-nucleo-pwm'].includes(sourceParts[p.type]?.modelId);
 const isSimulatorAvr=p=>sourceParts[p.type]?.modelId==='simulator-atmega328p';
+const isSimulatorPico=p=>sourceParts[p.type]?.modelId==='simulator-pico-voltmeter';
 const isSimulatorIr=p=>sourceParts[p.type]?.modelId==='simulator-vishay-ir';
 const isSimulator555=p=>['simulator-lm555','simulator-ne556'].includes(sourceParts[p.type]?.modelId);
 const isSimulatorOpamp=p=>sourceParts[p.type]?.modelId==='simulator-dual-opamp';
@@ -1228,7 +1229,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  }
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
+ const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorPico(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>sourceParts[p.type]?.modelId==='simulator-xgl-impedance'||
    (p.type!=='G'&&!isInductor(p)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isRingPair(p)&&!isDebounce(p)&&!isTrafficDemo(p)&&!isJkFlipFlop(p)&&!isClockedCounter(p)&&!isKingbrightDisplay(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
@@ -1918,7 +1919,7 @@ export const solveRlcTransient=(doc,duration,sourceStep,initialSteadyState)=>sol
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorTc74(part)||isSimulatorBoost(part)||isSimulator1n4007(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorTiHc(part)||isSimulatorAnalogTemperature(part)||isSimulatorOpamp(part)||isSimulator555(part)||isSimulatorIr(part)||isSimulatorAvr(part)||isSimulatorStm32(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorTc74(part)||isSimulatorBoost(part)||isSimulator1n4007(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorTiHc(part)||isSimulatorAnalogTemperature(part)||isSimulatorOpamp(part)||isSimulator555(part)||isSimulatorIr(part)||isSimulatorAvr(part)||isSimulatorPico(part)||isSimulatorStm32(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -2443,6 +2444,32 @@ function evaluateWiredControl(doc,devices,relayStates){
          state:'PA0 TIM2 · '+Number(frequency.toPrecision(6))+' Hz · '+(100*dutyCycle).toFixed(1)+'% · '+(1000*averageCurrentA).toFixed(3)+' mA avg'};
      }
      return {...result,active:true,frequency,dutyCycle,state:'PA0 TIM2 · '+Number(frequency.toPrecision(6))+' Hz · '+(100*dutyCycle).toFixed(1)+'%'};
+   }
+   if(isSimulatorPico(part)){
+     const result={id:part.id,designator:part.designator,active:false};
+     const positive=terminal('36'),ground=terminal('38'),input=terminal('31'),sda=terminal('6'),scl=terminal('7');
+     const required=[positive,ground,input,sda,scl];
+     if(required.some(net=>net===undefined)||new Set(required).size!==required.length||terminal('33')!==ground)
+       return {...result,state:'Wire 3V3, digital ground, AGND, ADC0, SDA and SCL'};
+     const displays=doc.parts.filter(p=>p.type==='simulator:output.pico-ssd1306-oled-port'&&
+       terminalOf(p,'VCC')===positive&&terminalOf(p,'GND')===ground&&terminalOf(p,'SDA')===sda&&terminalOf(p,'SCL')===scl);
+     const display=displays.length===1?displays[0]:null;
+     if(!display||String(display.properties?.address??sourceParts[display.type].fields.address.default).trim().toLowerCase()!=='0x3c')
+       return {...result,state:'Connect the 3.3 V OLED on I²C address 0x3C'};
+     const sensed=supplies.filter(s=>s.dc&&s.negative===ground&&s.positive!==undefined&&!required.includes(s.positive));
+     const source=sensed.length===1?sensed[0]:null;
+     const upper=source&&doc.parts.filter(p=>isResistor(p)&&across(p,source.positive,input));
+     const lower=doc.parts.filter(p=>isResistor(p)&&across(p,input,ground));
+     const filter=doc.parts.some(p=>isCapacitor(p)&&across(p,input,ground)&&valueOf(p)>0);
+     if(!source||!(source.value>=0)||upper.length!==1||lower.length!==1||
+       valueOf(upper[0])!==30000||valueOf(lower[0])!==10000||!filter)
+       return {...result,state:'Connect the sensed source, 30 kΩ / 10 kΩ divider and ADC filter capacitor'};
+     const adcReferenceV=3.3,inputVoltageV=source.value,dividerVoltageV=inputVoltageV/4;
+     if(dividerVoltageV>adcReferenceV)return {...result,state:'Divider output exceeds the 3.3 V ADC reference'};
+     const adcCount=Math.round(dividerVoltageV/adcReferenceV*4095),measuredDividerVoltageV=adcCount/4095*adcReferenceV;
+     const estimatedInputVoltageV=measuredDividerVoltageV*4,displayText='Vin '+estimatedInputVoltageV.toFixed(2)+' V';
+     return {...result,active:true,inputVoltageV,dividerVoltageV,adcReferenceV,adcCount,measuredDividerVoltageV,estimatedInputVoltageV,displayText,
+       state:display.designator+' OLED · '+displayText+' · ADC '+adcCount+' / 4095'};
    }
    if(isSimulatorAvr(part)){
      const result={id:part.id,designator:part.designator,active:false};

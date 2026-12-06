@@ -2510,6 +2510,27 @@ for(const entry of [...simulatorNexperiaMosfet,{
  parts[id]=[name,'Adafruit 4440 SSD1306; I2C 0x3C',
    'M -95 -49 H 95 V 43 H -95 Z M -76 -22 H 76 V 20 H -76 Z M -85 32 H -59 V 39 H -85 Z M 59 32 H 85 V 39 H 59 Z '+
    points.map(([x])=>'M '+x+' 43 V 60').join(' '),points];
+ const picoPort='simulator:output.pico-ssd1306-oled-port';
+ sourceParts[picoPort]={...sourceParts[id],documentation:'The original Pico example powers the off-board display through 3V3(OUT) and connects I²C on GP4 and GP5.'};
+ parts[picoPort]=parts[id];
+}
+{
+ const id='simulator:active.raspberry-pi-pico-voltmeter',name='Raspberry Pi Pico · ADC divider voltmeter';
+ const labels=['GP0','GP1','GND','GP2','GP3','GP4','GP5','GND','GP6','GP7','GP8','GP9','GND','GP10','GP11','GP12','GP13','GND','GP14','GP15',
+   'GP16','GP17','GND','GP18','GP19','GP20','GP21','GND','GP22','RUN','GP26 / ADC0','GP27 / ADC1','AGND','GP28 / ADC2','ADC_VREF','3V3(OUT)','3V3_EN','GND','VSYS','VBUS'];
+ const pins=labels.map((_,i)=>String(i+1));
+ const points=pins.map((_,i)=>[i<20?-160:160,20*(i<20?i:39-i)-180]);
+ sourceParts[id]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Programmable controllers',family:'Raspberry Pi RP2040',manufacturer:'Raspberry Pi',
+   model:name,short:'Pico voltmeter',prefix:'U',modelId:'simulator-pico-voltmeter',pins,
+   terminals:pins.map((id,i)=>({id,label:labels[i]})),
+   labels:[['Pico',0,-110],['RP2040',0,35],...points.map(([x,y],i)=>[pins[i]+' '+labels[i],x<0?-119:119,y+4,x<0?'start':'end'])],
+   specifications:{'Pin map':'https://pip-assets.raspberrypi.com/categories/814-rp2040/documents/RP-008279-DS-2-hardware-design-with-rp2040.pdf#page=26'},
+   previewBounds:'-177 -216 354 452',
+   documentation:'The source demonstration assumes USB power. GP26/ADC0 measures the divider, AGND is wired separately in the example, and GP4/GP5 connect the OLED.'};
+ parts[id]=[name,'ADC 12 bit; Reference 3.3 V; Power USB; Divider gain 4',
+   'M -125 -202 H 125 V 216 H -125 Z M -33 -202 V -169 H 33 V -202 M -34 -44 H 34 V 19 H -34 Z M -34 158 H 34 V 179 H -34 Z '+
+   points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*125).join(' '),points];
 }
 {
  const id='simulator:output.parallax-serial-lcd-port',name='Parallax 27977 · Off-board serial LCD port';
