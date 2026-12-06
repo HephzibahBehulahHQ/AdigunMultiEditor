@@ -487,6 +487,40 @@ test('Siemens star-delta timer switches through a break-before-make interval and
   }
 });
 
+test('named PNP proximity sensors drive a PLC input only with a powered in-range target',()=>{
+  const cpu=makePart('cpu','autocad:siemens-6es7212-1ae40-0xb0');
+  const {powerPositivePin,powerNegativePin,inputPins,inputCommonPins}=sourceParts[cpu.type].plcChannels;
+  const pin=(part,id)=>sourceParts[part.type].terminals.findIndex(terminal=>terminal.id===id);
+  const rail=[wire('cpu-l','v',0,'cpu',pin(cpu,powerPositivePin)),
+    wire('cpu-m','g',0,'cpu',pin(cpu,powerNegativePin)),
+    wire('cpu-common','g',0,'cpu',pin(cpu,inputCommonPins[0])),wire('return','v',1,'g',0)];
+  for(const [type,maximum] of [['autocad:ifm-ifs204',3.24],['electrocad:omron.e2e-x5mb1d12-m1',4]]){
+    const sensor=makePart('s',type,{detected:'true',targetDistanceMm:maximum});
+    const supply={...makePart('v','V'),value:'24 V'};
+    const {positive,negative,output}=sourceParts[type].proximitySwitch;
+    const feed=wire('sensor-l','v',0,'s',pin(sensor,positive));
+    const fixed=[...rail,wire('sensor-m','s',pin(sensor,negative),'g',0),
+      wire('out','s',pin(sensor,output),'cpu',pin(cpu,inputPins['a.0'])),
+      wire('load-l','s',pin(sensor,output),'load',0),wire('load-m','load',1,'g',0)];
+    const doc={parts:[sensor,cpu,supply,makePart('g','G'),{...makePart('load','R'),value:'1 kΩ'}],wires:[...fixed,feed]};
+    const check=on=>{
+      const results=evaluateControl(doc);
+      assert.equal(results.find(result=>result.id==='s').active,on);
+      assert.equal(results.find(result=>result.id==='cpu').inputs['a.0'],on);
+      near(solveDC(doc,new Map([['s',on]])).find(result=>result.id==='load').voltage,on?24:0,type);
+    };
+    check(true);
+    sensor.properties.targetDistanceMm=maximum+0.01;
+    check(false);
+    sensor.properties.targetDistanceMm=maximum;
+    sensor.properties.detected='false';
+    check(false);
+    sensor.properties.detected='true';
+    doc.wires=fixed;
+    check(false);
+  }
+});
+
 test('fuse states isolate the main terminals and switch any auxiliary alarm',()=>{
   const fuses=Object.entries(sourceParts).filter(([,source])=>source.modelId==='ideal-fuse-link');
   assert.ok(fuses.length>=3677);

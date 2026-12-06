@@ -1772,6 +1772,17 @@ const measurementSymbols={
    path:'M -60 0 H -25 L 0 22 L 25 0 H 60',circles:[[0,22,3]]
  }
 };
+function wiredProximityProfile(positive,negative,output,maximumDistanceMm){
+ return {
+   modelId:'wired-inductive-sensor',
+   proximitySwitch:{positive,negative,output,maximumDistanceMm,supply:{minimumVoltageV:10,maximumVoltageV:30}},
+   fields:{
+     detected:{type:'choice',default:'false',label:'Target present',choices:{false:'No',true:'Yes'}},
+     targetDistanceMm:{type:'number',default:0,min:0,label:'Target distance (mm)'}
+   },
+   documentation:'The normally open PNP output sources the supply rail when powered and a standard ferrous target is within the specified operating distance. The ideal output excludes hysteresis, output voltage drop and current limiting.'
+ };
+}
 // ElectroCAD functionalCatalog three-terminal instrumentation symbols.
 for(const [id,name,modelId,short,family,path,decoration,propertiesSchema,standard] of [
  ['sensor.pt100','RTD / PT100 temperature sensor','sensor-pt100','Pt100 RTD','Temperature sensors',
@@ -1836,7 +1847,8 @@ for(const record of physicalMeasurements){
    ])),
    specifications:propertiesSchema,documentation:record.documentation,
    evidence:record.manufacturerRecord??record.standardsReferences,circles,previewBounds,
-   labels:[...labels,...pinPoints.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*8,y+(ct&&y>0?13:-6)])]
+   labels:[...labels,...pinPoints.map(([x,y],index)=>[terminals[index].label,x-Math.sign(x)*8,y+(ct&&y>0?13:-6)])],
+   ...(id==='omron.e2e-x5mb1d12-m1'?wiredProximityProfile('supply','common','signal',4):{})
  };
  parts[key]=[name,short,path,pinPoints];
 }
@@ -4074,6 +4086,8 @@ for(const entry of industrialDevices){
  }]);
  const id='autocad:'+entry.id,extent=Math.max(width*scale/2,height*scale/2,...points.flat().map(Math.abs))+20;
  const starDelta=entry.id==='siemens-3rp2576-2nw30';
+ const proximity=entry.id==='ifm-ifs204'?
+   wiredProximityProfile('pin-1-lplus','pin-3-lminus','pin-4-output',3.24):null;
  sourceParts[id]={
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',category,family,
    manufacturer:entry.manufacturer,model:entry.model,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,
@@ -4086,7 +4100,8 @@ for(const entry of industrialDevices){
    specifications:entry.specifications,evidence:entry.sources,
    transform:`scale(${scale})`,artwork:[...entry.artwork,...leads],
    previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`,
-   documentation:starDelta?'Ideal timed star and delta contacts. Run starts the star phase; the delta contact closes after the set delay and a 50 ms open interval. Power loss resets the timing.':entry.electricalFunctions?.simulationNote
+   documentation:starDelta?'Ideal timed star and delta contacts. Run starts the star phase; the delta contact closes after the set delay and a 50 ms open interval. Power loss resets the timing.':entry.electricalFunctions?.simulationNote,
+   ...(proximity?{...proximity,fields:{...entry.instanceProperties,...proximity.fields}}:{})
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,'',points];
 }
@@ -6260,6 +6275,11 @@ export function fusePoleClosed(properties,pole){
 }
 export function conductiveGroups(part,relayStates){
  const definition=sourceParts[part.type];
+ if(definition?.proximitySwitch){
+   if(relayStates?.get(part.id)!==true)return [];
+   const {positive,output}=definition.proximitySwitch;
+   return [[positive,output].map(id=>definition.terminals.findIndex(pin=>pin.id===id))];
+ }
  if(definition?.starDeltaTimer){
    const stage=relayStates?.get(part.id);
    return stage==='star'||stage==='delta'?[definition.starDeltaTimer[stage]]:[];
