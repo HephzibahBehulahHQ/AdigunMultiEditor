@@ -8,6 +8,18 @@ const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,
 export const isDcSource=part=>part.type==='V'||['sps-dc-supply','powerlab-dc-source','simulator-fixed-dc-source'].includes(sourceParts[part.type]?.modelId);
 const isInductor=part=>part.type==='L'||sourceParts[part.type]?.modelId==='simulator-coilcraft-ideal-inductor';
 const isXglInductor=part=>sourceParts[part.type]?.modelId==='simulator-xgl-impedance';
+function inversePhasor(real,imaginary){
+ const squared=real*real+imaginary*imaginary;
+ return [real/squared,-imaginary/squared];
+}
+function xglImpedance(model,frequency){
+ const omega=2*Math.PI*frequency,root=Math.sqrt(frequency);
+ const inductance=1e-6*(model.k3-model.k4*Math.log(model.k5*frequency));
+ const [wr,wi]=inversePhasor(model.k1*root,omega*inductance);
+ const [cr,ci]=inversePhasor(model.r1,-1/(omega*model.cPf*1e-12));
+ const [pr,pi]=inversePhasor(wr+cr+1/(model.k2*root),wi+ci);
+ return [model.r2+pr,pi];
+}
 const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simulator-vishay-resistor';
 const isFixedDiode=part=>['simulator-led-dc','simulator-schottky-dc'].includes(sourceParts[part.type]?.modelId);
 const isDc12Coil=part=>sourceParts[part.type]?.modelId==='simulator-dc12-coil';
@@ -582,16 +594,8 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
      const model=source.acModel,frequency=read('analysisFrequencyHz');
      if(!Number.isFinite(frequency)||frequency<100000||frequency>model.maxMHz*1e6)
        return {id:part.id,designator:part.designator,state:'Frequency outside the catalog model range'};
-     const omega=2*Math.PI*frequency,root=Math.sqrt(frequency);
-     const inductance=1e-6*(model.k3-model.k4*Math.log(model.k5*frequency));
-     const inverse=(real,imaginary)=>{
-       const squared=real*real+imaginary*imaginary;
-       return [real/squared,-imaginary/squared];
-     };
-     const [wr,wi]=inverse(model.k1*root,omega*inductance);
-     const [cr,ci]=inverse(model.r1,-1/(omega*model.cPf*1e-12));
-     const [pr,pi]=inverse(wr+cr+1/(model.k2*root),wi+ci);
-     const real=model.r2+pr,magnitude=Math.hypot(real,pi),phase=Math.atan2(pi,real)*180/Math.PI;
+     const [real,imaginary]=xglImpedance(model,frequency);
+     const magnitude=Math.hypot(real,imaginary),phase=Math.atan2(imaginary,real)*180/Math.PI;
      return {id:part.id,designator:part.designator,active:true,impedanceOhm:magnitude,phaseDeg:phase,
        state:'|Z| '+magnitude.toPrecision(4)+' Ω · '+phase.toFixed(1)+'°'};
    }
@@ -1137,6 +1141,14 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    if(isLinearAcSource(p)||isDcSource(p)){
      branches.push({p,a,b,voltage:isLinearAcSource(p)?acSourceSettings(p).amplitude:0});continue;
    }
+   if(isXglInductor(p)){
+     const model=definition.acModel;
+     if(frequency<100000||frequency>model.maxMHz*1e6)
+       throw Error(p.designator+' supports AC circuit analysis from 100 kHz to '+model.maxMHz+' MHz.');
+     const [real,imaginary]=inversePhasor(...xglImpedance(model,frequency));
+     branches.push({p,a,b,real,imaginary});
+     continue;
+   }
    if(isCapacitor(p)||isInductor(p)){
      const value=reactiveValue(p,isInductor(p));
      branches.push({p,a,b,real:0,imaginary:isInductor(p)?-1/(omega*value):omega*value});continue;
@@ -1246,7 +1258,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const unsupportedTransient=transient&&doc.parts.find(p=>(isInductor(p)&&!transient.inductors.has(p.id))||
    (outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
  if(unsupportedTransient)throw Error('Transient mode does not support '+unsupportedTransient.designator);
- const unsupportedPulse=sourceOverrides&&doc.parts.find(p=>outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p));
+ const unsupportedPulse=sourceOverrides&&doc.parts.find(p=>outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)&&!isXglInductor(p));
  if(unsupportedPulse)throw Error('Switching estimate does not support '+unsupportedPulse.designator);
  if(unsupported)throw Error('DC mode does not support '+unsupported.designator);
  const terminal=wiredTerminals(doc,relayStates);
@@ -1770,7 +1782,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
 }
 
 function solveSurgePulse(doc,relayStates,source){
- if(doc.parts.some(part=>isInductor(part)||isCapacitor(part)))
+ if(doc.parts.some(part=>isInductor(part)||isXglInductor(part)||isCapacitor(part)))
    throw Error('The rectangular surge estimate requires a circuit without capacitors or inductors.');
  const fields=String(source.value).match(/^\s*([\d.]+)\s*V\s*idle\s*;\s*([\d.]+)\s*V\s*pulse\s*,\s*([\d.]+)\s*ms\s*$/i);
  const [idleVoltage,pulseVoltage,widthMs]=fields?.slice(1).map(Number)??[];
@@ -1792,7 +1804,7 @@ function solveSurgePulse(doc,relayStates,source){
 }
 
 function solvePwmAverage(doc,relayStates,sources){
- if(doc.parts.some(part=>isInductor(part)||isCapacitor(part)))
+ if(doc.parts.some(part=>isInductor(part)||isXglInductor(part)||isCapacitor(part)))
    throw Error('PWM period-average analysis requires a circuit without capacitors or inductors.');
  const definitions=sources.map(part=>{
    const [frequencyText,dutyText,highText,...extra]=String(part.value??'').split(',').map(value=>value.trim());
