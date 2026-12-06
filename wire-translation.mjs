@@ -23,10 +23,14 @@ export function wireJunctionGroups(wires){
  return [...groups.values()];
 }
 
-export function wireTranslationPlan(wires,movement){
+export function wireTranslationPlan(wires,movement,{selected,freeShift}={}){
  const plan=[];
  for(const {indices,anchors} of wireJunctionGroups(wires)){
    const attached=anchors.filter(anchor=>anchor.part);
+   if(!attached.length&&freeShift&&indices.every(index=>selected?.has(wires[index].id))){
+     for(const index of indices)plan.push({index,shift:freeShift});
+     continue;
+   }
    const shift=movement.get(attached[0]?.part);
    if(!shift||(!shift.x&&!shift.y)||anchors.some(anchor=>!anchor.part&&!anchor.j))continue;
    if(!attached.every(anchor=>{

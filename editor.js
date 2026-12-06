@@ -29,7 +29,7 @@ import {readAutoCadProject} from './autocad-project-import.mjs?v=3';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs?v=3';
 import {collectWiringNets,collectCrossSheetLinks} from './wiring-reference.mjs?v=3';
-import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs?v=2';
+import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs?v=3';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=10';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=13';
@@ -1816,18 +1816,29 @@ canvas.addEventListener('pointerdown',e=>{
    draw();
    const members=movableGroupMembers();
    if(!members.has(partId))return;
-   const before=clone(doc);
-   const originalPositions=new Map(before.parts.filter(part=>members.has(part.id)).map(part=>[part.id,{x:part.x,y:part.y}]));
-   const movingParts=doc.parts.filter(part=>members.has(part.id));
-   // Find routes that can follow this selection; pointer moves supply the actual offset.
-   const movement=new Map([...members].map(id=>[id,{x:1,y:0}]));
-   drag={kind:'move',a,before,partId,members,movingParts,originalPositions,wirePlan:wireTranslationPlan(before.wires,movement)};
+   drag=selectionDrag(a,members);
  }
- else if(wireId){if(!e.shiftKey)selection.clear();selection.add(wireId);draw();return}
+ else if(wireId){
+   if(!selection.has(wireId)&&!e.shiftKey)selection.clear();
+   selection.add(wireId);draw();
+   drag=selectionDrag(a,movableGroupMembers(),wireId);
+   if(!drag)return;
+ }
  else{if(!e.shiftKey)selection.clear();drag={kind:'box',a,x:e.clientX,y:e.clientY};draw()}
  drag.pointerId=e.pointerId;
  canvas.setPointerCapture(e.pointerId);
 });
+function selectionDrag(a,members,requiredWireId){
+ const movingParts=doc.parts.filter(part=>members.has(part.id));
+ const originalPositions=new Map(movingParts.map(part=>[part.id,{x:part.x,y:part.y}]));
+ // The plan uses a unit shift to distinguish movable routes. Pointer movement supplies the actual offset.
+ const freeShift={x:1,y:0};
+ const movement=new Map([...members].map(id=>[id,freeShift]));
+ const selected=new Set(visibleCanvasItems().wires.filter(wire=>selection.has(wire.id)).map(wire=>wire.id));
+ const wirePlan=wireTranslationPlan(doc.wires,movement,{selected,freeShift});
+ if(requiredWireId&&!wirePlan.some(({index})=>doc.wires[index].id===requiredWireId))return null;
+ return {kind:'move',a,before:clone(doc),members,movingParts,originalPositions,wirePlan};
+}
 canvas.addEventListener('pointermove',e=>{
  if(drag&&e.pointerId!==drag.pointerId)return;
  cursor=point(e);
