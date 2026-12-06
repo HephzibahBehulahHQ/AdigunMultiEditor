@@ -15,7 +15,7 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=41';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=533';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=534';
 import {linkedSimulationCircuit} from './linked-simulation.mjs?v=10';
 import {readSpsElectricalProject} from './sps-project-import.mjs?v=10';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
@@ -1028,7 +1028,8 @@ function renderLibrary(){
      const source=sourceParts[type]; const tile=button(tiles,source?.short||type,name);tile.dataset.partType=type;
      const dcSupport=dcSimulationSupport({type});
      const simulationNote=dcSupport==='unavailable'?'No DC simulation model':dcSupport==='drawing'?'Drawing symbol':
-       dcSupport==='manual-contact'?'Ideal manual contacts · automatic tripping and protection dynamics are excluded':'';
+       dcSupport==='manual-contact'?'Ideal manual contacts · automatic tripping and protection dynamics are excluded':
+       dcSupport==='manual-coil-contact'?'Ideal manual contacts · coil current and automatic operation are excluded':'';
      tile.draggable=true;tile.title=[name,value,source?.package,source?.tolerance!=null?'Tolerance ±'+source.tolerance+'%':'',source?.pins.join(' / '),simulationNote].filter(Boolean).join(' · ');
      const preview=element('svg',{viewBox:source?.previewBounds||'-65 -45 130 90','aria-hidden':'true'},tile);
      symbol(preview,type);
