@@ -41,6 +41,7 @@ const id=()=>crypto.randomUUID();
 const clone=structuredClone;
 const projectPrefix='adigun-circuit:';
 const legacyProjectKey='adigun-circuit';
+const recentProjectStorageKey='adigun-multi-editor:recent-projects';
 const autosavePreferenceKey='adigun-multi-editor:autosave';
 const scratchpadStorageKey='adigun-multi-editor:scratchpad';
 const sharedCircuitPrefix='#studio?circuit=';
@@ -73,9 +74,21 @@ function persistWorkspace(){
 function canReplaceWorkspace(){
  return !workspaceDirty||confirm('Discard unsaved changes in this workspace?');
 }
+function recentProjectKeys(){
+ try{
+   const keys=JSON.parse(localStorage.getItem(recentProjectStorageKey)??'[]');
+   return Array.isArray(keys)?keys.filter(key=>typeof key==='string'&&(key===legacyProjectKey||key.startsWith(projectPrefix))):[];
+ }catch{return []}
+}
+function rememberProject(key){
+ try{
+   localStorage.setItem(recentProjectStorageKey,JSON.stringify([key,...recentProjectKeys().filter(item=>item!==key)].slice(0,20)));
+ }catch{}
+}
 function store(key=projectKey||projectPrefix+id(),title=$('title').value){
  try{
    localStorage.setItem(key,JSON.stringify({pages,title}));
+   if(key!==projectKey||recentProjectKeys()[0]!==key)rememberProject(key);
    $('title').value=title;
    projectKey=key;workspaceActive=true;setWorkspaceDirty(false);
    updatePagePicker();
@@ -88,6 +101,7 @@ function openProject(key){
    const loaded=saved.pages.map(normalizeCircuit);
    if(!loaded.length)throw Error('Empty project');
    if(!canReplaceWorkspace())return;
+   rememberProject(key);
    projectKey=key;pages=loaded;workspaceActive=true;setWorkspaceDirty(false);
    view={x:innerWidth/2,y:innerHeight/2,k:1};
    $('title').value=saved.title||'Untitled Circuit';
@@ -2897,8 +2911,8 @@ function setStudioTheme(theme){
  if(theme==='classic')delete studio.dataset.studioTheme;
  else studio.dataset.studioTheme=theme;
 }
-function renderSavedProjects(){
- for(const key of Object.keys(localStorage)){
+function renderSavedProjects(recent=false){
+ for(const key of recent?recentProjectKeys():Object.keys(localStorage)){
    if(key!==legacyProjectKey&&!key.startsWith(projectPrefix))continue;
    try{
      const saved=JSON.parse(localStorage.getItem(key));
@@ -2908,15 +2922,15 @@ function renderSavedProjects(){
      item.onclick=()=>openProject(key);
    }catch{}
  }
- if(!flyout.childElementCount)flyout.textContent='No saved projects';
+ if(!flyout.childElementCount)flyout.textContent=recent?'No recently opened projects':'No saved projects';
 }
 function openMenuPanel(name){
  const control=document.querySelector('[data-action="'+name+'"]');
  if(control){control.click();return}
  flyout.replaceChildren();
  flyout.dataset.name=name;
- if(name==='Saved projects'){
-   renderSavedProjects();
+ if(name==='Saved projects'||name==='Recent projects'){
+   renderSavedProjects(name==='Recent projects');
  }else if(name==='Export formats'){
    const formats=menus.File.find(entry=>Array.isArray(entry)&&entry[0]==='Export as');
    renderMenu(flyout,formats.slice(1),'Export as / ');
@@ -4300,7 +4314,7 @@ const menuActions={
  'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':importFile,
  'Open from / GitHub':()=>importUrl({provider:'GitHub'}),'Open from / GitLab':()=>importUrl({provider:'GitLab'}),
  ...Object.fromEntries(Object.keys(cloudProjectProviders).map(provider=>['Open from / '+provider,()=>openCloudProject(provider)])),
- 'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Saved projects'),
+ 'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Recent projects'),
  Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportProject,'Export...':()=>openMenuPanel('Export formats'),
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{
    if(store(projectPrefix+id(),`${$('title').value || 'Untitled Circuit'} (copy)`))notice('Project copy saved in this browser');
