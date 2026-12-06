@@ -383,6 +383,40 @@ test('G2 current inputs load the loop and scale 0–20 mA and 4–20 mA independ
   assert.equal(channels,18);
 });
 
+test('G2 temperature boards read wired Pt100 and Type K channels',()=>{
+  const cpu=makePart('cpu','sps:siemensS71212CG2');
+  const pin=(part,id)=>sourceParts[part.type].terminals.findIndex(terminal=>terminal.id===id);
+  const {powerPositivePin,powerNegativePin}=sourceParts[cpu.type].plcChannels;
+  const power=[wire('cpu-l','v',0,'cpu',pin(cpu,powerPositivePin)),
+    wire('cpu-m','v',1,'cpu',pin(cpu,powerNegativePin))];
+  for(const [suffix,probe,temperatureC,count] of [
+    ['RTD2','pt100-two-lead',-40,2],['TC4','thermocouple-type-k',350,4]
+  ]){
+    const type='sps:siemensSB1231G2'+suffix;
+    const channels=sourceParts[type].thermalModule.channels;
+    assert.equal(Object.keys(channels).length,count);
+    for(const [channel,{positive,negative,excitationPositive,excitationNegative}] of Object.entries(channels)){
+      const io=makePart('io',type,{backplaneCpu:'id:cpu',coldJunctionC:25});
+      const sensor=makePart('sensor','electrocad:sensor.'+probe,{temperatureC,referenceJunctionC:25});
+      const parts=[cpu,io,sensor,{...makePart('v','V'),value:'24 V'}];
+      const sense=[wire('sense+','sensor',pin(sensor,'signal'),'io',pin(io,positive)),
+        wire('sense-','sensor',pin(sensor,'common'),'io',pin(io,negative))];
+      const excitation=excitationPositive?[wire('drive+','sensor',pin(sensor,'signal'),'io',pin(io,excitationPositive)),
+        wire('drive-','sensor',pin(sensor,'common'),'io',pin(io,excitationNegative))]:[];
+      const doc={parts,wires:[...power,...sense,...excitation]};
+      const read=()=>evaluateControl(doc).find(result=>result.id==='io').temperatureInputs[channel];
+      assert.deepEqual(read(),{temperatureC,raw:temperatureC*10});
+      io.properties['enabled'+channel]='false';
+      assert.equal(read().raw,null);
+      io.properties['enabled'+channel]='true';
+      doc.wires.pop();
+      assert.equal(read().raw,null);
+      doc.wires=[...sense,...excitation];
+      assert.equal(read().raw,null);
+    }
+  }
+});
+
 test('fuse states isolate the main terminals and switch any auxiliary alarm',()=>{
   const fuses=Object.entries(sourceParts).filter(([,source])=>source.modelId==='ideal-fuse-link');
   assert.ok(fuses.length>=3677);
