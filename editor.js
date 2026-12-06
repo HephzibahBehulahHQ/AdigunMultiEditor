@@ -3663,6 +3663,40 @@ function openAcSweep(){
  };
  form.append(calculate);flyout.append(form,status,component,readings);start.focus();
 }
+function offerMissingLinkTarget(entry,link){
+ const targets=[];
+ for(const [index,sheet] of pages.entries()){
+   if(index===link.endpoints[0].index)continue;
+   const byId=new Map(sheet.wires.map(wire=>[wire.id,wire]));
+   for(const net of collectWiringNets(sheet,{nets,sourceParts})){
+     const references=[...new Set(net.terminals.map(terminal=>terminal.designator))].join(', ');
+     for(const id of net.wireIds){
+       const wire=byId.get(id);
+       for(const side of ['a','b']){
+         const {x,y,part,j}=wire[side];
+         if(part||j||wire.continuations?.some(item=>item.side===side))continue;
+         targets.push({index,wire,side,caption:`${sheetName(sheet,index)} · ${net.name} · ${references} · (${x}, ${y})`});
+       }
+     }
+   }
+ }
+ if(!targets.length)return;
+ const choice=geometryOption(entry,'Destination wire end',targets.map(({caption},index)=>[caption,index]),'');
+ const connect=document.createElement('button');
+ connect.type='button';connect.textContent='Connect to selected end';connect.disabled=true;
+ connect.setAttribute('aria-label','Connect '+link.name+' to selected end');
+ choice.onchange=()=>{connect.disabled=choice.selectedIndex<0};
+ connect.onclick=()=>{
+   const target=targets[choice.selectedIndex];
+   if(!target||!pages[target.index]?.wires.includes(target.wire))return;
+   const {index,wire,side}=target;
+   if(page!==index)setPage(index,false);
+   edit(()=>{(wire.continuations??=[]).push({id:link.id,name:link.name,side,direction:side==='a'?'left':'right'})});
+   selectOnly([wire]);
+   openCrossSheetConnections();
+ };
+ entry.append(connect);
+}
 function openCrossSheetConnections(){
  openMenuPanel('Off-page wiring');
  const links=collectCrossSheetLinks(pages,{nets,sourceParts});
@@ -3690,6 +3724,7 @@ function openCrossSheetConnections(){
        openCrossSheetConnections();
      };
      entry.open=true;entry.append(warning,remove);
+     offerMissingLinkTarget(entry,link);
    }
    for(const end of link.endpoints){
      const locate=document.createElement('button');locate.type='button';
