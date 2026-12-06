@@ -87,6 +87,7 @@
 
 #studio .hud > #canvasControlsToggle{position:absolute;inset:auto auto 78px 18px;z-index:60;pointer-events:auto;padding:7px 10px;border:1px solid #2b465c;border-radius:8px;background:#0b192a;color:#e8f1ff}
 .hud.canvas-controls-hidden > :not(#canvasControlsToggle){visibility:hidden!important}
+body:has(#studio .canvas-controls-hidden) > .circuit-copilot{display:none}
 .hud > .canvas-scrollbar{position:absolute;margin:0;padding:0;accent-color:var(--green);height:12px;bottom:2px;left:15%;width:70%}
 .hud > .canvas-scrollbar.y{writing-mode:vertical-lr;left:auto;right:2px;bottom:auto;top:24%;height:52%;width:12px}
 #studio[data-studio-theme="simple"] .glass{background:var(--surface);box-shadow:none}
