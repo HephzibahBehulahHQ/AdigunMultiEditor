@@ -4563,7 +4563,7 @@ function searchCommands(){
  const search=document.createElement('input'),results=document.createElement('div');
  search.type='search';search.placeholder=translateMenu('Search commands');search.setAttribute('aria-label',search.placeholder);
  flyout.append(search,results);
- const commands=[];
+ const commands=[],seen=new Set();
  function collect(menu,items,prefix=''){
    for(const entry of items){
      if(Array.isArray(entry)&&entry.length>1){
@@ -4571,12 +4571,16 @@ function searchCommands(){
        continue;
      }
      const command=prefix+(Array.isArray(entry)?entry[0]:entry);
-     if(command!=='Search'&&(Object.hasOwn(actions,command)||Object.hasOwn(menuActions,command))){
+     const key=librarySearchText(command);
+     if(command!=='Search'&&!seen.has(key)&&(Object.hasOwn(actions,command)||Object.hasOwn(menuActions,command)||flyoutActions.has(command))){
+       seen.add(key);
        commands.push({command,label:translateCommand(menu+' / '+command),original:menu+' / '+command});
      }
    }
  }
  for(const [menu,items] of Object.entries(menus))collect(menu,items);
+ collect('More tools',overflowMenuItems());
+ collect('Toolbar',[...toolbar.querySelectorAll('button[data-action]')].map(button=>button.dataset.action));
  try{
    for(const plugin of readPlugins())for(const item of plugin.commands){
      const label='Plugins / '+plugin.name+' / Insert '+item.label;
@@ -4584,8 +4588,13 @@ function searchCommands(){
    }
  }catch{}
  function render(){
-   const words=search.value.toLowerCase().trim().split(/\s+/);
-   const matches=commands.filter(({label,original})=>words.every(word=>label.toLowerCase().includes(word)||original.toLowerCase().includes(word)));
+   const query=librarySearchText(search.value).trim();
+   const words=query.split(/\s+/);
+   const matches=commands.filter(({label,original})=>words.every(word=>librarySearchText(label).includes(word)||librarySearchText(original).includes(word)));
+   if(query){
+     const exact=({label,original})=>[label,original].some(text=>librarySearchText(text.split(' / ').at(-1))===query);
+     matches.sort((a,b)=>Number(exact(b))-Number(exact(a)));
+   }
    results.replaceChildren();
    for(const {command,label,pluginCommand} of matches.slice(0,30)){
      if(pluginCommand){
@@ -5041,8 +5050,8 @@ function setToolbarExpanded(expanded){
    if(control!==overflowTrigger&&control.dataset.action!=='Library')control.hidden=!expanded;
  }
 }
-function renderOverflow(){
- renderMenu(flyout,[
+function overflowMenuItems(){
+ return [
    ['Insert','Resistor','Capacitor','Inductor','Diode','Voltage source','Transistor','AND gate','Integrated circuit','Ground','Text'],
    ['Waypoint Routing','Orthogonal / Right-Angle','Switch elbow'],
    'Edit Waypoints',
@@ -5050,7 +5059,10 @@ function renderOverflow(){
    ['Layout','Horizontal Flow','Vertical Flow','Tree','Radial Tree','Circle','Organic','Mindmap','Org Chart'],
    'Select all','Fit','Toggle grid','Clear Waypoints','Measure Distance','Add Dimension','Validate Circuit','Simulation Results','Fullscreen','Export circuit','Wiring Reference','Cross-sheet Connections','Bill of Materials','Shortcuts',
    toolbarExpanded?'Hide toolbar tools':'Show toolbar tools'
- ]);
+ ];
+}
+function renderOverflow(){
+ renderMenu(flyout,overflowMenuItems());
 } studio.addEventListener('click',e=>{
  const b=e.target.closest('button[data-action]');if(!b)return;
  const action=b.dataset.action;
