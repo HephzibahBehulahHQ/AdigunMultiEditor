@@ -97,6 +97,16 @@ function savedProjectKeys(recent=false){
  return (recent?recentProjectKeys():Object.keys(localStorage))
    .filter(key=>key===legacyProjectKey||key.startsWith(projectPrefix));
 }
+function deleteSavedProject(key){
+ localStorage.removeItem(key);
+ if(key===projectKey){projectKey=null;savedProjectState=undefined;markWorkspaceEdited()}
+}
+function pruneRecentProjects(){
+ try{
+   const keys=recentProjectKeys().filter(key=>localStorage.getItem(key)!==null);
+   localStorage.setItem(recentProjectStorageKey,JSON.stringify(keys));
+ }catch{}
+}
 function readSavedProject(key){
  try{
    const saved=JSON.parse(localStorage.getItem(key));
@@ -3107,10 +3117,9 @@ function renderSavedProjects(recent=false){
        remove.setAttribute('aria-label','Delete saved project '+item.textContent);
        remove.onclick=()=>{
          if(!confirm('Delete the saved copy of '+item.textContent+' from this browser?'))return;
-         try{localStorage.removeItem(key)}
+         try{deleteSavedProject(key)}
          catch{notice('Could not delete the saved project');return}
-         if(key===projectKey){projectKey=null;savedProjectState=undefined;markWorkspaceEdited()}
-         try{localStorage.setItem(recentProjectStorageKey,JSON.stringify(recentProjectKeys().filter(item=>item!==key)))}catch{}
+         pruneRecentProjects();
          openMenuPanel('Saved projects');
        };
        item.after(remove);
@@ -3131,6 +3140,27 @@ function renderSavedProjects(recent=false){
    const review=document.createElement('details'),summary=document.createElement('summary');
    summary.textContent='Review older projects ('+legacy.length+')';
    review.append(summary);
+   const explanation=document.createElement('p');
+   explanation.textContent='Older versions used the same storage format for automatic and manual saves. Open and save any project you want to keep before clearing these copies.';
+   review.append(explanation);
+   const clear=document.createElement('button');
+   clear.type='button';clear.textContent='Clear older projects';
+   review.append(clear);
+   clear.onclick=()=>{
+     if(!confirm('Delete all older project copies from this browser? This includes manual saves made by older versions.'))return;
+     try{
+       for(const [key] of legacy){
+         const saved=readSavedProject(key);
+         if(saved&&saved.saveMode!=='manual')deleteSavedProject(key);
+       }
+       pruneRecentProjects();
+       openMenuPanel('Saved projects');
+     }catch{
+       pruneRecentProjects();
+       openMenuPanel('Saved projects');
+       notice('Could not clear all older projects');
+     }
+   };
    for(const [key,saved] of legacy)renderProject(review,key,saved);
    flyout.append(review);
  }
