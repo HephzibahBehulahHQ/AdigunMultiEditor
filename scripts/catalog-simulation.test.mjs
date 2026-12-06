@@ -198,6 +198,36 @@ function near(actual,expected,description){
   assert.ok(Math.abs(actual-expected)<1e-8,description+': expected '+expected+', received '+actual);
 }
 
+test('classic CPU analog inputs read direct voltage and DC divider nodes against 2M',()=>{
+  const variants=Object.keys(sourceParts).filter(type=>sourceParts[type].onboardAnalogInputs);
+  assert.equal(variants.length,6);
+  for(const type of variants){
+    const cpu=makePart('cpu',type);
+    const pin=id=>sourceParts[type].terminals.findIndex(terminal=>terminal.id===id);
+    const {plcChannels,onboardAnalogInputs}=sourceParts[type];
+    const {pins,common}=onboardAnalogInputs;
+    const parts=[cpu,makePart('g','G'),{...makePart('v','V'),value:'24 V'},
+      {...makePart('signal','V'),value:'10 V'},...['a','b'].map(id=>({...makePart(id,'R'),value:'10 kΩ'}))];
+    const power=[wire('cpu-l','v',0,'cpu',pin(plcChannels.powerPositivePin)),
+      wire('cpu-m','v',1,'cpu',pin(plcChannels.powerNegativePin))];
+    const direct=[wire('reference','signal',1,'cpu',pin(common)),
+      wire('ai0','signal',0,'cpu',pin(pins['AI 0']))];
+    const divider=[wire('ground','signal',1,'g',0),wire('power-ground','v',1,'g',0),
+      wire('upper','signal',0,'a',0),wire('lower','b',1,'g',0),
+      wire('mid-a','a',1,'cpu',pin(pins['AI 1'])),wire('mid-b','b',0,'cpu',pin(pins['AI 1']))];
+    const doc={parts,wires:[...power,...direct,...divider]};
+    const read=results=>results.find(result=>result.id==='cpu').analogInputs;
+    assert.deepEqual(read(evaluateControl(doc))['AI 0'],{voltage:10,raw:27648});
+    assert.deepEqual(read(solveDC(doc)),{'AI 0':{voltage:10,raw:27648},'AI 1':{voltage:5,raw:13824}});
+    doc.wires=[...direct,...divider];
+    assert.equal(read(evaluateControl(doc))['AI 0'].raw,null);
+    doc.wires=[...power,wire('reverse-ref','signal',0,'cpu',pin(common)),
+      wire('reverse-ai','signal',1,'cpu',pin(pins['AI 0']))];
+    assert.deepEqual(read(evaluateControl(doc))['AI 0'],{voltage:-10,raw:null});
+    assert.deepEqual(read(evaluateControl(doc))['AI 1'],{voltage:null,raw:null});
+  }
+});
+
 test('fuse states isolate the main terminals and switch any auxiliary alarm',()=>{
   const fuses=Object.entries(sourceParts).filter(([,source])=>source.modelId==='ideal-fuse-link');
   assert.ok(fuses.length>=3677);

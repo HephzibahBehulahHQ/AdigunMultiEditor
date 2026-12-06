@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=545';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=546';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1347,6 +1347,22 @@ export function dcSimulationSupport(part){
  if(isManualCoilContact(part))return 'manual-coil-contact';
  return 'supported';
 }
+function onboardAnalogReadings(definition,powered,readVoltage){
+ const {pins,common,minimumVoltageV,maximumVoltageV,fullScaleCount}=definition.onboardAnalogInputs;
+ const analogInputs=Object.fromEntries(Object.entries(pins).map(([name,pin])=>{
+   const measured=powered?readVoltage(pin,common):undefined;
+   if(!Number.isFinite(measured))return [name,{voltage:null,raw:null}];
+   const voltage=Number(measured.toPrecision(12));
+   const inRange=voltage>=minimumVoltageV&&voltage<=maximumVoltageV;
+   const raw=inRange?Math.round((voltage-minimumVoltageV)*fullScaleCount/(maximumVoltageV-minimumVoltageV)):null;
+   return [name,{voltage,raw}];
+ }));
+ return {analogInputs,state:formatOnboardAnalogInputs(analogInputs)};
+}
+export function formatOnboardAnalogInputs(analogInputs){
+ return Object.entries(analogInputs).map(([channel,{voltage,raw}])=>
+   channel+' '+(voltage===null?'—':Number(voltage.toPrecision(4))+' V · '+(raw??'out of range'))).join(' · ');
+}
 export function solveDC(doc,relayStates,transient,sourceOverrides){
  const ac=doc.parts.filter(isLinearAcSource);
  if(ac.length&&!sourceOverrides){
@@ -1896,6 +1912,19 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
    const drop=voltage(terminal(part,0))-voltage(terminal(part,1));
    const state=Number.isFinite(drop)?Number(drop.toPrecision(4))+' V':'Connect both meter terminals to solved nodes';
    readings.set(part.id,{id:part.id,designator:part.designator,voltage:drop,state});
+ }
+ for(const part of doc.parts){
+   const definition=sourceParts[part.type];
+   if(!definition?.onboardAnalogInputs)continue;
+   const read=(first,second)=>{
+     const node=id=>terminal(part,definition.terminals.findIndex(pin=>pin.id===id));
+     return voltage(node(first))-voltage(node(second));
+   };
+   const {powerPositivePin,powerNegativePin}=definition.plcChannels;
+   const {minimumVoltageV,maximumVoltageV}=definition.controllerSupply;
+   const supply=read(powerPositivePin,powerNegativePin);
+   const powered=supply>=minimumVoltageV&&supply<=maximumVoltageV;
+   readings.set(part.id,{id:part.id,designator:part.designator,...onboardAnalogReadings(definition,powered,read)});
  }
  return [...readings.values()];
 }
@@ -3326,7 +3355,21 @@ function evaluateWiredControl(doc,devices,relayStates){
      ]));
      const output=definition.outputModule?forcedOutputs(part,definition.outputModule,active):{};
      const state=inputState(active,{...inputs,...output.outputs},'CPU supply incomplete or out of range')+(output.supplyWarning??'');
-     return {id:part.id,designator:part.designator,active,inputs,state,...output};
+     const result={id:part.id,designator:part.designator,active,inputs,state,...output};
+     if(!definition.onboardAnalogInputs)return result;
+     const analog=onboardAnalogReadings(definition,active,(pin,reference)=>{
+       const signal=terminalOf(part,pin),common=terminalOf(part,reference);
+       if(signal===undefined||common===undefined)return undefined;
+       if(signal===common)return 0;
+       const matches=differentialSources(signal,common).map(source=>source.signal===signal?source.value:-source.value);
+       for(const source of supplies){
+         if(!source.dc||!Number.isFinite(source.value))continue;
+         if(source.positive===signal&&source.negative===common)matches.push(source.value);
+         if(source.negative===signal&&source.positive===common)matches.push(-source.value);
+       }
+       return matches.length===1?matches[0]:undefined;
+     });
+     return {...result,analogInputs:analog.analogInputs,state:state+' · '+analog.state,digitalState:state};
    }
    if(definition.inputModule||definition.outputModule){
      const {inputModule:spec,outputModule:output}=definition;

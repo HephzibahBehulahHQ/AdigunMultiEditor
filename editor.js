@@ -15,11 +15,11 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=41';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=554';
-import {linkedSimulationCircuit} from './linked-simulation.mjs?v=30';
-import {readSpsElectricalProject} from './sps-project-import.mjs?v=30';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset,formatOnboardAnalogInputs} from './simulation.mjs?v=555';
+import {linkedSimulationCircuit} from './linked-simulation.mjs?v=31';
+import {readSpsElectricalProject} from './sps-project-import.mjs?v=31';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
-import {readSimulatorSchematic} from './simulator-project-import.mjs?v=81';
+import {readSimulatorSchematic} from './simulator-project-import.mjs?v=82';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=20';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
@@ -33,7 +33,7 @@ import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=10';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=9';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=545';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=546';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -2469,8 +2469,20 @@ function toggleRun(value){
    const clockedDecade=simulationDoc.parts.some(part=>part.type==='simulator:active.cd4026be-decade'&&String(part.properties?.clocked)==='true');
    const boundedFixture=simulationDoc.parts.some(part=>sourceParts[part.type]?.modelId==='simulator-lm2577-boost'||
      (!clockedDecade&&sourceParts[part.type]?.modelId==='simulator-kingbright-display'));
-   dcResults=boundedFixture||(signals.length||thermal.length)&&(!hasGround||((motors.length||thermal.length)&&!dcPresent))
-     ?signals:[...solveDC(simulationDoc,relayStates),...signals.filter(result=>!clockedDecade||!simulationDoc.parts.some(part=>part.id===result.id&&sourceParts[part.type]?.modelId==='simulator-kingbright-display'))];
+   if(boundedFixture||(signals.length||thermal.length)&&(!hasGround||((motors.length||thermal.length)&&!dcPresent))){
+     dcResults=signals;
+   }else{
+     const solved=solveDC(simulationDoc,relayStates);
+     const analog=new Map(solved.filter(result=>result.analogInputs).map(result=>[result.id,result.analogInputs]));
+     const readings=signals.filter(result=>!clockedDecade||!simulationDoc.parts.some(part=>part.id===result.id&&sourceParts[part.type]?.modelId==='simulator-kingbright-display'));
+     dcResults=[...solved.filter(result=>!analog.has(result.id)),...readings.map(result=>{
+       const measured=analog.get(result.id);
+       if(!measured||!result.analogInputs)return result;
+       const analogInputs={...result.analogInputs};
+       for(const [channel,reading] of Object.entries(measured))if(reading.voltage!==null)analogInputs[channel]=reading;
+       return {...result,analogInputs,state:result.digitalState+' · '+formatOnboardAnalogInputs(analogInputs)};
+     })];
+   }
  };
  if(value){
    try{
