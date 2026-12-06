@@ -4087,6 +4087,7 @@ for(const entry of industrialDevices){
  const id='autocad:'+entry.id,extent=Math.max(width*scale/2,height*scale/2,...points.flat().map(Math.abs))+20;
  const starDelta=entry.id==='siemens-3rp2576-2nw30';
  const reversingStarter=entry.id==='siemens-3rm1201-1aa04';
+ const sewMotor=entry.id==='sew-eurodrive-drn63ms4'||entry.id==='sew-eurodrive-drn132m4';
  const proximity=entry.id==='ifm-ifs204'?
    wiredProximityProfile('pin-1-lplus','pin-3-lminus','pin-4-output',3.24):null;
  sourceParts[id]={
@@ -4112,6 +4113,8 @@ for(const entry of industrialDevices){
    previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`,
    documentation:starDelta?'Ideal timed star and delta contacts. Run starts the star phase; the delta contact closes after the set delay and a 50 ms open interval. Power loss resets the timing.':entry.electricalFunctions?.simulationNote,
    ...(reversingStarter?{documentation:'Wired IN1 and IN2 select the motor phase order. IN1 has startup priority; reversal waits for the selected restart pause. OUT indicates active switching, and a simulated fault changes the 95/96/98 contact. Protection dynamics and fault reset are outside this model.'}:{}),
+   ...(sewMotor?{modelId:'sew-documented-induction-motor',
+     documentation:'Checks star/delta links and phase sequence. Reports the documented nominal speed and current at the 400 V, 50 Hz nameplate connection. Torque, starting current and transients are outside this model.'}:{}),
    ...(proximity?{...proximity,fields:{...entry.instanceProperties,...proximity.fields}}:{})
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,'',points];
@@ -4536,10 +4539,11 @@ for(const entry of wegMotorProfiles){
    source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
    category:'Motors',family:'WEG W22 induction motors',manufacturer:entry.manufacturer,
    model:entry.name,short:earth?entry.partNumber:'W22XB-C',prefix:entry.prefix,
-   modelId:earth?'sps-weg-motor':undefined,pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id,name:entry.terminalNotes[id]})),
+   modelId:'sps-weg-motor',pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id,name:entry.terminalNotes[id]})),
    circles:[[0,0,23]],labels:[['M',0,4],...points.map(([x,y],index)=>[entry.terminals[index],x,y-8])],
    fields:{marking:{type:'string',default:'',maximumLength:40}},specifications:entry.terminalNotes,
-   evidence:[entry.source,...(entry.sources??[])],documentation:entry.simulationLimitations,previewBounds:'-75 -82 150 158'
+   evidence:[entry.source,...(entry.sources??[])],previewBounds:'-75 -82 150 158',
+   documentation:'Checks star/delta links and phase sequence with three distinct supply phases. Current, torque, speed, protection and installation compliance are outside this model.'
  };
  parts[id]=[entry.name,entry.partNumber,path,points];
 }
