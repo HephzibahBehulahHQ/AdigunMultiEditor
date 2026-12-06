@@ -52,7 +52,7 @@ const pageHistories=[];
 let workspaceActive=false,workspaceDirty=false;
 let savedProjectState;
 try{localStorage.removeItem('adigun-multi-editor:autosave')}catch{}
-let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectId;
+let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectedPart;
 let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
 let placementProperties,placementFragment;
 let refreshSimulationPanel;
@@ -678,6 +678,7 @@ function visibleCanvasItems(){
  return {parts,wires};
 }
 function draw({showAll=false}={}){
+ if(inspectedPart&&!visibleCanvasItems().parts.includes(inspectedPart))closeInspector();
  updatePropertyPanel();
  world.replaceChildren();applyView();applyDiagramFormat();
  if(doc.graphics?.length)drawGraphics(doc.graphics.filter((_,index)=>!drag?.erased?.has(index)),element('g',{'pointer-events':'none'}));
@@ -1531,11 +1532,16 @@ propertyPanel.addEventListener('submit',e=>{
    displayedPart=null;
  });
 });
+function closeInspector(){
+ if(form.contains(document.activeElement))document.activeElement.blur();
+ form.hidden=true;
+ inspectedPart=undefined;
+}
 function closePanels(){
  const focused=document.activeElement;
- if(flyout.contains(focused)||form.contains(focused))focused.blur();
+ if(flyout.contains(focused))focused.blur();
  document.querySelector('#toolbar [data-action="More tools"]')?.setAttribute('aria-expanded','false');
- flyout.hidden=true;form.hidden=true;
+ flyout.hidden=true;closeInspector();
  refreshSimulationPanel=undefined;
 }
 function popover(el,x,y){
@@ -1768,7 +1774,7 @@ canvas.addEventListener('pointerleave',()=>{
 });
 function openInspector(part,x,y){
  pending=null;
- inspectId=part.id;
+ inspectedPart=part;
  const {designator,value,caption}=form.elements;
  const textField=part.type.startsWith('drawsheet:stencil-general-text:')?sourceParts[part.type]?.fields?.Caption:undefined;
  const editingCaption=Boolean(textField);
@@ -1797,8 +1803,8 @@ canvas.addEventListener('dblclick',e=>{
  if(mode!=='Freehand'&&!isMeasurementMode()&&form.hidden)openInspector(p,e.clientX,e.clientY);
 });
 form.addEventListener('submit',e=>{
- e.preventDefault();const p=doc.parts.find(p=>p.id===inspectId);
- if(p)edit(()=>{
+ e.preventDefault();const p=inspectedPart;
+ if(p&&visibleCanvasItems().parts.includes(p))edit(()=>{
    const {designator,value,caption}=form.elements;
    if(!caption.disabled)p.properties={...p.properties,Caption:caption.value};
    else{
@@ -1807,7 +1813,7 @@ form.addEventListener('submit',e=>{
    }
    displayedPart=null;
  });
- form.hidden=true;
+ closeInspector();
 });
 function setZoom(k,x=innerWidth/2,y=innerHeight/2){const prev=view.k;view.k=Math.min(4,Math.max(Math.min(.12,prev),k));view.x=x-(x-view.x)*view.k/prev;view.y=y-(y-view.y)*view.k/prev;draw()}
 canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(view.k*Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
@@ -2009,6 +2015,8 @@ canvas.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('applica
 canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('application/x-adigun-part');if(!Object.hasOwn(parts,type))return;e.preventDefault();place(type,point(e));choose(null)});
 function setPage(index,persist=true){if(run)toggleRun(false);
  simulationFailure='';
+ closeInspector();
+ lastPartClick=null;
  if(drawingReports.has(flyout.dataset.name)||['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();
  if(mode==='Freehand'||mode==='Edit Waypoints'||isMeasurementMode()){cancelDrag();selectMode('Select')}
  placementFragment=null;
