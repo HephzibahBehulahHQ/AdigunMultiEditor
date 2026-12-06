@@ -1631,9 +1631,11 @@ canvas.addEventListener('pointerdown',e=>{
    const members=movableGroupMembers();
    if(!members.has(partId))return;
    const before=clone(doc);
+   const originalPositions=new Map(before.parts.filter(part=>members.has(part.id)).map(part=>[part.id,{x:part.x,y:part.y}]));
+   const movingParts=doc.parts.filter(part=>members.has(part.id));
    // Find routes that can follow this selection; pointer moves supply the actual offset.
    const movement=new Map([...members].map(id=>[id,{x:1,y:0}]));
-   drag={kind:'move',a,before,partId,members,wirePlan:wireTranslationPlan(before.wires,movement)};
+   drag={kind:'move',a,before,partId,members,movingParts,originalPositions,wirePlan:wireTranslationPlan(before.wires,movement)};
  }
  else if(wireId){if(!e.shiftKey)selection.clear();selection.add(wireId);draw();return}
  else{if(!e.shiftKey)selection.clear();drag={kind:'box',a,x:e.clientX,y:e.clientY};draw()}
@@ -1644,10 +1646,20 @@ canvas.addEventListener('pointermove',e=>{
  if(drag&&e.pointerId!==drag.pointerId)return;
  cursor=point(e);
  if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();applyDiagramFormat();updateCanvasScrollbars();return}
- if(drag?.kind==='waypoint'){
+ if(drag?.kind==='waypoint'||drag?.kind==='move'){
    const delta=snapped({x:cursor.x-drag.a.x,y:cursor.y-drag.a.y});
-   const next={x:drag.origin.x+delta.x,y:drag.origin.y+delta.y};
-   for(const anchor of drag.anchors)Object.assign(anchor,next);
+   if(delta.x===(drag.delta?.x??0)&&delta.y===(drag.delta?.y??0))return;
+   drag.delta=delta;
+   if(drag.kind==='waypoint'){
+     const next={x:drag.origin.x+delta.x,y:drag.origin.y+delta.y};
+     for(const anchor of drag.anchors)Object.assign(anchor,next);
+   }else{
+     for(const part of drag.movingParts){
+       const original=drag.originalPositions.get(part.id);
+       part.x=original.x+delta.x;part.y=original.y+delta.y;
+     }
+     translateWireRoutes(doc.wires,drag.before.wires,drag.wirePlan,delta);
+   }
    drag.moved=Boolean(delta.x||delta.y);draw();return;
  }
  if(mode==='Edit Waypoints')return;
@@ -1656,14 +1668,6 @@ canvas.addEventListener('pointermove',e=>{
    return;
  }
  if(drag?.kind==='freehand'){sampleFreehand(drag,cursor);return}
- if(drag?.kind==='move'){
-   const delta=snapped({x:cursor.x-drag.a.x,y:cursor.y-drag.a.y});
-   for(const p of doc.parts)if(drag.members.has(p.id)){
-     const old=drag.before.parts.find(a=>a.id===p.id);p.x=old.x+delta.x;p.y=old.y+delta.y;
-   }
-   translateWireRoutes(doc.wires,drag.before.wires,drag.wirePlan,delta);
-   drag.moved=Boolean(delta.x||delta.y);draw();return;
- }
  if(drag?.kind==='box'){
    const box=$('marquee');box.removeAttribute('hidden');
    for(const [key,value] of Object.entries({x:Math.min(e.clientX,drag.x),y:Math.min(e.clientY,drag.y),width:Math.abs(e.clientX-drag.x),height:Math.abs(e.clientY-drag.y)}))box.setAttribute(key,value);
