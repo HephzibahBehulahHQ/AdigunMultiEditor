@@ -3398,13 +3398,15 @@ function addEtiFuse(entry,artwork,family){
  sourceParts[id]={
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
    category:'Protection Devices',family,
-   manufacturer:'ETI',model,short:manufacturerPartNumber,prefix:'F',
+   manufacturer:'ETI',model,short:manufacturerPartNumber,prefix:'F',modelId:'ideal-fuse-link',
    pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:artwork.symbol,
-   fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
+   fields:{...entry.instanceProperties,switchingStep:{type:'choice',default:'1',label:'Fuse state',
+     choices:{'1':'Fuse intact','2':'Fuse operated'}}},specifications:entry.specifications,evidence:entry.sources,
    circles:artwork.circles,numberingNote:artwork.numberingNote,
    ...(indicator?{fuseIndicator:indicator,labels:pins.slice(2).map((pin,index)=>[pin.localNumber,points[index+2][0],94]),
      previewBounds:'-68 -24 136 126'}:{}),
-   documentation:'Connectivity retains separate nets across the protection device.'+(indicator?' The indicator switch follows the selected fuse state.':'')
+   documentation:'Ideal continuity follows the selected fuse state. Automatic operation and clearing time are excluded.'+
+     (indicator?' The indicator switch follows the same state.':'')
  };
  const indicatorLeads=indicator?' M 0 80 V 46 M -40 80 V 38 H -16 M 40 80 V 38 H 16':'';
  parts[id]=['ETI '+model+' · '+manufacturerPartNumber,manufacturerPartNumber,artwork.path+indicatorLeads,points];
@@ -5943,6 +5945,12 @@ export function conductiveGroups(part,relayStates){
    return [...definition.wiring,...forced.map(pin=>[rail,definition.pins.indexOf(pin)])];
  }
  const indicator=definition?.fuseIndicator;
+ if(definition?.modelId==='ideal-fuse-link'){
+   const operated=String(part.properties?.switchingStep)==='2';
+   const groups=operated?[]:[[0,1]];
+   if(indicator)groups.push([indicator.common,operated?indicator.normallyOpen:indicator.normallyClosed]);
+   return groups;
+ }
  if(indicator)return [[indicator.common,String(part.properties?.switchingStep)==='2'?indicator.normallyOpen:indicator.normallyClosed]];
  if(definition?.switchingSequence){
    const step=Number(part.properties?.switchingStep??1)-1;
