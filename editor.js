@@ -1866,6 +1866,13 @@ function duplicate(fragment=clipboard,offset={x:40,y:40}){
  if(!fragment?.parts.length&&!fragment?.wires.length)return;
  if(tagFilter&&fragment.parts.some(part=>!componentTags(part).includes(tagFilter)))tagFilter='';
  const layers=new Set((doc.layers??[]).filter(layer=>!layer.hidden).map(layer=>layer.id));
+ const backplaneLinks=new Map();
+ for(const part of fragment.parts){
+   const reference=String(part.properties?.backplaneCpu??'').trim();
+   if(!reference)continue;
+   const cpu=resolveBackplaneCpu(fragment,part)??(reference.startsWith('id:')?resolveBackplaneCpu(doc,part):undefined);
+   backplaneLinks.set(part.id,cpu?.id);
+ }
  edit(()=>{
    const remap=new Map(),mapped=new Map(),groupIds=new Map(),key=k=>{if(!mapped.has(k))mapped.set(k,id());return mapped.get(k)};
    const groupCounts=new Map();
@@ -1880,9 +1887,10 @@ function duplicate(fragment=clipboard,offset={x:40,y:40}){
        if(!groupIds.has(p.groupId))groupIds.set(p.groupId,id());
        copy.groupId=groupIds.get(p.groupId);
      }else delete copy.groupId;
-     if(!p.properties?.backplaneCpu)continue;
-     const cpu=resolveBackplaneCpu({parts:fragment.parts},p)??resolveBackplaneCpu(doc,p);
-     if(cpu&&remap.has(cpu.id))copy.properties={...copy.properties,backplaneCpu:'id:'+remap.get(cpu.id)};
+     if(backplaneLinks.has(p.id)){
+       const cpuId=backplaneLinks.get(p.id);
+       copy.properties={...copy.properties,backplaneCpu:cpuId?'id:'+(remap.get(cpuId)??cpuId):''};
+     }
    }
    const shift=a=>a.part?{...a,part:remap.get(a.part)}:{x:a.x+offset.x,y:a.y+offset.y,...(a.j?{j:key(a.j)}:{})};
    for(const w of fragment.wires){
@@ -1895,7 +1903,11 @@ function duplicate(fragment=clipboard,offset={x:40,y:40}){
 }
 function captureSelection(){
  const members=groupedContainerMembers(selection);
- const selectedParts=doc.parts.filter(p=>members.has(p.id));
+ const selectedParts=doc.parts.filter(p=>members.has(p.id)).map(part=>{
+   if(!part.properties?.backplaneCpu)return part;
+   const cpu=resolveBackplaneCpu(doc,part);
+   return {...part,properties:{...part.properties,backplaneCpu:cpu?'id:'+cpu.id:''}};
+ });
  const canCopy=a=>!a.part||members.has(a.part);
  const detach=a=>canCopy(a)?a:endpoint(doc,a);
  const routedWires=new Set();
