@@ -19,8 +19,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Test public staging and real archive metadata
-        run: node --test scripts/stage-pages.test.mjs
+      - name: Test public staging and catalog terminal geometry
+        run: node --test scripts/stage-pages.test.mjs scripts/catalog-geometry.test.mjs
       - name: Stage only public application assets
         run: node scripts/stage-pages.mjs "$RUNNER_TEMP/public-site"
       - name: Verify the existing Pages domain before publication
