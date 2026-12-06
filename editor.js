@@ -14,12 +14,12 @@ import {veeamConnectors} from './drawsheet-veeam-connectors.mjs';
 import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
-import {createLibraryGroups} from './catalog-template.mjs?v=42';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset,formatOnboardAnalogInputs} from './simulation.mjs?v=566';
-import {linkedSimulationCircuit} from './linked-simulation.mjs?v=42';
-import {readSpsElectricalProject} from './sps-project-import.mjs?v=42';
+import {createLibraryGroups} from './catalog-template.mjs?v=43';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset,formatOnboardAnalogInputs} from './simulation.mjs?v=567';
+import {linkedSimulationCircuit} from './linked-simulation.mjs?v=43';
+import {readSpsElectricalProject} from './sps-project-import.mjs?v=43';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
-import {readSimulatorSchematic} from './simulator-project-import.mjs?v=93';
+import {readSimulatorSchematic} from './simulator-project-import.mjs?v=94';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=20';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
@@ -33,7 +33,7 @@ import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=10';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=9';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=557';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=558';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -291,7 +291,7 @@ function symbol(parent,type,properties,active,simulationResult,typeset=false){
      }
      const artworkShape=element(tag,attrs,group);
      if(tag==='text'){
-       const value=content?.field?String(properties?.[content.field]??source.fields[content.field]?.default??''):content;
+       const value=content?.field?String(properties?.[content.field]??source.fields[content.field]?.default??(source.inlineLabel?parts[type][1]:'')):content;
        if(content?.baselinePath){
          const pathId='stencil-text-path-'+id();
          element('path',{id:pathId,d:content.baselinePath},element('defs',{},group));
@@ -758,11 +758,12 @@ function draw({showAll=false}={}){
      const artwork=element('g',{class:'part-symbol'},shape);
      drawGraphics(p.customSymbolGraphics,artwork);
    }else{
-     symbol(shape,p.type,p.properties,active,simulationResult,doc.format?.mathematicalTypesetting===true);
+     const properties=sourceParts[p.type]?.inlineLabel?{Caption:p.value}:p.properties;
+     symbol(shape,p.type,properties,active,simulationResult,doc.format?.mathematicalTypesetting===true);
      shape.firstChild.setAttribute('class','part-symbol');
    }
    if(doc.format?.shadow===true)shape.style.filter='drop-shadow(3px 4px 2px #00000080)';
-   if(p.type!=='G'&&p.type!==linearDimensionType&&!p.type.startsWith('drawsheet:sap-workzone-cells:')&&!p.type.startsWith('drawsheet:stencil-general-text:')&&!p.type.startsWith('drawsheet:stencil-misc-images:')&&p.type!==processBarType&&p.type!==processStepType){
+   if(p.type!=='G'&&p.type!==linearDimensionType&&!sourceParts[p.type]?.inlineLabel&&!p.type.startsWith('drawsheet:sap-workzone-cells:')&&!p.type.startsWith('drawsheet:stencil-general-text:')&&!p.type.startsWith('drawsheet:stencil-misc-images:')&&p.type!==processBarType&&p.type!==processStepType){
      const vertical=(p.r||0)%180!==0;
      const label=element('text',{x:vertical?43:0,y:vertical?-8:-54,'text-anchor':vertical?'start':'middle'},group);
      const style=componentLabelStyle(p.labelStyle??{});

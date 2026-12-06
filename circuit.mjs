@@ -4932,13 +4932,18 @@ for(const family of [...diagramFamilies,csvTableFamily,sqlTableFamily])for(const
  }
  const colors=Object.fromEntries(palette);
  const fields=Object.fromEntries(palette.map(([key,value])=>[key,{type:'string',default:value,maximumLength:32,...family.fieldOptions?.[key]}]));
+ const inlineLabel=Boolean(label&&!image&&!artwork.length);
+ const symbolArtwork=inlineLabel?[
+   ['rect',{width,height,fill:'transparent',stroke:'none'}],
+   ['text',{x:width/2,y:height/2,'text-anchor':'middle','dominant-baseline':'central','font-size':Math.max(3,18/scale),fill:'currentColor'},{field:'Caption'}]
+ ]:artwork;
  sourceParts[id]={
    source:'AdigunDrawSheet',revision:family.revision??'986aa7e70908670d5ef85be11cba886088572b41',
    discipline:family.discipline,category:family.category,family:family.name,
    model:name,short:name.length<=14?name:name.split(/\s+/).map(word=>word[0]).join(''),
    manufacturer:family.manufacturer??'Cisco',prefix:family.prefix||(family.discipline==='Networking'?'NET':'SEC'),package:family.package??(family.discipline==='Cloud'?'Cloud diagram':'Network diagram'),
    pins:anchors.map((_,index)=>'Connection '+(index+1)),logical:true,keywords,
-   libraryAliasOf:family.hidden?key:undefined,colors,fields,artwork,renderArtwork:family.renderArtwork?.[key],gradient,image:image?{href:image,width,height}:undefined,transform:'scale('+scale+') translate('+(-width/2)+' '+(-height/2)+')',
+   libraryAliasOf:family.hidden?key:undefined,colors,fields,inlineLabel,artwork:symbolArtwork,renderArtwork:family.renderArtwork?.[key],gradient,image:image?{href:image,width,height}:undefined,transform:'scale('+scale+') translate('+(-width/2)+' '+(-height/2)+')',
    previewBounds:[-width*scale/2-2,-height*scale/2-2,width*scale+4,height*scale+4].join(' ')
  };
  parts[id]=[name,label??'','',pinPoints];
