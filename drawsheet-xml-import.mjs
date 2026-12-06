@@ -50,8 +50,9 @@ export function writeDrawSheetXml(project,wireGeometry,electricalShape){
      layers.set(layer.id,id);
    }
    const layerFor=item=>layers.get(item.layerId)??layers.get(undefined);
+   const vertexIds=new Map(page.parts.map((part,index)=>[part.id,'vertex-'+index]));
    const partIds=new Map(),groups=new Map();
-   for(const [i,part] of page.parts.entries()){
+   for(const part of page.parts){
      const kind=part.type.startsWith(stencil)?part.type.slice(stencil.length):'';
      const cloud=cloudXmlShapes.get(part.type);
      const electrical=!cloud&&!Object.hasOwn(exportShapes,kind)?electricalShape?.(part):undefined;
@@ -67,13 +68,16 @@ export function writeDrawSheetXml(project,wireGeometry,electricalShape){
      if(part.r)style.push('rotation='+part.r);
      if(part.fx===-1)style.push('flipH=1');
      if(part.fy===-1)style.push('flipV=1');
-     const id='vertex-'+i;
+     const id=vertexIds.get(part.id);
+     const cpuReference=typeof props.backplaneCpu==='string'?props.backplaneCpu.trim():'';
+     const cpu=cpuReference.startsWith('id:')?vertexIds.get(cpuReference.slice(3)):undefined;
      partIds.set(part.id,{id,ports:electrical?.ports??portsFor(part.type),electrical:Boolean(electrical)});
      const node=append(root,'mxCell',{id,parent:layerFor(part),vertex:1,
        value:electrical?[part.designator,part.value].filter(Boolean).join(' '):
          cloud?(part.value||part.designator||''):(props.Caption??part.designator??''),style:style.join(';')+';',
        ...(electrical?{'adigun-electrical':JSON.stringify({
-         type:part.type,designator:part.designator,value:part.value,properties:part.properties
+         type:part.type,designator:part.designator,value:part.value,
+         properties:cpuReference.startsWith('id:')?{...props,backplaneCpu:cpu?'id:'+cpu:''}:part.properties
        })}:{})});
      const bounds={x:part.x-width/2,y:part.y-height/2,width,height};
      const geometry=append(node,'mxGeometry',{...bounds,as:'geometry'});
