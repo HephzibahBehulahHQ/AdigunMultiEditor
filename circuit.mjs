@@ -3913,6 +3913,7 @@ for(const entry of panelControls){
  const pushbutton=spsPushbuttons.find(profile=>profile.partNumber===entry.manufacturerPartNumber);
  const rectifier=entry.id==='vishay-1n4007-e3-54'?sourceParts['simulator:diode.rectifier-1n4007']:undefined;
  const festoCoil=entry.id==='festo-4527';
+ const harmonyPilot=entry.id==='schneider-electric-xb5avb3';
  let path;
  if(entry.family==='pushbutton'){
    path='M -60 0 H -12 M 12 0 H 60 M -8 -31 H 8 V -26 H -8 Z';
@@ -3937,11 +3938,16 @@ for(const entry of panelControls){
    pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:entry.symbol.id,fields:entry.instanceProperties,
    specifications:entry.specifications,evidence:entry.sources,circles,
    labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y-8]),previewBounds:'-72 -46 144 100',
-   documentation:festoCoil?'Steady-state DC winding current uses equivalent resistance derived from the rated DC voltage and power. Protective earth is separate. AC pickup, winding transients, and valve motion are excluded.':
+   documentation:harmonyPilot?'Ideal green indication within the published AC or DC supply range. LED current and brightness are excluded.':
+     festoCoil?'Steady-state DC winding current uses equivalent resistance derived from the rated DC voltage and power. Protective earth is separate. AC pickup, winding transients, and valve motion are excluded.':
      pushbutton?.simulationLimitations??rectifier?.documentation??entry.electricalFunctions.simulationNote,
    ...(festoCoil?{modelId:'festo-4527-dc-winding',
      windingResistanceOhm:entry.specifications.ratedSupplyVoltageDC.value**2/entry.specifications.dcWindingPower.value}:{}),
    ...(rectifier?{modelId:rectifier.modelId,fields:{...entry.instanceProperties,...rectifier.fields}}:{}),
+   ...(harmonyPilot?{modelId:'indicator-lamp-v1',indicatorTerminals:['x1','x2'],
+     indicatorSupply:{dc:{minimumVoltageV:19.2,maximumVoltageV:30},ac:{minimumVoltageV:21.6,maximumVoltageV:26.4},frequencies:[50,60]},
+     fields:{...entry.instanceProperties,color:{type:'string',default:'#22c55e',label:'Indicator color'},
+       terminalLabel1:{type:'string',default:'X1',maximumLength:8},terminalLabel2:{type:'string',default:'X2',maximumLength:8}}}:{}),
    ...(pushbutton?{
      modelId:'ideal-terminal-block',normallyClosed:pushbutton.normallyClosed,wiring:[[0,1]],
      knife:{open:'M -8 -2 L 8 -14 M 0 -24 V -16',closed:'M -8 -1 H 8 M 0 -2 V -24'},
