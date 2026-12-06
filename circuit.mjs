@@ -2382,6 +2382,12 @@ for(const entry of [...simulatorNexperiaMosfet,{
    fields:{frequencyHz:{type:'number',label:'PWM frequency (Hz)',default:490,min:1,max:100000}},
    documentation:'A0 (package pin 23) reads the trimmer as a 10-bit ADC. D9 (pin 15) drives the low-side MOSFET. Run estimates peak and average LED current using the source ideal PWM model.'};
  parts[dimmer]=[dimmerName,'Program PWM dimmer; ADC A0; PWM D9; Frequency 490',path,points];
+ const uart='simulator:active.atmega328p-uart-tx',uartName='Microchip ATmega328P-PU · UART transmitter';
+ sourceParts[uart]={...sourceParts[blink],model:uartName,short:'UART TX',
+   fields:{byte:{type:'number',label:'Transmit byte (0–255)',default:165,min:0,max:255},
+     baud:{type:'number',label:'Baud rate',default:9600,min:300,max:1000000}},
+   documentation:'TXD (PD1, package pin 3) generates an ideal 8N1 frame with eight LSB-first data bits. Run reports the frame and idle LED current.'};
+ parts[uart]=[uartName,'Byte 0xA5; Baud 9600',path,points];
 }
 // Vishay TSOP38438 pin map and supply ratings from the Simulator ledger.
 {
