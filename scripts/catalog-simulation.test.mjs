@@ -234,7 +234,7 @@ test('G2 analog voltage modules read signed counts within the configured range',
   const {powerPositivePin,powerNegativePin}=sourceParts[cpu.type].plcChannels;
   const power=[wire('cpu-l','v',0,'cpu',pin(cpu,powerPositivePin)),
     wire('cpu-m','v',1,'cpu',pin(cpu,powerNegativePin))];
-  const types=Object.keys(sourceParts).filter(type=>sourceParts[type].analogModule);
+  const types=Object.keys(sourceParts).filter(type=>Object.keys(sourceParts[type].analogModule?.channels??{}).length);
   assert.equal(types.length,4);
   let channels=0;
   for(const type of types){
@@ -260,6 +260,46 @@ test('G2 analog voltage modules read signed counts within the configured range',
       assert.deepEqual(read(evaluateControl(doc)),{voltage:null,raw:null});
       doc.wires=[...field,...signal];
       assert.deepEqual(read(evaluateControl(doc)),{voltage:null,raw:null});
+    }
+  }
+  assert.equal(channels,18);
+});
+
+test('G2 analog outputs drive the documented voltage pair only with valid power and command',()=>{
+  const cpu=makePart('cpu','sps:siemensS71212CG2');
+  const pin=(part,id)=>sourceParts[part.type].terminals.findIndex(terminal=>terminal.id===id);
+  const {powerPositivePin,powerNegativePin}=sourceParts[cpu.type].plcChannels;
+  const power=[wire('cpu-l','v',0,'cpu',pin(cpu,powerPositivePin)),
+    wire('cpu-m','v',1,'cpu',pin(cpu,powerNegativePin)),wire('ground','v',1,'g',0)];
+  const types=Object.keys(sourceParts).filter(type=>Object.keys(sourceParts[type].analogModule?.outputs??{}).length);
+  assert.equal(types.length,4);
+  let channels=0;
+  for(const type of types){
+    const profile=sourceParts[type].analogModule;
+    for(const [channel,{positive,negative}] of Object.entries(profile.outputs)){
+      channels++;
+      const io=makePart('io',type,{backplaneCpu:'id:cpu',['voltage'+channel]:-5});
+      const parts=[cpu,io,makePart('g','G'),{...makePart('v','V'),value:'24 V'},
+        {...makePart('load','R'),value:'1 kΩ'}];
+      const field=[wire('field-l','v',0,'io',pin(io,profile.powerPositive)),
+        wire('field-m','v',1,'io',pin(io,profile.powerNegative))];
+      const signal=[wire('plus','io',pin(io,positive),'load',0),wire('minus','io',pin(io,negative),'g',0),
+        wire('load-return','load',1,'g',0)];
+      const doc={parts,wires:[...power,...field,...signal]};
+      const read=()=>evaluateControl(doc).find(result=>result.id==='io').analogOutputs[channel];
+      assert.deepEqual(read(),{voltage:-5,raw:-13824});
+      near(solveDC(doc).find(result=>result.id==='load').voltage,-5,channel);
+      io.properties['voltage'+channel]=10;
+      assert.deepEqual(read(),{voltage:10,raw:27648});
+      near(solveDC(doc).find(result=>result.id==='load').voltage,10,channel);
+      io.properties['voltage'+channel]=11;
+      assert.deepEqual(read(),{voltage:null,raw:null});
+      io.properties['voltage'+channel]=5;
+      doc.wires=[...power,...signal];
+      assert.deepEqual(read(),{voltage:null,raw:null});
+      near(solveDC(doc).find(result=>result.id==='load').voltage,0,'Unpowered output');
+      doc.wires=[...power,...field,...signal,wire('short','load',0,'g',0)];
+      assert.deepEqual(read(),{voltage:null,raw:null});
     }
   }
   assert.equal(channels,18);
