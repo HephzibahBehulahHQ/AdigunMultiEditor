@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=498';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=499';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -866,9 +866,13 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
      const reading=drivers.length===1?drivers[0]():undefined;
      return !reading||reading.valid===false?undefined:reading.active;
    });
-   const analog=[5,6].map(pin=>{
+   const analog=[5,6].map((pin,index)=>{
      const net=terminalNets.get(part.id+':'+pin);
-     if(net===undefined)return null;
+     if(net===undefined){
+       if(String(part.properties?.['requireWiredAi'+index])==='true')return undefined;
+       const value=Number(part.properties?.['analogInput'+index]??0);
+       return Number.isFinite(value)?value:undefined;
+     }
      const drivers=measurementOutputs.get(net)??[];
      const signal=drivers.length===1?drivers[0]():undefined;
      return signal?.kind==='PLC raw'&&Number.isFinite(signal.value)?signal.value:undefined;
@@ -885,10 +889,12 @@ export function evaluateSensors(doc,relayStates,damperRun,safetyRun,plcRun){
    scanning.add(part.id);
    const io=readIO(part);
    const [a,b]=io.digital,[ai0,ai1]=io.analog;
-   const result=a===undefined||b===undefined?{ok:false,error:'Invalid digital input'}:
-     scanPlcProgram(program,a,b,previous?.output??false,ai0===null?0:ai0??NaN,previous?.registers,
+   const inputError=a===undefined||b===undefined?'Invalid digital input':
+     ai0===undefined?'Missing or invalid AI0 signal':ai1===undefined?'Missing or invalid AI1 signal':null;
+   const result=inputError?{...previous,ok:false,output:false,output1:false,error:inputError}:
+     scanPlcProgram(program,a,b,previous?.output??false,ai0,previous?.registers,
        previous?.ok?previous.digital:[],previous?.timers,plcRun?plcRun.elapsedSeconds??0:0.1,
-       previous?.memory,previous?.output1??false,ai1===null?0:ai1??NaN);
+       previous?.memory,previous?.output1??false,ai1);
    const scan={...result,...io};
    scanning.delete(part.id);
    plcResults.set(part.id,scan);

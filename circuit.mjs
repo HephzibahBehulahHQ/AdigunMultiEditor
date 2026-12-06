@@ -406,6 +406,8 @@ const sourceParts={...coilcraftParts,[sm1223.id]:sm1223};
      model:name,short:'I/O '+index,prefix:'PLC',modelId:'catalog-plc-digital-io',pins,terminals,
      fields:{nominalVoltageV:{type:'number',default:nominalVoltageV},ratedCurrentA:{type:'number',default:ratedCurrentA},
        inputA:{...choice,label:'I0'},inputB:{...choice,label:'I1'},output:{...choice,label:'Q0'},output1:{...choice,label:'Q1'},
+       analogInput0:{type:'number',default:0,label:'AI0 manual raw value'},analogInput1:{type:'number',default:0,label:'AI1 manual raw value'},
+       requireWiredAi0:{...choice,label:'Require wired AI0'},requireWiredAi1:{...choice,label:'Require wired AI1'},
        program:{type:'string',default:'',label:'PLC instruction list',multiline:true}},
      specifications:{nominalVoltageV,ratedCurrentA,channelCount},evidence:['IEC 61131-2'],
      labels:[['I',-12,-11],['AI',-12,18],['Q',12,4],...points.map(([x,y],i)=>[pins[i],x,y+(i===4?14:-6)])],
