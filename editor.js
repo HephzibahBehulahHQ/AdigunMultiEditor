@@ -1672,9 +1672,20 @@ function closePanels(){
  flyout.hidden=true;closeInspector();
  refreshSimulationPanel=undefined;
 }
+const popoverOrigins=new WeakMap();
+function positionPopover(el){
+ const {x,y}=popoverOrigins.get(el);
+ el.style.left=Math.max(4,Math.min(innerWidth-el.offsetWidth-6,x))+'px';
+ if(el===flyout){
+   const top=Math.max(4,Math.min(innerHeight-126,y));
+   el.style.top=top+'px';
+   el.style.maxHeight=Math.max(0,innerHeight-top-6)+'px';
+ }else el.style.top=Math.max(4,Math.min(innerHeight-el.offsetHeight-6,y))+'px';
+}
 function popover(el,x,y){
- el.hidden=false;el.style.left=Math.max(4,Math.min(innerWidth-el.offsetWidth-6,x))+'px';
- el.style.top=Math.max(4,Math.min(innerHeight-el.offsetHeight-6,y))+'px';
+ popoverOrigins.set(el,{x,y});
+ el.hidden=false;
+ positionPopover(el);
 }
 function renderFreehandPreview(stroke){
  const {points,brush}=stroke;
@@ -5129,7 +5140,10 @@ function layoutHud(){
    hud.style.setProperty('--hud-scale',String(scale));
  }
 }
-addEventListener('resize',layoutHud);
+addEventListener('resize',()=>{
+ layoutHud();
+ for(const panel of [flyout,form])if(!panel.hidden&&popoverOrigins.has(panel))positionPopover(panel);
+});
 setPage(0,false);selectMode('Select');toggleProperties(true);
 addEventListener('hashchange',openSharedCircuit);
 openSharedCircuit();
