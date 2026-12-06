@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=526';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=527';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1123,6 +1123,12 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
  for(const p of doc.parts){
    const definition=sourceParts[p.type];
    if(p.type==='G'||definition?.logical||definition?.panelSymbol||isFeedthrough(p))continue;
+   if(definition?.modelId==='eti-delta-capacitor'){
+     for(const {pins:[from,to],farads,label} of definition.acCapacitorBranches){
+       branches.push({p,a:terminal(p,from),b:terminal(p,to),real:0,imaginary:omega*farads,branch:label});
+     }
+     continue;
+   }
    const a=terminal(p,0),b=terminal(p,1);
    if(isVoltmeter(p)){meters.push({p,a,b});continue}
    if(isSourceNpn(p)){
@@ -1192,7 +1198,7 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
  });
  const format=value=>Number(value.toPrecision(4));
  const peakFactor=sources.some(p=>acSourceSettings(p).rms)?Math.SQRT2:1;
- return [...branches,...meters].map(({p,a,b,positiveRail,negativeRail,collector,gm,point,saturation})=>{
+ return [...branches,...meters].map(({p,a,b,positiveRail,negativeRail,collector,gm,point,saturation,branch,imaginary})=>{
    const [re,im]=drop(collector??a,b),voltage=Math.hypot(re,im);
    const phase=voltage>1e-12?Math.atan2(im,re)*180/Math.PI:0;
    const state=Number.isFinite(voltage)?format(voltage)+' V AC · '+format(phase)+'° · '+frequency+' Hz':
@@ -1202,7 +1208,9 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    const warning=overdrive?' · Exceeds forward-active swing':
      voltage*peakFactor>Math.min(positiveRail,-negativeRail)?' · Exceeds supply swing':'';
    const biasState=point?' · DC VCE '+format(point.voltage)+' V · IC '+format(point.currentA*1000)+' mA':'';
-   return {id:p.id,designator:p.designator,voltage,phase,frequency,state:state+biasState+warning};
+   const branchReading=branch?{branch,currentA:voltage*imaginary}:{};
+   const branchState=branch?' · '+format(voltage*imaginary)+' A':'';
+   return {id:p.id,designator:branch?p.designator+' '+branch:p.designator,voltage,phase,frequency,state:state+branchState+biasState+warning,...branchReading};
  });
 }
 
@@ -1220,9 +1228,10 @@ export function solveAcSweep(doc,{start,stop,count=25,referenceId}){
  for(let index=0;index<count;index++){
    const frequency=index===0?start:index===count-1?stop:Math.exp(lower+(upper-lower)*index/(count-1));
    for(const reading of solveLinearAc(doc,undefined,sources,frequency)){
-     if(!results.has(reading.id))results.set(reading.id,{id:reading.id,designator:reading.designator,samples:[]});
+     const key=JSON.stringify([reading.id,reading.branch]);
+     if(!results.has(key))results.set(key,{id:reading.id,designator:reading.designator,samples:[]});
      const {voltage,phase}=reading;
-     results.get(reading.id).samples.push({frequency,voltage,phase,gainDb:20*Math.log10(voltage/amplitude)});
+     results.get(key).samples.push({frequency,voltage,phase,gainDb:20*Math.log10(voltage/amplitude)});
    }
  }
  return [...results.values()];

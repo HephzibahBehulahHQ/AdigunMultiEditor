@@ -3757,12 +3757,16 @@ for(const {artwork,capacitors} of capacitorVariants){
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:'Power Factor Correction',family:'Three-phase capacitors',manufacturer:'ETI',model:entry.model,
      short:entry.manufacturerPartNumber,prefix:'C',pins:pins.map(pin=>pin.localNumber),terminals:pins,
-     schematic:'capacitor.eti.lpc.delta.v1',fields:entry.instanceProperties,
+     schematic:'capacitor.eti.lpc.delta.v1',fields:entry.instanceProperties,modelId:'eti-delta-capacitor',
+     acCapacitorBranches:entry.deltaBranches.map(({terminals,capacitance})=>({
+       pins:terminals.map(id=>pins.findIndex(pin=>pin.id===id)),farads:capacitance.value*1e-6,
+       label:terminals.map(id=>pins.find(pin=>pin.id===id).localNumber).join('–')
+     })),
      specifications:{...entry.specifications,...branchRatings,'Discharge resistors':{value:entry.dischargeResistors}},
      evidence:entry.sources,circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
      labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y+Math.sign(y)*11]),
      previewBounds:'-105 -100 210 205',
-     documentation:'Delta branches and discharge resistors are impedance paths. Static connectivity keeps the three phases and case earth on separate nets.'
+     documentation:'AC analysis uses the catalog capacitance of each delta branch. Discharge resistor values are unpublished and excluded. Case earth remains separate.'
    };
    parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
  }
