@@ -2377,6 +2377,11 @@ for(const entry of [...simulatorNexperiaMosfet,{
      runtimeMs:{type:'number',label:'Trace duration (ms)',default:2000,min:0,max:60000}
    },documentation:'D13 (PB5, package pin 19) drives an ideal LED and series resistor. Run estimates LED current and generates the timed high/low trace without executing firmware.'};
  parts[blink]=[blinkName,'Program Blink; Pin D13; High 500 ms; Low 500 ms; Runtime 2000 ms',path,points];
+ const dimmer='simulator:active.atmega328p-pwm-dimmer',dimmerName='Microchip ATmega328P-PU · ADC PWM dimmer';
+ sourceParts[dimmer]={...sourceParts[blink],model:dimmerName,short:'PWM dimmer',
+   fields:{frequencyHz:{type:'number',label:'PWM frequency (Hz)',default:490,min:1,max:100000}},
+   documentation:'A0 (package pin 23) reads the trimmer as a 10-bit ADC. D9 (pin 15) drives the low-side MOSFET. Run estimates peak and average LED current using the source ideal PWM model.'};
+ parts[dimmer]=[dimmerName,'Program PWM dimmer; ADC A0; PWM D9; Frequency 490',path,points];
 }
 // Vishay TSOP38438 pin map and supply ratings from the Simulator ledger.
 {
