@@ -2069,7 +2069,7 @@ function openProjectData(value){
  setPage(0);
  return true;
 }
-function openCircuit(value){
+function openCircuit(value,{replaceSheet=false}={}){
  if(value?.contentType==='application/gliffy+json')return openProjectData(readGliffy(value));
  if(typeof value?.metadata?.name==='string'&&Array.isArray(value.components)&&Array.isArray(value.nets)){
    const opened=openProjectData(readSimulatorSchematic(value));
@@ -2084,7 +2084,7 @@ function openCircuit(value){
  if(value?.format==='adigun-ai-autocad-workspace')return openProjectData(readAutoCadProject(value,{sourceParts,parts}));
  if(value&&Object.hasOwn(value,'pages'))return openProjectData(value);
  if(value&&Object.hasOwn(value,'sheets'))return openProjectData(importElectroCadProject(value));
- return replaceCircuitPage(value);
+ return replaceSheet?replaceCircuitPage(value):openProjectData({title:value?.title,pages:[value]});
 }
 function replaceCircuitPage(value){
  const next=importCircuit(value);
@@ -2154,7 +2154,7 @@ function openSharedCircuit(){
    if(openProjectData(JSON.parse(decodeURIComponent(payload))))notice('Shared circuit opened');
  }catch(error){notice(error.message||'Could not open shared circuit')}
 }
-function importFile({gliffy=false,visio=false,lucid=false}={}){
+function importFile({gliffy=false,visio=false,lucid=false,replaceSheet=false}={}){
  const input=document.createElement('input');input.type='file';
  input.accept=lucid?'.lucid,.json,.vsdx':visio?'.vsdx':gliffy?'.gliffy,.json,.zip':'.json,.gliffy,.vsdx,.lucid';
  const target=doc,projectKeyAtOpen=projectKey;
@@ -2175,7 +2175,7 @@ function importFile({gliffy=false,visio=false,lucid=false}={}){
      if(targetIsCurrent())openProjectData(project);
    }else{
      const contents=await file.text();
-     if(targetIsCurrent())openCircuit(JSON.parse(contents));
+     if(targetIsCurrent())openCircuit(JSON.parse(contents),{replaceSheet});
    }
   }catch(error){if(targetIsCurrent())notice(error.message||'Could not read this circuit file')}
  };
@@ -4448,7 +4448,7 @@ const menuActions={
  'Import from / Gliffy':()=>importFile({gliffy:true}),
  'Export as / XML':exportDrawSheetXml,
  'Open Library from / Browser':openScratchpad,'Open Library from / URL':()=>importUrl({library:true}),
- 'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':importFile,
+ 'New...':newProject,'Open from / Device':importFile,'Open from / URL':importUrl,'Import from / Device':()=>importFile({replaceSheet:true}),
  'Open from / GitHub':()=>importUrl({provider:'GitHub'}),'Open from / GitLab':()=>importUrl({provider:'GitLab'}),
  ...Object.fromEntries(Object.keys(cloudProjectProviders).map(provider=>['Open from / '+provider,()=>openCloudProject(provider)])),
  'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Recent projects'),
