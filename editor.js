@@ -2770,22 +2770,27 @@ function reorder(front,oneStep=false){
  if(ordered.some((part,index)=>part!==doc.parts[index]))edit(()=>{doc.parts=ordered});
 }
 function align(axis,mode){
- const selected=doc.parts.filter(p=>selection.has(p.id)&&p.locked!==true);if(selected.length<2)return;
- const values=selected.map(p=>p[axis]);
+ const {roots,members,byId}=arrangementGroups();
+ if(roots.length<2)return;
+ const values=roots.map(p=>p[axis]);
  const target=mode==='min'?Math.min(...values):mode==='max'?Math.max(...values):values.reduce((a,b)=>a+b,0)/values.length;
- edit(()=>{for(const p of selected)p[axis]=snapped({x:target,y:target}).x});
+ moveArrangement(roots.map(root=>arrangementOffset(root,axis,target)),members,byId);
 }
 function distribute(axis){
- const selected=doc.parts.filter(p=>selection.has(p.id)&&p.locked!==true).sort((a,b)=>a[axis]-b[axis]);
- if(selected.length<3)return;
- const start=selected[0][axis],step=(selected.at(-1)[axis]-start)/(selected.length-1);
- edit(()=>{selected.forEach((p,i)=>{p[axis]=snapped({x:start+i*step,y:0}).x})});
+ const {roots,members,byId}=arrangementGroups();
+ if(roots.length<3)return;
+ roots.sort((a,b)=>a[axis]-b[axis]);
+ const start=roots[0][axis],step=(roots.at(-1)[axis]-start)/(roots.length-1);
+ moveArrangement(roots.map((root,i)=>arrangementOffset(root,axis,start+i*step)),members,byId);
 }
-function layoutSelection(mode){
+function arrangementOffset(root,axis,value){
+ const target=snapped({...root,[axis]:value});
+ return {root,dx:target.x-root.x,dy:target.y-root.y};
+}
+function arrangementGroups(){
  const byId=new Map(doc.parts.map(part=>[part.id,part]));
  const movable=movableGroupMembers();
- const symbols=new Map([...world.querySelectorAll('[data-part]')].map(node=>[node.dataset.part,node]));
- const covered=new Set();
+ const covered=new Set(),members=new Map();
  const roots=doc.parts.filter(part=>{
    if(!selection.has(part.id)||!movable.has(part.id))return false;
    const seen=new Set([part.id]);
@@ -2794,17 +2799,21 @@ function layoutSelection(mode){
      seen.add(id);
    }
    if(covered.has(part.id))return false;
-   for(const id of groupedContainerMembers([part.id]))covered.add(id);
+   const group=groupedContainerMembers([part.id]);
+   for(const id of group)covered.add(id);
+   members.set(part.id,group);
    return true;
  });
+ return {roots,members,byId};
+}
+function layoutSelection(mode){
+ const {roots,members,byId}=arrangementGroups();
  if(roots.length<2){notice('Select at least two components to arrange');return}
  const center=roots.reduce((point,part)=>({x:point.x+part.x/roots.length,y:point.y+part.y/roots.length}),{x:0,y:0});
- const members=new Map();
+ const symbols=new Map([...world.querySelectorAll('[data-part]')].map(node=>[node.dataset.part,node]));
  let radius=60;
  for(const root of roots){
-   const group=groupedContainerMembers([root.id]);
-   members.set(root.id,group);
-   for(const id of group){
+   for(const id of members.get(root.id)){
      const part=byId.get(id),box=symbols.get(id)?.getBBox();
      if(!part||!box)continue;
      const x=part.x-root.x+box.x,y=part.y-root.y+box.y;
@@ -2827,6 +2836,9 @@ function layoutSelection(mode){
    }
    return {root,dx:target.x-root.x,dy:target.y-root.y};
  });
+ moveArrangement(offsets,members,byId);
+}
+function moveArrangement(offsets,members,byId){
  if(offsets.some(({dx,dy})=>dx||dy))edit(()=>{
    const movement=new Map();
    for(const {root,dx,dy} of offsets)for(const id of members.get(root.id)){
