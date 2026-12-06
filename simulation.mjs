@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=542';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=543';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -150,7 +150,7 @@ function solve(matrix){
  return values;
 }
 
-const isPlc=p=>['siemens-sm1223-digital-io','simatic-s7-1200-dc-cpu','sps-siemens-g2-cpu','sps-siemens-g2-digital-input','simatic-s7-1200-sm1221-input','simatic-s7-1200-sm1222-output','sps-digital-control','eplan-digital-io','sps-analog-input-module','sps-analog-output-module'].includes(sourceParts[p.type]?.modelId);
+const isPlc=p=>['siemens-sm1223-digital-io','simatic-s7-1200-dc-cpu','sps-siemens-g2-cpu','sps-siemens-g2-digital-input','sps-siemens-g2-digital-io','simatic-s7-1200-sm1221-input','simatic-s7-1200-sm1222-output','sps-digital-control','eplan-digital-io','sps-analog-input-module','sps-analog-output-module'].includes(sourceParts[p.type]?.modelId);
 const isHmi=p=>sourceParts[p.type]?.modelId==='sps-hmi-power';
 const isScalarSignal=p=>['sps-pressure-scalar','sps-scalar-source','sps-scalar-indicator'].includes(sourceParts[p.type]?.modelId);
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
@@ -2082,7 +2082,7 @@ export function evaluateControl(doc,runtime=new Map()){
  for(let iteration=0;iteration<=devices.length*2+1;iteration++){
    const results=evaluateWiredControl(doc,devices,states);
    const next=new Map(states);
-   for(const result of results)if(result.relay)next.set(result.id,result.active);
+   for(const result of results)if(result.relay)next.set(result.id,result.relayState??result.active);
    if(results.every(result=>!result.relay||states.get(result.id)===next.get(result.id)))return results;
    states=next;
  }
@@ -3328,13 +3328,18 @@ function evaluateWiredControl(doc,devices,relayStates){
        return [channel,on];
      }));
      if(output){
-       const ready=active&&hasSupply(part,output.supplyPositive,output.supplyNegative,output.supplyVoltage,true);
-       const outputs=Object.fromEntries(Object.keys(output.outputPins).map(channel=>[
-         channel,ready&&String(part.properties?.['force'+channel])==='true'
+       const channels=Object.keys(output.outputPins);
+       const powered=channels.map(channel=>{
+         const [positive,negative]=output.supplyPins?.[channel]??[output.supplyPositive,output.supplyNegative];
+         return active&&hasSupply(part,positive,negative,output.supplyVoltage,true);
+       });
+       const outputs=Object.fromEntries(channels.map((channel,index)=>[
+         channel,powered[index]&&String(part.properties?.['force'+channel])==='true'
        ]));
+       const relayState=channels.reduce((mask,channel,index)=>outputs[channel]?mask|(1<<index):mask,0);
        const state=inputState(active,{...inputs,...outputs},'Select a powered compatible backplane CPU')+
-         (active&&!ready?' · Output field supply incomplete or out of range':'');
-       return {id:part.id,designator:part.designator,active:ready,inputs,outputs,relay:true,state};
+         (active&&powered.some(on=>!on)?' · Output field supply incomplete or out of range':'');
+       return {id:part.id,designator:part.designator,active:powered.some(Boolean),inputs,outputs,relay:true,relayState,state};
      }
      const state=inputState(active,inputs,linked?'Field supply incomplete or out of range':'Select a powered compatible backplane CPU');
      return {id:part.id,designator:part.designator,active,inputs,state};
