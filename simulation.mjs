@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=551';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=552';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -2373,7 +2373,9 @@ function evaluateWiredControl(doc,devices,relayStates){
    const outputs=Object.fromEntries(channels.map((channel,index)=>[
      channel,powered[index]&&String(part.properties?.['force'+channel])==='true'
    ]));
-   const relayState=channels.reduce((mask,channel,index)=>outputs[channel]?mask|(1<<index):mask,0);
+   // Push-pull boards use a separate power bit so an energized low output remains connected to M.
+   const powerBit=profile.pushPull&&powered.every(Boolean)?1<<channels.length:0;
+   const relayState=channels.reduce((mask,channel,index)=>outputs[channel]?mask|(1<<index):mask,powerBit);
    return {outputs,relay:true,relayState,powered:powered.some(Boolean),
      supplyWarning:active&&powered.some(on=>!on)?' · Output field supply incomplete or out of range':''};
  };

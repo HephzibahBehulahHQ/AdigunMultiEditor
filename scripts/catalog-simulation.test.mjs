@@ -417,6 +417,44 @@ test('G2 temperature boards read wired Pt100 and Type K channels',()=>{
   }
 });
 
+test('G2 signal-board push-pull outputs drive both rails and release when unpowered',()=>{
+  const cpu=makePart('cpu','sps:siemensS71212CG2');
+  const pin=(part,id)=>sourceParts[part.type].terminals.findIndex(terminal=>terminal.id===id);
+  const {powerPositivePin,powerNegativePin}=sourceParts[cpu.type].plcChannels;
+  const cpuPower=[wire('cpu-l','cpu-supply',0,'cpu',pin(cpu,powerPositivePin)),
+    wire('cpu-m','cpu-supply',1,'cpu',pin(cpu,powerNegativePin)),wire('cpu-ground','cpu-supply',1,'g',0)];
+  for(const [suffix,volts,count] of [['1222G2DQ8',24,8],['1223G2DI4DQ4',24,4],['1223G2DI4DQ4_5V',5,4]]){
+    const type='sps:siemensSB'+suffix;
+    const profile=sourceParts[type].outputModule;
+    assert.equal(Object.keys(profile.outputPins).length,count);
+    for(const [channel,output] of Object.entries(profile.outputPins)){
+      const io=makePart('io',type,{backplaneCpu:'id:cpu',['force'+channel]:'true'});
+      const field=wire('field-l','field-supply',0,'io',pin(io,'X19-1'));
+      const parts=[cpu,io,makePart('g','G'),{...makePart('cpu-supply','V'),value:'24 V'},
+        {...makePart('field-supply','V'),value:volts+' V'},
+        ...['upper','lower'].map(id=>({...makePart(id,'R'),value:'10 kΩ'}))];
+      const fixed=[...cpuPower,wire('field-ground','field-supply',1,'g',0),
+        wire('field-m','io',pin(io,'X19-2'),'g',0),wire('pullup','field-supply',0,'upper',0),
+        wire('pulldown','lower',1,'g',0),wire('out-up','io',pin(io,output),'upper',1),wire('out-down','io',pin(io,output),'lower',0)];
+      const doc={parts,wires:[...fixed,field]};
+      const read=()=>{
+        const result=evaluateControl(doc).find(item=>item.id==='io');
+        return solveDC(doc,new Map([['io',result.relayState]])).find(item=>item.id==='lower').voltage;
+      };
+      const input=sourceParts[type].inputModule?.channels.inputPins.I1;
+      if(input)doc.wires.push(wire('feedback','io',pin(io,output),'io',pin(io,input)));
+      const inputOn=()=>evaluateControl(doc).find(item=>item.id==='io').inputs.I1;
+      near(read(),volts,channel+' high');
+      if(input)assert.equal(inputOn(),volts===24);
+      io.properties['force'+channel]='false';
+      near(read(),0,channel+' low');
+      if(input)assert.equal(inputOn(),volts===5);
+      doc.wires=fixed;
+      near(read(),volts/2,channel+' unpowered');
+    }
+  }
+});
+
 test('fuse states isolate the main terminals and switch any auxiliary alarm',()=>{
   const fuses=Object.entries(sourceParts).filter(([,source])=>source.modelId==='ideal-fuse-link');
   assert.ok(fuses.length>=3677);
