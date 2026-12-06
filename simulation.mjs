@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=503';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=504';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -2377,6 +2377,8 @@ function evaluateWiredControl(doc,devices,relayStates){
    if(definition.modelId==='simulator-onsemi-pwm-mosfet'){
      const [source,gate,drain]=['1','2','3'].map(terminal);
      const result={id:part.id,designator:part.designator,active:false};
+     const driver=gate!==undefined&&devices.find(p=>p.type==='simulator:active.atmega328p-pwm-dimmer'&&terminalOf(p,'15')===gate);
+     if(driver)return {...result,state:'PWM gate driven by '+driver.designator+' · see dimmer result'};
      if(source===undefined||gate===undefined||drain===undefined||drain===source)
        return {...result,state:'Wire source return, gate bias and drain load'};
      const threshold=Number(part.properties?.thresholdVoltage??definition.fields.thresholdVoltage.default);
@@ -2449,6 +2451,38 @@ function evaluateWiredControl(doc,devices,relayStates){
      if(!powered)return {...result,state:'Wire VCC and GND to a 2.7–5.5 V DC source'};
      if(terminal('20')!==positive||terminal('22')!==ground)return {...result,state:'Connect AVCC and both GND pins'};
      if(terminal('1')===ground)return {...result,state:'Reset held low'};
+     if(part.type==='simulator:active.atmega328p-pwm-dimmer'){
+       const supply=supplies.find(s=>s.dc&&s.positive===positive&&s.negative===ground&&s.value>=4.5&&s.value<=5.5);
+       const reset=terminal('1'),reference=terminal('21'),adc=terminal('23'),gate=terminal('15');
+       const pullup=doc.parts.some(p=>isResistor(p)&&across(p,reset,positive)&&valueOf(p)>0);
+       const bypass=doc.parts.filter(p=>isCapacitor(p)&&across(p,positive,ground)&&valueOf(p)>0);
+       const referenceBypass=reference!==positive&&doc.parts.some(p=>isCapacitor(p)&&across(p,reference,ground)&&valueOf(p)>0);
+       if(!supply||!pullup||bypass.length!==2||!referenceBypass)
+         return {...result,state:'Fit a reset pull-up, two supply bypass capacitors and an AREF bypass with 4.5–5.5 V power'};
+       const pullDown=doc.parts.some(p=>isResistor(p)&&across(p,gate,ground)&&valueOf(p)===100000);
+       const switches=gate===undefined||gate===ground||gate===positive?[]:doc.parts.filter(p=>
+         p.type==='simulator:active.2n7000-d74z'&&terminalOf(p,'1')===ground&&terminalOf(p,'2')===gate);
+       const mosfet=switches.length===1?switches[0]:null;
+       const drain=mosfet?terminalOf(mosfet,'3'):undefined;
+       const load=drain===undefined||drain===ground||drain===positive?null:ledLoad(positive,drain,ground);
+       if(!pullDown||!load)return {...result,state:'Wire D9 to the low-side MOSFET with a 100 kΩ pulldown and series LED load'};
+       const trimmers=adc===undefined||adc===ground||adc===positive?[]:doc.parts.filter(p=>
+         p.type==='simulator:input.bourns-3296w-adc'&&terminalOf(p,'1')===ground&&terminalOf(p,'2')===adc&&terminalOf(p,'3')===positive);
+       const trimmer=trimmers.length===1?trimmers[0]:null;
+       const setting=(device,key)=>{
+         const field=sourceParts[device.type].fields[key],value=device.properties?.[key]??field.default;
+         return String(value).trim()===''?NaN:Number(value);
+       };
+       const position=trimmer?setting(trimmer,'positionPercent'):NaN,frequency=setting(part,'frequencyHz');
+       const threshold=setting(mosfet,'thresholdVoltage');
+       if(!(position>=0&&position<=100&&frequency>=1&&frequency<=100000&&threshold>0&&threshold<=10))
+         return {...result,state:'Connect the ADC trimmer and set valid position, frequency and threshold values'};
+       const adcCount=Math.round(position*1023/100),dutyCycle=adcCount/1023;
+       const peakCurrentA=supply.value>threshold?Math.max(0,(supply.value-load.forwardVoltage)/load.resistance):0;
+       const averageCurrentA=peakCurrentA*dutyCycle;
+       return {...result,active:true,adcCount,frequency,dutyCycle,peakCurrentA,averageCurrentA,
+         state:'D9 PWM · ADC '+adcCount+' / 1023 · '+frequency+' Hz · '+(100*dutyCycle).toFixed(2)+'% · '+(1000*averageCurrentA).toFixed(3)+' mA avg'};
+     }
      if(part.type==='simulator:active.atmega328p-blink'){
        const supply=supplies.find(s=>s.dc&&s.positive===positive&&s.negative===ground&&s.value>=2.7&&s.value<=5.5);
        const reset=terminal('1');
