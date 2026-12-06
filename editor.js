@@ -2155,16 +2155,19 @@ function openLucidImport(){
  control.focus();
 }
 function importDrawSheetXml(){
- const target=doc;
+ const target=doc,projectKeyAtOpen=projectKey;
+ const targetIsCurrent=()=>target===doc&&projectKeyAtOpen===projectKey;
  const input=document.createElement('input');input.type='file';input.accept='.xml,.drawio,application/xml,text/xml';
  input.onchange=async()=>{
    const file=input.files[0];
-   if(!file)return;
+   if(!file||!targetIsCurrent())return;
    try{
      if(file.size>8_000_000)throw Error('Choose a DrawSheet XML file up to 8 MB.');
-     const project=await readDrawSheetXml(await file.text(),electricalXmlPins);
-     if(target===doc&&openCircuit(project))notice('DrawSheet XML opened at component library scale');
-   }catch(error){notice(error.message||'Could not open DrawSheet XML');}
+     const contents=await file.text();
+     if(!targetIsCurrent())return;
+     const project=await readDrawSheetXml(contents,electricalXmlPins);
+     if(targetIsCurrent()&&openCircuit(project))notice('DrawSheet XML opened at component library scale');
+   }catch(error){if(targetIsCurrent())notice(error.message||'Could not open DrawSheet XML');}
  };
  input.click();
 }
