@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=525';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=526';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1235,7 +1235,7 @@ const manualContactFamilies=new Set([
 const manualCoilContactFamilies=new Set(['Industrial motor contactors','Modular contactors','Modular step relays']);
 function isManualCoilContact(part){
  const definition=sourceParts[part.type];
- return Boolean(definition?.switchingSequence?.length&&manualCoilContactFamilies.has(definition.family));
+ return definition?.modelId==='manual-relay-contacts'||Boolean(definition?.switchingSequence?.length&&manualCoilContactFamilies.has(definition.family));
 }
 function isManualContact(part){
  const definition=sourceParts[part.type];

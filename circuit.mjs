@@ -3657,6 +3657,8 @@ for(const [family,relays] of relayCatalogGroups){
    const scale=value=>Number((value*4/3).toFixed(3));
    const contacts=Array.isArray(entry.contact)?entry.contact:[entry.contact];
    const powered=entry.id==='phoenix-contact-2966171';
+   const manual=(entry.manufacturer??'Finder')==='Finder';
+   const operatedBlades=new Map();
    let changeoverBlade;
    const paths=[`M ${scale(-42)} -24 H ${scale(-14)} V 24 H ${scale(-42)} Z`],circles=[];
    const labels=[['K',scale(-28),5]];
@@ -3677,6 +3679,7 @@ for(const [family,relays] of relayCatalogGroups){
      }
      const [{common,normallyClosed,normallyOpen}]=contacts;
      const x=point(common)[0],closedX=point(normallyClosed)[0],openX=point(normallyOpen)[0];
+     if(manual)operatedBlades.set(paths.length,`M ${x} 20 L ${openX} -20 M -7 0 h 4 m 4 0 h 4 m 4 0 h 4 m 4 0 h 4`);
      paths.push(`M ${x} 20 L ${closedX} -20 M -7 0 h 4 m 4 0 h 4 m 4 0 h 4 m 4 0 h 4`);
      circles.push([x,20,3.5],[closedX,-20,3.5],[openX,-20,3.5]);
    }else{
@@ -3691,6 +3694,10 @@ for(const [family,relays] of relayCatalogGroups){
      }
      const targetY=point(contact.normallyClosed??contact.normallyOpen)[1];
      if(powered)changeoverBlade=paths.length;
+     if(manual){
+       const operatedY=point(contact.normallyOpen??contact.normallyClosed)[1];
+       operatedBlades.set(paths.length,`M ${scale(28)} ${commonY} L ${scale(contact.normallyOpen?50:46)} ${operatedY-(contact.normallyOpen?0:11)}`);
+     }
      paths.push(`M ${scale(28)} ${commonY} L ${scale(contact.normallyClosed?50:46)} ${targetY-(contact.normallyClosed?0:11)}`);
     }
    }
@@ -3700,16 +3707,23 @@ for(const [family,relays] of relayCatalogGroups){
    });
    const id='autocad:'+entry.id,extent=Math.max(halfSpan,100)+20;
    const manufacturer=entry.manufacturer??'Finder';
+   const switchingSequence=manual?['normallyClosed','normallyOpen'].map(key=>contacts.flatMap(contact=>
+     contact[key]?[[contact.common,contact[key]].map(id=>pins.findIndex(pin=>pin.id===id))]:[])):undefined;
    sourceParts[id]={
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:'Relays',family,manufacturer,model:entry.model,
      short:entry.order,prefix:'K',pins:pins.map(pin=>pin.localNumber),terminals:pins,
-     schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,wiring,
-     fields:entry.fields,specifications:entry.coil?.polarity?{...entry.specifications,'Coil polarity':{
+     schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,wiring,switchingSequence,
+     switchingPaths:manual?[paths.join(' '),paths.map((path,index)=>operatedBlades.get(index)??path).join(' ')]:undefined,
+     ...(manual?{modelId:'manual-relay-contacts'}:{}),
+     fields:manual?{...entry.fields,switchingStep:{type:'choice',default:'1',label:'Contact position',
+       choices:{'1':'Normal contacts','2':'Alternate contacts'}}}:entry.fields,
+     specifications:entry.coil?.polarity?{...entry.specifications,'Coil polarity':{
        value:entry.coil.polarity.positive+' (+), '+entry.coil.polarity.negative+' (−)'
      }}:entry.specifications,evidence:entry.evidence,circles,labels,
      previewBounds:`${-extent} ${-extent} ${extent*2} ${extent*2}`,
-     documentation:['The schematic shows the resting contact positions. Static connectivity preserves separately wired terminals.',entry.coil?.suppression].filter(Boolean).join(' ')
+     documentation:[manual?'The selected contact position controls ideal continuity. Coil current and automatic switching are excluded.':
+       'The schematic shows the resting contact positions. Static connectivity preserves separately wired terminals.',entry.coil?.suppression].filter(Boolean).join(' ')
    };
    parts[id]=[manufacturer+' '+entry.model+' · '+entry.order,entry.order,paths.join(' '),points];
    if(powered){
