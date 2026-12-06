@@ -851,6 +851,15 @@ function atPin(a){
  return result;
 }
 function atWire(w,a){
+ const junctions=[w.a,w.b,...(w.via??[])].filter(anchor=>anchor.j);
+ let junctionHit;
+ for(const junction of junctions){
+   const distance=Math.hypot(junction.x-a.x,junction.y-a.y);
+   if(distance<9/view.k&&(!junctionHit||distance<junctionHit.distance)){
+     junctionHit={target:junction,junction,distance};
+   }
+ }
+ if(junctionHit)return junctionHit;
  const points=geometry(doc,w);let best=9/view.k,result;
  const start=points[0],end=points.at(-1);
  for(const [key,point] of [['a',start],['b',end]]){
@@ -876,11 +885,14 @@ function wireTarget(a){
  let closest;
  for(const wire of visibleCanvasItems().wires){
    const hit=atWire(wire,a);
-   if(hit&&(!closest||hit.distance<closest.hit.distance))closest={wire,hit};
+   if(!hit)continue;
+   const preferred=Boolean(hit.junction),previous=Boolean(closest?.hit.junction);
+   if(!closest||(preferred===previous?hit.distance<closest.hit.distance:preferred))closest={wire,hit};
  }
  return closest;
 }
 function join(w,hit){
+ if(hit.junction)return hit.junction;
  if(hit.endpointKey){
    const end=w[hit.endpointKey];
    return end.j?end:(w[hit.endpointKey]={...end,j:id()});
@@ -1609,7 +1621,7 @@ canvas.addEventListener('pointerdown',e=>{
      if(wireId&&previous?.wireId===wireId&&now-previous.time<420&&Math.hypot(previous.x-a.x,previous.y-a.y)*view.k<9){
        lastWaypointClick=undefined;
        const wire=doc.wires.find(wire=>wire.id===wireId),stop=wire&&atWire(wire,a);
-       if(stop&&!stop.endpointKey&&!wire.via?.some(point=>point.x===stop.target.x&&point.y===stop.target.y)){
+       if(stop&&!stop.junction&&!stop.endpointKey&&!wire.via?.some(point=>point.x===stop.target.x&&point.y===stop.target.y)){
          edit(()=>insertWireStop(wire,stop,stop.target));return;
        }
      }
