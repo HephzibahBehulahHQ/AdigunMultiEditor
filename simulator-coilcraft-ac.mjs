@@ -164,3 +164,9 @@ registerXglCoefficients('xgl4012','https://www.coilcraft.com/getmedia/b3a1b5d6-b
  ['102',400,6,0.0299,6.3,0.0000804,0.18,1,0.0000905,0.000766,0.025],
  ['122',300,4,0.0353,6,0.000086,0.22,1.2,0.0000905,0.000766,0.0295],
 ]);
+registerXglCoefficients('xgl4030','https://www.coilcraft.com/getmedia/f781ec7c-521b-48c6-b53f-5d64dfcde69c/spice_xgl4030.pdf',[
+ ['271',200,4,0.0022,4.57,0.0000086,0.0391,0.27,0.055,0.000011,0.0022],
+]);
+registerXglCoefficients('xgl6060','https://www.coilcraft.com/getmedia/741b88f6-4b3f-4fa3-8a17-c7f243deeda5/spice_xgl6060.pdf',[
+ ['562',100,6,0.0171,13.8,0.000001,1.2,5.6,0.000001,0.000001,0.0106],
+]);

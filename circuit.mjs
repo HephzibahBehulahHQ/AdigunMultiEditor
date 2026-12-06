@@ -27,7 +27,7 @@ import {simulatorStLm317} from './simulator-st-lm317.mjs';
 import {simulatorStL78} from './simulator-st-l78.mjs';
 import {simulatorEeprom} from './simulator-eeprom.mjs';
 import {simulatorSamtecHeaders} from './simulator-samtec-headers.mjs';
-import {coilcraftAcModels} from './simulator-coilcraft-ac.mjs?v=6';
+import {coilcraftAcModels} from './simulator-coilcraft-ac.mjs?v=7';
 import {sourceParts as coilcraftParts} from './simulator-coilcraft.mjs?v=18';
 import {autoCadRevision,feedthroughTerminals,protectiveEarthTerminals,disconnectTerminals} from './autocad-terminals.mjs?v=29';
 import {cylindricalCh10x38} from './autocad-eti-ch10x38.mjs?v=1';
@@ -3311,6 +3311,12 @@ for(const entry of simulatorCoilcraftInductors){
  const path='M -60 0 H -36 A 9 12 0 0 1 -18 0 A 9 12 0 0 1 0 0 A 9 12 0 0 1 18 0 A 9 12 0 0 1 36 0 H 60';
  parts[id]=[name,entry.inductance+'µH',path,[[-60,0],[60,0]]];
 }
+// Typical winding resistance in ohms from the Coilcraft XGL short-form catalog.
+const xglWindingResistance={
+ 'coilcraft.xgl4020-400mec':0.00066,
+ 'coilcraft.xgl5020-500mec':0.00065,
+ 'coilcraft.xgl5030-550mec':0.00062
+};
 for(const [id,source] of Object.entries(coilcraftParts)){
  const model=coilcraftAcModels[id];
  if(model){
@@ -3318,6 +3324,12 @@ for(const [id,source] of Object.entries(coilcraftParts)){
    source.fields={...source.fields,analysisFrequencyHz:{type:'number',default:100000,min:100000,max:model.maxMHz*1e6,label:'Impedance frequency (Hz)'}};
    source.specifications={...source.specifications,'Small-signal frequency range':'100 kHz–'+model.maxMHz+' MHz','SPICE reference':model.url};
    source.documentation='Run reports the component impedance at the selected frequency using the catalog small-signal model.';
+ }else if(Object.hasOwn(xglWindingResistance,id)){
+   source.modelId='simulator-xgl-winding';
+   source.dcResistanceOhm=xglWindingResistance[id];
+   source.specifications={...source.specifications,'Typical winding resistance':{value:source.dcResistanceOhm,unit:'Ω'},
+     'Resistance reference':'https://www.coilcraft.com/getmedia/d46871f9-0aed-4757-ae22-69277909da05/ShortFormCatalog.pdf#page=25'};
+   source.documentation='DC and RLC transient use nominal inductance and catalog winding resistance. Frequency-dependent AC modeling is unavailable.';
  }
  parts[id]=[
    source.manufacturer+' '+source.model+' shielded power inductor',
