@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=501';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=502';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -162,7 +162,7 @@ const isPowerLabDownlight=p=>sourceParts[p.type]?.modelId==='powerlab-downlight'
 const isPowerLabHeater=p=>sourceParts[p.type]?.modelId==='powerlab-ac-heater';
 const isSimulatorBipolar=p=>sourceParts[p.type]?.modelId==='simulator-nexperia-bipolar';
 const isSimulatorMosfet=p=>['simulator-nexperia-mosfet','simulator-onsemi-pwm-mosfet'].includes(sourceParts[p.type]?.modelId);
-const isSimulatorStm32=p=>sourceParts[p.type]?.modelId==='simulator-stm32g031';
+const isSimulatorStm32=p=>['simulator-stm32g031','simulator-stm32-nucleo-pwm'].includes(sourceParts[p.type]?.modelId);
 const isSimulatorAvr=p=>sourceParts[p.type]?.modelId==='simulator-atmega328p';
 const isSimulatorIr=p=>sourceParts[p.type]?.modelId==='simulator-vishay-ir';
 const isSimulator555=p=>['simulator-lm555','simulator-ne556'].includes(sourceParts[p.type]?.modelId);
@@ -2401,16 +2401,37 @@ function evaluateWiredControl(doc,devices,relayStates){
    }
    if(isSimulatorStm32(part)){
      const result={id:part.id,designator:part.designator,active:false};
-     if(!hasSupply(part,'4','5',{minimumVoltageV:1.7,maximumVoltageV:3.6},true))return {...result,state:'Wire VDD and VSS to a 1.7–3.6 V DC source'};
-     if(terminal('6')===terminal('5'))return {...result,state:'Reset held low'};
+     const board=definition.modelId==='simulator-stm32-nucleo-pwm';
+     const supply=board?supplies.find(s=>s.dc&&s.positive===terminal('VCC')&&s.negative===terminal('GND')&&
+       s.positive!==undefined&&s.negative!==undefined&&s.positive!==s.negative&&s.value>=3&&s.value<=3.6):null;
+     if(board&&!supply)return {...result,state:'Wire CN4 VCC and GND to a 3.0–3.6 V DC source'};
+     if(!board&&!hasSupply(part,'4','5',{minimumVoltageV:1.7,maximumVoltageV:3.6},true))return {...result,state:'Wire VDD and VSS to a 1.7–3.6 V DC source'};
+     if(!board&&terminal('6')===terminal('5'))return {...result,state:'Reset held low'};
      const settings=Object.entries(definition.fields).map(([key,schema])=>{
        const raw=part.properties?.[key]??schema.default;
        const value=String(raw).trim()===''?NaN:Number(raw);
-       return Number.isInteger(value)&&value>=schema.min&&value<=schema.max?value:NaN;
+       return Number.isFinite(value)&&(board&&key==='timerClockHz'||Number.isInteger(value))&&value>=schema.min&&value<=schema.max?value:NaN;
      });
      if(!settings.every(Number.isFinite))return {...result,state:'Invalid timer settings'};
      const [clock,prescaler,reload,compare]=settings;
      const frequency=clock/((prescaler+1)*(reload+1)),dutyCycle=Math.min(compare/(reload+1),1);
+     if(board){
+       if(compare>reload||frequency<1||frequency>1000000)return {...result,state:'Invalid TIM2 compare or PWM frequency'};
+       const output=terminal('PA0'),ground=terminal('GND');
+       const net=(device,pin)=>terminals.get(device.id+':'+pin);
+       const loads=output===undefined||output===ground||output===supply.positive?[]:doc.parts.filter(isResistor).flatMap(resistor=>{
+         const a=net(resistor,0),b=net(resistor,1),middle=a===output?b:b===output?a:undefined;
+         if(middle===undefined||middle===output||middle===ground||middle===supply.positive)return [];
+         return doc.parts.filter(led=>sourceParts[led.type]?.modelId==='simulator-led-dc'&&net(led,0)===middle&&net(led,1)===ground)
+           .map(led=>({resistance:valueOf(resistor),forwardVoltage:valueOf({...led,value:String(led.value).replace(/^\s*Vf\s+/i,'')})}));
+       });
+       const load=loads.length===1?loads[0]:null;
+       if(!load||!(load.resistance>0)||!(load.forwardVoltage>0))return {...result,state:'Wire PA0 through a series resistor and LED to ground'};
+       const peakCurrentA=Math.max(0,(supply.value-load.forwardVoltage)/load.resistance);
+       const averageCurrentA=peakCurrentA*dutyCycle;
+       return {...result,active:true,frequency,dutyCycle,peakCurrentA,averageCurrentA,
+         state:'PA0 TIM2 · '+Number(frequency.toPrecision(6))+' Hz · '+(100*dutyCycle).toFixed(1)+'% · '+(1000*averageCurrentA).toFixed(3)+' mA avg'};
+     }
      return {...result,active:true,frequency,dutyCycle,state:'PA0 TIM2 · '+Number(frequency.toPrecision(6))+' Hz · '+(100*dutyCycle).toFixed(1)+'%'};
    }
    if(isSimulatorAvr(part)){

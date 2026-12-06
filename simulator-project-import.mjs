@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=501';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=502';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -143,6 +143,9 @@ export function readSimulatorSchematic(project){
    const temperature=sourceParts[type]?.modelId==='simulator-analog-temperature'?
      String(value).match(/\bTemperature\s+([-+]?(?:\d+(?:\.\d+)?|\.\d+))\s*°?C\b/i):null;
    const properties=temperature?{temperatureC:Number(temperature[1])}:
+     type==='simulator:active.stm32-timer-ideal'?Object.fromEntries(
+       Object.entries({ClockHz:'timerClockHz',Prescaler:'prescaler',AutoReload:'autoReload',Compare:'compare'})
+         .map(([label,key])=>[key,String(value).split(';').map(field=>field.trim()).find(field=>field.startsWith(label+' '))?.slice(label.length).trim()??''])):
      type==='simulator:active.atmega328p-debounce'?{sampleCount:Number(String(value).match(/stable samples\s+(\d+)/i)?.[1]??3)}:
      type==='simulator:active.cd4026be-decade'&&project.nets.some(net=>net.endpoints?.includes(id+':ENABLE'))?{clocked:'true'}:
      type==='simulator:active.sn74hc161n-counter'&&project.nets.some(net=>net.endpoints?.includes(id+':RESET_N'))?{clocked:'true'}:
