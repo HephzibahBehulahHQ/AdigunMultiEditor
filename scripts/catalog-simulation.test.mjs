@@ -305,6 +305,50 @@ test('G2 analog outputs drive the documented voltage pair only with valid power 
   assert.equal(channels,18);
 });
 
+test('G2 analog current outputs drive grounded loads in both current ranges',()=>{
+  const cpu=makePart('cpu','sps:siemensS71212CG2');
+  const pin=(part,id)=>sourceParts[part.type].terminals.findIndex(terminal=>terminal.id===id);
+  const {powerPositivePin,powerNegativePin}=sourceParts[cpu.type].plcChannels;
+  const power=[wire('cpu-l','v',0,'cpu',pin(cpu,powerPositivePin)),
+    wire('cpu-m','v',1,'cpu',pin(cpu,powerNegativePin)),wire('ground','v',1,'g',0)];
+  let channels=0;
+  for(const [type,definition] of Object.entries(sourceParts)){
+    const profile=definition.analogModule;
+    for(const [channel,{positive,negative}] of Object.entries(profile?.outputs??{})){
+      channels++;
+      const io=makePart('io',type,{backplaneCpu:'id:cpu',['mode'+channel]:'4-20mA',['current'+channel]:12});
+      const parts=[cpu,io,makePart('g','G'),{...makePart('v','V'),value:'24 V'},
+        {...makePart('load','R'),value:'600 Ω'}];
+      const field=[wire('field-l','v',0,'io',pin(io,profile.powerPositive)),
+        wire('field-m','v',1,'io',pin(io,profile.powerNegative))];
+      const signal=[wire('plus','io',pin(io,positive),'load',0),wire('minus','io',pin(io,negative),'g',0),
+        wire('load-return','load',1,'g',0)];
+      const doc={parts,wires:[...power,...field,...signal]};
+      const read=()=>evaluateControl(doc).find(result=>result.id==='io').analogOutputs[channel];
+      assert.deepEqual(read(),{currentMa:12,raw:13824});
+      near(solveDC(doc).find(result=>result.id==='load').voltage,7.2,channel);
+      if(profile.channels.AI1){
+        const input=profile.channels.AI1;
+        const feedback={parts:parts.filter(part=>part.id!=='load'),wires:[...power,...field,
+          wire('feedback','io',pin(io,positive),'io',pin(io,input.positive)),signal[1],
+          wire('reference','io',pin(io,input.negative),'g',0)]};
+        io.properties[input.rangeField]='4-20mA';
+        const expected={currentMa:12,raw:13824};
+        assert.deepEqual(evaluateControl(feedback).find(result=>result.id==='io').analogInputs.AI1,expected);
+        assert.deepEqual(solveDC(feedback).find(result=>result.id==='io').analogInputs.AI1,expected);
+      }
+      io.properties['current'+channel]=2;
+      assert.deepEqual(read(),{currentMa:null,raw:null});
+      io.properties['mode'+channel]='0-20mA';
+      assert.deepEqual(read(),{currentMa:2,raw:2765});
+      near(solveDC(doc).find(result=>result.id==='load').voltage,1.2,channel);
+      doc.wires=[...power,...signal];
+      near(solveDC(doc).find(result=>result.id==='load').voltage,0,'Missing field supply');
+    }
+  }
+  assert.equal(channels,18);
+});
+
 test('G2 current inputs load the loop and scale 0–20 mA and 4–20 mA independently',()=>{
   const cpu=makePart('cpu','sps:siemensS71212CG2');
   const pin=(part,id)=>sourceParts[part.type].terminals.findIndex(terminal=>terminal.id===id);
