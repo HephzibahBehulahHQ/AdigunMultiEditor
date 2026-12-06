@@ -1122,7 +1122,7 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    undefined;
  for(const p of doc.parts){
    const definition=sourceParts[p.type];
-   if(p.type==='G'||definition?.logical||definition?.panelSymbol||definition?.modelId==='ideal-terminal-block')continue;
+   if(p.type==='G'||definition?.logical||definition?.panelSymbol||isFeedthrough(p))continue;
    const a=terminal(p,0),b=terminal(p,1);
    if(isVoltmeter(p)){meters.push({p,a,b});continue}
    if(isSourceNpn(p)){
@@ -1228,7 +1228,14 @@ export function solveAcSweep(doc,{start,stop,count=25,referenceId}){
  return [...results.values()];
 }
 
-const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
+const manualContactFamilies=new Set([
+ 'Miniature circuit breakers','Residual-current circuit breakers','Rotary cam switches','SIRIUS ACT contact modules'
+]);
+function isManualContact(part){
+ const definition=sourceParts[part.type];
+ return Boolean(definition?.switchingSequence?.length&&manualContactFamilies.has(definition.family));
+}
+const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block'||isManualContact(p);
 const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
 const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorPico(p)||isSimulatorXiao(p)||isSimulatorPic(p)||isSimulatorTps3710(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
 const unsupportedInDC=p=>!isXglInductor(p)&&
@@ -1237,6 +1244,7 @@ const unsupportedInDC=p=>!isXglInductor(p)&&
 export function dcSimulationSupport(part){
  if(unsupportedInDC(part))return 'unavailable';
  if(isDrafting(part))return 'drawing';
+ if(isManualContact(part))return 'manual-contact';
  return 'supported';
 }
 export function solveDC(doc,relayStates,transient,sourceOverrides){
