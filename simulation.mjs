@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=529';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=530';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1118,10 +1118,17 @@ function transformerAcBranches(part,definition,terminal){
  }
  const primaryReturn=terminal(part,returnTap.pin),primaryLive=terminal(part,liveTap.pin);
  if(primaryLive===primaryReturn)throw Error('The primary of '+part.designator+' is shorted.');
- return secondaries.flatMap(({pins,secondaryVolts},winding)=>pins.slice(1).map((pin,index)=>({
+ const windings=secondaries.flatMap(({pins,secondaryVolts},winding)=>pins.slice(1).map((pin,index)=>({
    p:part,a:terminal(part,pin),b:terminal(part,pins[index]),voltage:0,ratio:secondaryVolts/(liveTap.voltage-returnTap.voltage),
    inputs:[primaryLive,primaryReturn],branch:'S'+(winding+1)+(pins.length>2?' section '+(index+1):'')
  })));
+ const branches=[];
+ for(const winding of windings){
+   const parallel=branches.find(branch=>branch.a===winding.a&&branch.b===winding.b&&branch.ratio===winding.ratio);
+   if(parallel)parallel.branch+=' + '+winding.branch;
+   else branches.push(winding);
+ }
+ return branches;
 }
 function referenceIsolatedSecondaries(branches,grounds){
  const neighbors=new Map();
