@@ -1419,6 +1419,7 @@ function toggleProperties(open=propertyPanel.hidden){
  launcher.hidden=open;
  launcher.setAttribute('aria-expanded',String(open));
  if(open)updatePropertyPanel();
+ layoutHud();
 }
 componentSearch.addEventListener('input',renderLibrary);
 $('collapseLibrary').onclick=()=>{componentPanel.hidden=true};
@@ -4512,12 +4513,15 @@ function layoutHud(){
  const menuArea=getComputedStyle(detachedMenu).position==='absolute'?area(detachedMenu):0;
  const total=permanentControls.reduce((sum,control)=>sum+area(control),menuArea);
  if(total){
-   const scale=Math.min(1,Math.sqrt(innerWidth*innerHeight*.094/total));
+   const viewportArea=innerWidth*innerHeight;
+   const fixedArea=area($('showProperties'))+area($('canvasControlsToggle'));
+   const availableArea=Math.max(0,Math.min(viewportArea*.094,viewportArea*.1-fixedArea));
+   const scale=Math.min(1,Math.sqrt(availableArea/total));
    hud.style.setProperty('--hud-scale',String(scale));
  }
 }
 addEventListener('resize',layoutHud);
-setPage(0,false);selectMode('Select');toggleProperties(true);layoutHud();
+setPage(0,false);selectMode('Select');toggleProperties(true);
 addEventListener('hashchange',openSharedCircuit);
 openSharedCircuit();
 
