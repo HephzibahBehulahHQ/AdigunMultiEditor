@@ -79,6 +79,7 @@ function checkSavedProjectState(){
  if(savedProjectState?.title===$('title').value&&savedProjectState.pages===JSON.stringify(pages))setWorkspaceDirty(false);
 }
 function canReplaceWorkspace(){
+ cancelDrag();
  return !workspaceDirty||confirm('Discard unsaved changes in this workspace?');
 }
 function recentProjectKeys(){
@@ -103,6 +104,7 @@ function readSavedProject(key){
  }catch{return null}
 }
 function store(key=projectKey||projectPrefix+id(),title=$('title').value){
+ cancelDrag();
  try{
    localStorage.setItem(key,JSON.stringify({pages,title,saveMode:'manual'}));
    savedProjectState={title,pages:JSON.stringify(pages)};
@@ -140,7 +142,12 @@ function newProject(){
 function replace(next){if(run)toggleRun(false);if(drawingReports.has(flyout.dataset.name)||['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();editingGroup=undefined;doc=next;pages[page]=doc;if(tagFilter&&!doc.parts.some(part=>componentTags(part).includes(tagFilter)))tagFilter='';markWorkspaceEdited();draw()}
 function record(before){if(run)toggleRun(false);if(drawingReports.has(flyout.dataset.name))closePanels();undo.push(before);redo.length=0;markWorkspaceEdited();draw()}
 function edit(fn){const before=clone(doc);fn();record(before)}
-function history(from,to){if(!from.length)return;to.push(clone(doc));selection.clear();pending=null;hover=null;replace(from.pop());checkSavedProjectState()}
+function history(from,to){
+ cancelDrag();
+ if(!from.length)return;
+ to.push(clone(doc));selection.clear();pending=null;hover=null;
+ replace(from.pop());checkSavedProjectState();
+}
 function element(type,attributes,parent=world){
  const node=document.createElementNS(svgNS,type);
  for(const [key,value] of Object.entries(attributes))node.setAttribute(key,value);
@@ -2015,10 +2022,11 @@ canvas.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('applica
 canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('application/x-adigun-part');if(!Object.hasOwn(parts,type))return;e.preventDefault();place(type,point(e));choose(null)});
 function setPage(index,persist=true){if(run)toggleRun(false);
  simulationFailure='';
+ cancelDrag();
  closeInspector();
  lastPartClick=null;
  if(drawingReports.has(flyout.dataset.name)||['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();
- if(mode==='Freehand'||mode==='Edit Waypoints'||isMeasurementMode()){cancelDrag();selectMode('Select')}
+ if(mode==='Freehand'||mode==='Edit Waypoints'||isMeasurementMode())selectMode('Select');
  placementFragment=null;
  tagFilter='';
  editingGroup=undefined;
@@ -2122,6 +2130,7 @@ function openCircuit(value,{replaceSheet=false}={}){
 }
 function replaceCircuitPage(value){
  const next=importCircuit(value);
+ cancelDrag();
  const before=clone(doc);
  selection.clear();hover=null;pending=null;
  replace(next);record(before);fit();
