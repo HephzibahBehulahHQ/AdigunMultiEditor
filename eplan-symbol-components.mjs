@@ -103,7 +103,8 @@ export function registerEplanSymbols(parts,sourceParts,snap){
    const variant=(blades,remove)=>bladeArtwork(symbol,artwork,scaled,blades,remove);
    const {field:switchingStep,documentation:switchDocumentation,...switching}=switchModel(symbol,artwork,variant)??{};
    const {field:coilVoltageV,documentation:coilDocumentation,...coil}=coilModel(symbol,artwork,variant)??{};
-   const battery=symbol.id==='battery',value=battery?'12 V':'';
+   const battery=symbol.id==='battery',bridge=symbol.id==='bridge-rectifier';
+   const value=battery?'12 V':bridge?'0.7 V':'';
    const meter=symbol.id==='voltmeter'?'voltage':symbol.id==='ammeter'?'current':undefined;
    const width=Math.ceil(symbol.width*scale)+32,height=Math.ceil(symbol.height*scale)+32;
    sourceParts[type]={
@@ -115,6 +116,7 @@ export function registerEplanSymbols(parts,sourceParts,snap){
      ...(mechanical?{logical:true,mechanical:true}:{}),
      ...(wiring?{wiring,modelId:'ideal-terminal-block'}:{}),
      ...(battery?{modelId:'sps-dc-supply'}:{}),
+     ...(bridge?{modelId:'simulator-diode-bridge'}:{}),
      ...(meter?{modelId:meter==='voltage'?'simulator-dc-voltmeter':'eplan-ideal-ammeter'}:{}),
      ...switching,
      ...coil,
@@ -127,6 +129,7 @@ export function registerEplanSymbols(parts,sourceParts,snap){
      documentation:mechanical?'Mechanical engineering symbol with no electrical terminals.':
        wiring?'Ideal continuity between the mapped conductor terminals.':
        battery?'Ideal DC source. Set the voltage in Value.':
+       bridge?'Full-wave rectifier using the original AC1, AC2, positive and negative terminals. Set the forward voltage drop per diode in Value.':
        meter==='voltage'?'Ideal voltage probe. Connect in parallel to measure AC or DC voltage.':
        meter==='current'?'Ideal zero-burden current probe. Connect in series to measure AC or DC current.':
        (switchDocumentation??coilDocumentation??'Source engineering symbol with wireable terminals. Use it for schematic drafting.')
