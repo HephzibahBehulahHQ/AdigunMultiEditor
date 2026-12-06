@@ -15,7 +15,7 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=41';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=499';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=500';
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
@@ -2302,7 +2302,11 @@ function openCloudProject(provider){
 let dcResults=[],relayStates,simulationTimer,recalculateRun,setRunVoltage,simulationFailure='';
 const runVoltages=new Map();
 function simulationReading(result){
- return result?.state??(Number.isFinite(result?.voltage)?Number(result.voltage.toPrecision(4))+' V':'');
+ if(result?.state)return result.state;
+ const readings=[];
+ if(Number.isFinite(result?.voltage))readings.push(Number(result.voltage.toPrecision(4))+' V');
+ if(Number.isFinite(result?.currentA))readings.push(Number((result.currentA*1000).toPrecision(4))+' mA');
+ return readings.join(' · ');
 }
 const safetyInputs=new Map(),safetyMemory=new Map();
 function safetyInput(part,key){
