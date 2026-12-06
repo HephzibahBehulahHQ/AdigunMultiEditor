@@ -708,6 +708,26 @@ test('imported Eplan meters measure the wired series current and parallel voltag
   assert.equal(result().get('a').state,'Connect the ammeter in series');
 });
 
+test('imported Eplan bridge rectifies either input polarity using its source terminal order',()=>{
+  const bridge={...makePart('bridge','eplan:symbol:bridge-rectifier'),value:'0.7 V'};
+  const doc={parts:[{...makePart('v','V'),value:'5 V'},bridge,{...makePart('load','R'),value:'100 Ω'},makePart('g','G')],wires:[
+    wire('feed','v',0,'bridge',0),wire('return','v',1,'bridge',1),
+    wire('positive','bridge',2,'load',0),wire('negative','bridge',3,'load',1),wire('ground','v',1,'g',0)
+  ]};
+  const load=()=>solveDC(doc).find(result=>result.id==='load');
+  const expected=(5-2*0.7)*100/(100+2*0.001);
+  near(load().voltage,expected,'forward DC input');
+  doc.parts[0].value='-5 V';
+  near(load().voltage,expected,'reversed DC input');
+  bridge.value='0.5 V';
+  near(load().voltage,4*100/(100+2*0.001),'edited forward drop');
+  bridge.value='0.7 V';
+  setAc(doc,'5 V');
+  const waveform=load();
+  near(waveform.peak,expected,'full-wave peak');
+  assert.ok(waveform.average>1.8&&waveform.average<2.1);
+});
+
 test('winding-only XGL models preserve DC resistance and reject AC extrapolation',()=>{
   const type='coilcraft.xgl5020-500mec';
   assert.equal(dcSimulationSupport({type}),'supported');
