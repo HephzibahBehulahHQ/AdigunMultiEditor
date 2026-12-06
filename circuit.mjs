@@ -4081,7 +4081,8 @@ const g2Families={
  'digital-io-module':'G2 digital I/O','analog-input-module':'G2 analog inputs',
  'analog-output-module':'G2 analog outputs','analog-io-module':'G2 analog I/O'
 };
-const g2OutputModuleIds=new Set(['siemensSM1222G2Relay16','siemensSM1222G2Transistor16','siemensSM1223G2DI8DQ8','siemensSM1223G2DI8Relay8']);
+const g2OutputModuleIds=new Set(['siemensSM1222G2Relay16','siemensSM1222G2Transistor16','siemensSM1223G2DI8DQ8','siemensSM1223G2DI8Relay8',
+ 'siemensSB1222G2DQ8','siemensSB1223G2DI4DQ4','siemensSB1223G2DI4DQ4_5V']);
 const g2VoltageInputIds=new Set(['siemensSB1231G2AI4','siemensSM1231G2AI8','siemensSB1233G2AI2AQ2','siemensSM1233G2AI4AQ4']);
 const g2VoltageOutputIds=new Set(['siemensSB1232G2AQ4','siemensSM1232G2AQ8','siemensSB1233G2AI2AQ2','siemensSM1233G2AI4AQ4']);
 for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
@@ -4123,8 +4124,9 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
    [first,second].map(id=>terminals.findIndex(pin=>pin.id===id)));
  if(wiring.some(group=>group.includes(-1)))throw Error('Unknown G2 common terminal: '+entry.id);
  const splitSupply=entry.id==='siemensSM1222G2Transistor16';
- const supplyPositive=entry.channels?.powerPositivePin??'X11-1';
- const supplyNegative=entry.channels?.powerNegativePin??'X11-2';
+ const pushPull=entry.pushPullOutputSupply;
+ const supplyPositive=pushPull?.positive??entry.channels?.powerPositivePin??'X11-1';
+ const supplyNegative=pushPull?.negative??entry.channels?.powerNegativePin??'X11-2';
  const outputPins=entry.channels?.outputPins;
  const cpuOutputSupply=entry.channels?.outputSupplyPin??entry.channels?.relayCommonPins?.[0];
  const cpuOutputs=cpu&&cpuOutputSupply&&Object.keys(outputPins??{}).length>0;
@@ -4147,7 +4149,7 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
    }}:{}),
    ...(digitalOutputs?{
      modelId:'sps-siemens-g2-digital-io',
-     outputModule:{backplaneCpuTypes:entry.backplaneCpuTypes,outputPins,supplyPositive,supplyNegative,
+     outputModule:{backplaneCpuTypes:entry.backplaneCpuTypes,outputPins,supplyPositive,supplyNegative,pushPull:Boolean(pushPull),
        supplyVoltage:entry.fieldSupply??{minimumVoltageV:20.4,maximumVoltageV:28.8},
        commonPins:Object.fromEntries(Object.entries(outputPins).map(([channel,pin])=>[
          channel,entry.relayOutputGroups?.find(group=>group.outputs.includes(pin))?.commonPins[0]??
@@ -4179,7 +4181,7 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
    ])),...(temperatureType==='type-k'?{coldJunctionC:{type:'number',default:0,min:0,max:60,label:'Cold junction (°C)'}}:{})},
    specifications:entry.terminalNotes,evidence:entry.source,
    documentation:cpu?'Run shows CPU power, wired digital inputs, and manually forced outputs. Output switches are ideal and PLC program execution and timing are excluded.':
-     digitalOutputs?'Run reads wired inputs where present and applies manually forced outputs with a powered compatible G2 CPU and the correct field supply. Output timing and PLC program execution are excluded.':
+     digitalOutputs?'Run reads wired inputs where present and applies manually forced outputs with a powered compatible G2 CPU and the correct field supply. Push-pull channels drive the return rail when low. Output timing and PLC program execution are excluded.':
      analogInputs||hasAnalogOutputs?'Run models differential inputs and commanded outputs in voltage or current mode where fitted. Current inputs use a nominal 280 Ω shunt. Outputs are ideal sources, with load compliance and input filtering excluded.':
      temperatureType==='pt100'?'Reads nominal Pt100 temperatures from a complete sense and excitation circuit on a powered G2 CPU. Ideal wires have zero lead resistance.':
      temperatureType==='type-k'?'Reads Type K temperature from the wired millivolt signal and the configured cold-junction temperature on a powered G2 CPU.':
@@ -6245,11 +6247,17 @@ export function fusePoleClosed(properties,pole){
 export function conductiveGroups(part,relayStates){
  const definition=sourceParts[part.type];
  if(definition?.outputModule){
-   const {supplyPositive,outputPins,commonPins}=definition.outputModule;
+   const {supplyPositive,supplyNegative,outputPins,commonPins,pushPull}=definition.outputModule;
    const state=relayStates?.get(part.id)??0;
    const indexOf=id=>definition.terminals.findIndex(pin=>pin.id===id);
-   const switched=Object.entries(outputPins).filter((_,index)=>state&(1<<index))
-     .map(([channel,id])=>[indexOf(commonPins?.[channel]??supplyPositive),indexOf(id)]);
+   const channels=Object.entries(outputPins);
+   const drivesLow=pushPull&&Boolean(state&(1<<channels.length));
+   const switched=channels.flatMap(([channel,id],index)=>{
+     const high=Boolean(state&(1<<index));
+     if(!high&&!drivesLow)return [];
+     const common=high?(commonPins?.[channel]??supplyPositive):supplyNegative;
+     return [[indexOf(common),indexOf(id)]];
+   });
    return [...(definition.wiring??[]),...switched];
  }
  if(definition?.modelId==='sps-digital-control'&&relayStates?.get(part.id)===true){
