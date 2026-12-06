@@ -2416,6 +2416,29 @@ for(const entry of [...simulatorNexperiaMosfet,{
  sourceParts[ranger]={...sourceParts[blink],model:rangerName,short:'Ultrasonic ranger',fields:{},
    documentation:'The source model uses D9 for trigger, D8 for echo, and PC4/PC5 for the I²C display. Run converts the configured echo duration to distance.'};
  parts[ranger]=[rangerName,'Program Ultrasonic ranger; Trigger D9; Echo D8; Display I2C',path,points];
+ const servo='simulator:active.atmega328p-servo-control',servoName='Microchip ATmega328P-PU · Servo controller';
+ sourceParts[servo]={...sourceParts[blink],model:servoName,short:'Servo controller',fields:{},
+   documentation:'The source demonstration reads the trimmer on A0 (package pin 23) and commands the servo on D9 (pin 15).'};
+ parts[servo]=[servoName,'Program Servo control; ADC A0; Servo D9',path,points];
+}
+{
+ const id='simulator:output.fs90c-servo-port',name='FEETECH FS90-C · Servo control port';
+ const pins=['PWM','VCC','GND'],points=[[-80,-40],[-80,0],[-80,40]];
+ sourceParts[id]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Motors and actuators',family:'FEETECH hobby servos',manufacturer:'FEETECH',
+   model:name,short:'FS90-C',prefix:'J',modelId:'ideal-terminal-block',pins,wiring:[],
+   terminals:pins.map(id=>({id,label:id})),
+   fields:{minPulseUs:{type:'number',label:'Minimum pulse (µs)',default:1000},
+     maxPulseUs:{type:'number',label:'Maximum pulse (µs)',default:2000},
+     minAngle:{type:'number',label:'Minimum modeled angle (°)',default:0},
+     maxAngle:{type:'number',label:'Maximum modeled angle (°)',default:180},
+     frequencyHz:{type:'number',label:'Frame frequency (Hz)',default:50}},
+   labels:[['FS90-C',-13,-51],['PWM',-48,-46],['VCC',-48,-8],['GND',-48,32]],
+   specifications:{'Manufacturer drawing':'https://www.pololu.com/file/0J1435/FS90-specs.pdf'},
+   previewBounds:'-91 -68 170 142',
+   documentation:'Uses the source example’s ideal pulse-to-angle calibration. Its angle endpoints are simulation settings and do not describe the physical servo’s travel.'};
+ parts[id]=[name,'MinPulse 1000 us; MaxPulse 2000 us; MinAngle 0 deg; MaxAngle 180 deg; Frequency 50 Hz',
+   'M -80 -40 H -61 M -80 0 H -61 M -80 40 H -61 M -61 -46 H 53 V 48 H -61 Z M -61 -18 H -74 V 19 H -61 M 53 -18 H 64 V 19 H 53 M -25 -30 H 42 V 30 H -25 Z M 8 -14 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 M 22 -14 L 40 -32',points];
 }
 {
  const id='simulator:sensor.us100-echo-port',name='US-100 · Ultrasonic trigger and echo';

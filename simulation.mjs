@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=509';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=510';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -2488,12 +2488,44 @@ function evaluateWiredControl(doc,devices,relayStates){
      const debounce=part.type==='simulator:active.atmega328p-button-toggle';
      const temperatureMonitor=part.type==='simulator:active.atmega328p-temperature-monitor';
      const ranger=part.type==='simulator:active.atmega328p-ultrasonic-ranger';
-     if(blink||uart||alu||debounce||temperatureMonitor||ranger){
+     const servoController=part.type==='simulator:active.atmega328p-servo-control';
+     if(blink||uart||alu||debounce||temperatureMonitor||ranger||servoController){
        const supply=supplies.find(s=>s.dc&&s.positive===positive&&s.negative===ground&&s.value>=2.7&&s.value<=5.5);
        const reset=terminal('1');
        const pullup=doc.parts.some(p=>isResistor(p)&&across(p,reset,positive)&&valueOf(p)>0);
        const bypass=doc.parts.filter(p=>isCapacitor(p)&&across(p,positive,ground)&&valueOf(p)>0);
        if(!supply||!pullup||bypass.length<2)return {...result,state:'Fit a reset pull-up and two supply bypass capacitors'};
+       if(servoController){
+         const reference=terminal('21'),input=terminal('23'),pwm=terminal('15');
+         const referenceBypass=reference!==positive&&doc.parts.some(p=>isCapacitor(p)&&across(p,reference,ground)&&valueOf(p)>0);
+         const bulk=bypass.some(p=>isPolarizedCapacitor(p)&&terminals.get(p.id+':0')===positive&&
+           terminals.get(p.id+':1')===ground&&Math.abs(valueOf(p)-470e-6)<1e-12);
+         if(supply.value!==5||bypass.filter(p=>Math.abs(valueOf(p)-100e-9)<1e-12).length!==2||!referenceBypass||!bulk)
+           return {...result,state:'Use 5 V with 100 nF supply bypasses, AREF bypass and the polarized 470 µF bulk capacitor'};
+         const signals=[input,pwm];
+         if(signals.some(net=>net===undefined||net===positive||net===ground)||input===pwm)
+           return {...result,state:'Use separate A0 and D9 signal nets'};
+         const trimmers=doc.parts.filter(p=>p.type==='simulator:input.bourns-3296w-adc'&&
+           terminalOf(p,'1')===ground&&terminalOf(p,'2')===input&&terminalOf(p,'3')===positive);
+         const servos=doc.parts.filter(p=>p.type==='simulator:output.fs90c-servo-port'&&
+           terminalOf(p,'GND')===ground&&terminalOf(p,'VCC')===positive&&terminalOf(p,'PWM')===pwm);
+         if(trimmers.length!==1||servos.length!==1)return {...result,state:'Wire one powered trimmer to A0 and one powered servo to D9'};
+         const [servo]=servos,[trimmer]=trimmers;
+         const positionRaw=trimmer.properties?.positionPercent??sourceParts[trimmer.type].fields.positionPercent.default;
+         const positionPercent=String(positionRaw).trim()===''?NaN:Number(positionRaw);
+         const fields=sourceParts[servo.type].fields;
+         const [minPulse,maxPulse,minAngle,maxAngle,pwmFrequencyHz]=Object.entries(fields).map(([key,field])=>{
+           const value=servo.properties?.[key]??field.default;
+           return String(value).trim()===''?NaN:Number(value);
+         });
+         if(!(positionPercent>=0&&positionPercent<=100&&minPulse===1000&&maxPulse===2000&&pwmFrequencyHz===50&&
+           Number.isFinite(minAngle)&&Number.isFinite(maxAngle)&&maxAngle>minAngle))
+           return {...result,state:'Set valid position and angle endpoints and use the 50 Hz, 1000–2000 µs firmware pulse range'};
+         const adcCount=Math.round(positionPercent*1023/100),fraction=adcCount/1023;
+         const pulseWidthUs=minPulse+fraction*(maxPulse-minPulse),angleDegrees=minAngle+fraction*(maxAngle-minAngle);
+         return {...result,active:true,positionPercent,adcCount,pwmFrequencyHz,pulseWidthUs,angleDegrees,angleRangeDegrees:[minAngle,maxAngle],
+           state:servo.designator+' servo · '+angleDegrees.toFixed(1)+'° modeled · '+pulseWidthUs.toFixed(1)+' µs · '+pwmFrequencyHz+' Hz'};
+       }
        if(ranger){
          const trigger=terminal('15'),echo=terminal('14'),sda=terminal('27'),scl=terminal('28');
          const signals=[trigger,echo,sda,scl];
