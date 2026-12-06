@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=532';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=533';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -7,7 +7,11 @@ import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
 export const isDcSource=part=>part.type==='V'||['sps-dc-supply','powerlab-dc-source','simulator-fixed-dc-source'].includes(sourceParts[part.type]?.modelId);
 const isInductor=part=>part.type==='L'||sourceParts[part.type]?.modelId==='simulator-coilcraft-ideal-inductor';
-const isXglInductor=part=>sourceParts[part.type]?.modelId==='simulator-xgl-impedance';
+const isXglInductor=part=>['simulator-xgl-impedance','simulator-xgl-winding'].includes(sourceParts[part.type]?.modelId);
+function xglResistance(part){
+ const definition=sourceParts[part.type];
+ return definition.dcResistanceOhm??definition.acModel.dcResistanceOhm??definition.acModel.r2;
+}
 function inversePhasor(real,imaginary){
  const squared=real*real+imaginary*imaginary;
  return [real/squared,-imaginary/squared];
@@ -1208,6 +1212,7 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
    }
    if(isXglInductor(p)){
      const model=definition.acModel;
+     if(!model)throw Error(p.designator+' supports DC and RLC transient analysis. No frequency-dependent AC model is available.');
      if(frequency<100000||frequency>model.maxMHz*1e6)
        throw Error(p.designator+' supports AC circuit analysis from 100 kHz to '+model.maxMHz+' MHz.');
      const [real,imaginary]=inversePhasor(...xglImpedance(model,frequency));
@@ -1365,8 +1370,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const elements=doc.parts.filter(p=>p.type!=='G'&&!isVoltmeter(p)&&(!outsideDC(p)||isXglInductor(p))).flatMap(p=>{
    const a=terminal(p,0);
    if(isXglInductor(p)){
-     const {dcResistanceOhm,r2}=sourceParts[p.type].acModel;
-     return [{p,a,b:terminal(p,1),resistance:transient?undefined:dcResistanceOhm??r2}];
+     return [{p,a,b:terminal(p,1),resistance:transient?undefined:xglResistance(p)}];
    }
    if(isIdealOpamp(p))return [idealOpampBranch(doc,p,terminal,grounds,Boolean(transient))];
    if(isKingbrightDisplay(p)){
@@ -1996,13 +2000,13 @@ function solveReactiveTransient(doc,duration,includeInductors,sourceStep,initial
    const start=initialSteadyState?operatingPoint.get(part.id)?.[quantity]:
      initial?valueOf({...part,value:initial.replace(prefix,'').replace(/\s*A\s*$/i,'')}):0;
    if(!Number.isFinite(start))throw Error('Missing initial '+quantity+' for '+part.designator);
-   const xglModel=isXglInductor(part)?sourceParts[part.type].acModel:undefined;
-   if(inductor)inductors.set(part.id,{henries:magnitude,currentA:start,seriesResistance:xglModel?.dcResistanceOhm??xglModel?.r2});
+   const seriesResistance=isXglInductor(part)?xglResistance(part):undefined;
+   if(inductor)inductors.set(part.id,{henries:magnitude,currentA:start,seriesResistance});
    else capacitors.set(part.id,{farads:magnitude,voltage:start});
    const minimum=inductor?undefined:details.find(detail=>/^\s*Vmin\s+/i.test(detail));
    const minimumVoltage=minimum?valueOf({...part,value:minimum.replace(/^\s*Vmin\s+/i,'')}):undefined;
    return {id:part.id,designator:part.designator,quantity,minimumVoltage,
-     ...(xglModel?{modelNote:'Uses the part’s inductance value and catalog winding resistance. Frequency-dependent parasitics and saturation are excluded.'}:{}),
+     ...(seriesResistance!==undefined?{modelNote:'Uses the part’s inductance value and catalog winding resistance. Frequency-dependent parasitics and saturation are excluded.'}:{}),
      ...(includeInductors&&!inductor?{peakMagnitude:{time:0,voltage:start}}:{}),
      belowMinimumAt:minimumVoltage!==undefined&&start<minimumVoltage?0:undefined,samples:[{time:0,[quantity]:start}]};
  });
