@@ -2907,6 +2907,23 @@ for(const [sourceId,manufacturer,order,pack,supplyLabel,minimumVoltageV,maximumV
  parts[id]=[name,'Segments 10; Mode bar','M -113 -43 H 93 V 43 H -113 Z '+
    points.map(([x,y])=>'M '+x+' '+y+' V '+Math.sign(y)*43).join(' '),points];
 }
+{
+ const id='simulator:active.tps3710-ideal',name='Texas Instruments TPS3710DDCR · Voltage detector';
+ const pins=['1','2','3','4','5','6'],labels=['GND','VDD','GND','SENSE','GND','OUT'];
+ const points=[[-100,-40],[-100,0],[-100,40],[100,40],[100,0],[100,-40]];
+ sourceParts[id]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Power management',family:'TI voltage detectors',manufacturer:'Texas Instruments',
+   model:name,short:'TPS3710DDCR',prefix:'U',modelId:'simulator-tps3710-monitor',package:'DDC0006A SOT-23-6',
+   pins,terminals:pins.map((id,i)=>({id,label:labels[i]})),
+   labels:[['TPS3710',0,-7],...points.map(([x,y],i)=>[pins[i]+' '+labels[i],x<0?-66:66,y+4,x<0?'start':'end'])],
+   specifications:{'Nominal sense threshold':'0.4 V','Operating supply':'1.8–18 V','Output':'Open drain',
+     'Pin and package drawing':'https://www.ti.com/lit/ds/symlink/tps3710.pdf'},
+   previewBounds:'-115 -70 230 140',
+   documentation:'The source model calculates the divider threshold and ideal open-drain LED alarm. The nominal estimate excludes hysteresis and output-current limits.'};
+ parts[id]=[name,'TPS3710DDCR; Vref 0.4 V',
+   'M -71 -59 H 71 V 59 H -71 Z M -65 -49 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 '+
+   points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*71).join(' '),points];
+}
 for(const [sourceId,order,type,pack,datasheet,names,revision='af52164a13a38ccab4f69950ea689ddda0e143ca',supplyRange] of simulatorTiHc){
  const id='simulator:'+sourceId,half=names.length/2,top=-Math.floor(half/2)*20,bottom=top+(half-1)*20;
  const points=names.map((_,i)=>[i<half?-100:100,top+20*(i<half?i:names.length-1-i)]);

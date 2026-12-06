@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=514';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=515';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -21,6 +21,7 @@ const logicalPins={
  'active.atmega328p-stepper-control':{D2:'4',D3:'5',D4:'6',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.raspberry-pi-pico-voltmeter':{ADC0:'31',AGND:'33',VCC:'36',GND:'38',SDA:'6',SCL:'7'},
  'active.seeed-xiao-esp32c3-telemetry':{ADC:'2',TX:'7',VCC:'12',GND:'13'},
+ 'active.tps3710-ideal':{GND1:'1',VDD:'2',GND2:'3',SENSE:'4',GND3:'5',OUT:'6'},
  'active.pic16f886-adc-bargraph':{MCLR:'1',AN0:'2',VSS:'8',VSS2:'19',VDD:'20',
    BAR0:'21',BAR1:'22',BAR2:'23',BAR3:'24',BAR4:'25',BAR5:'26',BAR6:'11',BAR7:'12',BAR8:'13',BAR9:'14'},
  'output.kingbright-dc10ewa':Object.fromEntries(Array.from({length:10},(_,i)=>[['A'+i,String(i+1)],['K'+i,String(20-i)]]).flat()),
