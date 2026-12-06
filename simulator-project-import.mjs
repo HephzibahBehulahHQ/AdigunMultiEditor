@@ -5,6 +5,8 @@ const standardParts={
  'passive.resistor':['R',['1','2']],
  'passive.capacitor':['C',['1','2']],
  'passive.inductor':['L',['1','2']],
+ 'sensor.ti-lm35dz':['simulator:ti.lm35dz-nopb',['VCC','OUT','GND']],
+ 'sensor.microchip-mcp9700a-to':['simulator:microchip.mcp9700a-e-to',['VCC','OUT','GND']],
  'relay.omron-g5v1-dc12-coil':['simulator:relay.omron-g5v1-dc12-coil-only',['COIL1','COIL2']],
  'ground.signal':['G',['0']]
 };
@@ -125,7 +127,10 @@ export function readSimulatorSchematic(project){
    let value=type==='G'?'':component.value??parts[type][1];
    if(type==='simulator:power.solar-cell'&&sourceLight!==undefined&&!/(?:^|;)\s*light\s/i.test(value))
      value+='; Light '+sourceLight+'%';
-   const properties=type==='simulator:active.atmega328p-debounce'?{sampleCount:Number(String(value).match(/stable samples\s+(\d+)/i)?.[1]??3)}:
+   const temperature=sourceParts[type]?.modelId==='simulator-analog-temperature'?
+     String(value).match(/\bTemperature\s+([-+]?(?:\d+(?:\.\d+)?|\.\d+))\s*°?C\b/i):null;
+   const properties=temperature?{temperatureC:Number(temperature[1])}:
+     type==='simulator:active.atmega328p-debounce'?{sampleCount:Number(String(value).match(/stable samples\s+(\d+)/i)?.[1]??3)}:
      type==='simulator:active.cd4026be-decade'&&project.nets.some(net=>net.endpoints?.includes(id+':ENABLE'))?{clocked:'true'}:
      type==='simulator:active.sn74hc161n-counter'&&project.nets.some(net=>net.endpoints?.includes(id+':RESET_N'))?{clocked:'true'}:
      type==='simulator:active.comparator-dual-ideal'&&/\bVin\s*[<>]/i.test(value)?{equality:'low'}:
