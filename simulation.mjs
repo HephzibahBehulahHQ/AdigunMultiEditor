@@ -7,6 +7,7 @@ import {nominalPt100ResistanceOhm,typeKThermocoupleMillivolt} from './electrocad
 const multipliers={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
 export const isDcSource=part=>part.type==='V'||['sps-dc-supply','powerlab-dc-source','simulator-fixed-dc-source'].includes(sourceParts[part.type]?.modelId);
 const isInductor=part=>part.type==='L'||sourceParts[part.type]?.modelId==='simulator-coilcraft-ideal-inductor';
+const isXglInductor=part=>sourceParts[part.type]?.modelId==='simulator-xgl-impedance';
 const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simulator-vishay-resistor';
 const isFixedDiode=part=>['simulator-led-dc','simulator-schottky-dc'].includes(sourceParts[part.type]?.modelId);
 const isDc12Coil=part=>sourceParts[part.type]?.modelId==='simulator-dc12-coil';
@@ -1217,7 +1218,7 @@ export function solveAcSweep(doc,{start,stop,count=25,referenceId}){
 const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
 const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
 const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorPico(p)||isSimulatorXiao(p)||isSimulatorPic(p)||isSimulatorTps3710(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
-const unsupportedInDC=p=>sourceParts[p.type]?.modelId==='simulator-xgl-impedance'||
+const unsupportedInDC=p=>!isXglInductor(p)&&
    (p.type!=='G'&&!isInductor(p)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isRingPair(p)&&!isDebounce(p)&&!isTrafficDemo(p)&&!isJkFlipFlop(p)&&!isClockedCounter(p)&&!isKingbrightDisplay(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p));
 export function dcSimulationSupport(part){
@@ -1251,8 +1252,9 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const terminal=wiredTerminals(doc,relayStates);
  const grounds=new Set(doc.parts.filter(p=>p.type==='G').map(p=>terminal(p,0)));
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
- const elements=doc.parts.filter(p=>p.type!=='G'&&!isVoltmeter(p)&&!outsideDC(p)).flatMap(p=>{
+ const elements=doc.parts.filter(p=>p.type!=='G'&&!isVoltmeter(p)&&(!outsideDC(p)||isXglInductor(p))).flatMap(p=>{
    const a=terminal(p,0);
+   if(isXglInductor(p))return [{p,a,b:terminal(p,1),resistance:sourceParts[p.type].acModel.r2}];
    if(isIdealOpamp(p))return [idealOpampBranch(doc,p,terminal,grounds,Boolean(transient))];
    if(isKingbrightDisplay(p)){
      const definition=sourceParts[p.type],commons=['3','8'].map(pin=>terminal(p,definition.pins.indexOf(pin)));
@@ -1661,6 +1663,11 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      const currentA=resistance===0?result[currentBranches.get(p.id)]:drop/resistance;
      readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,
        state:Number(resistance.toPrecision(4))+' Ω · '+Number(drop.toPrecision(4))+' V'});
+     continue;
+   }
+   if(isXglInductor(p)){
+     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA:drop/resistance,
+       state:Number((resistance*1000).toPrecision(4))+' mΩ winding resistance · DC'});
      continue;
    }
    if(inputs){
