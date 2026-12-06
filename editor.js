@@ -15,11 +15,11 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=41';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=537';
-import {linkedSimulationCircuit} from './linked-simulation.mjs?v=13';
-import {readSpsElectricalProject} from './sps-project-import.mjs?v=13';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=538';
+import {linkedSimulationCircuit} from './linked-simulation.mjs?v=14';
+import {readSpsElectricalProject} from './sps-project-import.mjs?v=14';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
-import {readSimulatorSchematic} from './simulator-project-import.mjs?v=64';
+import {readSimulatorSchematic} from './simulator-project-import.mjs?v=65';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=20';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
@@ -33,7 +33,7 @@ import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=10';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=9';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=528';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=529';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -1027,7 +1027,7 @@ function renderLibrary(){
      const [name,value]=parts[type];
      const source=sourceParts[type]; const tile=button(tiles,source?.short||type,name);tile.dataset.partType=type;
      const dcSupport=dcSimulationSupport({type});
-     const simulationNote=source?.acTransformer?'Ideal AC transformer · 0–230 V or 0–400 V primary':
+     const simulationNote=source?.acTransformer?'Ideal AC transformer · 230 V or 400 V primary and available correction taps':
        source?.modelId==='eti-delta-capacitor'?'AC delta capacitance · discharge resistors excluded':
        dcSupport==='unavailable'?'No DC simulation model':dcSupport==='drawing'?'Drawing symbol':
        dcSupport==='manual-contact'?'Ideal manual contacts · automatic tripping and protection dynamics are excluded':

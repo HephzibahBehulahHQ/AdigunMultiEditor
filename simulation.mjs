@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=528';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=529';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1110,15 +1110,16 @@ function idealOpampBranch(doc,p,terminal,grounds,allowCapacitor){
 
 function transformerAcBranches(part,definition,terminal){
  const {primary,secondaries}=definition.acTransformer;
- const primaryReturn=terminal(part,primary[0].pin);
- const liveTaps=primary.slice(1).filter(tap=>terminal(part,tap.pin).startsWith('wire:'));
- if(!primaryReturn.startsWith('wire:')||liveTaps.length!==1||
-   definition.terminals.some(({id},index)=>/^primary-(minus|plus)/.test(id)&&terminal(part,index).startsWith('wire:')))
-   throw Error('Wire '+part.designator+' between primary 0 and either 230 or 400. Leave the other primary taps open.');
- const [tap]=liveTaps, primaryLive=terminal(part,tap.pin);
+ const connected=primary.filter(tap=>terminal(part,tap.pin).startsWith('wire:'));
+ const [returnTap,liveTap]=connected.sort((a,b)=>a.voltage-b.voltage);
+ if(connected.length!==2||returnTap.voltage>15||liveTap.voltage<230){
+   const returns=primary.some(tap=>tap.voltage===-15)?'0, −15, or +15':'0';
+   throw Error('Wire '+part.designator+' between '+returns+' and either 230 or 400. Leave the other primary taps open.');
+ }
+ const primaryReturn=terminal(part,returnTap.pin),primaryLive=terminal(part,liveTap.pin);
  if(primaryLive===primaryReturn)throw Error('The primary of '+part.designator+' is shorted.');
  return secondaries.flatMap(({pins,secondaryVolts},winding)=>pins.slice(1).map((pin,index)=>({
-   p:part,a:terminal(part,pin),b:terminal(part,pins[index]),voltage:0,ratio:secondaryVolts/tap.voltage,
+   p:part,a:terminal(part,pin),b:terminal(part,pins[index]),voltage:0,ratio:secondaryVolts/(liveTap.voltage-returnTap.voltage),
    inputs:[primaryLive,primaryReturn],branch:'S'+(winding+1)+(pins.length>2?' section '+(index+1):'')
  })));
 }

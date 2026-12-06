@@ -3582,6 +3582,7 @@ for(const {artwork,breakers} of [...miniatureBreakerVariants,...moldedCaseBreake
    parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,drawSegments(segments),points];
  }
 }
+const etiPrimaryTapVoltages={'primary-minus15':-15,'primary-0':0,'primary-plus15':15,'primary-230':230,'primary-400':400};
 for(const {artwork,transformers} of [...standardCenterTap, ...euroCenterTap, ...euroDual, ...standardSingle]){
  const {pins,segments,circles,windings}=artwork;
  const scale=value=>Number((value*5/3).toFixed(3));
@@ -3607,15 +3608,14 @@ for(const {artwork,transformers} of [...standardCenterTap, ...euroCenterTap, ...
      schematic:artwork.symbol,numberingNote:artwork.numberingNote,
      modelId:'eti-ideal-ac-transformer',
      acTransformer:{
-       primary:windings[0].flatMap(id=>['primary-0','primary-230','primary-400'].includes(id)?
-         [{pin:pins.findIndex(pin=>pin.id===id),voltage:Number(id.split('-')[1])}]:[]),
+       primary:windings[0].map(id=>({pin:pins.findIndex(pin=>pin.id===id),voltage:etiPrimaryTapVoltages[id]})),
        secondaries:windings.slice(1).map(ids=>({pins:ids.map(id=>pins.findIndex(pin=>pin.id===id)),secondaryVolts}))
      },
      fields:entry.instanceProperties,specifications:{...entry.specifications,...windingTerminals},evidence:entry.sources,
      circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
      labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y+Math.sign(y)*11]),
      previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`,
-     documentation:'Ideal AC model for 0–230 V or 0–400 V primary connections. The model preserves winding isolation and excludes correction taps, losses, and saturation.'
+     documentation:'Ideal AC model for the 230 V or 400 V primary tap with a single return tap. EURO models include the ±15 V correction taps. Winding isolation is preserved. Losses and saturation are excluded.'
    };
    parts[id]=['ETI '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,path,points];
  }
