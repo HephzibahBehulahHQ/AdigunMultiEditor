@@ -3788,8 +3788,21 @@ for(const {artwork,devices} of [...legacySurge1, ...modularSurge1, ...overheadSu
    const index=pins.findIndex(pin=>pin.x===x&&pin.y===y);
    return index<0?[scale(x),scale(y)]:points[index];
  };
- const path=segments.map(([x,y,a,b])=>`M ${coordinate(x,y).join(' ')} L ${coordinate(a,b).join(' ')}`).join(' ');
+ const drawSurgePath=lines=>lines.map(([x,y,a,b])=>`M ${coordinate(x,y).join(' ')} L ${coordinate(a,b).join(' ')}`).join(' ');
+ const path=drawSurgePath(segments);
  const wiring=artwork.wiring.map(group=>group.map(id=>pins.findIndex(pin=>pin.id===id)));
+ const alarmPins=['alarm-11','alarm-12','alarm-14'].map(id=>pins.findIndex(pin=>pin.id===id));
+ const remote=alarmPins.every(index=>index>=0);
+ const alarmLeads=remote?alarmPins.map(index=>{
+   const {x,y}=pins[index];
+   const lead=segments.find(([startX,startY,endX,endY])=>
+     startY===y&&endY===y&&startX!==endX&&(startX===x||endX===x));
+   return lead?.[0]===x?[lead[2],lead[3],lead[0],lead[1]]:lead;
+ }):[];
+ const [common,nc,no]=alarmLeads;
+ const alarmBlade=common?segments.findIndex(([x,y,a,b])=>x===common[0]&&y===common[1]&&a<common[2]&&b!==y):-1;
+ const switchingPaths=alarmBlade>=0&&nc&&no?[nc,no].map(lead=>drawSurgePath(
+   segments.map((segment,index)=>index===alarmBlade?[common[0],common[1],lead[0],lead[1]]:segment))):undefined;
  const extent=Math.max(60,...points.flat().map(Math.abs))+18;
  for(const entry of devices){
    const id='autocad:'+entry.id;
@@ -3797,8 +3810,12 @@ for(const {artwork,devices} of [...legacySurge1, ...modularSurge1, ...overheadSu
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:'Protection Devices',family:'Surge protective devices',manufacturer:'ETI',model:entry.model,
      short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
-     schematic:artwork.symbol,numberingNote:artwork.note,wiring,fields:entry.instanceProperties,
-     specifications:entry.specifications,evidence:entry.sources,documentation:entry.note,
+     schematic:artwork.symbol,numberingNote:artwork.note,wiring,
+     ...(remote?{modelId:'manual-surge-alarm',switchingSequence:[[[alarmPins[0],alarmPins[1]]],[[alarmPins[0],alarmPins[2]]]],switchingPaths}:{}),
+     fields:remote?{...entry.instanceProperties,switchingStep:{type:'choice',default:'1',label:'Remote alarm',
+       choices:{'1':'Normal','2':'Fault'}}}:entry.instanceProperties,
+     specifications:entry.specifications,evidence:entry.sources,
+     documentation:remote?entry.note+' The remote alarm follows the selected state. Surge clamping is excluded.':entry.note,
      circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
      labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y+(y<0?-9:12)]),
      previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`
