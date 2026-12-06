@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=550';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=551';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -150,7 +150,7 @@ function solve(matrix){
  return values;
 }
 
-const isPlc=p=>['siemens-sm1223-digital-io','simatic-s7-1200-dc-cpu','sps-siemens-g2-cpu','sps-siemens-g2-digital-input','sps-siemens-g2-digital-io','sps-siemens-g2-analog-voltage-io','simatic-s7-1200-sm1221-input','simatic-s7-1200-sm1222-output','sps-digital-control','eplan-digital-io','sps-analog-input-module','sps-analog-output-module'].includes(sourceParts[p.type]?.modelId);
+const isPlc=p=>['siemens-sm1223-digital-io','simatic-s7-1200-dc-cpu','sps-siemens-g2-cpu','sps-siemens-g2-digital-input','sps-siemens-g2-digital-io','sps-siemens-g2-analog-voltage-io','sps-siemens-g2-temperature-input','simatic-s7-1200-sm1221-input','simatic-s7-1200-sm1222-output','sps-digital-control','eplan-digital-io','sps-analog-input-module','sps-analog-output-module'].includes(sourceParts[p.type]?.modelId);
 const isHmi=p=>sourceParts[p.type]?.modelId==='sps-hmi-power';
 const isScalarSignal=p=>['sps-pressure-scalar','sps-scalar-source','sps-scalar-indicator'].includes(sourceParts[p.type]?.modelId);
 const isValve=p=>Boolean(sourceParts[p.type]?.valveTopology);
@@ -1352,6 +1352,15 @@ function analogVoltageReading(measured,minimum,maximum,fullScale){
  const voltage=Number(measured.toPrecision(12));
  const raw=voltage>=minimum&&voltage<=maximum?Math.sign(voltage)*Math.round(Math.abs(voltage)*fullScale/maximum):null;
  return {voltage,raw};
+}
+function temperatureFromReading(value,temperatureToValue,minimum,maximum){
+ if(!Number.isFinite(value)||value<temperatureToValue(minimum)-1e-10||value>temperatureToValue(maximum)+1e-10)return null;
+ for(let iteration=0;iteration<30;iteration++){
+   const middle=(minimum+maximum)/2;
+   if(temperatureToValue(middle)<value)minimum=middle;
+   else maximum=middle;
+ }
+ return Math.round((minimum+maximum)*5)/10;
 }
 function onboardAnalogReadings(definition,powered,readVoltage){
  const {pins,common,minimumVoltageV,maximumVoltageV,fullScaleCount}=definition.onboardAnalogInputs;
@@ -3453,6 +3462,48 @@ function evaluateWiredControl(doc,devices,relayStates){
      if(!definition.onboardAnalogInputs)return result;
      const analog=onboardAnalogReadings(definition,active,(pin,reference)=>readDifferentialVoltage(part,pin,reference));
      return {...result,analogInputs:analog.analogInputs,state:state+' · '+analog.state,digitalState:state};
+   }
+   if(definition.thermalModule){
+     const profile=definition.thermalModule,cpu=resolveBackplaneCpu(doc,part);
+     const active=Boolean(cpu&&cpuPowered(cpu));
+     const temperatureInputs={};
+     const labels=[];
+     for(const [channel,{positive,negative,excitationPositive,excitationNegative}] of Object.entries(profile.channels)){
+       const high=terminalOf(part,positive),low=terminalOf(part,negative);
+       let temperatureC=null;
+       let status=String(part.properties?.['enabled'+channel]??'true')==='false'?'Disabled':'Open or invalid input';
+       if(active&&status!=='Disabled'&&high!==undefined&&low!==undefined&&high!==low){
+         try{
+           if(profile.type==='pt100'&&terminalOf(part,excitationPositive)===high&&terminalOf(part,excitationNegative)===low){
+             const matches=doc.parts.flatMap(sensor=>{
+               if(isResistor(sensor)&&across(sensor,high,low))return [valueOf(sensor)];
+               if(sensor.type==='sps:resistanceSource'&&across(sensor,high,low))return [Number(sensor.properties?.signalValue??100)];
+               if(sensor.type==='electrocad:sensor.pt100-two-lead'&&across(sensor,high,low))
+                 return [nominalPt100ResistanceOhm(Number(sensor.properties?.temperatureC??20))];
+               return [];
+             });
+             if(matches.length===1)temperatureC=temperatureFromReading(matches[0],nominalPt100ResistanceOhm,-200,850);
+           }else if(profile.type==='type-k'){
+             const cold=Number(part.properties?.coldJunctionC??0);
+             const signal=readDifferentialVoltage(part,positive,negative);
+             const matches=Number.isFinite(signal)?[signal*1000]:[];
+             for(const sensor of doc.parts){
+               if(sensor.type!=='electrocad:sensor.thermocouple-type-k'||!across(sensor,high,low))continue;
+               const forward=terminalOf(sensor,'signal')===high;
+               const emf=typeKThermocoupleMillivolt(Number(sensor.properties?.temperatureC??20),Number(sensor.properties?.referenceJunctionC??0));
+               matches.push(forward?emf:-emf);
+             }
+             if(matches.length===1&&cold>=0&&cold<=60)temperatureC=temperatureFromReading(matches[0],
+               temperature=>typeKThermocoupleMillivolt(temperature,cold),-200,1372);
+           }
+         }catch{temperatureC=null}
+       }
+       if(temperatureC!==null)status=temperatureC.toFixed(1)+' °C';
+       temperatureInputs[channel]={temperatureC,raw:temperatureC===null?null:Math.round(temperatureC*10)};
+       labels.push(channel+' '+status);
+     }
+     return {id:part.id,designator:part.designator,active,temperatureInputs,
+       state:active?labels.join(' · '):'Select a powered compatible backplane CPU'};
    }
    if(definition.analogModule){
      const spec=definition.analogModule,{active,linked,outputs}=g2AnalogStatus.get(part.id);

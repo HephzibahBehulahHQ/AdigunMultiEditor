@@ -4090,6 +4090,8 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
  const digitalInputs=!cpu&&entry.channels?.inputs?.length>0;
  const digitalOutputs=g2OutputModuleIds.has(entry.id);
  const analogInputs=g2VoltageInputIds.has(entry.id);
+ const temperatureType={siemensSB1231G2RTD2:'pt100',siemensSB1231G2TC4:'type-k'}[entry.id];
+ const temperatureInputs=temperatureType?entry.channels.analogInputPins:{};
  const analogOutputs=g2VoltageOutputIds.has(entry.id)?entry.channels.analogOutputPins:{};
  const hasAnalogOutputs=Object.keys(analogOutputs).length>0;
  const voltageChannels=analogInputs?Object.fromEntries(Object.entries(entry.channels.analogInputPins).map(([channel,pins],index)=>[
@@ -4136,6 +4138,9 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
      supplyVoltage:{minimumVoltageV:20.4,maximumVoltageV:28.8}
    }}:{}),
    ...(digitalInputs?{modelId:'sps-siemens-g2-digital-input',inputModule:entry}:{}),
+   ...(temperatureType?{modelId:'sps-siemens-g2-temperature-input',thermalModule:{
+     type:temperatureType,channels:temperatureInputs,backplaneCpuTypes:entry.backplaneCpuTypes
+   }}:{}),
    ...(analogInputs||hasAnalogOutputs?{modelId:'sps-siemens-g2-analog-voltage-io',analogModule:{
      channels:voltageChannels,outputs:analogOutputs,fieldSupply:entry.fieldSupply,backplaneCpuTypes:entry.backplaneCpuTypes,
      powerPositive:entry.channels.powerPositivePin,powerNegative:entry.channels.powerNegativePin
@@ -4155,7 +4160,7 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
      }
    }:{}),
    artwork:[['rect',{x:-150,y:-halfHeight-62,width:300,height:halfHeight*2+82,rx:5}],...glyph,...terminalArtwork],
-   fields:{marking:{type:'string',default:'',maximumLength:40},...(digitalInputs||digitalOutputs||analogInputs||hasAnalogOutputs?{
+   fields:{marking:{type:'string',default:'',maximumLength:40},...(digitalInputs||digitalOutputs||analogInputs||hasAnalogOutputs||temperatureType?{
      backplaneCpu:{type:'string',default:'',label:'Backplane CPU'},
      ...(entry.selectableInputCommon?{inputCommonRail:{type:'choice',default:'negative',label:'Input common rail',
        choices:{negative:'Negative',positive:'Positive'}}}:{})
@@ -4169,11 +4174,15 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
        choices:{voltage:'±10 V','0-20mA':'0–20 mA','4-20mA':'4–20 mA'}}],
      ['voltage'+channel,{type:'number',default:0,min:-10,max:10,label:channel+' command (V)'}],
      ['current'+channel,{type:'number',default:4,min:0,max:20,label:channel+' command (mA)'}]
-   ]))},
+   ])),...Object.fromEntries(Object.keys(temperatureInputs).map(channel=>[
+     'enabled'+channel,{type:'choice',default:'true',label:channel+' temperature input',choices:{true:'Enabled',false:'Disabled'}}
+   ])),...(temperatureType==='type-k'?{coldJunctionC:{type:'number',default:0,min:0,max:60,label:'Cold junction (°C)'}}:{})},
    specifications:entry.terminalNotes,evidence:entry.source,
    documentation:cpu?'Run shows CPU power, wired digital inputs, and manually forced outputs. Output switches are ideal and PLC program execution and timing are excluded.':
      digitalOutputs?'Run reads wired inputs where present and applies manually forced outputs with a powered compatible G2 CPU and the correct field supply. Output timing and PLC program execution are excluded.':
      analogInputs||hasAnalogOutputs?'Run models differential inputs and commanded outputs in voltage or current mode where fitted. Current inputs use a nominal 280 Ω shunt. Outputs are ideal sources, with load compliance and input filtering excluded.':
+     temperatureType==='pt100'?'Reads nominal Pt100 temperatures from a complete sense and excitation circuit on a powered G2 CPU. Ideal wires have zero lead resistance.':
+     temperatureType==='type-k'?'Reads Type K temperature from the wired millivolt signal and the configured cold-junction temperature on a powered G2 CPU.':
      digitalInputs?'Run reads wired digital inputs when the selected compatible backplane CPU is powered. Output and analog simulation are pending.':
      'Verified schematic and terminal map. Backplane and channel simulation are pending.',
    previewBounds:`-195 ${-halfHeight-72} 390 ${halfHeight*2+102}`
@@ -4240,7 +4249,7 @@ export function backplaneCpuCandidates(doc,module){
    return doc.parts.filter(part=>sourceParts[part.type]?.modelId==='simatic-s7-1200-dc-cpu'&&
      /^autocad:siemens-6es721[24]-/.test(part.type));
  }
- const compatible=(definition?.inputModule??definition?.outputModule??definition?.analogModule)?.backplaneCpuTypes??[];
+ const compatible=(definition?.inputModule??definition?.outputModule??definition?.analogModule??definition?.thermalModule)?.backplaneCpuTypes??[];
  return doc.parts.filter(part=>part.type.startsWith('sps:')&&compatible.includes(part.type.slice(4)));
 }
 export function resolveBackplaneCpu(doc,module){
