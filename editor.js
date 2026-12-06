@@ -2084,6 +2084,9 @@ function openCircuit(value){
  if(value?.format==='adigun-ai-autocad-workspace')return openProjectData(readAutoCadProject(value,{sourceParts,parts}));
  if(value&&Object.hasOwn(value,'pages'))return openProjectData(value);
  if(value&&Object.hasOwn(value,'sheets'))return openProjectData(importElectroCadProject(value));
+ return replaceCircuitPage(value);
+}
+function replaceCircuitPage(value){
  const next=importCircuit(value);
  const before=clone(doc);
  selection.clear();hover=null;pending=null;
@@ -3739,6 +3742,7 @@ function openInsertForm(name,label,configure,submit,{preserveWhitespace=false,bu
 }
 function editDiagramSource(){
  const original=doc;
+ const snapshot=JSON.stringify(original);
  openInsertForm('Diagram source','Current page JSON',form=>{
    const input=form.querySelector('textarea');
    input.removeAttribute('maxlength');
@@ -3747,9 +3751,10 @@ function editDiagramSource(){
    input.spellcheck=false;
  },source=>{
    if(doc!==original)throw Error('The active page changed. Reopen Edit Diagram.');
+   if(JSON.stringify(doc)!==snapshot)throw Error('The diagram changed. Reopen Edit Diagram.');
    const data=JSON.parse(source);
    if(!Array.isArray(data?.parts)||!Array.isArray(data.wires))throw Error('The current page requires parts and wires arrays.');
-   if(JSON.stringify(data)!==JSON.stringify(original))openCircuit(data);
+   if(JSON.stringify(data)!==snapshot)replaceCircuitPage(data);
  },{buttonLabel:'Apply'});
 }
 function freehandOptions(){
