@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=536';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=537';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -27,6 +27,7 @@ function xglImpedance(model,frequency){
 const isResistor=part=>part.type==='R'||sourceParts[part.type]?.modelId==='simulator-vishay-resistor';
 const isFixedDiode=part=>['simulator-led-dc','simulator-schottky-dc'].includes(sourceParts[part.type]?.modelId);
 const isDc12Coil=part=>sourceParts[part.type]?.modelId==='simulator-dc12-coil';
+const isFestoDcWinding=part=>sourceParts[part.type]?.modelId==='festo-4527-dc-winding';
 const isTransientInductor=part=>isInductor(part)||isXglInductor(part)||isDc12Coil(part);
 function dc12CoilSettings(part){
  const [rated,ohms,inductance]=String(part.value).split(';');
@@ -1329,7 +1330,7 @@ function isManualContact(part){
 const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block'||isManualContact(p)||isManualCoilContact(p);
 const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
 const outsideDC=p=>isSurgeAlarm(p)||p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorPico(p)||isSimulatorXiao(p)||isSimulatorPic(p)||isSimulatorTps3710(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
-const unsupportedInDC=p=>!isXglInductor(p)&&
+const unsupportedInDC=p=>!isXglInductor(p)&&!isFestoDcWinding(p)&&
    (p.type!=='G'&&!isInductor(p)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isRingPair(p)&&!isDebounce(p)&&!isTrafficDemo(p)&&!isJkFlipFlop(p)&&!isClockedCounter(p)&&!isKingbrightDisplay(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p));
 export function dcSimulationSupport(part){
@@ -1357,9 +1358,9 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
    return solvePwmAverage(doc,relayStates,pwm);
  }
  const unsupported=doc.parts.find(unsupportedInDC);
- const unsupportedTransient=transient&&doc.parts.find(p=>isTransientInductor(p)
+ const unsupportedTransient=transient&&doc.parts.find(p=>isFestoDcWinding(p)||(isTransientInductor(p)
    ?!transient.inductors.has(p.id)&&!isDc12Coil(p)
-   :outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p));
+   :outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)));
  if(unsupportedTransient)throw Error('Transient mode does not support '+unsupportedTransient.designator);
  const unsupportedPulse=sourceOverrides&&doc.parts.find(p=>outsideDC(p)&&!isFeedthrough(p)&&!isDrafting(p)&&!isXglInductor(p));
  if(unsupportedPulse)throw Error('Switching estimate does not support '+unsupportedPulse.designator);
@@ -1485,6 +1486,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      const coil=dc12CoilSettings(p);
      return [{p,a,b:terminal(p,1),coil,resistance:transient?.inductors.has(p.id)?undefined:coil.resistance}];
    }
+   if(isFestoDcWinding(p))return [{p,a,b:terminal(p,1),resistance:sourceParts[p.type].windingResistanceOhm}];
    if(isSourceNpn(p)){
      const collector=terminal(p,1),emitter=terminal(p,2);
      const settings=namedValues(p),beta=Number(settings.get('β')??settings.get('beta'));
@@ -1762,6 +1764,12 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      continue;
    }
    const drop=voltage(a)-voltage(b);
+   if(isFestoDcWinding(p)){
+     const currentA=drop/resistance,powerW=drop*currentA;
+     readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,currentA,powerW,
+       state:Number((Math.abs(currentA)*1000).toPrecision(4))+' mA · '+Number(powerW.toPrecision(4))+' W · steady-state DC'});
+     continue;
+   }
    if(coil){
      const currentA=currentBranches.has(p.id)?result[currentBranches.get(p.id)]:drop/coil.resistance;
      const active=Math.abs(currentA)>=0.8*coil.nominal/coil.resistance;
