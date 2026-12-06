@@ -2533,6 +2533,38 @@ for(const entry of [...simulatorNexperiaMosfet,{
    points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*125).join(' '),points];
 }
 {
+ const id='simulator:active.seeed-xiao-esp32c3-telemetry',name='Seeed XIAO ESP32-C3 · Local UART telemetry';
+ const labels=['D0','D1 / ADC','D2','D3','D4','D5','D6 / TX','D7 / RX','D8','D9','D10','3V3','GND','5V'];
+ const pins=labels.map((_,i)=>String(i+1));
+ const points=pins.map((_,i)=>[i<7?-120:120,20*(i<7?i:13-i)-60]);
+ sourceParts[id]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Programmable controllers',family:'Seeed XIAO',manufacturer:'Seeed Studio',
+   model:name,short:'XIAO ESP32-C3',prefix:'U',modelId:'simulator-xiao-temperature-telemetry',pins,
+   terminals:pins.map((id,i)=>({id,label:labels[i]})),
+   fields:{device:{type:'string',label:'Device ID',default:'esp32-node-01',maximumLength:40},
+     sequence:{type:'number',label:'Sequence number',default:1,min:0,max:2147483647}},
+   labels:[['XIAO',0,-32],['ESP32-C3',0,34],...points.map(([x,y],i)=>[pins[i]+' '+labels[i],x<0?-86:86,y+4,x<0?'start':'end'])],
+   specifications:{'Pin map':'https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/'},
+   previewBounds:'-137 -100 274 198',
+   documentation:'The USB-powered source model quantizes the MCP9700A on D1 and formats a JSON sample for the local UART port on D6.'};
+ parts[id]=[name,'Device esp32-node-01; Sequence 1; Transport offline-mock; Power USB-C',
+   'M -92 -80 H 92 V 78 H -92 Z M -30 -80 V -52 H 30 V -80 M -28 -23 H 28 V 14 H -28 Z M -18 50 H 18 V 64 H -18 Z '+
+   points.map(([x,y])=>'M '+x+' '+y+' H '+Math.sign(x)*92).join(' '),points];
+}
+{
+ const id='simulator:output.uart-telemetry-port',name='Local 3.3 V UART telemetry port';
+ const pins=['DATA','GND'];
+ sourceParts[id]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
+   discipline:'Electronics',category:'Connectors and interconnects',family:'Serial telemetry ports',
+   model:name,short:'UART telemetry',prefix:'J',modelId:'ideal-terminal-block',pins,wiring:[],
+   terminals:pins.map(id=>({id,label:id})),
+   labels:[['DATA',-39,-11],['GND',39,-11],['9600 8N1',0,40]],
+   specifications:{'Signal level':'3.3 V','Frame format':'9600 baud, 8N1'},previewBounds:'-73 -37 146 84',
+   documentation:'The source port accepts the local transmitter output and common ground. Run reports the formatted payload in MultiEditor.'};
+ parts[id]=[name,'3.3 V UART; 9600 8N1',
+   'M -60 0 H -26 M 26 0 H 60 M -35 -25 H 35 V 23 H -35 Z M -26 -4 H -18 V 4 H -26 Z M 18 -4 H 26 V 4 H 18 Z',[[-60,0],[60,0]]];
+}
+{
  const id='simulator:output.parallax-serial-lcd-port',name='Parallax 27977 · Off-board serial LCD port';
  const pins=['GND','VCC','DATA'];
  sourceParts[id]={source:'AdigunSimulator',revision:'35e9dee2a628e47568270b56251c8bd4d6b07563',
@@ -2797,7 +2829,7 @@ for(const [sourceId,manufacturer,order,pack,supplyLabel,minimumVoltageV,maximumV
    manufacturer,model:name,short:order,prefix:'U',modelId:'simulator-analog-temperature',pins,package:pack,
    terminals:pins.map((id,i)=>({id,label:names[i],name:names[i]})),
    profile:{minimumVoltageV,maximumVoltageV,offsetMv,gainMv:10},
-   fields:{temperatureC:{type:'number',default:25,min:0,max:100,label:'Model temperature (°C)'}},
+   fields:{temperatureC:{type:'number',default:25,min:0,max:offsetMv===500?125:100,label:'Model temperature (°C)'}},
    specifications:{'Operating DC supply':minimumVoltageV+'–'+maximumVoltageV+' V',
      'Nominal gain':{value:10,unit:'mV/°C'},'Nominal output at 0 °C':{value:offsetMv,unit:'mV'},Datasheet:datasheet},
    labels:[[supplyLabel,20,-38],['VOUT',46,-7],['GND',20,48]],

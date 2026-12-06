@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=512';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=513';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -165,6 +165,7 @@ const isSimulatorMosfet=p=>['simulator-nexperia-mosfet','simulator-onsemi-pwm-mo
 const isSimulatorStm32=p=>['simulator-stm32g031','simulator-stm32-nucleo-pwm'].includes(sourceParts[p.type]?.modelId);
 const isSimulatorAvr=p=>sourceParts[p.type]?.modelId==='simulator-atmega328p';
 const isSimulatorPico=p=>sourceParts[p.type]?.modelId==='simulator-pico-voltmeter';
+const isSimulatorXiao=p=>sourceParts[p.type]?.modelId==='simulator-xiao-temperature-telemetry';
 const isSimulatorIr=p=>sourceParts[p.type]?.modelId==='simulator-vishay-ir';
 const isSimulator555=p=>['simulator-lm555','simulator-ne556'].includes(sourceParts[p.type]?.modelId);
 const isSimulatorOpamp=p=>sourceParts[p.type]?.modelId==='simulator-dual-opamp';
@@ -1229,7 +1230,7 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  }
  const isFeedthrough=p=>sourceParts[p.type]?.modelId==='ideal-terminal-block';
  const isDrafting=p=>Boolean(sourceParts[p.type]?.logical||sourceParts[p.type]?.panelSymbol);
- const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorPico(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
+ const outsideDC=p=>p.type==='simulator:input.pushbutton'||isFeedthrough(p)||isPlc(p)||isHmi(p)||isScalarSignal(p)||(isSensor(p)&&!isInductor(p))||isValve(p)||isRelay(p)||isDrafting(p)||isMotor(p)||isDrive(p)||isThreePhase(p)||isControlAC(p)||isControlDC(p)||isIndicator(p)||isSpsDcLoad(p)||isSimulatorRs485(p)||isSimulatorEeprom(p)||isSimulatorTc74(p)||isSimulatorBoost(p)||isBoostSchottky(p)||isSimulator1n4007(p)||isSimulatorSmbj(p)||isSimulatorNexperiaDiode(p)||isSimulatorTriac(p)||isSimulatorTiHc(p)||isSimulatorAnalogTemperature(p)||isSimulatorOpamp(p)||isSimulator555(p)||isSimulatorIr(p)||isSimulatorAvr(p)||isSimulatorPico(p)||isSimulatorXiao(p)||isSimulatorStm32(p)||isSimulatorMosfet(p)||isSimulatorBipolar(p)||isPowerLabHeater(p)||isPowerLabDownlight(p)||isPowerLabMeter(p)||isEvlink(p)||isSafetyRelay(p)||isSolenoid(p);
  const unsupported=doc.parts.find(p=>sourceParts[p.type]?.modelId==='simulator-xgl-impedance'||
    (p.type!=='G'&&!isInductor(p)&&!isResistor(p)&&!isFixedDiode(p)&&!isIdealOpamp(p)&&!isComparator(p)&&!isDcLogicGate(p)&&!isSrLatch(p)&&!isDFlipFlop(p)&&!isRingPair(p)&&!isDebounce(p)&&!isTrafficDemo(p)&&!isJkFlipFlop(p)&&!isClockedCounter(p)&&!isKingbrightDisplay(p)&&!isBridge(p)&&!isLinearAcSource(p)&&!isClampDiode(p)&&!isIdealMosfet(p)&&!isSourceNpn(p)&&!isDc12Coil(p)&&!isLinearSolar(p)&&!isLightResistor(p)&&!isPwmSource(p)&&
     !isColdPtc(p)&&!isRheostat(p)&&!isNtc(p)&&!isVoltmeter(p)&&!isBussedResistorNetwork(p)&&!isTrimmer(p)&&!isCapacitor(p)&&!isDcSource(p)&&!outsideDC(p)));
@@ -1919,7 +1920,7 @@ export const solveRlcTransient=(doc,duration,sourceStep,initialSteadyState)=>sol
 // Ideal wired control evaluation from ElectroCAD's wiredControl.ts.
 export function evaluateControl(doc,runtime=new Map()){
  const relays=doc.parts.filter(isRelay);
- const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorTc74(part)||isSimulatorBoost(part)||isSimulator1n4007(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorTiHc(part)||isSimulatorAnalogTemperature(part)||isSimulatorOpamp(part)||isSimulator555(part)||isSimulatorIr(part)||isSimulatorAvr(part)||isSimulatorPico(part)||isSimulatorStm32(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
+ const devices=doc.parts.filter(part=>isPlc(part)||isHmi(part)||isScalarSignal(part)||isValve(part)||isRelay(part)||isIndicator(part)||isSpsDcLoad(part)||isSimulatorRs485(part)||isSimulatorEeprom(part)||isSimulatorTc74(part)||isSimulatorBoost(part)||isSimulator1n4007(part)||isSimulatorSmbj(part)||isSimulatorNexperiaDiode(part)||isSimulatorTriac(part)||isSimulatorTiHc(part)||isSimulatorAnalogTemperature(part)||isSimulatorOpamp(part)||isSimulator555(part)||isSimulatorIr(part)||isSimulatorAvr(part)||isSimulatorPico(part)||isSimulatorXiao(part)||isSimulatorStm32(part)||isSimulatorMosfet(part)||isSimulatorBipolar(part)||isKingbrightDisplay(part)||isPowerLabHeater(part)||isPowerLabDownlight(part)||isPowerLabMeter(part)||isEvlink(part)||isControlDC(part)||isSafetyRelay(part)||isSolenoid(part));
  let states=new Map(runtime);
  for(const part of relays)if(!states.has(part.id))states.set(part.id,relayEnergized(part.properties));
  for(let iteration=0;iteration<=relays.length*2+1;iteration++){
@@ -2086,6 +2087,12 @@ function evaluateWiredControl(doc,devices,relayStates){
      negative:terminals.get(part.id+':4')??terminals.get(part.id+':5')});
  }
  const terminalOf=(part,id)=>terminals.get(part.id+':'+sourceParts[part.type].terminals.findIndex(pin=>pin.id===id));
+ for(const board of devices.filter(isSimulatorXiao)){
+   const positive=terminalOf(board,'12'),negative=terminalOf(board,'13');
+   if(!supplies.some(s=>s.dc&&s.positive===positive&&s.negative===negative)&&
+      doc.parts.some(p=>isCapacitor(p)&&across(p,positive,negative)&&valueOf(p)>0))
+     supplies.push({value:3.3,dc:true,positive,negative});
+ }
  const g2DcRange={minimumVoltageV:20.4,maximumVoltageV:28.8};
  const hasSupply=(part,first,second,range,dc,reverse=false,frequencies)=>{
    const a=terminalOf(part,first),b=terminalOf(part,second);
@@ -2119,7 +2126,7 @@ function evaluateWiredControl(doc,devices,relayStates){
      const temperature=String(raw).trim()===''?NaN:Number(raw);
      const supply=terminalOf(part,'1'),signal=terminalOf(part,'2'),common=terminalOf(part,'3');
      const powered=hasSupply(part,'1','3',profile,true);
-     const valid=Number.isFinite(temperature)&&temperature>=0&&temperature<=100;
+     const valid=Number.isFinite(temperature)&&temperature>=0&&temperature<=definition.fields.temperatureC.max;
      const shorted=signal!==undefined&&(signal===supply||signal===common);
      const active=powered&&valid&&!shorted,value=(profile.offsetMv+profile.gainMv*temperature)/1000;
      scalarSignals.set(part.id,{id:part.id,designator:part.designator,active,signal,common,value,
@@ -2444,6 +2451,31 @@ function evaluateWiredControl(doc,devices,relayStates){
          state:'PA0 TIM2 · '+Number(frequency.toPrecision(6))+' Hz · '+(100*dutyCycle).toFixed(1)+'% · '+(1000*averageCurrentA).toFixed(3)+' mA avg'};
      }
      return {...result,active:true,frequency,dutyCycle,state:'PA0 TIM2 · '+Number(frequency.toPrecision(6))+' Hz · '+(100*dutyCycle).toFixed(1)+'%'};
+   }
+   if(isSimulatorXiao(part)){
+     const result={id:part.id,designator:part.designator,active:false};
+     const positive=terminal('12'),ground=terminal('13'),adc=terminal('2'),tx=terminal('7');
+     const signals=[positive,ground,adc,tx];
+     const bypass=doc.parts.some(p=>isCapacitor(p)&&across(p,positive,ground)&&valueOf(p)>0);
+     const powered=supplies.some(s=>s.dc&&s.value===3.3&&s.positive===positive&&s.negative===ground);
+     if(signals.includes(undefined)||new Set(signals).size!==signals.length||!bypass||!powered)
+       return {...result,state:'Wire 3V3, ground, supply bypass, ADC and TX'};
+     const sensors=doc.parts.filter(p=>p.type==='simulator:microchip.mcp9700a-e-to'&&
+       terminalOf(p,'1')===positive&&terminalOf(p,'2')===adc&&terminalOf(p,'3')===ground);
+     const ports=doc.parts.filter(p=>p.type==='simulator:output.uart-telemetry-port'&&terminalOf(p,'DATA')===tx&&terminalOf(p,'GND')===ground);
+     if(sensors.length!==1||ports.length!==1)return {...result,state:'Connect one powered MCP9700A to D1 and a local UART port to D6'};
+     const [sensor]=sensors,[port]=ports,reading=scalarSignals.get(sensor.id);
+     const device=String(part.properties?.device??definition.fields.device.default).trim();
+     const rawSequence=part.properties?.sequence??definition.fields.sequence.default;
+     const sequence=String(rawSequence).trim()===''?NaN:Number(rawSequence);
+     if(!reading?.active||!device||device.length>40||!Number.isInteger(sequence)||sequence<0||sequence>2147483647)
+       return {...result,state:'Set a 0–125 °C sample, a device ID and a valid sequence number'};
+     const {offsetMv,gainMv}=sourceParts[sensor.type].profile;
+     const sensorVoltageV=reading.value,adcCount=Math.round(sensorVoltageV/3.3*4095);
+     const measuredTemperatureC=Number(((adcCount/4095*3.3-offsetMv/1000)/(gainMv/1000)).toFixed(1))||0;
+     const payload={device,sequence,temperatureC:measuredTemperatureC},payloadText=JSON.stringify(payload);
+     return {...result,active:true,adcCount,sensorVoltageV,measuredTemperatureC,payload,payloadText,transmitted:false,
+       state:port.designator+' local UART · '+payloadText};
    }
    if(isSimulatorPico(part)){
      const result={id:part.id,designator:part.designator,active:false};
