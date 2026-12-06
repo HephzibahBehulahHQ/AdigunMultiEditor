@@ -98,7 +98,7 @@ export function readSimulatorSchematic(project){
  const terminals=new Map(),componentIds=new Set();
  const lightSensors=project.components.filter(part=>part?.libraryId==='passive.ldr');
  const sourceLight=lightSensors.length===1?String(lightSensors[0].value??'').match(/(?:^|;)\s*light\s+(\d+(?:\.\d+)?)\s*%/i)?.[1]:undefined;
- const components=project.components.map(component=>{
+ const definitions=project.components.map(component=>{
    const nativeType=component?.libraryId==='display.sc56-11ewa'?'simulator:kingbright.sc56-11ewa':'simulator:'+component?.libraryId;
    const packageRelay=component?.libraryId==='relay.omron-g5v1-dc12-coil'&&project.nets.some(net=>
      net.endpoints?.some(endpoint=>sourceParts[nativeType].pins.some(pin=>endpoint===component.instanceId+':'+pin)));
@@ -107,7 +107,20 @@ export function readSimulatorSchematic(project){
    const jkType='simulator:active.cd4027be-toggle-clocked';
    const [type,pinNames]=sourceJk?[jkType,sourceParts[jkType].pins]:!packageRelay&&Object.hasOwn(standardParts,component?.libraryId)?standardParts[component.libraryId]:
      [nativeType,sourceParts[nativeType]?.pins];
-   if(!pinNames||!parts[type])throw Error('Unsupported AdigunSimulator component '+(component?.reference||component?.libraryId||''));
+   return {component,type,pinNames};
+ });
+ const missing=new Map();
+ for(const {component,type,pinNames} of definitions){
+   if(pinNames&&parts[type])continue;
+   const libraryId=component?.libraryId||'missing library ID';
+   if(!missing.has(libraryId))missing.set(libraryId,[]);
+   if(component?.reference)missing.get(libraryId).push(component.reference);
+ }
+ if(missing.size){
+   const summary=Array.from(missing,([id,refs])=>refs.length?id+' ('+refs.join(', ')+')':id);
+   throw Error('Unsupported AdigunSimulator components: '+summary.join('; '));
+ }
+ const components=definitions.map(({component,type,pinNames})=>{
    const [x,y]=component.position?.schematic??[];
    if(!Number.isFinite(x)||!Number.isFinite(y))throw Error('Missing schematic position for '+component.reference);
    const id=component.instanceId;
