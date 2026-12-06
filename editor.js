@@ -48,6 +48,7 @@ const sharedCircuitPrefix='#studio?circuit=';
 const maxSharePayload=32000;
 const emptyPage=()=>({parts:[],wires:[]});
 let projectKey=null,pages=[emptyPage()];
+const pageHistories=[];
 let workspaceActive=false,workspaceDirty=false,autosaveEnabled=true;
 try{autosaveEnabled=localStorage.getItem(autosavePreferenceKey)!=='off'}catch{}
 let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectId;
@@ -102,7 +103,7 @@ function openProject(key){
    if(!loaded.length)throw Error('Empty project');
    if(!canReplaceWorkspace())return;
    rememberProject(key);
-   projectKey=key;pages=loaded;workspaceActive=true;setWorkspaceDirty(false);
+   projectKey=key;pages=loaded;pageHistories.length=0;workspaceActive=true;setWorkspaceDirty(false);
    view={x:innerWidth/2,y:innerHeight/2,k:1};
    $('title').value=saved.title||'Untitled Circuit';
    setPage(0,false);
@@ -111,14 +112,14 @@ function openProject(key){
 }
 function newProject(){
  if(!canReplaceWorkspace())return;
- projectKey=null;pages=[emptyPage()];
+ projectKey=null;pages=[emptyPage()];pageHistories.length=0;
  workspaceActive=false;setWorkspaceDirty(false);
  $('title').value='Untitled Circuit';
  view={x:innerWidth/2,y:innerHeight/2,k:1};
  setPage(0,false);
 }
 function replace(next){if(run)toggleRun(false);if(['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();editingGroup=undefined;doc=next;pages[page]=doc;if(tagFilter&&!doc.parts.some(part=>componentTags(part).includes(tagFilter)))tagFilter='';if(!persistWorkspace())updatePagePicker();draw()}
-function record(before){if(run)toggleRun(false);undo.push(before);redo=[];if(!persistWorkspace())updatePagePicker();draw()}
+function record(before){if(run)toggleRun(false);undo.push(before);redo.length=0;if(!persistWorkspace())updatePagePicker();draw()}
 function edit(fn){const before=clone(doc);fn();record(before)}
 function history(from,to){if(!from.length)return;to.push(clone(doc));selection.clear();pending=null;hover=null;replace(from.pop())}
 function element(type,attributes,parent=world){
@@ -1938,7 +1939,9 @@ function setPage(index,persist=true){if(run)toggleRun(false);
  placementFragment=null;
  tagFilter='';
  editingGroup=undefined;
- page=index;doc=pages[page];selection.clear();pending=null;hover=null;undo=[];redo=[];
+ page=index;doc=pages[page];selection.clear();pending=null;hover=null;
+ const pageHistory=pageHistories[index]??={undo:[],redo:[]};
+ undo=pageHistory.undo;redo=pageHistory.redo;
  if(!persist||!persistWorkspace())updatePagePicker();
  draw();
 }
@@ -2000,7 +2003,7 @@ function openProjectData(value){
  const loaded=value.pages.map(importCircuit);
  if(!canReplaceWorkspace())return false;
  if(run)toggleRun(false);
- projectKey=null;pages=loaded;
+ projectKey=null;pages=loaded;pageHistories.length=0;
  $('title').value=typeof value.title==='string'?value.title:'Untitled Circuit';
  view={x:innerWidth/2,y:innerHeight/2,k:1};
  setPage(0);
