@@ -2121,23 +2121,27 @@ function openSharedCircuit(){
 function importFile({gliffy=false,visio=false,lucid=false}={}){
  const input=document.createElement('input');input.type='file';
  input.accept=lucid?'.lucid,.json,.vsdx':visio?'.vsdx':gliffy?'.gliffy,.json,.zip':'.json,.gliffy,.vsdx,.lucid';
- const target=doc;
+ const target=doc,projectKeyAtOpen=projectKey;
+ const targetIsCurrent=()=>target===doc&&projectKeyAtOpen===projectKey;
  input.onchange=async()=>{
   try{
    const file=input.files[0];
-   if(!file)return;
+   if(!file||!targetIsCurrent())return;
    const name=file.name.toLowerCase();
    if(visio||name.endsWith('.vsdx')){
      const project=await readVisioFile(file);
-     if(target===doc&&openProjectData(project))notice('Visio drawing opened at component library scale');
+     if(targetIsCurrent()&&openProjectData(project))notice('Visio drawing opened at component library scale');
    }else if(lucid||name.endsWith('.lucid')){
      const project=await readLucidFile(file);
-     if(target===doc&&openProjectData(project))notice('Lucidchart drawing opened at component library scale');
+     if(targetIsCurrent()&&openProjectData(project))notice('Lucidchart drawing opened at component library scale');
    }else if(gliffy||name.endsWith('.gliffy')){
      const project=await readGliffyFile(file);
-     if(target===doc)openProjectData(project);
-   }else openCircuit(JSON.parse(await file.text()));
-  }catch(error){notice(error.message||'Could not read this circuit file')}
+     if(targetIsCurrent())openProjectData(project);
+   }else{
+     const contents=await file.text();
+     if(targetIsCurrent())openCircuit(JSON.parse(contents));
+   }
+  }catch(error){if(targetIsCurrent())notice(error.message||'Could not read this circuit file')}
  };
  input.click();
 }
