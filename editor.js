@@ -2041,7 +2041,6 @@ function openCircuit(value){
 function importElectroCadProject(value){
  if(value.schemaVersion!==undefined&&value.schemaVersion!==1)throw Error('Unsupported ElectroCAD project version');
  if(!Array.isArray(value.sheets)||!value.sheets.length||value.sheets.length>100)throw Error('Choose an ElectroCAD project with 1 to 100 sheets');
- if(value.continuations?.length)throw Error('This project has cross-sheet continuations. Open it in ElectroCAD to preserve those connections.');
  const pages=value.sheets.map((sheet,index)=>{
    const name=typeof sheet?.name==='string'&&sheet.name.trim()?sheet.name.trim().slice(0,80):'Page-'+(index+1);
    try{
@@ -2049,6 +2048,27 @@ function importElectroCadProject(value){
      return {...importCircuit(sheet?.document),name};
    }catch(error){throw Error(name+': '+error.message);}
  });
+ const sheetsById=new Map(value.sheets.map((sheet,index)=>[sheet.id,pages[index]]));
+ for(const link of value.continuations??[]){
+   if(typeof link?.id!=='string'||!link.id.trim()||typeof link.label!=='string'||!link.label.trim()||
+      !Array.isArray(link.points)||new Set(link.points.map(point=>point?.sheetId)).size<2)
+     throw Error('Invalid ElectroCAD cross-sheet continuation');
+   for(const point of link.points){
+     const sheet=sheetsById.get(point?.sheetId);
+     const part=sheet?.parts.find(item=>item.id===point?.endpoint?.componentId);
+     const terminals=part&&(part.customTerminals??sourceParts[part.type]?.terminals);
+     const pinIndex=terminals?.findIndex(terminal=>terminal.id===point.endpoint.terminalId)??-1;
+     if(pinIndex<0)throw Error('Missing ElectroCAD terminal for continuation '+link.label);
+     const {x,y}=pin(part,pinIndex);
+     const direction=point.role==='destination'?'left':'right';
+     const color=colorValue(link.conductorColor);
+     sheet.wires.push({
+       id:id(),a:{part:part.id,pin:pinIndex},b:{x:x+(direction==='right'?40:-40),y},
+       continuations:[{id:link.id,name:link.label.trim().slice(0,160),side:'b',direction}],
+       ...(color?{style:{color}}:{})
+     });
+   }
+ }
  return {title:value.name,pages};
 }
 async function shareCircuit(){
