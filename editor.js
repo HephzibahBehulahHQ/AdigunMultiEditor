@@ -1423,6 +1423,7 @@ function updatePropertyPanel(){
        if(stored&&!linked)field.add(new Option('Unavailable CPU',stored));
        field.value=linked?'id:'+linked.id:stored??'';
      }else field.value=part.properties?.[key]??schema.default??'';
+     field.dataset.initialSourceValue=field.value;
      if(key==='Caption'&&field.tagName!=='SELECT')field.defaultValue=field.value;
      if(Number.isInteger(schema.maximumLength))field.maxLength=schema.maximumLength;
      if(source.logical&&/^(?:#[0-9a-f]{3,8}|none|currentColor)$/i.test(schema.default))field.pattern='(?:#[0-9a-fA-F]{3,8}|none|currentColor)';
@@ -1537,6 +1538,7 @@ function syncPropertyField(field,current){
  if(field.defaultValue===value)return;
  const pristine=field.value===field.defaultValue&&!field.validity.badInput;
  field.defaultValue=value;
+ if(field.dataset.initialSourceValue!==undefined)field.dataset.initialSourceValue=value;
  if(pristine)field.value=value;
 }
 function syncPropertyGeometry(part){
@@ -1585,32 +1587,37 @@ propertyPanel.addEventListener('submit',e=>{
  const target=snapped({x:Number(values.get('x')),y:Number(values.get('y'))});
  const orientation={r:((Number(values.get('r'))%360)+360)%360,fx:values.has('fx')?-1:1,fy:values.has('fy')?-1:1};
  const members=movableGroupMembers();
- if(!part.locked&&!members.has(part.id)&&(
+ const geometryChanged=(
    target.x!==part.x||target.y!==part.y||orientation.r!==(part.r??0)||orientation.fx!==(part.fx??1)||orientation.fy!==(part.fy??1)
- )){notice('Unlock the components before editing their geometry');return}
- edit(()=>{
-   displayedPart.designator=String(values.get('designator')).trim()||displayedPart.designator;
-   displayedPart.value=String(values.get('value')).trim();
-   const symbolStyle={};
-   if(values.has('customSymbolColor'))symbolStyle.color=colorValue(values.get('symbolColor'));
-   if(values.get('symbolOpacity')&&Number(values.get('symbolOpacity'))!==100)symbolStyle.opacity=Number(values.get('symbolOpacity'))/100;
-   if(Object.keys(symbolStyle).length)displayedPart.symbolStyle=symbolStyle;
-   else delete displayedPart.symbolStyle;
-   const labelStyle={font:values.get('labelFont')};
-   if(values.get('labelSize'))labelStyle.size=Number(values.get('labelSize'));
-   if(values.has('label:customColor'))labelStyle.color=colorValue(values.get('labelColor'));
-   for(const key of ['bold','italic','underline','strikethrough'])if(values.has('label:'+key))labelStyle[key]=true;
-   if(labelStyle.font==='System'&&Object.keys(labelStyle).length===1)delete displayedPart.labelStyle;
-   else displayedPart.labelStyle=labelStyle;
-   if(members.has(part.id))applyComponentGeometry(part,target,orientation,members);
-   if(values.has('tolerance'))displayedPart.tolerance=Number(values.get('tolerance'));
-   if(displayedPart.type==='electrocad:user.drawn-symbol')displayedPart.customTerminals.forEach((terminal,index)=>{
-     terminal.label=String(values.get('terminal:'+index)).trim()||terminal.id;
-   });
-   const properties=Object.fromEntries([...values].filter(([key])=>key.startsWith('source:')).map(([key,value])=>[key.slice(7),value]));
-   if(Object.keys(properties).length)displayedPart.properties={...displayedPart.properties,...properties};
-   displayedPart=null;
+ );
+ if(!part.locked&&!members.has(part.id)&&geometryChanged){notice('Unlock the components before editing their geometry');return}
+ const before=clone(doc),previous=JSON.stringify(part);
+ part.designator=String(values.get('designator')).trim()||part.designator;
+ part.value=String(values.get('value')).trim();
+ const symbolStyle={};
+ if(values.has('customSymbolColor'))symbolStyle.color=colorValue(values.get('symbolColor'));
+ if(values.get('symbolOpacity')&&Number(values.get('symbolOpacity'))!==100)symbolStyle.opacity=Number(values.get('symbolOpacity'))/100;
+ if(Object.keys(symbolStyle).length)part.symbolStyle=symbolStyle;
+ else delete part.symbolStyle;
+ const labelStyle={font:values.get('labelFont')};
+ if(values.get('labelSize'))labelStyle.size=Number(values.get('labelSize'));
+ if(values.has('label:customColor'))labelStyle.color=colorValue(values.get('labelColor'));
+ for(const key of ['bold','italic','underline','strikethrough'])if(values.has('label:'+key))labelStyle[key]=true;
+ if(labelStyle.font==='System'&&Object.keys(labelStyle).length===1)delete part.labelStyle;
+ else part.labelStyle=labelStyle;
+ if(members.has(part.id)&&geometryChanged)applyComponentGeometry(part,target,orientation,members);
+ if(values.has('tolerance')){
+   const tolerance=Number(values.get('tolerance'));
+   if(tolerance!==(part.tolerance??sourceParts[part.type]?.tolerance))part.tolerance=tolerance;
+ }
+ if(part.type==='electrocad:user.drawn-symbol')part.customTerminals.forEach((terminal,index)=>{
+   terminal.label=String(values.get('terminal:'+index)).trim()||terminal.id;
  });
+ const properties=Object.fromEntries([...values].filter(([key,value])=>
+   key.startsWith('source:')&&value!==propertyPanel.elements.namedItem(key).dataset.initialSourceValue
+ ).map(([key,value])=>[key.slice(7),value]));
+ if(Object.keys(properties).length)part.properties={...part.properties,...properties};
+ if(JSON.stringify(part)!==previous){displayedPart=null;record(before)}
 });
 function closeInspector(){
  if(form.contains(document.activeElement))document.activeElement.blur();
