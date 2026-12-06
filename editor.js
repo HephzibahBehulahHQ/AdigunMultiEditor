@@ -29,7 +29,7 @@ import {readAutoCadProject} from './autocad-project-import.mjs?v=3';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs?v=2';
 import {collectWiringNets,collectCrossSheetLinks} from './wiring-reference.mjs?v=2';
-import {wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs';
+import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs?v=2';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=10';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=9';
@@ -1810,10 +1810,21 @@ function captureSelection(){
  const selectedParts=doc.parts.filter(p=>members.has(p.id));
  const canCopy=a=>!a.part||members.has(a.part);
  const detach=a=>canCopy(a)?a:endpoint(doc,a);
- const selectedWires=doc.wires.filter(w=>selection.has(w.id)||(w.a.part&&w.b.part&&canCopy(w.a)&&canCopy(w.b))).map(w=>({...w,a:detach(w.a),b:detach(w.b)}));
+ const routedWires=new Set();
+ for(const {indices,anchors} of wireJunctionGroups(doc.wires)){
+   if(anchors.some(anchor=>anchor.part)&&anchors.every(anchor=>anchor.part?members.has(anchor.part):anchor.j))
+     for(const index of indices)routedWires.add(index);
+ }
+ const selectedWires=doc.wires.filter((w,i)=>selection.has(w.id)||routedWires.has(i)||
+   (w.a.part&&w.b.part&&canCopy(w.a)&&canCopy(w.b))).map(w=>({...w,a:detach(w.a),b:detach(w.b)}));
  return clone({parts:selectedParts,wires:selectedWires});
 }
 function copy(){clipboard=captureSelection()}
+function cut(){
+ copy();
+ for(const item of [...clipboard.parts,...clipboard.wires])selection.add(item.id);
+ remove();
+}
 function remove(clearGraphics=false){
  if(!selection.size&&!(clearGraphics&&doc.graphics?.length))return;
  edit(()=>{
@@ -4401,7 +4412,7 @@ const menuActions={
  'Export as / HTML':downloadHtml,'Embed / HTML':()=>embedCircuit('HTML'),'Embed / SVG':()=>embedCircuit('SVG'),'Embed / IFrame':()=>embedCircuit('IFrame'),
  'Publish / Share link':actions.Share,'Publish / Portable HTML':downloadHtml,'Print...':printCircuit,'Properties...':()=>{toggleProperties(true);$('collapseProperties').focus()},
  'Page Setup...':openPageSetup,Close:newProject,
- Cut:()=>{copy();remove()},'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove(true)},
+ Cut:cut,'Clear Canvas':()=>{selection=new Set([...doc.parts,...doc.wires].map(item=>item.id));remove(true)},
  'Copy as Image':copyCircuitImage,
  'Edit Data':editSelected,'Edit Geometry':editGeometry,'Edit Style':editStyle,'Edit Tooltip':()=>editAnnotation('tooltip'),'Edit Link':()=>editAnnotation('link'),
  'Lock/Unlock':togglePositionLock,

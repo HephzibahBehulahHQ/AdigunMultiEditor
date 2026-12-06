@@ -1,4 +1,4 @@
-export function wireTranslationPlan(wires,movement){
+export function wireJunctionGroups(wires){
  const parent=wires.map((_,index)=>index),junctions=new Map(),groups=new Map();
  function root(index){
    while(parent[index]!==index){
@@ -20,8 +20,12 @@ export function wireTranslationPlan(wires,movement){
    const group=groups.get(key);
    group.indices.push(index);group.anchors.push(wire.a,wire.b);
  }
+ return [...groups.values()];
+}
+
+export function wireTranslationPlan(wires,movement){
  const plan=[];
- for(const {indices,anchors} of groups.values()){
+ for(const {indices,anchors} of wireJunctionGroups(wires)){
    const attached=anchors.filter(anchor=>anchor.part);
    const shift=movement.get(attached[0]?.part);
    if(!shift||(!shift.x&&!shift.y)||anchors.some(anchor=>!anchor.part&&!anchor.j))continue;
