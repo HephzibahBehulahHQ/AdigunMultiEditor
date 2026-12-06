@@ -55,7 +55,7 @@ const pageHistories=[];
 const sheetInsertionCommand=Symbol('sheet insertion');
 let workspaceActive=false,workspaceDirty=false;
 let savedProjectState;
-try{localStorage.removeItem('adigun-multi-editor:autosave')}catch{}
+clearAutomaticProjectSaves();
 let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectedPart;
 let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
 let placementProperties,placementFragment;
@@ -117,6 +117,16 @@ function readSavedProject(key){
    const saved=JSON.parse(localStorage.getItem(key));
    return Array.isArray(saved?.pages)&&saved.pages.length?saved:null;
  }catch{return null}
+}
+function clearAutomaticProjectSaves(){
+ try{
+   localStorage.removeItem('adigun-multi-editor:autosave');
+   for(const key of savedProjectKeys()){
+     const saved=readSavedProject(key);
+     if(saved?.saveMode==='auto'||saved?.saveMode==='autosave')localStorage.removeItem(key);
+   }
+   if(localStorage.getItem(recentProjectStorageKey)!==null)pruneRecentProjects();
+ }catch{}
 }
 function store(key=projectKey||projectPrefix+id(),title=$('title').value){
  cancelDrag();
