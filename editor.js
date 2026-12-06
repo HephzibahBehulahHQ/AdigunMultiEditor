@@ -15,7 +15,7 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=41';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=522';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=523';
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
@@ -3168,7 +3168,7 @@ function openSimulationResults(){
 function openReactiveTransient(includeInductors=false){
  openMenuPanel(includeInductors?'RLC Transient Analysis':'RC Transient Analysis');
  const form=document.createElement('form'),duration=document.createElement('input'),label=document.createElement('label');
- duration.type='number';duration.step='any';duration.min='0.000001';duration.required=true;duration.value=includeInductors?'0.01':'1';
+ duration.type='number';duration.step='any';duration.min='0';duration.required=true;duration.value=includeInductors?'0.01':'1';
  label.append('Duration (seconds) ',duration);
  const startLabel=document.createElement('label'),steady=document.createElement('input');
  steady.type='checkbox';startLabel.append(steady,' Start at DC steady state');
@@ -3198,6 +3198,10 @@ function openReactiveTransient(includeInductors=false){
    samples.replaceChildren();
    const trace=traces[Number(component.value)];
    if(!trace)return;
+   if(trace.modelNote){
+     const note=document.createElement('p');
+     note.textContent=trace.modelNote;samples.append(note);
+   }
    if(trace.peakMagnitude){
      const peak=document.createElement('p');
      const {time,voltage}=trace.peakMagnitude;
