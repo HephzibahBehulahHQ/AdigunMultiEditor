@@ -787,6 +787,10 @@ function draw({showAll=false}={}){
 }
 function renderWireInteraction(){
  wireInteractionLayer.replaceChildren();
+ if(drag?.wireEndpoint&&drag.dropTarget){
+   const {x,y}=drag.dropTarget.position;
+   element('circle',{cx:x,cy:y,r:9/view.k,class:'ring'},wireInteractionLayer);
+ }
  if(pending&&cursor){
    const target=hover?.part?null:wireTarget(cursor);
    const end=hover?.part?endpoint(doc,hover):target?.hit.target||snapped(cursor);
@@ -891,15 +895,26 @@ function atWire(w,a){
  }
  return result;
 }
-function wireTarget(a){
+function wireTarget(a,excludedWire){
  let closest;
  for(const wire of visibleCanvasItems().wires){
+   if(wire===excludedWire)continue;
    const hit=atWire(wire,a);
    if(!hit)continue;
    const preferred=Boolean(hit.junction),previous=Boolean(closest?.hit.junction);
    if(!closest||(preferred===previous?hit.distance<closest.hit.distance:preferred))closest={wire,hit};
  }
  return closest;
+}
+function wireEndpointTarget(wire,key,position){
+ const terminal=atPin(position);
+ if(terminal){
+   const opposite=wire[key==='a'?'b':'a'];
+   if(terminal.part===opposite.part&&terminal.pin===opposite.pin)return;
+   return {terminal,position:endpoint(doc,terminal)};
+ }
+ const target=wireTarget(position,wire);
+ if(target)return {...target,position:target.hit.target};
 }
 function join(w,hit){
  if(hit.junction)return hit.junction;
@@ -1654,8 +1669,10 @@ canvas.addEventListener('pointerdown',e=>{
      return;
    }
    const anchors=point.j?doc.wires.flatMap(wire=>[wire.a,wire.b,...(wire.via??[])].filter(anchor=>anchor.j===point.j)):[point];
+   const key=point===wire.a?'a':'b';
+   const wireEndpoint=index===undefined&&!point.j&&!wire.continuations?.some(link=>link.side===key)?{wire,key}:null;
    e.preventDefault();
-   drag={kind:'waypoint',a,origin:{x:point.x,y:point.y},anchors,before:clone(doc)};
+   drag={kind:'waypoint',a,origin:{x:point.x,y:point.y},anchors,wireEndpoint,before:clone(doc)};
  }
  else if(isMeasurementMode()){
    const end=measurementPoint(a);
@@ -1731,7 +1748,14 @@ canvas.addEventListener('pointermove',e=>{
  if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();applyDiagramFormat();updateCanvasScrollbars();return}
  if(drag?.kind==='waypoint'||drag?.kind==='move'){
    const delta=snapped({x:cursor.x-drag.a.x,y:cursor.y-drag.a.y});
-   if(delta.x===(drag.delta?.x??0)&&delta.y===(drag.delta?.y??0))return;
+   if(drag.wireEndpoint){
+     const {wire,key}=drag.wireEndpoint;
+     drag.dropTarget=Math.hypot(cursor.x-drag.a.x,cursor.y-drag.a.y)*view.k>=3?wireEndpointTarget(wire,key,cursor):null;
+   }
+   if(delta.x===(drag.delta?.x??0)&&delta.y===(drag.delta?.y??0)){
+     if(drag.wireEndpoint)renderWireInteraction();
+     return;
+   }
    drag.delta=delta;
    if(drag.kind==='waypoint'){
      const next={x:drag.origin.x+delta.x,y:drag.origin.y+delta.y};
@@ -1784,7 +1808,21 @@ function finish(e){
    for(const p of doc.parts)if(drag.members.has(p.id)&&!drag.members.has(p.containerId))assignContainer(doc.parts,p);
    record(drag.before);
  }
- if(drag.kind==='waypoint'&&drag.moved)record(drag.before);
+ if(drag.kind==='waypoint'){
+   const active=drag;
+   drag=null;
+   if(active.wireEndpoint){
+     const {wire,key}=active.wireEndpoint,position=point(e);
+     const target=Math.hypot(position.x-active.a.x,position.y-active.a.y)*view.k>=3?wireEndpointTarget(wire,key,position):null;
+     if(target){
+       wire[key]=target.terminal??join(target.wire,target.hit);
+       active.moved=true;
+     }
+     renderWireInteraction();
+   }
+   if(active.moved)record(active.before);
+   return;
+ }
  if(drag?.kind==='box'){
   const a=drag.a,b=point(e),inside=p=>p.x>=Math.min(a.x,b.x)&&p.x<=Math.max(a.x,b.x)&&p.y>=Math.min(a.y,b.y)&&p.y<=Math.max(a.y,b.y);
    const visible=visibleCanvasItems();
