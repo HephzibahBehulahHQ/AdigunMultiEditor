@@ -13,7 +13,7 @@ function fixture(t) {
   const root = path.join(base,'source'), out = path.join(base,'site'); fs.mkdirSync(root);
   const domain = `adigun${product}.hephzibahbehulah.com`;
   const metadata = {version:1,name:'Public product',description:'Use the existing editor.',division:'AI',status:'published',url:`https://${domain}/`};
-  const data = {'index.html':'<h1>Existing interface</h1>','CNAME':domain+'\n','.well-known/hb-product.json':JSON.stringify(metadata),'overview.js':'const unchanged = true;','editor.mjs':'export const unchanged = true;','workspace/editor.js':'const workspace = true;','README.md':'Internal notes','.env':'PRIVATE=not-public','scripts/private.js':'do not publish','review.png':'private screenshot','adigun-bot.config.json':'internal capability configuration'};
+  const data = {'index.html':'<h1>Existing interface</h1>','CNAME':domain+'\n','.well-known/hb-product.json':JSON.stringify(metadata),'hb-shell.js':'const companyChrome = true;','hb-shell.css':'.company{display:flex}','hb-official.jpg':'approved corporate asset','overview.js':'const unchanged = true;','editor.mjs':'export const unchanged = true;','workspace/editor.js':'const workspace = true;','README.md':'Internal notes','.env':'PRIVATE=not-public','scripts/private.js':'do not publish','review.png':'private screenshot','adigun-bot.config.json':'internal capability configuration'};
   for (const [file,body] of Object.entries(data)) {const p=path.join(root,file);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,body);}
   return {base,root,out,files:Object.keys(data),metadata};
 }
@@ -21,6 +21,7 @@ test('stage actual public assets and exclude internal source/review material',t=
   const f=fixture(t), result=stageSite(f.root,f.out,f.files);
   assert.equal(fs.readFileSync(path.join(f.out,'index.html'),'utf8'),'<h1>Existing interface</h1>');
   assert.deepEqual(fs.readFileSync(path.join(f.out,'.well-known/hb-product.json')),fs.readFileSync(path.join(f.root,'.well-known/hb-product.json')));
+  for(const name of ['hb-shell.js','hb-shell.css','hb-official.jpg'])assert.ok(result.files.includes(name));
   for(const name of ['README.md','.env','scripts/private.js','adigun-bot.config.json','review.png'])assert.equal(fs.existsSync(path.join(f.out,name)),false,name);
   if(product==='drawsheet'){assert.equal(fs.existsSync(path.join(f.out,'review.png')),false);assert.ok(result.files.includes('workspace/editor.js'));}
   else assert.ok(result.files.includes('editor.mjs'));
