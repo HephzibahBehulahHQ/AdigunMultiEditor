@@ -4414,6 +4414,7 @@ menuActions['Layout / Circle']=()=>layoutSelection('circle');
 for(const [label,mode] of [['Tree','tree'],['Radial Tree','radial'],['Organic','organic'],['Mindmap','mindmap'],['Org Chart','org']]){
  menuActions['Layout / '+label]=()=>layoutSelection(mode);
 }
+const flyoutActions=new Set(['Projects','Shortcuts','Settings','Grid settings','More tools','Layout tools']);
 function renderMenu(parent,items,prefix=''){
  for(const entry of items){
    if(Array.isArray(entry)&&entry.length>1){
@@ -4426,7 +4427,7 @@ function renderMenu(parent,items,prefix=''){
    const item=button(parent,translateMenu(label)+(label==='Save'?'    Ctrl+S':label==='Print...'?'    Ctrl+P':''),command);
    const accessible=translateCommand(command);
    item.title=accessible;item.setAttribute('aria-label',accessible);
-   item.disabled=!Object.hasOwn(actions,command)&&!Object.hasOwn(menuActions,command);
+   item.disabled=!Object.hasOwn(actions,command)&&!Object.hasOwn(menuActions,command)&&!flyoutActions.has(command);
    if(command==='Ruler'||command==='Shadow')item.setAttribute('aria-pressed',String(doc.format?.[command.toLowerCase()]===true));
    if(command==='Copy on Connect')item.setAttribute('aria-pressed',String(doc.format?.copyOnConnect===true));
    if(command==='Autosave')item.setAttribute('aria-pressed',String(autosaveEnabled));
@@ -4458,10 +4459,9 @@ function renderOverflow(){
  closePanels();
  if(open)return;
  if(action==='Library'){toggleLibrary();return}
- if(Object.hasOwn(menus,action)&&b.closest('#menus')||['Library','Projects','Shortcuts','Settings','Grid settings','More tools','Layout tools'].includes(action)){
+ if((Object.hasOwn(menus,action)&&b.closest('#menus'))||flyoutActions.has(action)){
    flyout.replaceChildren();flyout.dataset.name=action;
-   if(action==='Library')for(const type of Object.keys(parts))partButton(flyout,type);
-   else if(action==='Projects')renderSavedProjects(); else if(action==='Shortcuts')flyout.textContent=shortcuts;
+   if(action==='Projects')renderSavedProjects(); else if(action==='Shortcuts')flyout.textContent=shortcuts;
    else if(action==='More tools'){renderOverflow();overflowTrigger.setAttribute('aria-expanded','true')}
    else if(action==='Layout tools')renderMenu(flyout,menus.Arrange.find(entry=>Array.isArray(entry)&&entry[0]==='Layout').slice(1),'Layout / ');
    else if(action==='Grid settings')renderGridSettings();
