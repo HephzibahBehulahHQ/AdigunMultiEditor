@@ -4164,13 +4164,16 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
    ])):{}),...Object.fromEntries([...new Set(Object.values(voltageChannels).map(channel=>channel.rangeField))].map(field=>[
      field,{type:'choice',default:'10',label:field.startsWith('rangePair')?'Input pair '+field.slice(9)+' range':field.slice(5)+' range',
        choices:{'10':'±10 V','5':'±5 V','2.5':'±2.5 V','0-20mA':'0–20 mA','4-20mA':'4–20 mA'}}
-   ])),...Object.fromEntries(Object.keys(analogOutputs).map(channel=>[
-     'voltage'+channel,{type:'number',default:0,min:-10,max:10,label:channel+' command (V)'}
+   ])),...Object.fromEntries(Object.keys(analogOutputs).flatMap(channel=>[
+     ['mode'+channel,{type:'choice',default:'voltage',label:channel+' output range',
+       choices:{voltage:'±10 V','0-20mA':'0–20 mA','4-20mA':'4–20 mA'}}],
+     ['voltage'+channel,{type:'number',default:0,min:-10,max:10,label:channel+' command (V)'}],
+     ['current'+channel,{type:'number',default:4,min:0,max:20,label:channel+' command (mA)'}]
    ]))},
    specifications:entry.terminalNotes,evidence:entry.source,
    documentation:cpu?'Run shows CPU power, wired digital inputs, and manually forced outputs. Output switches are ideal and PLC program execution and timing are excluded.':
      digitalOutputs?'Run reads wired inputs where present and applies manually forced outputs with a powered compatible G2 CPU and the correct field supply. Output timing and PLC program execution are excluded.':
-     analogInputs||hasAnalogOutputs?'Run models differential voltage and current inputs and commanded ±10 V outputs where fitted. Inputs in current mode use a nominal 280 Ω shunt. Current outputs, load limiting and input filtering are excluded.':
+     analogInputs||hasAnalogOutputs?'Run models differential inputs and commanded outputs in voltage or current mode where fitted. Current inputs use a nominal 280 Ω shunt. Outputs are ideal sources, with load compliance and input filtering excluded.':
      digitalInputs?'Run reads wired digital inputs when the selected compatible backplane CPU is powered. Output and analog simulation are pending.':
      'Verified schematic and terminal map. Backplane and channel simulation are pending.',
    previewBounds:`-195 ${-halfHeight-72} 390 ${halfHeight*2+102}`

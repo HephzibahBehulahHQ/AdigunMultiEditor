@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=549';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=550';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1363,14 +1363,16 @@ function onboardAnalogReadings(definition,powered,readVoltage){
 const g2InputShuntOhms=280;
 const g2CurrentRanges=new Map([['0-20mA',0],['4-20mA',4]]);
 const g2CurrentRange=(part,field)=>g2CurrentRanges.get(part.properties?.[field]);
+function analogCurrentReading(measured,minimum){
+ const currentMa=Number.isFinite(measured)?Number(measured.toPrecision(12)):null;
+ const raw=currentMa!==null&&currentMa>=minimum&&currentMa<=20?Math.round((currentMa-minimum)*27648/(20-minimum)):null;
+ return {currentMa,raw};
+}
 function g2AnalogReadings(part,profile,powered,readVoltage,readCurrent){
  const analogInputs=Object.fromEntries(Object.entries(profile.channels).map(([name,{positive,negative,rangeField}])=>{
    const minimum=g2CurrentRange(part,rangeField);
    if(minimum!==undefined){
-     const measured=powered?readCurrent(positive,negative):undefined;
-     const currentMa=Number.isFinite(measured)?Number(measured.toPrecision(12)):null;
-     const raw=currentMa!==null&&currentMa>=minimum&&currentMa<=20?Math.round((currentMa-minimum)*27648/(20-minimum)):null;
-     return [name,{currentMa,raw}];
+     return [name,analogCurrentReading(powered?readCurrent(positive,negative):undefined,minimum)];
    }
    const selected=Number(part.properties?.[rangeField]);
    const range=[2.5,5,10].includes(selected)?selected:10;
@@ -1568,14 +1570,15 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  const g2AnalogDevices=doc.parts.filter(part=>sourceParts[part.type]?.analogModule);
  const g2AnalogResults=new Map(evaluateWiredControl(doc,g2AnalogDevices,relayStates).map(result=>[result.id,result]));
  const modeledNodes=new Set([...grounds,...elements.flatMap(({a,b,inputs})=>[a,b,...(inputs??[])])]);
+ const currentCommands=[];
  for(const p of g2AnalogDevices){
    const definition=sourceParts[p.type];
    for(const [channel,{positive,negative}] of Object.entries(definition.analogModule.outputs)){
-     const commandVoltage=g2AnalogResults.get(p.id)?.analogOutputs[channel]?.voltage;
-     if(commandVoltage===null||commandVoltage===undefined)continue;
+     const {voltage:commandVoltage,currentMa}=g2AnalogResults.get(p.id).analogOutputs[channel];
      const a=terminal(p,definition.terminals.findIndex(pin=>pin.id===positive));
      const b=terminal(p,definition.terminals.findIndex(pin=>pin.id===negative));
-     if(modeledNodes.has(a)||modeledNodes.has(b)){
+     if(Number.isFinite(currentMa))currentCommands.push({a,b,amps:currentMa/1000});
+     if(Number.isFinite(commandVoltage)&&(modeledNodes.has(a)||modeledNodes.has(b))){
        elements.push({p,a,b,commandVoltage});
        modeledNodes.add(a);modeledNodes.add(b);
      }
@@ -1588,8 +1591,10 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      if(g2CurrentRange(p,rangeField)===undefined)continue;
      const a=terminal(p,definition.terminals.findIndex(pin=>pin.id===positive));
      const b=terminal(p,definition.terminals.findIndex(pin=>pin.id===negative));
-     if(a!==b&&a.startsWith('wire:')&&b.startsWith('wire:')&&(modeledNodes.has(a)||modeledNodes.has(b)))
+     if(a!==b&&a.startsWith('wire:')&&b.startsWith('wire:')&&(modeledNodes.has(a)||modeledNodes.has(b))){
        elements.push({p,a,b,resistance:g2InputShuntOhms,currentInputShunt:true});
+       modeledNodes.add(a);modeledNodes.add(b);
+     }
    }
  }
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
@@ -1608,6 +1613,10 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
    add(x,x,g);add(y,y,g);add(x,y,-g);add(y,x,-g);
    if(capacitor){add(x,size,g*capacitor.voltage);add(y,size,-g*capacitor.voltage)}
    if(photocurrent){add(x,size,photocurrent);add(y,size,-photocurrent)}
+ }
+ for(const {a,b,amps} of currentCommands){
+   if(!modeledNodes.has(a)||!modeledNodes.has(b))continue;
+   add(indices.get(a),size,amps);add(indices.get(b),size,-amps);
  }
  const currentBranches=new Map();
  const comparators=[];
@@ -2369,12 +2378,14 @@ function evaluateWiredControl(doc,devices,relayStates){
      const active=linked&&hasSupply(part,spec.powerPositive,spec.powerNegative,spec.fieldSupply,true);
      const outputs=Object.fromEntries(Object.entries(spec.outputs).map(([channel,{positive,negative}])=>{
        const signal=terminalOf(part,positive),common=terminalOf(part,negative);
-       const raw=part.properties?.['voltage'+channel]??0;
+       const minimum=g2CurrentRange(part,'mode'+channel);
+       const current=minimum!==undefined;
+       const raw=current?part.properties?.['current'+channel]??4:part.properties?.['voltage'+channel]??0;
        const value=String(raw).trim()?Number(raw):NaN;
-       const reading=analogVoltageReading(value,-10,10,27648);
+       const reading=current?analogCurrentReading(value,minimum):analogVoltageReading(value,-10,10,27648);
        const driven=active&&reading.raw!==null&&signal!==undefined&&common!==undefined&&signal!==common;
-       if(driven)channelSignals.push({active:true,signal,common,value:reading.voltage,kind:'differential-voltage'});
-       return [channel,driven?reading:{voltage:null,raw:null}];
+       if(driven)channelSignals.push({active:true,signal,common,value,kind:current?'current':'differential-voltage'});
+       return [channel,driven?reading:{[current?'currentMa':'voltage']:null,raw:null}];
      }));
      g2AnalogStatus.set(part.id,{active,linked,outputs});
    }
@@ -2609,10 +2620,10 @@ function evaluateWiredControl(doc,devices,relayStates){
      const kind=definition.signalKind, differential=kind==='differential-voltage';
      const label=differential?'voltage':kind==='current'?'current':'scalar';
      const sources=differential?differentialSources(signal,common):signal===undefined||common===undefined||signal===common?[]:
-       [...scalarSignals.values()].filter(item=>item.active&&item.kind===kind&&item.signal===signal&&item.common===common);
+       [...scalarSignals.values(),...channelSignals].filter(item=>item.active&&item.kind===kind&&item.signal===signal&&item.common===common);
      const active=sources.length===1;
      const source=sources[0];
-     const reading=active&&differential?`${source.signal===signal?source.value:-source.value} V`:source?.state;
+     const reading=active&&differential?`${source.signal===signal?source.value:-source.value} V`:source?.state??(active&&kind==='current'?source.value+' mA':undefined);
      return {id:part.id,designator:part.designator,active,state:active?reading:
        sources.length?'Conflicting '+label+' signals':
          differential?'No differential voltage signal':'No powered '+label+' signal'};
@@ -3449,7 +3460,7 @@ function evaluateWiredControl(doc,devices,relayStates){
        (pin,reference)=>{
          const signal=terminalOf(part,pin),common=terminalOf(part,reference);
          if(signal===undefined||common===undefined||signal===common)return undefined;
-         const currents=[...scalarSignals.values()].filter(source=>source.active&&source.kind==='current'&&
+         const currents=[...scalarSignals.values(),...channelSignals].filter(source=>source.active&&source.kind==='current'&&
            source.signal===signal&&source.common===common);
          return currents.length===1?currents[0].value:undefined;
        });
