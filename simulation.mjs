@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=519';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=520';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1268,7 +1268,10 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  if(!grounds.size)throw Error('Place a ground to run DC analysis');
  const elements=doc.parts.filter(p=>p.type!=='G'&&!isVoltmeter(p)&&(!outsideDC(p)||isXglInductor(p))).flatMap(p=>{
    const a=terminal(p,0);
-   if(isXglInductor(p))return [{p,a,b:terminal(p,1),resistance:transient?undefined:sourceParts[p.type].acModel.r2}];
+   if(isXglInductor(p)){
+     const {dcResistanceOhm,r2}=sourceParts[p.type].acModel;
+     return [{p,a,b:terminal(p,1),resistance:transient?undefined:dcResistanceOhm??r2}];
+   }
    if(isIdealOpamp(p))return [idealOpampBranch(doc,p,terminal,grounds,Boolean(transient))];
    if(isKingbrightDisplay(p)){
      const definition=sourceParts[p.type],commons=['3','8'].map(pin=>terminal(p,definition.pins.indexOf(pin)));
@@ -1898,7 +1901,7 @@ function solveReactiveTransient(doc,duration,includeInductors,sourceStep,initial
      initial?valueOf({...part,value:initial.replace(prefix,'').replace(/\s*A\s*$/i,'')}):0;
    if(!Number.isFinite(start))throw Error('Missing initial '+quantity+' for '+part.designator);
    const xglModel=isXglInductor(part)?sourceParts[part.type].acModel:undefined;
-   if(inductor)inductors.set(part.id,{henries:magnitude,currentA:start,seriesResistance:xglModel?.r2});
+   if(inductor)inductors.set(part.id,{henries:magnitude,currentA:start,seriesResistance:xglModel?.dcResistanceOhm??xglModel?.r2});
    else capacitors.set(part.id,{farads:magnitude,voltage:start});
    const minimum=inductor?undefined:details.find(detail=>/^\s*Vmin\s+/i.test(detail));
    const minimumVoltage=minimum?valueOf({...part,value:minimum.replace(/^\s*Vmin\s+/i,'')}):undefined;
