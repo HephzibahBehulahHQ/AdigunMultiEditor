@@ -15,11 +15,11 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=41';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=518';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=519';
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
-import {readSimulatorSchematic} from './simulator-project-import.mjs?v=51';
+import {readSimulatorSchematic} from './simulator-project-import.mjs?v=52';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=20';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
@@ -33,7 +33,7 @@ import {wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=10';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=9';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=515';
+import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=516';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -154,6 +154,15 @@ function setCanvasText(node,value,typeset){
 function symbol(parent,type,properties,active,simulationResult,typeset=false){
  const source=sourceParts[type];
  const group=source?.transform?element('g',{transform:source.transform},parent):parent;
+ if(type==='simulator:output.boost-converter-report'){
+   const probe=element('g',{},group);
+   element('path',{d:parts[type][2],stroke:'currentColor','stroke-width':2.5,fill:'none'},probe);
+   const reading=simulationResult?.active?Number(simulationResult.voltage.toPrecision(4))+' V':'V / ripple';
+   element('text',{x:0,y:8,'text-anchor':'middle',fill:'currentColor','font-size':14},probe).textContent=reading;
+   if(simulationResult?.active)element('text',{x:0,y:-16,'text-anchor':'middle',fill:'currentColor','font-size':12},probe).textContent=
+     Number((simulationResult.outputRipplePpV*1000).toPrecision(3))+' mV p-p';
+   return;
+ }
  if(type==='simulator:output.kingbright-dc10ewa'){
    const bargraph=element('g',{},group);
    element('path',{d:parts[type][2],stroke:'currentColor','stroke-width':2.5,fill:'none'},bargraph);
