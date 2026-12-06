@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=548';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=549';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1360,8 +1360,18 @@ function onboardAnalogReadings(definition,powered,readVoltage){
  ]));
  return {analogInputs,state:formatOnboardAnalogInputs(analogInputs)};
 }
-function g2AnalogReadings(part,profile,powered,readVoltage){
+const g2InputShuntOhms=280;
+const g2CurrentRanges=new Map([['0-20mA',0],['4-20mA',4]]);
+const g2CurrentRange=(part,field)=>g2CurrentRanges.get(part.properties?.[field]);
+function g2AnalogReadings(part,profile,powered,readVoltage,readCurrent){
  const analogInputs=Object.fromEntries(Object.entries(profile.channels).map(([name,{positive,negative,rangeField}])=>{
+   const minimum=g2CurrentRange(part,rangeField);
+   if(minimum!==undefined){
+     const measured=powered?readCurrent(positive,negative):undefined;
+     const currentMa=Number.isFinite(measured)?Number(measured.toPrecision(12)):null;
+     const raw=currentMa!==null&&currentMa>=minimum&&currentMa<=20?Math.round((currentMa-minimum)*27648/(20-minimum)):null;
+     return [name,{currentMa,raw}];
+   }
    const selected=Number(part.properties?.[rangeField]);
    const range=[2.5,5,10].includes(selected)?selected:10;
    return [name,analogVoltageReading(powered?readVoltage(positive,negative):undefined,-range,range,27648)];
@@ -1369,8 +1379,10 @@ function g2AnalogReadings(part,profile,powered,readVoltage){
  return {analogInputs,state:formatOnboardAnalogInputs(analogInputs)};
 }
 export function formatOnboardAnalogInputs(analogInputs){
- return Object.entries(analogInputs).map(([channel,{voltage,raw}])=>
-   channel+' '+(voltage===null?'—':Number(voltage.toPrecision(4))+' V · '+(raw??'out of range'))).join(' · ');
+ return Object.entries(analogInputs).map(([channel,{voltage,currentMa,raw}])=>{
+   const value=currentMa??voltage,unit=currentMa===undefined?'V':'mA';
+   return channel+' '+(Number.isFinite(value)?Number(value.toPrecision(4))+' '+unit+' · '+(raw??'out of range'):'—');
+ }).join(' · ');
 }
 export function solveDC(doc,relayStates,transient,sourceOverrides){
  const ac=doc.parts.filter(isLinearAcSource);
@@ -1563,7 +1575,21 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      if(commandVoltage===null||commandVoltage===undefined)continue;
      const a=terminal(p,definition.terminals.findIndex(pin=>pin.id===positive));
      const b=terminal(p,definition.terminals.findIndex(pin=>pin.id===negative));
-     if(modeledNodes.has(a)||modeledNodes.has(b))elements.push({p,a,b,commandVoltage});
+     if(modeledNodes.has(a)||modeledNodes.has(b)){
+       elements.push({p,a,b,commandVoltage});
+       modeledNodes.add(a);modeledNodes.add(b);
+     }
+   }
+ }
+ for(const p of g2AnalogDevices){
+   if(!g2AnalogResults.get(p.id)?.active)continue;
+   const definition=sourceParts[p.type];
+   for(const {positive,negative,rangeField} of Object.values(definition.analogModule.channels)){
+     if(g2CurrentRange(p,rangeField)===undefined)continue;
+     const a=terminal(p,definition.terminals.findIndex(pin=>pin.id===positive));
+     const b=terminal(p,definition.terminals.findIndex(pin=>pin.id===negative));
+     if(a!==b&&a.startsWith('wire:')&&b.startsWith('wire:')&&(modeledNodes.has(a)||modeledNodes.has(b)))
+       elements.push({p,a,b,resistance:g2InputShuntOhms,currentInputShunt:true});
    }
  }
  if(!elements.length)throw Error('Place circuit components to run DC analysis');
@@ -1740,8 +1766,8 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
  }
  const switchStates=new Map(switches.map(device=>[device.id,device]));
  const readings=new Map();
- for(const {p,a,b,resistance,label,hold,photocurrent,leg,comparator,inputs,positiveRail,negativeRail,coil,commandVoltage} of elements){
-   if(commandVoltage!==undefined)continue;
+ for(const {p,a,b,resistance,label,hold,photocurrent,leg,comparator,inputs,positiveRail,negativeRail,coil,commandVoltage,currentInputShunt} of elements){
+   if(commandVoltage!==undefined||currentInputShunt)continue;
    if(comparator?.traffic){
      if(comparator.bit!==0)continue;
      const {next}=comparator.traffic;
@@ -1945,7 +1971,8 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
    };
    if(definition.analogModule){
      if(Object.keys(definition.analogModule.channels).length)readings.set(part.id,{id:part.id,designator:part.designator,
-       ...g2AnalogReadings(part,definition.analogModule,g2AnalogResults.get(part.id)?.active,read)});
+       ...g2AnalogReadings(part,definition.analogModule,g2AnalogResults.get(part.id)?.active,read,
+         (positive,negative)=>read(positive,negative)*1000/g2InputShuntOhms)});
      continue;
    }
    const {powerPositivePin,powerNegativePin}=definition.plcChannels;
@@ -3418,7 +3445,14 @@ function evaluateWiredControl(doc,devices,relayStates){
    }
    if(definition.analogModule){
      const spec=definition.analogModule,{active,linked,outputs}=g2AnalogStatus.get(part.id);
-     const analog=g2AnalogReadings(part,spec,active,(pin,reference)=>readDifferentialVoltage(part,pin,reference));
+     const analog=g2AnalogReadings(part,spec,active,(pin,reference)=>readDifferentialVoltage(part,pin,reference),
+       (pin,reference)=>{
+         const signal=terminalOf(part,pin),common=terminalOf(part,reference);
+         if(signal===undefined||common===undefined||signal===common)return undefined;
+         const currents=[...scalarSignals.values()].filter(source=>source.active&&source.kind==='current'&&
+           source.signal===signal&&source.common===common);
+         return currents.length===1?currents[0].value:undefined;
+       });
      const status=active?'Powered':linked?'Module supply incomplete or out of range':'Select a powered compatible backplane CPU';
      const digitalState=[status,formatOnboardAnalogInputs(outputs)].filter(Boolean).join(' · ');
      return {id:part.id,designator:part.designator,active,analogInputs:analog.analogInputs,analogOutputs:outputs,digitalState,
