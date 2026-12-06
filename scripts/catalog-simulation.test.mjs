@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {parts,sourceParts} from '../circuit.mjs';
+import {dcSimulationSupport,solveAcSweep,solveDC,solveRlcTransient} from '../simulation.mjs';
+
+const wire=(id,a,aPin,b,bPin)=>({id,a:{part:a,pin:aPin},b:{part:b,pin:bPin}});
+const makePart=(id,type,properties={})=>({id,type,designator:id.toUpperCase(),value:parts[type][1],properties});
+function seriesCircuit(device,from,to){
+  return {
+    parts:[{...makePart('v','V'),value:'5 V'},device,{...makePart('r','R'),value:'10 Ω'},makePart('g','G')],
+    wires:[wire('1','v',0,device.id,from),wire('2',device.id,to,'r',0),
+      wire('3','r',1,'g',0),wire('4','v',1,'g',0)]
+  };
+}
+function setAc(doc,value='5 V'){
+  Object.assign(doc.parts[0],{type:'simulator:power.ac-source',value,properties:{frequencyHz:50}});
+}
+function near(actual,expected,description){
+  assert.ok(Math.abs(actual-expected)<1e-8,description+': expected '+expected+', received '+actual);
+}
+
+test('fuse states isolate the main terminals and switch any auxiliary alarm',()=>{
+  const fuses=Object.entries(sourceParts).filter(([,source])=>source.modelId==='ideal-fuse-link');
+  assert.ok(fuses.length>=3677);
+  for(const [type,source] of fuses){
+    for(const step of ['1','2']){
+      const fuse=makePart('f',type,{switchingStep:step});
+      const doc=seriesCircuit(fuse,0,1);
+      near(solveDC(doc).find(result=>result.id==='r').voltage,step==='1'?5:0,type);
+      if(source.fuseIndicator){
+        const {common,normallyOpen,normallyClosed}=source.fuseIndicator;
+        const closed=step==='1'?normallyClosed:normallyOpen;
+        const open=step==='1'?normallyOpen:normallyClosed;
+        near(solveDC(seriesCircuit(fuse,common,closed)).find(result=>result.id==='r').voltage,5,type+' indicated');
+        near(solveDC(seriesCircuit(fuse,common,open)).find(result=>result.id==='r').voltage,0,type+' isolated');
+      }
+    }
+  }
+});
+
+test('a three-pole fuse base closes only the socket set to intact',()=>{
+  const type=Object.keys(sourceParts).find(id=>sourceParts[id].fuseSocketPairs?.length===3);
+  assert.ok(type);
+  const holder=makePart('f',type,{fusePole2:'intact',fusePole3:'operated'});
+  const pairs=sourceParts[type].fuseSocketPairs;
+  for(const [index,[a,b]] of pairs.entries()){
+    const doc=seriesCircuit(holder,a,b);
+    setAc(doc);
+    near(solveDC(doc).find(result=>result.id==='r').voltage,index===1?5:0,type+' pole '+(index+1));
+  }
+});
+
+test('isolated transformer load is reflected at the primary',()=>{
+  const type='autocad:eti-003801001';
+  const transformer=makePart('t',type);
+  const doc={
+    parts:[makePart('v','V'),transformer,{...makePart('r','R'),value:'10 Ω'},
+      {...makePart('load','R'),value:'25 Ω'},makePart('g','G')],
+    wires:[wire('1','v',0,'r',0),wire('2','r',1,'t',1),wire('3','t',0,'v',1),wire('4','v',1,'g',0),
+      wire('5','t',5,'load',0),wire('6','load',1,'t',3)]
+  };
+  setAc(doc,'230 V RMS');
+  const ratio=24/230,reflected=25/ratio**2;
+  const sweep=solveAcSweep(doc,{start:10,stop:100,count:3});
+  for(const sample of sweep.find(trace=>trace.id==='load').samples){
+    near(sample.voltage,24*reflected/(10+reflected),type);
+  }
+  assert.equal(sweep.filter(trace=>trace.id==='t').length,2);
+});
+
+test('winding-only XGL models preserve DC resistance and reject AC extrapolation',()=>{
+  const type='coilcraft.xgl5020-500mec';
+  assert.equal(dcSimulationSupport({type}),'supported');
+  const doc=seriesCircuit(makePart('l',type),0,1);
+  const resistance=10.00065,tau=0.05e-6/resistance;
+  near(solveDC(doc).find(result=>result.id==='l').currentA,5/resistance,type);
+  const trace=solveRlcTransient(doc,4*tau).find(result=>result.id==='l');
+  near(trace.samples.at(-1).currentA,5/resistance*(1-(1+4/240)**-240),type+' transient');
+  setAc(doc);
+  assert.throws(()=>solveDC(doc),/No frequency-dependent AC model/);
+});
