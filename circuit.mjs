@@ -4017,6 +4017,11 @@ for(const entry of siemensPlcDevices){
    ...(dcCpu?{
      modelId:'simatic-s7-1200-dc-cpu',
      controllerSupply:{minimumVoltageV:20.4,maximumVoltageV:28.8},
+     onboardAnalogInputs:{
+       pins:Object.fromEntries(pins.filter(pin=>/^AI [01]$/.test(pin.name)).map(pin=>[pin.name,pin.id])),
+       common:pins.find(pin=>pin.name==='2M').id,
+       minimumVoltageV:0,maximumVoltageV:10,fullScaleCount:27648
+     },
      outputModule:{
        outputPins,
        supplyPositive:pins.find(pin=>pin.name==='3L+')?.id??relayCommons[0]?.id,
@@ -4039,7 +4044,7 @@ for(const entry of siemensPlcDevices){
    circles:points.map(([x,y])=>[x,y,3.5]),previewBounds:`${-width} ${-bodyY-10} ${2*width} ${2*bodyY+20}`,
    documentation:sm1222?'Manually forced outputs use the documented relay common or sourcing supply when the module and classic backplane CPU are powered. Ideal switching excludes PLC program execution and timing.':
      sm1221?'Reports steady-state DC inputs using the wired group common and a powered classic CPU 1212C or 1214C. Input current and filter timing are excluded.':
-     dcCpu?'Reports DC supply and onboard digital input states. Manually forced outputs switch from the documented relay common or transistor field supply. PLC program execution, timing, analog inputs, and sensor power are excluded.':
+     dcCpu?'Reports DC supply, digital inputs and ideal onboard analog voltage readings. Manually forced outputs switch from the documented relay common or transistor field supply. PLC program execution, timing and sensor power are excluded.':
      'Manufacturer terminal map for wiring. This catalog model preserves each terminal as a distinct electrical endpoint.'
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,paths.join(' '),points];
