@@ -4348,7 +4348,7 @@ function circuitSvg(){
  copy.querySelectorAll('.selected').forEach(node=>node.classList.remove('selected'));
  const theme=getComputedStyle(studio);
  const palette=[
-   ['--ink','#f3f7ff'],['--edge','#2b465c'],['--green','#09ed43'],['--canvas','#070e1f']
+   ['--ink','#f3f7ff'],['--edge','#2b465c'],['--green','#09ed43'],['--canvas','#070e1f'],['--surface','#101c2c']
  ];
  for(const [key,fallback] of palette)copy.style.setProperty(key,colorValue(theme.getPropertyValue(key).trim(),fallback));
  const background=document.createElementNS(svgNS,'rect');
@@ -4361,6 +4361,7 @@ function circuitSvg(){
    const x=(left+right-exportWidth)/2,y=(top+bottom-exportHeight)/2;
    copy.setAttribute('viewBox',`${x} ${y} ${exportWidth} ${exportHeight}`);
    for(const node of [background,copy.querySelector('rect[fill="url(#grid)"]')]){
+     if(!node)continue;
      node.setAttribute('x',x);node.setAttribute('y',y);
      node.setAttribute('width',exportWidth);node.setAttribute('height',exportHeight);
    }
