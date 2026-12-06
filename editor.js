@@ -1541,6 +1541,17 @@ function syncPropertyField(field,current){
  if(field.dataset.initialSourceValue!==undefined)field.dataset.initialSourceValue=value;
  if(pristine)field.value=value;
 }
+function setComponentDesignator(part,value){
+ const next=value.trim();
+ if(!next||next===part.designator)return;
+ for(const module of doc.parts){
+   const reference=String(module.properties?.backplaneCpu??'').trim();
+   if(!reference||reference.startsWith('id:')||(reference!==part.designator&&reference!==next))continue;
+   const cpu=resolveBackplaneCpu(doc,module);
+   if(cpu)module.properties={...module.properties,backplaneCpu:'id:'+cpu.id};
+ }
+ part.designator=next;
+}
 function syncPropertyGeometry(part){
  for(const key of ['x','y','r'])syncPropertyField(propertyPanel.elements.namedItem(key),part[key]??0);
  for(const key of ['fx','fy']){
@@ -1592,7 +1603,7 @@ propertyPanel.addEventListener('submit',e=>{
  );
  if(!part.locked&&!members.has(part.id)&&geometryChanged){notice('Unlock the components before editing their geometry');return}
  const before=clone(doc),previous=JSON.stringify(part);
- part.designator=String(values.get('designator')).trim()||part.designator;
+ setComponentDesignator(part,String(values.get('designator')));
  part.value=String(values.get('value')).trim();
  const symbolStyle={};
  if(values.has('customSymbolColor'))symbolStyle.color=colorValue(values.get('symbolColor'));
@@ -1921,7 +1932,7 @@ form.addEventListener('submit',e=>{
    const {designator,value,caption}=form.elements;
    if(!caption.disabled)p.properties={...p.properties,Caption:caption.value};
    else{
-     p.designator=designator.value.trim()||p.designator;
+     setComponentDesignator(p,designator.value);
      p.value=value.value.trim();
    }
  });
