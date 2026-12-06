@@ -4233,6 +4233,7 @@ function openDesktopInstall(){
 }
 function circuitSvg(){
  if(tagFilter)draw({showAll:true});
+ const bounds=world.getBBox();
  const copy=canvas.cloneNode(true);
  if(tagFilter)draw();
  copy.setAttribute('xmlns',svgNS);copy.setAttribute('width',innerWidth);copy.setAttribute('height',innerHeight);
@@ -4245,7 +4246,21 @@ function circuitSvg(){
  ];
  for(const [key,fallback] of palette)copy.style.setProperty(key,colorValue(theme.getPropertyValue(key).trim(),fallback));
  const background=document.createElementNS(svgNS,'rect');
- background.setAttribute('width','100%');background.setAttribute('height','100%');
+ const width=innerWidth,height=innerHeight;
+ const left=view.x+bounds.x*view.k,right=left+bounds.width*view.k;
+ const top=view.y+bounds.y*view.k,bottom=top+bounds.height*view.k;
+ if((bounds.width||bounds.height)&&(left<0||top<0||right>width||bottom>height)){
+   const scale=Math.max(1,(right-left+48)/width,(bottom-top+48)/height);
+   const exportWidth=width*scale,exportHeight=height*scale;
+   const x=(left+right-exportWidth)/2,y=(top+bottom-exportHeight)/2;
+   copy.setAttribute('viewBox',`${x} ${y} ${exportWidth} ${exportHeight}`);
+   for(const node of [background,copy.querySelector('rect[fill="url(#grid)"]')]){
+     node.setAttribute('x',x);node.setAttribute('y',y);
+     node.setAttribute('width',exportWidth);node.setAttribute('height',exportHeight);
+   }
+ }else{
+   background.setAttribute('width','100%');background.setAttribute('height','100%');
+ }
  background.setAttribute('fill',colorValue(doc.format?.background,'var(--canvas)'));
  const style=document.createElementNS(svgNS,'style');
  style.textContent='svg{color:var(--ink)}.part text{fill:var(--ink);stroke:none;font:24px system-ui,sans-serif}.part .source-pin-label{font-size:10px;fill:currentColor}.wire{stroke:var(--wire-color,var(--green));fill:none;stroke-width:3}.junction{fill:var(--green)}';
