@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=537';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=538';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -1193,7 +1193,7 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
      continue;
    }
    const a=terminal(p,0),b=terminal(p,1);
-   if(isVoltmeter(p)){meters.push({p,a,b});continue}
+   if(isVoltmeter(p)||definition?.indicatorSupply){meters.push({p,a,b});continue}
    if(isSourceNpn(p)){
      const point=bias.get(p.id);
      const settings=namedValues(p),beta=Number(settings.get('β')??settings.get('beta'));
@@ -1271,11 +1271,17 @@ function solveLinearAc(doc,relayStates,sources,sweepFrequency){
  const format=value=>Number(value.toPrecision(4));
  const peakFactor=sources.some(p=>acSourceSettings(p).rms)?Math.SQRT2:1;
  return [...branches,...meters].map(({p,a,b,positiveRail,negativeRail,collector,gm,point,saturation,branch,imaginary})=>{
-   if(isVoltmeter(p)&&isolatedReferences?.get(a)!==isolatedReferences?.get(b)){
+   const indicator=sourceParts[p.type]?.indicatorSupply;
+   if((isVoltmeter(p)||indicator)&&isolatedReferences?.get(a)!==isolatedReferences?.get(b)){
      return {id:p.id,designator:p.designator,frequency,state:'Meter terminals have no common AC reference'};
    }
    const [re,im]=drop(collector??a,b),voltage=Math.hypot(re,im);
    const phase=voltage>1e-12?Math.atan2(im,re)*180/Math.PI:0;
+   if(indicator){
+     const rms=voltage*(peakFactor===1?Math.SQRT1_2:1);
+     const active=indicator.frequencies.includes(frequency)&&rms>=indicator.ac.minimumVoltageV-1e-9&&rms<=indicator.ac.maximumVoltageV+1e-9;
+     return {id:p.id,designator:p.designator,frequency,voltage,phase,active,state:active?'Lit':'Off · check AC voltage and frequency'};
+   }
    const state=Number.isFinite(voltage)?format(voltage)+' V AC · '+format(phase)+'° · '+frequency+' Hz':
      'Connect both meter terminals to solved nodes';
    const overdrive=point&&(voltage*peakFactor>=point.voltage-saturation||
@@ -3328,6 +3334,11 @@ function evaluateWiredControl(doc,devices,relayStates){
    const indicator=isIndicator(part);
    const solenoid=isSolenoid(part);
    const interfaceRelay=definition.modelId==='catalog-interface-relay';
+   if(definition.indicatorSupply){
+     const [a,b]=definition.indicatorTerminals,{dc,ac,frequencies}=definition.indicatorSupply;
+     const active=hasSupply(part,a,b,dc,true,true)||hasSupply(part,a,b,ac,false,true,frequencies);
+     return {id:part.id,designator:part.designator,active,state:active?'Lit':'Off · check supply'};
+   }
    if(definition.modelId==='eplan-wired-relay'||definition.modelId==='powerlab-wired-contactor'){
      const [a1,a2]=definition.coilTerminals,mode=definition.coilMode;
      const nominal=Number(part.properties?.coilVoltageV??definition.fields.coilVoltageV?.default);
