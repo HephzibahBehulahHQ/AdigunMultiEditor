@@ -73,10 +73,10 @@ function persistWorkspace(){
 function canReplaceWorkspace(){
  return !workspaceDirty||confirm('Discard unsaved changes in this workspace?');
 }
-function store(){
- const key=projectKey||projectPrefix+id();
+function store(key=projectKey||projectPrefix+id(),title=$('title').value){
  try{
-   localStorage.setItem(key,JSON.stringify({pages,title:$('title').value}));
+   localStorage.setItem(key,JSON.stringify({pages,title}));
+   $('title').value=title;
    projectKey=key;workspaceActive=true;setWorkspaceDirty(false);
    updatePagePicker();
    return true;
@@ -4303,8 +4303,7 @@ const menuActions={
  'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Saved projects'),
  Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportProject,'Export...':()=>openMenuPanel('Export formats'),
  'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{
-   const copy=clone(doc);for(const wire of copy.wires)delete wire.continuations;
-   pages.push(copy);setPage(pages.length-1);
+   if(store(projectPrefix+id(),`${$('title').value || 'Untitled Circuit'} (copy)`))notice('Project copy saved in this browser');
  },
  'Export as / AdigunMultiEditor JSON':exportFile,'Export as / SVG':downloadSvg,'Export as / PDF':printCircuit,'Export as / URL':actions.Share,
  'Export as / PNG':()=>downloadImage('png'),'Export as / JPEG':()=>downloadImage('jpg'),
