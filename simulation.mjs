@@ -1691,7 +1691,8 @@ export function solveDC(doc,relayStates,transient,sourceOverrides){
      readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,adc,state});
      continue;
    }
-   if(resistance===undefined)readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop});
+   if(resistance===undefined)readings.set(p.id,{id:p.id,designator:p.designator,voltage:drop,
+     ...(isResistor(p)?{currentA:drop/valueOf(p)}:{})});
    else{
      if(!readings.has(p.id))readings.set(p.id,{id:p.id,designator:p.designator,branchCurrents:{}});
      readings.get(p.id).branchCurrents[label]=drop/resistance;
