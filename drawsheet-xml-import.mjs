@@ -143,6 +143,7 @@ export function writeDrawSheetXml(project,wireGeometry,electricalShape){
      const strokeWidth=Number(style.width);
      if(Number.isFinite(strokeWidth)&&strokeWidth>=1&&strokeWidth<=12)attrs.push('strokeWidth='+strokeWidth);
      const edge=append(root,'mxCell',{id:'edge-'+i,parent:layerFor(wire),edge:1,value:style.caption??'',style:attrs.join(';')+';',
+       'adigun-bend':wire.bend?'vertical':'horizontal',
        ...(source?{source:source.id}:{}),...(target?{target:target.id}:{}),
        ...(wire.continuations?.length?{'adigun-continuations':JSON.stringify(wire.continuations)}:{}),
        ...(source?.electrical?{'adigun-source-pin':wire.a.pin}:{}),
@@ -153,7 +154,12 @@ export function writeDrawSheetXml(project,wireGeometry,electricalShape){
      const points=wireGeometry(page,wire).slice(1,-1);
      if(points.length){
        const array=append(geometry,'Array',{as:'points'});
-       for(const {x,y,j} of points)append(array,'mxPoint',{x,y,...(j?{'adigun-junction-ref':junctions.get(j).id}:{})});
+       const waypoints=new Set(wire.via??[]);
+       for(const point of points){
+         const {x,y,j}=point;
+         append(array,'mxPoint',{x,y,...(j?{'adigun-junction-ref':junctions.get(j).id}:{}),
+           ...(!waypoints.has(point)&&!j?{'adigun-auto-point':1}:{})});
+       }
      }
    }
  }
@@ -298,12 +304,16 @@ export async function readDrawSheetXml(source,electricalPins){
      const a=vertex('source','sourcePoint'),b=vertex('target','targetPoint');
      if(!a||!b||a===b||!layerIds.has(cell.getAttribute('parent')))fail('Invalid connector endpoint on edge '+id+'.');
      if(style.get('curved')==='1'||style.get('html')==='1')fail('Curved connectors and rich text are unsupported.');
-     const via=[...(bounds?.querySelectorAll(':scope > Array[as="points"] > mxPoint')??[])].map(point=>{
+     const bend=cell.getAttribute('adigun-bend');
+     const nativeRoute=bend==='vertical'||bend==='horizontal';
+     const pointNodes=[...(bounds?.querySelectorAll(':scope > Array[as="points"] > mxPoint')??[])];
+     const renderedPoints=pointNodes.map(point=>{
        const ref=point.getAttribute('adigun-junction-ref');
        if(ref===null)return {x:number(point,'x'),y:number(point,'y')};
        if(!junctions.has(ref))fail('Unknown electrical junction on edge '+id+'.');
        return junctions.get(ref);
      });
+     const via=nativeRoute?renderedPoints.filter((_,index)=>pointNodes[index].getAttribute('adigun-auto-point')!=='1'):renderedPoints;
      const terminal=(part,target,prefix)=>{
        const pinCount=electricalPins?.(part.type);
        if(pinCount){
@@ -339,8 +349,9 @@ export async function readDrawSheetXml(source,electricalPins){
      if(/^#[0-9a-f]{6}$/i.test(color??''))wireStyle.color=color;
      if(Number.isFinite(strokeWidth)&&strokeWidth>=1&&strokeWidth<=12)wireStyle.width=strokeWidth;
      if(caption)wireStyle.caption=caption;
-     wires.push({id,a:anchor(a,via[0]??b,'exit'),b:anchor(b,via.at(-1)??a,'entry'),
-       via,layerId:layerFor(cell),...(continuations?{continuations}:{}),style:wireStyle});
+     wires.push({id,a:anchor(a,renderedPoints[0]??b,'exit'),b:anchor(b,renderedPoints.at(-1)??a,'entry'),
+       via,layerId:layerFor(cell),...(nativeRoute?{bend:bend==='vertical'}:{}),
+       ...(continuations?{continuations}:{}),style:wireStyle});
    }
    pages.push({name:entry.getAttribute('name')||'Page-'+(index+1),parts,wires,layers:layers.filter(layer=>layer!==baseLayer)});
  }
