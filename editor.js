@@ -60,6 +60,7 @@ let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,
 let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
 let placementProperties,placementFragment;
 let refreshSimulationPanel;
+let lastMenuTrigger;
 let measurement,measurementLayer;
 let wireInteractionLayer;
 let waypointLayer,lastWaypointClick;
@@ -5086,6 +5087,7 @@ function renderOverflow(){
  if(b.dataset.partType){closePanels();choose(b.dataset.partType);return}
  const open=!flyout.hidden&&flyout.dataset.name===action;
  const anchor=b.closest('#flyout')?overflowTrigger:b;
+ if(!b.closest('#flyout'))lastMenuTrigger=b;
  closePanels();
  if(open)return;
  if(action==='Library'){toggleLibrary();return}
@@ -5098,10 +5100,17 @@ function renderOverflow(){
    else if(action==='Settings')renderEditorSettings();
    else renderMenu(flyout,menus[action]);
    const r=anchor.getBoundingClientRect();popover(flyout,r.left,r.bottom+5);
+   if(e.detail===0)flyout.querySelector(':scope > button:not(:disabled), :scope > details > summary')?.focus();
  }else (actions[action]||menuActions[action])?.();
 });
 addEventListener('keydown',e=>{
- if(e.key==='Escape'){cancelDrag();closePanels();choose(null);selection.clear();draw();return}
+ if(e.key==='Escape'){
+   if(!drag&&!flyout.hidden){e.preventDefault();closePanels();lastMenuTrigger?.focus();return}
+   if(!drag&&!form.hidden){e.preventDefault();closeInspector();return}
+   cancelDrag();closePanels();choose(null);selection.clear();draw();return;
+ }
+ const menuTrigger=e.target.closest?.('#menus button,#toolbar [data-action="More tools"]');
+ if(e.key==='ArrowDown'&&menuTrigger&&flyout.hidden){e.preventDefault();menuTrigger.click();return}
  const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
  if(ctrl&&key==='s'&&!e.altKey&&document.documentElement.dataset.route==='studio'){
    e.preventDefault();if(e.shiftKey)exportProject();else menuActions.Save();return;
