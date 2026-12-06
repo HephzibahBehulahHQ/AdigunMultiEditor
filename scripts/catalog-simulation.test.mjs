@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {parts,sourceParts} from '../circuit.mjs';
+import {nets,parts,sourceParts} from '../circuit.mjs';
 import {dcSimulationSupport,evaluateControl,solveAcSweep,solveDC,solveRlcTransient} from '../simulation.mjs';
 
 const wire=(id,a,aPin,b,bPin)=>({id,a:{part:a,pin:aPin},b:{part:b,pin:bPin}});
@@ -519,6 +519,47 @@ test('named PNP proximity sensors drive a PLC input only with a powered in-range
     doc.wires=fixed;
     check(false);
   }
+});
+
+test('Siemens 3RM1 keeps the running direction and reverses only after the restart pause',()=>{
+  const starter=makePart('starter','autocad:siemens-3rm1201-1aa04');
+  const pins=sourceParts[starter.type].terminals;
+  const pin=id=>pins.findIndex(terminal=>terminal.id===id);
+  const parts=[starter,makePart('line','sps:supply3phase'),makePart('g','G'),{...makePart('control','V'),value:'24 V'}];
+  const phaseWires=['l1','l2','l3'].map((name,index)=>wire(name,'line',index,'starter',pin('power-'+name)));
+  const probes=['t1','t2','t3'].map((name,index)=>({id:name,a:{part:'starter',pin:pin('power-'+name)},b:{x:40*index,y:100}}));
+  const monitor=['signal-out','signal-95','signal-96','signal-98'].map((id,index)=>({
+    id,a:{part:'starter',pin:pin(id)},b:{x:40*index,y:120}
+  }));
+  const a1=wire('a1','control',0,'starter',pin('control-a1'));
+  const fixed=[a1,wire('a2','control',1,'starter',pin('control-a2')),...phaseWires,...probes,...monitor];
+  const direction1=wire('in1','control',0,'starter',pin('control-in1'));
+  const direction2=wire('in2','control',0,'starter',pin('control-in2'));
+  const clock={started:new Map(),starters:new Map(),nowSeconds:0};
+  const doc={parts,wires:[]};
+  function check(now,commands,expected,phaseOrder=[]){
+    clock.nowSeconds=now;
+    doc.wires=[...fixed,...commands];
+    const result=evaluateControl(doc,new Map(),clock).find(item=>item.id==='starter');
+    assert.equal(result.relayState,expected);
+    const connections=nets(doc,new Map([['starter',result.relayState]]));
+    const connected=(a,b)=>connections.get(a)===connections.get(b);
+    for(let i=0;i<3;i++){
+      assert.equal(phaseWires.find(line=>connected(line.id,probes[i].id))?.id,phaseOrder[i]);
+    }
+    assert.equal(connected('a1','signal-out'),phaseOrder.length>0);
+    assert.equal(connected('signal-95','signal-96'),expected!=='fault');
+    assert.equal(connected('signal-95','signal-98'),expected==='fault');
+    return result;
+  }
+  check(0,[direction1,direction2],'forward',['l1','l2','l3']);
+  const stopped=check(1,[direction2],'off');
+  assert.equal(stopped.nextTimerAt,1.1);
+  check(1.09,[direction2],'off');
+  check(1.1,[direction2],'reverse',['l3','l2','l1']);
+  check(1.2,[direction1,direction2],'reverse',['l3','l2','l1']);
+  starter.properties.faultPresent='true';
+  check(2,[direction1],'fault');
 });
 
 test('fuse states isolate the main terminals and switch any auxiliary alarm',()=>{

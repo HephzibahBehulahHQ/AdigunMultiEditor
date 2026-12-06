@@ -4086,6 +4086,7 @@ for(const entry of industrialDevices){
  }]);
  const id='autocad:'+entry.id,extent=Math.max(width*scale/2,height*scale/2,...points.flat().map(Math.abs))+20;
  const starDelta=entry.id==='siemens-3rp2576-2nw30';
+ const reversingStarter=entry.id==='siemens-3rm1201-1aa04';
  const proximity=entry.id==='ifm-ifs204'?
    wiredProximityProfile('pin-1-lplus','pin-3-lminus','pin-4-output',3.24):null;
  sourceParts[id]={
@@ -4096,11 +4097,21 @@ for(const entry of industrialDevices){
      power:['supply-a1','supply-a2'],supply:{minimumVoltageV:12,maximumVoltageV:240},
      star:[2,3],delta:[2,4],changeoverSeconds:0.05
    }}:{}),
-   fields:starDelta?{...entry.instanceProperties,delaySeconds:{type:'number',default:3,min:3,max:60,label:'Star delay (s)'}}:entry.instanceProperties,
+   ...(reversingStarter?{modelId:'siemens-3rm1-reversing-starter',reversingStarter:{
+     controlSupply:{minimumVoltageV:19.2,maximumVoltageV:30},
+     commandVoltage:{minimumVoltageV:15,maximumVoltageV:30},
+     forward:[[0,3],[1,4],[2,5],[6,11]],reverse:[[0,5],[1,4],[2,3],[6,11]]
+   }}:{}),
+   fields:starDelta?{...entry.instanceProperties,delaySeconds:{type:'number',default:3,min:3,max:60,label:'Star delay (s)'}}:
+     reversingStarter?{...entry.instanceProperties,
+       restartPause:{type:'choice',default:'0.1',label:'Restart pause',choices:{'0.1':'100 ms (E02)','0.5':'500 ms (E01)'}},
+       faultPresent:{type:'choice',default:'false',label:'Simulated fault',choices:{false:'Normal',true:'Fault'}}
+     }:entry.instanceProperties,
    specifications:entry.specifications,evidence:entry.sources,
    transform:`scale(${scale})`,artwork:[...entry.artwork,...leads],
    previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`,
    documentation:starDelta?'Ideal timed star and delta contacts. Run starts the star phase; the delta contact closes after the set delay and a 50 ms open interval. Power loss resets the timing.':entry.electricalFunctions?.simulationNote,
+   ...(reversingStarter?{documentation:'Wired IN1 and IN2 select the motor phase order. IN1 has startup priority; reversal waits for the selected restart pause. OUT indicates active switching, and a simulated fault changes the 95/96/98 contact. Protection dynamics and fault reset are outside this model.'}:{}),
    ...(proximity?{...proximity,fields:{...entry.instanceProperties,...proximity.fields}}:{})
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.manufacturerPartNumber,entry.manufacturerPartNumber,'',points];
@@ -6283,6 +6294,12 @@ export function conductiveGroups(part,relayStates){
  if(definition?.starDeltaTimer){
    const stage=relayStates?.get(part.id);
    return stage==='star'||stage==='delta'?[definition.starDeltaTimer[stage]]:[];
+ }
+ if(definition?.reversingStarter){
+   const state=relayStates?.get(part.id);
+   if(state==='fault')return [[12,14]];
+   const phase=state==='forward'||state==='reverse'?definition.reversingStarter[state]:[];
+   return [[12,13],...phase];
  }
  if(definition?.outputModule){
    const {supplyPositive,supplyNegative,outputPins,commonPins,pushPull}=definition.outputModule;
