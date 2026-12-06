@@ -4237,7 +4237,8 @@ function circuitSvg(){
  const copy=canvas.cloneNode(true);
  if(tagFilter)draw();
  copy.setAttribute('xmlns',svgNS);copy.setAttribute('width',innerWidth);copy.setAttribute('height',innerHeight);
- copy.querySelectorAll('[hidden],.wire-hit,.wire-preview,.ring,#marquee').forEach(node=>node.remove());
+ copy.querySelectorAll('[hidden],.wire-hit,.wire-preview,.ring,#marquee,[data-measurement],[data-waypoint-handles],[data-freehand-preview]')
+   .forEach(node=>node.remove());
  if(copy.classList.contains('hide-pin-marks'))copy.querySelectorAll('.pin-mark').forEach(node=>node.remove());
  copy.querySelectorAll('.selected').forEach(node=>node.classList.remove('selected'));
  const theme=getComputedStyle(studio);
