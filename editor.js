@@ -4414,6 +4414,25 @@ async function printCircuit(){
  frame.srcdoc=circuitHtml(svg);
  document.body.append(frame);
 }
+function renameProject(){
+ const title=$('title');
+ if(title.getClientRects().length){title.focus();title.select();return}
+ openMenuPanel('Rename project');
+ const form=document.createElement('form'),input=document.createElement('input'),apply=document.createElement('button');
+ input.setAttribute('aria-label','Document title');
+ input.value=title.value;
+ input.required=true;
+ apply.textContent='Rename';
+ form.append(input,apply);flyout.append(form);
+ form.onsubmit=event=>{
+   event.preventDefault();
+   const value=input.value.trim();
+   if(!value){input.focus();return}
+   if(value!==title.value){title.value=value;markWorkspaceEdited()}
+   closePanels();
+ };
+ input.focus();input.select();
+}
 const menuActions={
  'Ohm’s Law':openOhmsLaw,
  'Browser workspace':openBrowserWorkspace,
@@ -4429,7 +4448,7 @@ const menuActions={
  ...Object.fromEntries(Object.keys(cloudProjectProviders).map(provider=>['Open from / '+provider,()=>openCloudProject(provider)])),
  'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Recent projects'),
  Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportProject,'Export...':()=>openMenuPanel('Export formats'),
- 'Share...':actions.Share,'Rename...':()=>document.getElementById('title').focus(),'Make a Copy...':()=>{
+ 'Share...':actions.Share,'Rename...':renameProject,'Make a Copy...':()=>{
    if(store(projectPrefix+id(),`${$('title').value || 'Untitled Circuit'} (copy)`))notice('Project copy saved in this browser');
  },
  'Export as / AdigunMultiEditor JSON':exportProject,'Export as / SVG':downloadSvg,'Export as / PDF':printCircuit,'Export as / URL':actions.Share,
