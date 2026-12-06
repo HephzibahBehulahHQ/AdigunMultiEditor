@@ -186,7 +186,7 @@ function symbol(parent,type,properties,active,simulationResult,typeset=false){
      element(kind,{cx,cy,...geometry,fill:filled?'currentColor':'none',stroke:'currentColor','vector-effect':'non-scaling-stroke'},art);
    }
  }
- if(source?.artwork){
+ if(Array.isArray(source?.artwork)){
    const paint=token=>{
      if(!source.colors||!Object.hasOwn(source.colors,token))return token;
      const value=properties?.[token];
