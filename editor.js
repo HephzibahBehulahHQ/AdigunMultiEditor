@@ -56,6 +56,7 @@ let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
 let placementProperties,placementFragment;
 let refreshSimulationPanel;
 let measurement,measurementLayer;
+let wireInteractionLayer;
 let waypointLayer,lastWaypointClick;
 const waypointHandles=new WeakMap();
 let editingGroup;
@@ -743,27 +744,32 @@ function draw({showAll=false}={}){
  world.append(...workzoneLines);
  updateCanvasScrollbars();
  if(!showAll)renderOutline();
+ wireInteractionLayer=element('g',{'pointer-events':'none','data-wire-interaction':''});
+ renderWireInteraction();
+ $('partCount').textContent=doc.parts.length+' components';
+ $('netCount').textContent=new Set(nets(doc,run?relayStates:undefined).values()).size+' nets';
+ refreshSimulationPanel?.();
+}
+function renderWireInteraction(){
+ wireInteractionLayer.replaceChildren();
  if(pending&&cursor){
    const target=hover?.part?null:wireTarget(cursor);
    const end=hover?.part?endpoint(doc,hover):target?.hit.target||snapped(cursor);
    if(doc.format?.guides===true){
      const reach=18/view.k;
-     element('path',{d:`M ${end.x-reach} ${end.y} H ${end.x+reach} M ${end.x} ${end.y-reach} V ${end.y+reach}`,class:'ring','stroke-dasharray':'2 4','vector-effect':'non-scaling-stroke'});
+     element('path',{d:`M ${end.x-reach} ${end.y} H ${end.x+reach} M ${end.x} ${end.y-reach} V ${end.y+reach}`,class:'ring','stroke-dasharray':'2 4','vector-effect':'non-scaling-stroke'},wireInteractionLayer);
    }
-   element('path',{d:pathData(geometry(doc,{a:pending.start,b:end,via:pending.via,bend})),class:'wire wire-preview','stroke-dasharray':'6 4'});
+   element('path',{d:pathData(geometry(doc,{a:pending.start,b:end,via:pending.via,bend})),class:'wire wire-preview','stroke-dasharray':'6 4'},wireInteractionLayer);
  }
  if(hover?.part){
    const a=endpoint(doc,hover);
-   element('circle',{cx:a.x,cy:a.y,r:9/view.k,class:'ring'});
+   element('circle',{cx:a.x,cy:a.y,r:9/view.k,class:'ring'},wireInteractionLayer);
    if(doc.format?.connectionArrows===true){
      const scale=1/view.k;
-     element('path',{d:'M -17 -4 L -12 0 L -17 4 M 17 -4 L 12 0 L 17 4',transform:`translate(${a.x} ${a.y}) scale(${scale})`,class:'ring'});
+     element('path',{d:'M -17 -4 L -12 0 L -17 4 M 17 -4 L 12 0 L 17 4',transform:`translate(${a.x} ${a.y}) scale(${scale})`,class:'ring'},wireInteractionLayer);
    }
  }
  canvas.style.cursor=hover||placement||placementFragment||pending||mode==='Freehand'||isMeasurementMode()?'crosshair':mode==='Pan'?'grab':'';
- $('partCount').textContent=doc.parts.length+' components';
- $('netCount').textContent=new Set(nets(doc,run?relayStates:undefined).values()).size+' nets';
- refreshSimulationPanel?.();
 }
 function point(e){return {x:(e.clientX-view.x)/view.k,y:(e.clientY-view.y)/view.k}}
 const isMeasurementMode=(value=mode)=>value==='Measure Distance'||value==='Add Dimension';
@@ -1663,7 +1669,10 @@ canvas.addEventListener('pointermove',e=>{
    for(const [key,value] of Object.entries({x:Math.min(e.clientX,drag.x),y:Math.min(e.clientY,drag.y),width:Math.abs(e.clientX-drag.x),height:Math.abs(e.clientY-drag.y)}))box.setAttribute(key,value);
    return;
  }
- hover=atPin(cursor);draw();
+ const next=atPin(cursor);
+ if(pending||next?.part!==hover?.part||next?.pin!==hover?.pin){
+   hover=next;renderWireInteraction();
+ }
 });
 function finish(e){
  if(!drag||e.pointerId!==drag.pointerId)return;
@@ -1714,7 +1723,10 @@ function cancelDrag(){
 }
 canvas.addEventListener('pointercancel',e=>{if(e.pointerId===drag?.pointerId)cancelDrag()});
 canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.pointerId)cancelDrag()});
-canvas.addEventListener('pointerleave',()=>{hover=null;draw()});
+canvas.addEventListener('pointerleave',()=>{
+ if(!hover&&!pending)return;
+ hover=null;cursor=undefined;renderWireInteraction();
+});
 function openInspector(part,x,y){
  pending=null;
  inspectId=part.id;
@@ -4263,7 +4275,7 @@ function circuitSvg(){
  const copy=canvas.cloneNode(true);
  if(tagFilter)draw();
  copy.setAttribute('xmlns',svgNS);copy.setAttribute('width',innerWidth);copy.setAttribute('height',innerHeight);
- copy.querySelectorAll('[hidden],.wire-hit,.wire-preview,.ring,#marquee,[data-measurement],[data-waypoint-handles],[data-freehand-preview]')
+ copy.querySelectorAll('[hidden],.wire-hit,[data-wire-interaction],#marquee,[data-measurement],[data-waypoint-handles],[data-freehand-preview]')
    .forEach(node=>node.remove());
  if(copy.classList.contains('hide-pin-marks'))copy.querySelectorAll('.pin-mark').forEach(node=>node.remove());
  copy.querySelectorAll('.selected').forEach(node=>node.classList.remove('selected'));
