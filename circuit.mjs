@@ -3811,15 +3811,41 @@ const coilSwitchCatalogs=[
  ['Modular contactors',[...modularContactor1, ...modularContactor2, ...modularContactor3, ...modularContactor4]],
  ['Modular step relays',[...modularStepRelay1, ...modularStepRelay2]],
 ];
+function contactorPositions({pins,paths}){
+ const segments=paths[0],contacts=[];
+ const upperPins=pins.filter(pin=>pin.electricalType!=='coil'&&pin.y<0);
+ for(const upper of upperPins){
+   const lower=pins.find(pin=>pin.x===upper.x&&pin.y>0&&pin.electricalType!=='coil');
+   if(!lower)return;
+   const lead=segments.find(([x,y,a])=>x===upper.x&&y===upper.y&&a===x);
+   const returnLead=segments.find(([x,y,a,b])=>x===lower.x&&a===x&&b===lower.y&&y<b);
+   if(!lead||!returnLead)return;
+   const blade=segments.findIndex(([x,y,a,b])=>x===lower.x&&y===returnLead[1]&&a!==x&&b<y);
+   if(blade<0)return;
+   const [, ,tipX,tipY]=segments[blade];
+   const normallyClosed=segments.some(([x,y,a,b])=>x===lead[2]&&y===lead[3]&&a===tipX&&b===tipY);
+   const operated=normallyClosed?[lower.x,returnLead[1],tipX-12,tipY+4]:
+     [lower.x,returnLead[1],lead[2],lead[3]];
+   contacts.push({pins:[upper.id,lower.id],normallyClosed,blade,operated});
+ }
+ if(contacts.length*2!==pins.filter(pin=>pin.electricalType!=='coil').length)return;
+ const replacements=new Map(contacts.map(contact=>[contact.blade,contact.operated]));
+ return {
+   sequence:[true,false].map(state=>contacts.filter(contact=>contact.normallyClosed===state).map(contact=>contact.pins)),
+   operated:segments.map((segment,index)=>replacements.get(index)??segment)
+ };
+}
 for(const [family,variants] of coilSwitchCatalogs)for(const {artwork,devices} of variants){
- const {pins,paths,circles,sequence,groups}=artwork;
+ const {pins,paths,circles,groups}=artwork;
+ const inferred=!artwork.sequence&&family!=='Modular step relays'?contactorPositions(artwork):undefined;
+ const sequence=artwork.sequence??inferred?.sequence;
  const scale=value=>Number((value*5/3).toFixed(3));
  const points=pins.map(({x,y})=>[Math.round(x/12)*20,Math.round(y/12)*20]);
  const coordinate=(x,y)=>{
    const index=pins.findIndex(pin=>pin.x===x&&pin.y===y);
    return index<0?[scale(x),scale(y)]:points[index];
  };
- const switchingPaths=paths.map(segments=>segments.map(([x,y,a,b])=>`M ${coordinate(x,y).join(' ')} L ${coordinate(a,b).join(' ')}`).join(' '));
+ const switchingPaths=(inferred?[paths[0],inferred.operated]:paths).map(segments=>segments.map(([x,y,a,b])=>`M ${coordinate(x,y).join(' ')} L ${coordinate(a,b).join(' ')}`).join(' '));
  const terminalIndex=id=>pins.findIndex(pin=>pin.id===id);
  const wiring=groups.map(group=>group.map(terminalIndex));
  const switchingSequence=sequence?.map(step=>step.map(group=>group.map(terminalIndex)));
@@ -3832,7 +3858,10 @@ for(const [family,variants] of coilSwitchCatalogs)for(const {artwork,devices} of
      manufacturer:entry.manufacturer,model:entry.model,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,
      pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:artwork.symbol,numberingNote:artwork.numberingNote,
      wiring,switchingSequence,switchingPaths:sequence?switchingPaths:undefined,
-     fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,documentation:entry.note,
+     fields:inferred?{...entry.instanceProperties,switchingStep:{type:'choice',default:'1',label:'Coil position',
+       choices:{'1':'De-energized','2':'Energized'}}}:entry.instanceProperties,
+     specifications:entry.specifications,evidence:entry.sources,
+     documentation:inferred?'The selected coil position controls ideal contact continuity. Coil current and automatic operation are excluded.':entry.note,
      circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
      labels:points.map(([x,y],index)=>[pins[index].manufacturerMarking??pins[index].localNumber,x,y+(y<0?-9:12)]),
      previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`
