@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=508';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=509';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -2487,12 +2487,36 @@ function evaluateWiredControl(doc,devices,relayStates){
      const alu=part.type==='simulator:active.atmega328p-alu4';
      const debounce=part.type==='simulator:active.atmega328p-button-toggle';
      const temperatureMonitor=part.type==='simulator:active.atmega328p-temperature-monitor';
-     if(blink||uart||alu||debounce||temperatureMonitor){
+     const ranger=part.type==='simulator:active.atmega328p-ultrasonic-ranger';
+     if(blink||uart||alu||debounce||temperatureMonitor||ranger){
        const supply=supplies.find(s=>s.dc&&s.positive===positive&&s.negative===ground&&s.value>=2.7&&s.value<=5.5);
        const reset=terminal('1');
        const pullup=doc.parts.some(p=>isResistor(p)&&across(p,reset,positive)&&valueOf(p)>0);
        const bypass=doc.parts.filter(p=>isCapacitor(p)&&across(p,positive,ground)&&valueOf(p)>0);
        if(!supply||!pullup||bypass.length<2)return {...result,state:'Fit a reset pull-up and two supply bypass capacitors'};
+       if(ranger){
+         const trigger=terminal('15'),echo=terminal('14'),sda=terminal('27'),scl=terminal('28');
+         const signals=[trigger,echo,sda,scl];
+         if(supply.value!==5||signals.some(net=>net===undefined||net===ground||net===positive)||new Set(signals).size!==signals.length)
+           return {...result,state:'Use 5 V and four separate trigger, echo, SDA and SCL nets'};
+         const sensors=doc.parts.filter(p=>p.type==='simulator:sensor.us100-echo-port'&&
+           terminalOf(p,'VCC')===positive&&(terminalOf(p,'GND')===ground||terminalOf(p,'GND2')===ground)&&
+           terminalOf(p,'TRIG')===trigger&&terminalOf(p,'ECHO')===echo);
+         const displays=doc.parts.filter(p=>p.type==='simulator:output.ssd1306-oled-port'&&terminalOf(p,'GND')===ground&&
+           terminalOf(p,'VCC')===positive&&terminalOf(p,'SDA')===sda&&terminalOf(p,'SCL')===scl);
+         if(sensors.length!==1||displays.length!==1)return {...result,state:'Connect one powered US-100 and one SSD1306 to the assigned pins'};
+         const sensor=sensors[0],display=displays[0];
+         const fields=sourceParts[sensor.type].fields;
+         const [echoTimeUs,minimumMm,maximumMm]=Object.entries(fields).map(([key,field])=>Number(sensor.properties?.[key]??field.default));
+         const address=String(display.properties?.address??sourceParts[display.type].fields.address.default).trim().toLowerCase();
+         if(!(echoTimeUs>0&&echoTimeUs<=25000&&Number.isFinite(minimumMm)&&Number.isFinite(maximumMm)&&minimumMm>0&&maximumMm>minimumMm)||address!=='0x3c')
+           return {...result,state:'Set a valid echo and range, and OLED address 0x3C'};
+         const distance=echoTimeUs*.343/2,measurementValid=distance>=minimumMm&&distance<=maximumMm;
+         const distanceMm=measurementValid?distance:null,distanceCm=measurementValid?distance/10:null;
+         const displayText=measurementValid?distanceCm.toFixed(1)+' cm':'Out of range';
+         return {...result,active:true,echoTimeUs,distanceMm,distanceCm,minimumMm,maximumMm,measurementValid,displayText,
+           state:display.designator+' OLED · '+displayText+' · echo '+echoTimeUs+' µs'};
+       }
        if(temperatureMonitor){
          const reference=terminal('21'),input=terminal('23'),serial=terminal('14');
          const referenceBypass=reference!==positive&&doc.parts.some(p=>isCapacitor(p)&&across(p,reference,ground)&&valueOf(p)>0);
