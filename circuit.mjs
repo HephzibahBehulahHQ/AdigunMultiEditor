@@ -3533,7 +3533,7 @@ for(const {artwork,breakers} of [...miniatureBreakerVariants,...moldedCaseBreake
  const residual=artwork.symbol.match(/^(rccb|breaker\.eti\.kzs)/)?.[1];
  const family=residual?(residual==='rccb'?'Residual-current switches':'Residual-current circuit breakers'):
    artwork.symbol.startsWith('breaker.eti.eb2')?'Molded-case circuit breakers':'Miniature circuit breakers';
- const drawnContacts=!artwork.sequence&&!residual?segments.flatMap(([x,y,a,b],index)=>{
+ const drawnContacts=!artwork.sequence?segments.flatMap(([x,y,a,b],index)=>{
    if(x===a||y===b)return [];
    const lower=segments.find(([x1,y1,x2])=>x1===x&&y1===y&&x2===x);
    const upper=segments.find(([x1,y1,x2,y2])=>x1===x&&x2===x&&y1<y2&&y2<y);
@@ -3542,7 +3542,11 @@ for(const {artwork,breakers} of [...miniatureBreakerVariants,...moldedCaseBreake
    const lowerPin=pins.find(pin=>pin.x===x&&pin.y===lower[3]);
    return upperPin&&lowerPin?[{index,top:upper[3],pins:[upperPin.id,lowerPin.id]}]:[];
  }):[];
- const inferredContacts=drawnContacts.length*2===pins.length&&new Set(drawnContacts.flatMap(contact=>contact.pins)).size===pins.length;
+ const switchedPins=new Set(drawnContacts.flatMap(contact=>contact.pins));
+ const fixedPins=new Set(groups.flat());
+ const inferredContacts=drawnContacts.length>0&&switchedPins.size===drawnContacts.length*2&&
+   [...switchedPins].every(id=>!fixedPins.has(id))&&
+   pins.every(({id})=>switchedPins.has(id)||fixedPins.has(id)||id==='lead-FE-white');
  const sequence=artwork.sequence??(inferredContacts?[[],drawnContacts.map(contact=>contact.pins)]:undefined);
  const switchingSequence=sequence?.map(step=>step.map(group=>group.map(terminalIndex)));
  const closed=switchingSequence?(artwork.closedSegments??segments.map(([x,y,a,b],index)=>{
