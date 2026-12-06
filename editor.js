@@ -14,7 +14,7 @@ import {veeamConnectors} from './drawsheet-veeam-connectors.mjs';
 import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
-import {createLibraryGroups} from './catalog-template.mjs?v=40';
+import {createLibraryGroups} from './catalog-template.mjs?v=41';
 import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset} from './simulation.mjs?v=499';
 import {linkedSimulationCircuit} from './linked-simulation.mjs';
 import {readSpsElectricalProject} from './sps-project-import.mjs';
@@ -4339,6 +4339,7 @@ const menuActions={
  'Insert / Rectangle':()=>choose('drawsheet:stencil-general:rectangle'),
  'Insert / Ellipse':()=>choose('drawsheet:stencil-general:ellipse'),
  'Insert / Rhombus':()=>choose('drawsheet:stencil-general:diamond'),
+ 'Insert / Integrated circuit':()=>choose('simulator:ti.sn74hc00n'),
  'Insert / Text':()=>insertAnnotation(),'Insert / Link':()=>insertAnnotation(true),
  'Insert / Freehand':freehandOptions,'Insert / Template':openTemplates,
  'Find Components':()=>toggleLibrary(true),
