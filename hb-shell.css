@@ -11,3 +11,5 @@ body[data-hb-direct].hb-studio-mode{padding-top:calc(var(--hb-header-height,60px
 @media(max-width:350px){.hb-company-bar{gap:3px}.hb-company-identity img{width:35px}.hb-company-bar .hb-brand-link{width:25px}.hb-studio-link{font-size:9px;padding-inline:5px}}
 
 .hb-product-eyebrow{font:700 11px ui-monospace,monospace;letter-spacing:.13em;color:#9be5bd}.hb-company-bar~#landing .landing-hero{min-height:calc(100dvh - 60px)}
+
+body:not(.hb-studio-mode)>#hb-company-header.hb-company-bar{position:sticky;top:0}

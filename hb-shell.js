@@ -21,6 +21,6 @@
   const socials=make('nav','hb-social-links');socials.setAttribute('aria-label','Company contact and social links');
   for(const [label,href,icon]of links){const a=make('a','hb-social-link');a.href=href;a.title=label;a.setAttribute('aria-label',label);const mark=make('span','hb-social-icon',icon);mark.setAttribute('aria-hidden','true');a.append(mark,make('span','hb-social-label',label));socials.append(a);}footer.append(socials);
   document.body.prepend(header);document.body.append(footer);
-  function route(){const studio=document.body.dataset.hbDirect==='true'||/^#studio(?:\/|$)/.test(location.hash);document.body.classList.toggle('hb-studio-mode',studio);enter.textContent=studio?'← Product home':'Open Studio →';enter.href=studio?(document.body.dataset.hbDirect==='true'?new URL('.',root):'#'):'#studio';}
+  function route(){const studio=document.body.dataset.hbDirect==='true'||/^#studio(?:\/|$)/.test(location.hash);document.body.classList.toggle('hb-studio-mode',studio);enter.textContent=studio?'← Product home':'Open Studio →';enter.setAttribute('aria-label',studio?'Return to product landing':'Open AdigunMultiEditor Studio');enter.href=studio?(document.body.dataset.hbDirect==='true'?new URL('.',root):'#'):'#studio';}
   const observer=new ResizeObserver(()=>{document.documentElement.style.setProperty('--hb-header-height',header.offsetHeight+'px');document.documentElement.style.setProperty('--hb-footer-height',footer.offsetHeight+'px');});observer.observe(header);observer.observe(footer);window.addEventListener('hashchange',route);route();
 })();
