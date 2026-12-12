@@ -1,6 +1,25 @@
 // Menu vocabulary adapted from AdigunDrawSheet workspace/editor.js.
 export const studioLanguages={"en":"English","de":"Deutsch","yo":"Yorùbá","pcm":"Nigerian Pidgin"};
 export const menuWords={
+ "Projects stay in this browser. Online sign-in is not available.":["Projekte bleiben in diesem Browser. Eine Online-Anmeldung ist nicht verfügbar.","Àwọn iṣẹ́ wà nínú aṣàwákiri yìí. Ìwọlé online kò sí níbí.","Projects dey for dis browser. Online sign-in no dey here."],
+
+ "Circuit workspace copilot":["Schaltungsassistent","Olùrànlọ́wọ́ circuit","Circuit workspace helper"],
+ "MultiEditor circuit copilot":["MultiEditor-Schaltungsassistent","Olùrànlọ́wọ́ circuit MultiEditor","MultiEditor circuit helper"],
+ "Circuit copilot request":["Anfrage an den Schaltungsassistenten","Ìbéèrè sí olùrànlọ́wọ́ circuit","Tell di circuit helper"],
+ "Ask":["Fragen","Béèrè","Ask am"],
+
+ "Browser workspace":["Browser-Arbeitsbereich","Iṣẹ́ inú aṣàwákiri","Browser workspace"],
+ "You have unsaved changes.":["Nicht gespeicherte Änderungen.","Àwọn àyípadà rẹ kò tíì fipamọ́.","You get changes wey never save."],
+ "This project is saved in this browser.":["Dieses Projekt ist in diesem Browser gespeichert.","A ti fipamọ́ iṣẹ́ yìí sínú aṣàwákiri yìí.","Dis project don save for dis browser."],
+ "No saved project is open.":["Kein gespeichertes Projekt ist geöffnet.","Kò sí iṣẹ́ tí a fipamọ́ tí ó ṣí.","No saved project dey open."],
+ "Open saved project":["Gespeichertes Projekt öffnen","Ṣí iṣẹ́ tí a fipamọ́","Open saved project"],
+ "Save current project":["Aktuelles Projekt speichern","Fi iṣẹ́ yìí pamọ́","Save dis project"],
+ "Download project backup":["Projektsicherung herunterladen","Gba ẹ̀dà ìpamọ́ iṣẹ́","Download project backup"],
+ "Manual saving":["Manuelles Speichern","Fífi pamọ́ fúnra rẹ","Save am yourself"],
+ "Native circuit commands":["Native Schaltungsbefehle","Àwọn àṣẹ circuit native","Native circuit commands"],
+ "Native command (English)":["Nativer Befehl (Englisch)","Àṣẹ native (Gẹ̀ẹ́sì)","Native command (English)"],
+ "Run command":["Befehl ausführen","Ṣe àṣẹ náà","Run di command"],
+
  "File":["Datei","Fáìlì","File"],
  "Edit":["Bearbeiten","Ṣàtúnṣe","Edit"],
  "View":["Ansicht","Ìwòye","View"],
