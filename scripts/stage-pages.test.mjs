@@ -26,6 +26,13 @@ test('stage actual public assets and exclude internal source/review material',t=
   if(product==='drawsheet'){assert.equal(fs.existsSync(path.join(f.out,'review.png')),false);assert.ok(result.files.includes('workspace/editor.js'));}
   else assert.ok(result.files.includes('editor.mjs'));
 });
+test('stage only the reviewed native workflow media, excluding other media',t=>{
+ const f=fixture(t), approved=['media/multieditor-native-studio.mp4','media/multieditor-native-studio-poster.png','media/multieditor-native-studio.vtt'];
+ for(const name of [...approved,'media/private.png','media/private.mp4']){const file=path.join(f.root,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,'native media fixture');f.files.push(name)}
+ const result=stageSite(f.root,f.out,f.files);
+ for(const name of approved){assert.ok(result.files.includes(name));assert.deepEqual(fs.readFileSync(path.join(f.out,name)),fs.readFileSync(path.join(f.root,name)))}
+ for(const name of ['media/private.png','media/private.mp4'])assert.equal(fs.existsSync(path.join(f.out,name)),false);
+});
 test('real Pages TAR retains the hidden metadata exactly',t=>{
   const f=fixture(t);stageSite(f.root,f.out,f.files);const tar=path.join(f.base,'artifact.tar');
   execFileSync('tar',['-C',f.out,'-cf',tar,'.']);

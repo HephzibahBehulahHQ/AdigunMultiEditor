@@ -1,0 +1,74 @@
+{
+  "url": "http://localhost:5196/",
+  "baseline": "127360ac0f9035511a626e0422c18af9b89acd85",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "captions": [
+    {
+      "time": 0.491,
+      "text": "Open the editable native 5-volt, 100-ohm DC example."
+    },
+    {
+      "time": 7.796,
+      "text": "Original resistor, source and ground symbols at 100% engineering scale."
+    },
+    {
+      "time": 10.048,
+      "text": "Run the real native solver: the resistor current magnitude is 50 milliamperes."
+    },
+    {
+      "time": 12.672,
+      "text": "Change the actual resistor value from 100 to 200 ohms."
+    },
+    {
+      "time": 14.874,
+      "text": "Run again: the native current magnitude falls to 25 milliamperes."
+    },
+    {
+      "time": 17.258,
+      "text": "Save the real project in the existing local Browser workspace."
+    },
+    {
+      "time": 19.39,
+      "text": "Download the editable native JSON backup with all components and terminal wires."
+    },
+    {
+      "time": 21.573,
+      "text": "Return to the educational landing. Saved projects remain in this browser."
+    }
+  ],
+  "actualResults": "{\"id\":\"lesson-R1\",\"designator\":\"R1\",\"voltage\":-5,\"currentA\":-0.025}\n{\"id\":\"lesson-V1\",\"designator\":\"V1\",\"voltage\":5}",
+  "exportTitle": "Native DC loop \u2014 5 V and 200 \u03a9",
+  "notes": "Actual locally served reviewed candidate. Existing native renderer/definitions/solver and original100% scale; real pointer actions, value edits, native results, local Browser workspace save and native export. No remote login/backend/trial or hardware operation is claimed. Cursor follows actual pointer events; no mocked calculations or narration.",
+  "duration": 23.28,
+  "assets": {
+    "multieditor-native-studio.mp4": {
+      "bytes": 763870,
+      "sha256": "578c3a3ba21b23680faf9cc07443fcf49d1e07bd0c193bc226e940ba017fd26f"
+    },
+    "multieditor-native-studio-poster.png": {
+      "bytes": 111660,
+      "sha256": "8e444ec979c115969709ee4ac62f13c87dc55b0ad15407fc9b89367545e8ec5e"
+    },
+    "multieditor-native-studio.vtt": {
+      "bytes": 815,
+      "sha256": "f3561f85f349404bcf22f8364cba64e019c96978719b5845955ad72ae9b64540"
+    }
+  },
+  "sourceHashes": {
+    "index.html": "be62622f9c88713bc55018fc0b826f961e6baeea76afb6054ce6f0d273129f24",
+    "editor.js": "2839a34ed1352e9614bbfa89bef20157bf75a1f13aa1df50957d5a61f7db3257",
+    "circuit.mjs": "c8e1c0d6eef21edf29ff29f9798f105c2819741711361dc8c2115d7099997897",
+    "simulation.mjs": "fd054a1624a239b0f15a67d14642f21e94672b1c1028b2f80ece66a8b6b38f8a",
+    "native-lesson.mjs": "3b072626262fba43fdee0a74e27bfdeb64315131e8fd7b2298f2bcd759e537be",
+    "landing.js": "cb2e9decf8bc2bfef0939e771d775c90cc85e5ece501d986dba67d1314951180",
+    "landing-controls.mjs": "5b85d7633814707e1bbc7ae23b6c0ddaf3c4acef11d3f636e2c39eff601f902d",
+    "landing.css": "a49ddb8e85b6e6d5ddc8c11f73ffc00a23bbf4d115d4ae84824bf94d2b11f36e",
+    "hb-shell.js": "0c6763e05700a9bf7acf682bb721afb4c16edecfa4dd3e8b105308e2423f3292",
+    "hb-shell.css": "4025e73f9fe67d7e5ee73973d1228c99c1d187d0aa5416e84bd49ec0eff41a7f",
+    "studio-menu-language.mjs": "266752e9f6f1fe70a14dd93cb6c6f87963d671fea01055650718bb717b7fab78"
+  },
+  "nativeSaveVerified": "Actual Browser workspace role=status confirmed saved; own fresh-context localStorage contains manual saved R1=200\u03a9; actual native JSON backup contains three terminal wires."
+}

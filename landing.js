@@ -1,3 +1,4 @@
+import './landing-controls.mjs?v=5b85d7633814707e';
 import './desktop-install.mjs';
 
 const canvasControlsToggle=document.getElementById('canvasControlsToggle');
@@ -16,7 +17,7 @@ function route(){
  if(open){
    if(!document.querySelector('script[data-studio-entry]')){
      const entry=document.createElement('script');
-     entry.type='module';entry.src='./editor.js?v=761';entry.dataset.studioEntry='';
+     entry.type='module';entry.src='./editor.js?v=2839a34ed1352e96';entry.dataset.studioEntry='';
      document.head.append(entry);
    }else{
      dispatchEvent(new Event('resize'));
@@ -25,11 +26,3 @@ function route(){
 }
 addEventListener('hashchange',route);
 route();
-const motion=document.getElementById('hero-motion');
-motion.addEventListener('click',()=>{
- const hero=motion.closest('.landing-hero');
- const paused=hero.dataset.paused!=='true';
- hero.dataset.paused=String(paused);
- motion.setAttribute('aria-pressed',String(paused));
- motion.textContent=paused?'Play animation':'Pause animation';
-});

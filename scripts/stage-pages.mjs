@@ -7,7 +7,7 @@ const product = 'multieditor';
 const extensions = new Set(['.html','.css','.js','.mjs','.json','.png','.jpg','.jpeg','.svg','.webp','.gif','.ico','.woff','.woff2','.ttf','.webmanifest','.txt']);
 const drawRoot = new Set(['index.html','overview.js','overview.css','image.png']);
 const multiImages = new Set(['app-icon-192.png','app-icon-512.png','landing-circuit.png','hb-official.jpg']);
-const special = new Set(['CNAME','.nojekyll','.well-known/hb-product.json']);
+const special = new Set(['CNAME','.nojekyll','.well-known/hb-product.json','media/multieditor-native-studio.mp4','media/multieditor-native-studio-poster.png','media/multieditor-native-studio.vtt']);
 function allowed(file) {
   if (special.has(file)) return true;
   if (file.split('/').some(part => part.startsWith('.'))) return false;
@@ -48,5 +48,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
   if (!process.argv[2]) throw Error('Provide a fresh static-output directory');
   const result = stageSite(root,process.argv[2]);
+  if(/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA||''))fs.writeFileSync(path.join(process.argv[2],'release.json'),JSON.stringify({commit:process.env.GITHUB_SHA})+'\n');
   console.log(`Staged ${result.files.length} public assets for ${result.domain}; internal notes, tests and review images excluded.`);
 }

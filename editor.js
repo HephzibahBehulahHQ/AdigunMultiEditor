@@ -30,7 +30,7 @@ import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs?v=3';
 import {collectWiringNets,collectCrossSheetLinks} from './wiring-reference.mjs?v=3';
 import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs?v=3';
-import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=10';
+import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=266752e9f6f1fe70';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=13';
 import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=560';
@@ -2157,10 +2157,13 @@ const translateMenu=label=>menuWords[label]?.[['de','yo','pcm'].indexOf(language
 const translateCommand=command=>command.split(' / ').map(translateMenu).join(' / ');
 function setStudioLanguage(value,persist=true){
  language=Object.hasOwn(studioLanguages,value)?value:'en';
- studio.lang=language;
+ studio.lang=language;document.documentElement.lang=language;
+ dispatchEvent(new CustomEvent('hb-language-applied',{detail:language}));
  languageControl.value=language;
  languageControl.setAttribute('aria-label',translateMenu('Language'));
  const share=studio.querySelector('.account [data-action="Share"]');
+ const account=studio.querySelector('.account [data-action="Account"]');account.title=translateMenu('Account')+' — '+translateMenu('Browser workspace');account.setAttribute('aria-label',account.title);
+ $('theme').setAttribute('aria-label',translateMenu('Theme'));localizeCopilot();
  share.textContent=translateMenu('Share');
  for(const control of $('menus').querySelectorAll('button')){
    const label=translateMenu(control.dataset.action);
@@ -2175,6 +2178,8 @@ function setStudioLanguage(value,persist=true){
 for(const name of Object.keys(menus))button($('menus'),name,name);
 languageControl.replaceChildren(...Object.entries(studioLanguages).map(([code,label])=>new Option(label,code)));
 languageControl.onchange=()=>setStudioLanguage(languageControl.value);
+addEventListener('hb-language-change',event=>setStudioLanguage(event.detail));
+addEventListener('hb-search-request',searchCommands);addEventListener('hb-account-request',openBrowserWorkspace);
 try{setStudioLanguage(localStorage.getItem(languagePreference)??'en',false)}catch{setStudioLanguage('en',false)}
 const toolbar=$('toolbar');
 const toolbarStrip=document.createElement('div');
@@ -3390,8 +3395,12 @@ function appearance(value){
  studioAppearance=value;
  const light=value==='Light'||(value==='Automatic'&&systemAppearance.matches);
  studio.classList.toggle('light',light);document.getElementById('theme').value=light?'Light':'Dark';
+ try{localStorage.setItem('adigun-multi-editor:theme',value)}catch{}
+ document.documentElement.dataset.hbTheme=light?'light':'dark';dispatchEvent(new CustomEvent('hb-theme-applied',{detail:light?'light':'dark'}));
 }
 systemAppearance.addEventListener('change',()=>{if(studioAppearance==='Automatic')appearance('Automatic')});
+try{appearance(localStorage.getItem('adigun-multi-editor:theme')||'Dark')}catch{appearance('Dark')}
+addEventListener('hb-theme-change',event=>appearance(event.detail));
 function setStudioTheme(theme){
  if(theme==='classic')delete studio.dataset.studioTheme;
  else studio.dataset.studioTheme=theme;
@@ -3479,20 +3488,21 @@ function panelButton(label,onClick){
 function openBrowserWorkspace(){
  flyout.replaceChildren();flyout.dataset.name='Account';
  const heading=document.createElement('strong'),status=document.createElement('p');
- heading.textContent='Browser workspace';
+ heading.textContent=translateMenu('Browser workspace');
  const updateStatus=()=>{
-   status.textContent=workspaceDirty?'You have unsaved changes.':
-     projectKey?'This project is saved in this browser.':'No saved project is open.';
+   status.textContent=translateMenu(workspaceDirty?'You have unsaved changes.':
+     projectKey?'This project is saved in this browser.':'No saved project is open.');
  };
  status.setAttribute('role','status');
  updateStatus();
- flyout.append(heading,status);
- const open=panelButton('Open saved project',()=>openMenuPanel('Saved projects'));
- const save=panelButton('Save current project',()=>{if(store())updateStatus()});
+ const scope=document.createElement('p');scope.textContent=translateMenu('Projects stay in this browser. Online sign-in is not available.');
+ flyout.append(heading,scope,status);
+ const open=panelButton(translateMenu('Open saved project'),()=>openMenuPanel('Saved projects'));
+ const save=panelButton(translateMenu('Save current project'),()=>{if(store())updateStatus()});
  save.disabled=!workspaceActive;
- const download=panelButton('Download project backup',exportProject);
+ const download=panelButton(translateMenu('Download project backup'),exportProject);
  download.disabled=!workspaceActive;
- panelButton('Manual saving',openAutosave);
+ panelButton(translateMenu('Manual saving'),openAutosave);
  const launcher=studio.querySelector('.account [data-action="Account"]');
  const anchor=(launcher.getClientRects().length?launcher:$('menus').firstElementChild).getBoundingClientRect();
  popover(flyout,anchor.left,anchor.bottom+5);
@@ -5219,4 +5229,15 @@ const circuitCopilot=mountCircuitCopilot({
  history:direction=>{if(!(direction==='undo'?undo:redo).length)return 'There is no '+direction+' step.';actions[direction==='undo'?'Undo':'Redo']();return 'Restored the native '+direction+' state.';},
  simulate:value=>{if(value===run)return value?'Simulation is already running.':'Simulation is already stopped.';toggleRun(value);return run===value?(value?'Started the supported circuit simulation. Use results for actual model output.':'Stopped simulation.'):$('notice').textContent||'The circuit could not be simulated.';}
 });
-window.AdigunCircuitCopilot=circuitCopilot;
+window.AdigunCircuitCopilot=circuitCopilot;localizeCopilot();
+
+dispatchEvent(new Event('multieditor-ready'));
+
+function localizeCopilot(){
+ const panel=document.querySelector('.circuit-copilot section');if(!panel)return;
+ panel.setAttribute('aria-label',translateMenu('MultiEditor circuit copilot'));
+ panel.querySelector('strong').textContent=translateMenu('Circuit workspace copilot');
+ panel.querySelector('button').textContent=translateMenu('Close');
+ panel.querySelector('input').setAttribute('aria-label',translateMenu('Circuit copilot request'));
+ panel.querySelector('form button').textContent=translateMenu('Ask');
+}

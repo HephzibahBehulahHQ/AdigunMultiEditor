@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: '24'
       - name: Test public staging, catalog geometry, and simulation
-        run: node --test scripts/stage-pages.test.mjs scripts/catalog-geometry.test.mjs scripts/catalog-simulation.test.mjs
+        run: node --test scripts/stage-pages.test.mjs scripts/catalog-geometry.test.mjs scripts/catalog-simulation.test.mjs scripts/native-lesson.test.mjs
       - name: Stage only public application assets
         run: node scripts/stage-pages.mjs "$RUNNER_TEMP/public-site"
       - name: Verify the existing Pages domain before publication
@@ -79,7 +79,8 @@ jobs:
             if curl -fsS --max-time 15 "$origin/" -o "$RUNNER_TEMP/live-index.html" &&
                cmp -s index.html "$RUNNER_TEMP/live-index.html" &&
                curl -fsS --max-time 15 "$origin/.well-known/hb-product.json" -o "$RUNNER_TEMP/live-metadata.json" &&
-               cmp -s .well-known/hb-product.json "$RUNNER_TEMP/live-metadata.json"; then
+               cmp -s .well-known/hb-product.json "$RUNNER_TEMP/live-metadata.json" &&
+               curl -fsS --max-time 15 "$origin/release.json" | jq -e --arg sha "$GITHUB_SHA" ' .commit == $sha ' >/dev/null; then
               echo 'Verified the original public address, exact entry page and metadata.'
               exit 0
             fi
