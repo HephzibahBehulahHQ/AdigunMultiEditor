@@ -22,14 +22,18 @@ function importProperties(component,definition,inputs){
  const active=inputs?.[component.tag||component.reference];
  if(fields.backplaneCpu&&typeof component.backplaneCpuId==='string'&&component.backplaneCpuId)
    properties.backplaneCpu='id:'+component.backplaneCpuId;
- if(fields.knifePosition&&typeof component.closed==='boolean')
-   properties.knifePosition=component.closed&&!component.tripped?'closed':'open';
+ if(fields.knifePosition&&(typeof component.closed==='boolean'||component.tripped||active===true)){
+   const closed=component.closed??(fields.knifePosition.default==='closed');
+   properties.knifePosition=closed&&!component.tripped&&active!==true?'closed':'open';
+ }
  if(fields.pressed&&typeof active==='boolean')properties.pressed=String(active);
  if(fields.actuated&&typeof active==='boolean')properties.actuated=String(active);
  if(fields.switchingStep&&component.type==='selectorSwitch')
    properties.switchingStep=component.selectorPosition==='II'||!component.selectorPosition&&active===true?'2':'1';
- if(component.type==='siemensSirius3RV20111JA10'&&typeof component.breakerOpen==='boolean')
-   properties.switchingStep=component.breakerOpen?'2':'1';
+ if(component.type==='overloadNC'||component.type==='siemens3RU21264BC0OverloadRelay')
+   properties.switchingStep=component.tripped||active===true?'2':'1';
+ if(component.type==='siemensSirius3RV20111JA10')
+   properties.switchingStep=component.breakerOpen||active===true?'2':'1';
  return properties;
 }
 

@@ -17,7 +17,7 @@ import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=43';
 import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset,formatOnboardAnalogInputs} from './simulation.mjs?v=2190a58e0d1e44b6';
 import {linkedSimulationCircuit} from './linked-simulation.mjs?v=9ba1e20e2b3f1b1a';
-import {readSpsElectricalProject} from './sps-project-import.mjs?v=02b4d3949b7e778b';
+import {readSpsElectricalProject} from './sps-project-import.mjs?v=b38a684727ee07fb';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
 import {readSimulatorSchematic} from './simulator-project-import.mjs?v=9c49c82d2f06b96c';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
