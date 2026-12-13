@@ -1,10 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {nets,parts,sourceParts} from '../circuit.mjs';
+import {conductiveGroups,importCircuit,nets,parts,sourceParts} from '../circuit.mjs';
 import {dcSimulationSupport,evaluateControl,evaluateMotors,solveAcSweep,solveDC,solveRlcTransient} from '../simulation.mjs';
 
 const wire=(id,a,aPin,b,bPin)=>({id,a:{part:a,pin:aPin},b:{part:b,pin:bPin}});
 const makePart=(id,type,properties={})=>({id,type,designator:id.toUpperCase(),value:parts[type][1],properties});
+
+test('importing the alternate ElectroCAD Siemens breaker preserves manual continuity on all poles',()=>{
+  for(const closed of [undefined,false,true]){
+    const doc=importCircuit({components:[{
+      id:'q1',definitionId:'iec.industrial-miniature-breaker.01',x:0,y:0,reference:'Q1',properties:{closed}
+    }],wires:[]});
+    const [part]=doc.parts;
+    assert.equal(part.type,'electrocad:siemens.5sy6332-7');
+    assert.equal(part.properties.knifePosition,closed?'closed':'open');
+    assert.deepEqual(conductiveGroups(part),closed?[[0,1],[2,3],[4,5]]:[]);
+  }
+});
 
 test('imported six-lead motors check winding links, phase sequence and documented SEW ratings',()=>{
   const star=[[3,4],[4,5]],delta=[[3,2],[4,0],[5,1]];

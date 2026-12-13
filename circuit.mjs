@@ -6424,6 +6424,10 @@ export function importCircuit(input){
    terminalIndices.set(component.id,new Map(terminals.map(({id},index)=>[id,index])));
    const part={id:component.id,type,x:component.x,y:component.y,r:component.rotation,fx:component.mirrored?-1:1,
      designator:component.reference,value:component.displayName??parts[type][1],properties:component.properties??{}};
+   if(modeledSiemensBreaker){
+     const closed=String(part.properties.closed)==='true';
+     part.properties={...part.properties,knifePosition:closed?'closed':'open'};
+   }
    if(custom){
      part.customSymbolGraphics=component.customSymbolGraphics;
      part.customTerminals=terminals.map(({id,label,position},index)=>({
