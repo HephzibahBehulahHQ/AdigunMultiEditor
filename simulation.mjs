@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=7c77ede170f419e8';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=7e31a458da854d19';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -3509,7 +3509,7 @@ function evaluateWiredControl(doc,devices,relayStates,timerClock){
      const tolerance=voltage*1e-6;
      const active=voltage>0&&Number.isFinite(voltage)&&hasSupply(part,first.id,second.id,
        {minimumVoltageV:voltage-tolerance,maximumVoltageV:voltage+tolerance},true,true);
-     return {id:part.id,designator:part.designator,active,state:active?definition.loadActiveState:'Off'};
+     return {id:part.id,designator:part.designator,active,...(part.type==='sps:relayCoil'?{relay:true}:{}),state:active?definition.loadActiveState:'Off'};
    }
    if(definition.modelId==='sps-hmi-power'){
      const [positive,negative]=definition.terminals;

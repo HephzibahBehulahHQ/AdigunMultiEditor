@@ -1,4 +1,4 @@
-import {parts,sourceParts} from './circuit.mjs?v=7c77ede170f419e8';
+import {parts,sourceParts,isSpsAuxiliaryCoil} from './circuit.mjs?v=7e31a458da854d19';
 
 const aliases={
  sitopPSU100C:'autocad:siemens-sitop-psu100c-6ep1332-5ba00',
@@ -53,6 +53,20 @@ export function readSpsElectricalProject(project){
      designator:component.reference,value:parts[type][1],
      properties:importProperties(component,definition,diagram.inputStates)};
  });
+ const coils=new Map();
+ const referenceKey=reference=>String(reference??'').trim().toUpperCase();
+ for(const part of components.filter(isSpsAuxiliaryCoil)){
+   const key=referenceKey(part.designator);
+   coils.set(key,coils.has(key)?null:part.id);
+ }
+ for(const part of components){
+   if(!sourceParts[part.type].fields?.linkedCoilId)continue;
+   const reference=referenceKey(byId.get(part.id).component.coilRef);
+   if(!reference)continue;
+   const coilId=coils.get(reference);
+   if(!coilId)throw Error('Missing or ambiguous AdigunSPs coil '+reference+' for '+part.designator);
+   part.properties.linkedCoilId=coilId;
+ }
  const endpoint=({componentId,terminal}={})=>{
    const device=byId.get(componentId);
    if(!device)throw Error('AdigunSPs wire refers to a missing component');
