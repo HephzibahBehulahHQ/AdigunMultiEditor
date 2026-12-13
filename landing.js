@@ -17,7 +17,7 @@ function route(){
  if(open){
    if(!document.querySelector('script[data-studio-entry]')){
      const entry=document.createElement('script');
-     entry.type='module';entry.src='./editor.js?v=7893f7ed681492ce';entry.dataset.studioEntry='';
+     entry.type='module';entry.src='./editor.js?v=aae12ad974f486d5';entry.dataset.studioEntry='';
      document.head.append(entry);
    }else{
      dispatchEvent(new Event('resize'));

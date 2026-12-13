@@ -11,7 +11,9 @@ const makePart=(id,type,properties={})=>({id,type,designator:id.toUpperCase(),va
 test('Simulator imports use native part identities and map logical EEPROM and IR terminals',()=>{
   const devices=[
     ['active.24lc02b-ip','simulator:microchip.24lc02b-i-p',{GND:3,SDA:4,SCL:5,WP:6,VCC:7}],
-    ['sensor.vishay-tsop38438','simulator:vishay.tsop38438',{OUT:0,GND:1,VCC:2}]
+    ['sensor.vishay-tsop38438','simulator:vishay.tsop38438',{OUT:0,GND:1,VCC:2}],
+    ['active.atmega328p-ir-decoder','simulator:active.atmega328p-ir-decoder',
+      {INT0:3,TX:2,MCU_RESET_N:0,GND:7,AGND:21,VCC:6,AVCC:19}]
   ];
   for(const [libraryId,type,terminals] of devices){
     const schematic=readSimulatorSchematic({

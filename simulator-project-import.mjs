@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=562';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=563';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -19,6 +19,7 @@ const nativeTypeAliases={
 const logicalPins={
  'active.atmega328p-blink':{D13:'19',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-uart-tx':{TX:'3',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
+ 'active.atmega328p-ir-decoder':{INT0:'4',TX:'3',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-button-toggle':{D2:'4',D13:'19',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-temperature-monitor':{A0:'23',D8:'14',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20',AREF:'21'},
  'active.atmega328p-ultrasonic-ranger':{D9:'15',D8:'14',SDA:'27',SCL:'28',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
@@ -184,6 +185,8 @@ export function readSimulatorSchematic(project){
    const uartByte=type==='simulator:active.atmega328p-uart-tx'?
      String(value).match(/(?:^|;)\s*Byte\s+(0x[0-9a-f]+|\d+)(?=\s*(?:;|$))/i)?.[1]:undefined;
    const properties=temperature?{temperatureC:Number(temperature[1])}:
+     type==='simulator:active.atmega328p-ir-decoder'?
+       {tolerancePercent:Number(String(value).match(/\bTolerance\s+(\d+(?:\.\d+)?)\s*%/i)?.[1]??20)}:
      type==='simulator:onsemi.1n5822-boost'?{forwardDrop:String(value).match(/\bVf\s+(\d+(?:\.\d+)?)\s*V/i)?.[1]??''}:
      type==='simulator:passive.bourns-4606x-bussed'&&/\sper branch/i.test(value)?
        {resistanceOhm:parseEngineeringResistance(value)}:
