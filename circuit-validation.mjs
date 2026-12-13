@@ -1,4 +1,4 @@
-export function validateSchematic(sheet,{nets,normalizeCircuit,pinOffsets,sourceParts,isDcSource,isSpsAuxiliaryCoil}){
+export function validateSchematic(sheet,{nets,normalizeCircuit,pinOffsets,sourceParts,isDcSource,isSpsAuxiliaryCoil,resolveBackplaneCpu}){
  let circuit;
  try{circuit=normalizeCircuit(sheet)}catch(error){
    return [{severity:'Error',message:error.message,ids:[]}];
@@ -40,6 +40,8 @@ export function validateSchematic(sheet,{nets,normalizeCircuit,pinOffsets,source
    const coilId=definition?.fields?.linkedCoilId&&part.properties?.linkedCoilId;
    if(coilId&&!isSpsAuxiliaryCoil(partsById.get(coilId)))
      add('Error',label(part)+' has an unavailable linked coil.',[part.id]);
+   if(definition?.fields?.backplaneCpu&&part.properties?.backplaneCpu&&!resolveBackplaneCpu(circuit,part))
+     add('Error',label(part)+' has an unavailable backplane CPU.',[part.id]);
    for(const [key,field] of Object.entries(definition?.fields??{})){
      const value=part.properties?.[key];
      if(value==null)continue;
