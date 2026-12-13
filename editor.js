@@ -3466,8 +3466,11 @@ function renderSavedProjects(recent=false){
  }
 }
 function openMenuPanel(name){
- const control=document.querySelector('[data-action="'+name+'"]');
- if(control){control.click();return}
+ if(flyoutActions.has(name)){
+   closePanels();
+   showCommandPanel(name,lastMenuTrigger||overflowTrigger);
+   return;
+ }
  flyout.replaceChildren();
  flyout.dataset.name=name;
  if(name==='Saved projects'||name==='Recent projects'){
@@ -4992,7 +4995,7 @@ const menuActions={
  'Lock/Unlock':togglePositionLock,
  'Select All':()=>selectOnly([...doc.parts,...doc.wires]),
  'Select Vertices':()=>selectOnly(doc.parts),'Select Edges':()=>selectOnly(doc.wires),'Select None':()=>selectOnly([]),
- 'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:openOutline,'Search Shapes':()=>toggleLibrary(true),Shapes:()=>openMenuPanel('Library'),Scratchpad:openScratchpad,
+ 'Format Panel':()=>{toggleProperties(true);$('collapseProperties').focus()},Outline:openOutline,'Search Shapes':()=>toggleLibrary(true),Shapes:()=>toggleLibrary(),Scratchpad:openScratchpad,
  Grid:actions['Toggle grid'],Scrollbars:toggleCanvasScrollbars,Layers:openLayers,
  'Page View':()=>setDiagramFormat('pageView',doc.format?.pageView!==true),
  'Page Scale':editPageScale,Ruler:()=>setDiagramFormat('ruler',doc.format?.ruler!==true),
@@ -5135,25 +5138,28 @@ function overflowMenuItems(){
 }
 function renderOverflow(){
  renderMenu(flyout,overflowMenuItems());
-} studio.addEventListener('click',e=>{
+}
+function showCommandPanel(action,anchor){
+ flyout.replaceChildren();flyout.dataset.name=action;
+ if(action==='Projects')renderSavedProjects(); else if(action==='Shortcuts')flyout.textContent=shortcuts;
+ else if(action==='More tools'){renderOverflow();overflowTrigger.setAttribute('aria-expanded','true')}
+ else if(action==='Layout tools')renderMenu(flyout,menus.Arrange.find(entry=>Array.isArray(entry)&&entry[0]==='Layout').slice(1),'Layout / ');
+ else if(action==='Grid settings')renderGridSettings();
+ else if(action==='Settings')renderEditorSettings();
+ else renderMenu(flyout,menus[action]);
+ const r=anchor.getBoundingClientRect();popover(flyout,r.left,r.bottom+5);
+}
+studio.addEventListener('click',e=>{
  const b=e.target.closest('button[data-action]');if(!b)return;
  const action=b.dataset.action;
  if(b.dataset.partType){closePanels();choose(b.dataset.partType);return}
  const open=!flyout.hidden&&flyout.dataset.name===action;
- const anchor=b.closest('#flyout')?overflowTrigger:b;
- if(!b.closest('#flyout'))lastMenuTrigger=b;
+ if(!flyout.contains(b))lastMenuTrigger=b;
  closePanels();
  if(open)return;
  if(action==='Library'){toggleLibrary();return}
  if((Object.hasOwn(menus,action)&&b.closest('#menus'))||flyoutActions.has(action)){
-   flyout.replaceChildren();flyout.dataset.name=action;
-   if(action==='Projects')renderSavedProjects(); else if(action==='Shortcuts')flyout.textContent=shortcuts;
-   else if(action==='More tools'){renderOverflow();overflowTrigger.setAttribute('aria-expanded','true')}
-   else if(action==='Layout tools')renderMenu(flyout,menus.Arrange.find(entry=>Array.isArray(entry)&&entry[0]==='Layout').slice(1),'Layout / ');
-   else if(action==='Grid settings')renderGridSettings();
-   else if(action==='Settings')renderEditorSettings();
-   else renderMenu(flyout,menus[action]);
-   const r=anchor.getBoundingClientRect();popover(flyout,r.left,r.bottom+5);
+   showCommandPanel(action,lastMenuTrigger||overflowTrigger);
    if(e.detail===0)flyout.querySelector(':scope > button:not(:disabled), :scope > details > summary')?.focus();
  }else (actions[action]||menuActions[action])?.();
 });
