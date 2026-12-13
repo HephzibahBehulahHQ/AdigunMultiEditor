@@ -56,7 +56,7 @@ const sheetInsertionCommand=Symbol('sheet insertion');
 let workspaceActive=false,workspaceDirty=false;
 let savedProjectState;
 clearAutomaticProjectSaves();
-let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,clipboardSheetHistory,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectedPart;
+let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,clipboardSheetHistory,placement,drag,pending,bend=false,hover,cursor,space=false,spacePanned=false,mode='Select',run=false,inspectedPart;
 let lastPartClick; let view=centeredView();
 let placementProperties,placementFragment;
 let refreshSimulationPanel;
@@ -1762,7 +1762,11 @@ canvas.addEventListener('pointerdown',e=>{
  const a=point(e),partId=e.target.closest('[data-part]')?.dataset.part,wireId=e.target.dataset.wire;
  const linkedPart=(e.ctrlKey||e.metaKey)&&partId?doc.parts.find(p=>p.id===partId):null;
  const destination=linkedPart?.type===linkAnnotationType?linkedPart.properties?.Destination??defaultLinkUrl:linkedPart?.link;
- if(e.button===1||space||mode==='Pan'){e.preventDefault();drag={kind:'pan',x:e.clientX-view.x,y:e.clientY-view.y}}
+ if(e.button===1||space||mode==='Pan'){
+   e.preventDefault();
+   if(space)spacePanned=true;
+   drag={kind:'pan',x:e.clientX-view.x,y:e.clientY-view.y};
+ }
  else if(mode==='Edit Waypoints'){
    const handle=waypointHandles.get(e.target);
    if(!handle){
@@ -2246,7 +2250,7 @@ function selectMode(value){
  canvas.style.cursor=value==='Freehand'||isMeasurementMode(value)?'crosshair':'';
  document.querySelectorAll('#toolbar button').forEach(b=>b.classList.toggle('active',b.dataset.action===value));
 }
-const shortcuts='F fit · R rotate · X/Y mirror · Space + drag pan · Click to place a wire waypoint · Space switches wire elbow · Ctrl+A select all · Ctrl+X/C/V cut/copy/paste · Ctrl+D duplicate · Ctrl+Z/Y undo/redo';
+const shortcuts='F fit · R rotate · X/Y mirror · Space + drag pan · Click to place a wire waypoint · Tap Space to switch wire elbow · Ctrl+A select all · Ctrl+X/C/V cut/copy/paste · Ctrl+D duplicate · Ctrl+Z/Y undo/redo';
 function button(parent,label,action){
  const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.action=action;b.title=action;b.setAttribute('aria-label',action);parent.append(b);return b;
 }
@@ -5321,7 +5325,9 @@ addEventListener('keydown',e=>{
  if(e.target.matches('input,select,textarea'))return;
  if(e.code==='Space'){
    if(!pending&&e.target.closest?.('button:focus-visible,a[href]:focus-visible,summary:focus-visible'))return;
-   e.preventDefault();if(pending){if(!e.repeat){bend=!bend;draw()}}else space=true;return;
+   e.preventDefault();
+   if(!e.repeat){space=true;spacePanned=false}
+   return;
  }
  if(ctrl&&key==='p'&&!e.altKey){
    e.preventDefault();printCircuit();return;
@@ -5332,7 +5338,11 @@ addEventListener('keydown',e=>{
  const action=ctrl?{x:'Cut',c:'Copy',v:'Paste',d:'Duplicate',z:e.shiftKey?'Redo':'Undo',y:'Redo'}[key]:{r:'Rotate',x:'Mirror horizontal',y:'Mirror vertical',f:'Fit',delete:'Delete',backspace:'Delete'}[key];
  if(action){e.preventDefault();actions[action]()}
 });
-addEventListener('keyup',e=>{if(e.code==='Space')space=false});
+addEventListener('keyup',e=>{
+ if(e.code!=='Space'||!space)return;
+ space=false;
+ if(pending&&!spacePanned)switchElbow();
+});
 addEventListener('blur',()=>{space=false;cancelDrag()});
 const hud=document.querySelector('.hud');
 const permanentControls=[...hud.querySelectorAll(':scope > header,:scope > .account,#toolbar,#telemetry,#sidebar,#pages,#dock,#simulation')];
