@@ -27,7 +27,7 @@ import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
 import {readAutoCadProject} from './autocad-project-import.mjs?v=3';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
-import {validateSchematic} from './circuit-validation.mjs?v=f654dcfc7696316d';
+import {validateSchematic} from './circuit-validation.mjs?v=176db986ab66e536';
 import {collectWiringNets,collectCrossSheetLinks} from './wiring-reference.mjs?v=fd82e099df5e3eac';
 import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs?v=3';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=266752e9f6f1fe70';
@@ -3989,7 +3989,7 @@ function openWiringReference(){
 }
 function openCircuitValidation(){
  openMenuPanel('Schematic validation');
- const findings=validateSchematic(doc,{nets,normalizeCircuit,pinOffsets,sourceParts,isDcSource});
+ const findings=validateSchematic(doc,{nets,normalizeCircuit,pinOffsets,sourceParts,isDcSource,isSpsAuxiliaryCoil});
  for(const link of collectCrossSheetLinks(pages,{nets,sourceParts})){
    if(link.endpoints.every(end=>end.index===page))findings.push({severity:'Error',
      message:'Missing matching sheet for connection '+link.name+'.',ids:link.endpoints.map(end=>end.wireId)});
