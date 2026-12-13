@@ -33,7 +33,10 @@ export function validateSchematic(sheet,{nets,normalizeCircuit,pinOffsets,source
    const open=pinOffsets(part).flatMap((_,index)=>{
      const terminal=definition?.terminals?.[index]??part.customTerminals?.[index];
      const pin=terminal?.label??terminal?.localNumber??definition?.pins?.[index]??String(index+1);
-     if(terminal?.optional||/^(?:n\.?c\.?|reserved|no connect)$/i.test(pin)||terminals.has(terminalKey(part.id,index)))return [];
+     const wired=terminals.has(terminalKey(part.id,index));
+     const noConnect=(terminal?.electricalType??terminal?.kind)==='no-connect';
+     if(noConnect&&wired)add('Error',label(part)+' has a wire on no-connect pin '+(terminal.localNumber??terminal.id)+'.',[part.id]);
+     if(noConnect||terminal?.optional||/^(?:n\.?c\.?|reserved|no connect)$/i.test(pin)||wired)return [];
      return [pin];
    });
    if(open.length)add('Warning',label(part)+' has unconnected terminals: '+open.join(', ')+'.',[part.id]);

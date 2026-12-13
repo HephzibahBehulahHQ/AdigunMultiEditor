@@ -27,7 +27,7 @@ function route(){
  if(!open)return;
  if(studioRequested){dispatchEvent(new Event('resize'));return}
  studioRequested=true;
- import('./editor.js?v=04e7f824f016ddb1').catch(showStudioLoadError);
+ import('./editor.js?v=99482425379adb1a').catch(showStudioLoadError);
 }
 addEventListener('hashchange',route);
 route();

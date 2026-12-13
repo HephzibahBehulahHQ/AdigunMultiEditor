@@ -27,7 +27,7 @@ import {readVisioFile} from './visio-import.mjs';
 import {readLucidFile} from './lucid-import.mjs';
 import {readAutoCadProject} from './autocad-project-import.mjs?v=3';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
-import {validateSchematic} from './circuit-validation.mjs?v=65c9931a462b8af3';
+import {validateSchematic} from './circuit-validation.mjs?v=cce509deac90aeb0';
 import {collectWiringNets,collectCrossSheetLinks} from './wiring-reference.mjs?v=fd82e099df5e3eac';
 import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs?v=3';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=266752e9f6f1fe70';
