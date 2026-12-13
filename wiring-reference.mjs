@@ -19,10 +19,12 @@ export function collectWiringNets(sheet,{nets,sourceParts,includeEmpty=false}){
        const part=byId.get(anchor.part),source=sourceParts[part?.type];
        if(!part||source?.logical||source?.source==='AdigunDrawSheet')continue;
        const terminal=part.customTerminals?.[anchor.pin]??source?.terminals?.[anchor.pin];
+       const terminalNumber=terminal?.localNumber??(/^[0-9]+$/.test(terminal?.id??'')?terminal.id:undefined);
        const number=terminal?.localNumber??source?.pins?.[anchor.pin]??String(anchor.pin+1);
        group.terminals.set(JSON.stringify([part.id,anchor.pin]),{
          partId:part.id,type:part.type,designator:part.designator||part.type,pin:anchor.pin,
-         terminalId:terminal?.id??number,label:terminal?.label??number
+         terminalId:terminal?.id??number,label:terminal?.label??number,
+         ...(terminalNumber===undefined?{}:{terminalNumber})
        });
      }else if(!wire.continuations?.some(link=>link.side===side)){
        group.ends.push({wireId:wire.id,x:anchor.x,y:anchor.y,j:anchor.j});
