@@ -1,26 +1,45 @@
 name: Validate independent account backend source
 on:
   pull_request:
-    paths: ['supabase/**', 'tests/product-account-*', '.github/workflows/backend-source-tests.yml']
+    paths: ['supabase/**', 'tests/product-account-*', 'tests/fixtures/local-postgres-auth-shims.sql', '.github/workflows/backend-source-tests.yml']
   push:
     branches: [main]
-    paths: ['supabase/**', 'tests/product-account-*', '.github/workflows/backend-source-tests.yml']
+    paths: ['supabase/**', 'tests/product-account-*', 'tests/fixtures/local-postgres-auth-shims.sql', '.github/workflows/backend-source-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   source-and-loopback:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16.9
+        env:
+          POSTGRES_PASSWORD: local-only-ci-fixture
+          POSTGRES_DB: multieditor_contract_fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres -d multieditor_contract_fixture"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /supabase/
+            /tests/product-account-*
+            /tests/fixtures/local-postgres-auth-shims.sql
+            /scripts/stage-pages.mjs
+            /index.html
+            /CNAME
+            /.well-known/hb-product.json
+            /.github/workflows/backend-source-tests.yml
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
       - name: Verify isolated account contract and private artifact boundary
-        run: node --test tests/product-account-edge.test.mjs tests/product-account-provider.test.mjs tests/product-account-source-boundary.test.mjs
+        run: node --test tests/product-account-edge.test.mjs tests/product-account-provider.test.mjs tests/product-account-source-boundary.test.mjs tests/product-account-hardening.test.mjs
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
         with:
           deno-version: v2.9.9
@@ -28,3 +47,9 @@ jobs:
         run: deno check supabase/functions/adigunmultieditor-accounts/index.ts
       - name: Exercise actual Deno transport on loopback only
         run: deno test --allow-net=127.0.0.1 tests/product-account-deno-transport.test.ts
+      - name: Execute draft SQL and role/lease rollback fixture in isolated PostgreSQL
+        # Actual PostgreSQL execution with minimal Auth shims; NOT hosted Supabase/JWT acceptance.
+        run: |
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d multieditor_contract_fixture -v ON_ERROR_STOP=1 < tests/fixtures/local-postgres-auth-shims.sql
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d multieditor_contract_fixture -v ON_ERROR_STOP=1 --single-transaction < supabase/migrations/DRAFT_adigunmultieditor_product_accounts.sql
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d multieditor_contract_fixture -v ON_ERROR_STOP=1 < supabase/tests/adigunmultieditor_account_isolation.sql

@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {stageSite} from '../scripts/stage-pages.mjs';
 const base=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const sqlPath='supabase/migrations/DRAFT_adigunmultieditor_product_accounts.sql';
-const privateFiles=['.github/workflows/backend-source-tests.yml','supabase/ACCOUNT_CHECKPOINT.md',...['product-account-edge.test.mjs','product-account-provider.test.mjs','product-account-source-boundary.test.mjs','product-account-deno-transport.test.ts'].map(n=>'tests/'+n),'supabase/config.toml',sqlPath,...['index.ts','account-core.mjs','edge-transport.mjs','provider-adapter.mjs'].map(n=>'supabase/functions/adigunmultieditor-accounts/'+n)];
+const privateFiles=['tests/product-account-hardening.test.mjs','tests/fixtures/local-postgres-auth-shims.sql','supabase/tests/adigunmultieditor_account_isolation.sql','.github/workflows/backend-source-tests.yml','supabase/ACCOUNT_CHECKPOINT.md',...['product-account-edge.test.mjs','product-account-provider.test.mjs','product-account-source-boundary.test.mjs','product-account-deno-transport.test.ts'].map(n=>'tests/'+n),'supabase/config.toml',sqlPath,...['index.ts','account-core.mjs','edge-transport.mjs','provider-adapter.mjs'].map(n=>'supabase/functions/adigunmultieditor-accounts/'+n)];
 test('current public allowlist excludes every server/migration/test source while preserving native entry bytes',()=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'multieditor-account-stage-')),input=path.join(temp,'source'),output=path.join(temp,'published');
  try{
