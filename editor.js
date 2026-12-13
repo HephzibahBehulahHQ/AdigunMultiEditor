@@ -2333,9 +2333,8 @@ canvas.addEventListener('drop',e=>{const type=e.dataTransfer.getData('applicatio
 function setPage(index,persist=true){if(run)toggleRun(false);
  simulationFailure='';
  cancelDrag();
- closeInspector();
+ closePanels();
  lastPartClick=null;
- if(drawingReports.has(flyout.dataset.name)||['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();
  if(mode==='Freehand'||mode==='Edit Waypoints'||isMeasurementMode())selectMode('Select');
  setPlacement(null);
  cursor=undefined;
