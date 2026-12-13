@@ -6035,7 +6035,9 @@ for(const entry of powerLabWegMotors){
    specifications:{...entry.ratings,...entry.conditions,
      'Rated operating points':operating.lineVoltageV.map((voltage,i)=>voltage+' V / '+operating.lineCurrentA[i]+' A').join(' · '),
      'Rated speed':{value:operating.speedRpm,unit:'rpm'},
-     Source:entry.source.url,'Source page':entry.source.page},
+     Source:entry.source.url,'Source page':entry.source.page,
+     'Additional documented operating points':entry.referenceOperatingPoints,
+     'Article datasheet':entry.source.supplemental?.[0]?.url},
    circles:[[0,0,23,'none']],labels:[['M 3~',0,4],...points.map(([x,y],i)=>[entry.terminals[i].group,x*.87,y-5])],
    previewBounds:'-96 '+(top-5)+' 192 '+(bottom-top+10),
    documentation:'The recorded NEMA leads can be wired individually. Winding links and operating simulation require the model-specific connection diagram.'
