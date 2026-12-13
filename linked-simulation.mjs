@@ -35,9 +35,12 @@ export function linkedSimulationCircuit(sheets,activeIndex){
    for(const part of sheet.parts){
      if(sourceParts[part.type]?.logical)continue;
      const cpu=resolveBackplaneCpu(sheet,part);
-     const properties=part.properties?.backplaneCpu
-       ?{...part.properties,backplaneCpu:cpu?'id:'+unique(index,cpu.id):''}
-       :part.properties;
+     const {backplaneCpu,linkedCoilId}=part.properties??{};
+     const properties=backplaneCpu||linkedCoilId?{
+       ...part.properties,
+       ...(backplaneCpu?{backplaneCpu:cpu?'id:'+unique(index,cpu.id):''}:{}),
+       ...(linkedCoilId?{linkedCoilId:unique(index,linkedCoilId)}:{})
+     }:part.properties;
      parts.push({...part,id:unique(index,part.id),properties,
        designator:index===activeIndex?part.designator:name+' / '+part.designator});
    }

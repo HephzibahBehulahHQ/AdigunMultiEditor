@@ -16,7 +16,7 @@ import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=43';
 import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset,formatOnboardAnalogInputs} from './simulation.mjs?v=33157bf0b55fdb04';
-import {linkedSimulationCircuit} from './linked-simulation.mjs?v=33157bf0b55fdb04';
+import {linkedSimulationCircuit} from './linked-simulation.mjs?v=7940303019f68dfd';
 import {readSpsElectricalProject} from './sps-project-import.mjs?v=fc61bdbc206efeb7';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
 import {readSimulatorSchematic} from './simulator-project-import.mjs?v=453ae58621345aec';
