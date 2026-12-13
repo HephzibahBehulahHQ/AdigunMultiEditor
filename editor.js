@@ -2889,7 +2889,7 @@ function toggleRun(value){
  }
  if(run&&dcResults.length&&!refreshSimulationPanel)notice(dcResults.map(result=>result.designator+' '+simulationReading(result)).join(' · '));
 }
-const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>menuActions['Select All'](),'Toggle grid':()=>setDiagramFormat('grid',doc.format?.grid===false),'Switch elbow':switchElbow,'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
+const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>menuActions['Select All'](),'Toggle grid':()=>setDiagramFormat('grid',doc.format?.grid===false),'Switch elbow':switchElbow,'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),Library:()=>toggleLibrary(),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
  Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
  Wire:()=>{choose(null);selectMode('Wire');notice('Click a terminal to start a wire')},
  'Measure Distance':()=>{choose(null);selectMode('Measure Distance');notice('Click two points to measure distance')},
@@ -4695,7 +4695,7 @@ function searchCommands(){
  const search=document.createElement('input'),results=document.createElement('div');
  search.type='search';search.placeholder=translateMenu('Search commands');search.setAttribute('aria-label',search.placeholder);
  flyout.append(search,results);
- const commands=[],seen=new Set();
+ const commands=new Map();
  function collect(menu,items,prefix=''){
    for(const entry of items){
      if(Array.isArray(entry)&&entry.length>1){
@@ -4704,9 +4704,10 @@ function searchCommands(){
      }
      const command=prefix+(Array.isArray(entry)?entry[0]:entry);
      const key=librarySearchText(command);
-     if(command!=='Search'&&!seen.has(key)&&(Object.hasOwn(actions,command)||Object.hasOwn(menuActions,command)||flyoutActions.has(command))){
-       seen.add(key);
-       commands.push({command,label:translateCommand(menu+' / '+command),original:menu+' / '+command});
+     if(command!=='Search'&&(Object.hasOwn(actions,command)||Object.hasOwn(menuActions,command)||flyoutActions.has(command))){
+       const original=menu+' / '+command;
+       if(!commands.has(key))commands.set(key,[]);
+       commands.get(key).push({command,label:translateCommand(original),original});
      }
    }
  }
@@ -4716,13 +4717,17 @@ function searchCommands(){
  try{
    for(const plugin of readPlugins())for(const item of plugin.commands){
      const label='Plugins / '+plugin.name+' / Insert '+item.label;
-     commands.push({label,original:label,pluginCommand:item});
+     commands.set(item,[{label,original:label,pluginCommand:item}]);
    }
  }catch{}
  function render(){
    const query=librarySearchText(search.value).trim();
    const words=query.split(/\s+/);
-   const matches=commands.filter(({label,original})=>words.every(word=>librarySearchText(label).includes(word)||librarySearchText(original).includes(word)));
+   const matches=[...commands.values()].flatMap(paths=>{
+     const match=paths.find(({label,original})=>words.every(word=>
+       librarySearchText(label).includes(word)||librarySearchText(original).includes(word)));
+     return match?[match]:[];
+   });
    if(query){
      const exact=({label,original})=>[label,original].some(text=>librarySearchText(text.split(' / ').at(-1))===query);
      matches.sort((a,b)=>Number(exact(b))-Number(exact(a)));
@@ -5220,7 +5225,6 @@ studio.addEventListener('click',e=>{
  if(!flyout.contains(b))lastMenuTrigger=b;
  closePanels();
  if(open)return;
- if(action==='Library'){toggleLibrary();return}
  if((Object.hasOwn(menus,action)&&b.closest('#menus'))||flyoutActions.has(action)){
    showCommandPanel(action,lastMenuTrigger||overflowTrigger);
    if(e.detail===0)flyout.querySelector(':scope > button:not(:disabled), :scope > details > summary')?.focus();
