@@ -1057,7 +1057,13 @@ const componentPanel=$('componentPanel'), propertyPanel=$('propertyPanel');
 const componentSearch=$('componentSearch'), componentDetails=$('componentDetails'), propertyFields=$('propertyFields');
 let displayedPart=null,displayedFormat,displayedWire,displayedDiagram;
 const libraryGroups=createLibraryGroups(sourceParts);
-const librarySearchIndex=new Map();
+const librarySearchIndex=new Map(),libraryAliases=new Map();
+for(const [type,source] of Object.entries(sourceParts)){
+ const canonical=source.libraryAliasOf;
+ if(!canonical||!Object.hasOwn(sourceParts,canonical))continue;
+ if(!libraryAliases.has(canonical))libraryAliases.set(canonical,[]);
+ libraryAliases.get(canonical).push(type,type.split(':').at(-1),source.short,source.model);
+}
 const librarySearchText=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const compactPartNumber=value=>librarySearchText(value).replace(/[^a-z0-9]/g,'');
 const orderCodeFields=new Set([
@@ -1081,10 +1087,10 @@ function renderLibrary(){
      if(!librarySearchIndex.has(type)){
        const source=sourceParts[type];
        const orderCodes=componentOrderCodes(source);
-       const identifiers=[type.split(':').at(-1),source?.short,source?.model,source?.orderCode,source?.partNumber,...orderCodes];
+       const identifiers=[type.split(':').at(-1),source?.short,source?.model,source?.orderCode,source?.partNumber,...orderCodes,...(libraryAliases.get(type)??[])];
        const name=[
          type,category,...parts[type].slice(0,2),source?.short,source?.model,source?.manufacturer,source?.package,
-         source?.source,source?.secondarySource?.name,source?.keywords,source?.orderCode,source?.partNumber,...orderCodes,...(source?.pins||[])
+         source?.source,source?.secondarySource?.name,source?.keywords,source?.orderCode,source?.partNumber,...orderCodes,...(libraryAliases.get(type)??[]),...(source?.pins||[])
        ].join(' ');
        librarySearchIndex.set(type,{text:librarySearchText(name),ids:identifiers.map(compactPartNumber).filter(Boolean)});
      }
