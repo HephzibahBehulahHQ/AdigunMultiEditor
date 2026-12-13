@@ -2,10 +2,29 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {conductiveGroups,importCircuit,nets,parts,sourceParts} from '../circuit.mjs';
 import {readSpsElectricalProject} from '../sps-project-import.mjs';
+import {readSimulatorSchematic} from '../simulator-project-import.mjs';
 import {dcSimulationSupport,evaluateControl,evaluateMotors,solveAcSweep,solveDC,solveRlcTransient} from '../simulation.mjs';
 
 const wire=(id,a,aPin,b,bPin)=>({id,a:{part:a,pin:aPin},b:{part:b,pin:bPin}});
 const makePart=(id,type,properties={})=>({id,type,designator:id.toUpperCase(),value:parts[type][1],properties});
+
+test('Simulator imports use native part identities and map logical EEPROM and IR terminals',()=>{
+  const devices=[
+    ['active.24lc02b-ip','simulator:microchip.24lc02b-i-p',{GND:3,SDA:4,SCL:5,WP:6,VCC:7}],
+    ['sensor.vishay-tsop38438','simulator:vishay.tsop38438',{OUT:0,GND:1,VCC:2}]
+  ];
+  for(const [libraryId,type,terminals] of devices){
+    const schematic=readSimulatorSchematic({
+      schemaVersion:1,metadata:{name:'Terminal mapping'},
+      components:[{libraryId,instanceId:'u',reference:'U1',position:{schematic:[0,0]}},
+        ...Object.keys(terminals).map((_,i)=>({libraryId:'passive.resistor',instanceId:'r'+i,reference:'R'+i,
+          position:{schematic:[240,120*i]}}))],
+      nets:Object.keys(terminals).map((name,i)=>({endpoints:['u:'+name,'r'+i+':1']}))
+    }).pages[0];
+    assert.equal(schematic.parts[0].type,type);
+    assert.deepEqual(schematic.wires.map(wire=>wire.a),Object.values(terminals).map(pin=>({part:'u',pin})));
+  }
+});
 
 test('compact Eplan variants retain the declared rail bond and independent motor terminals',()=>{
   const rail=makePart('x1','eplan:phoenix-contact-3212147-rail-view');
