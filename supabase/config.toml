@@ -1,0 +1,5 @@
+project_id = "adigunmultieditor"
+
+[functions.adigunmultieditor-accounts]
+verify_jwt = false
+entrypoint = "./functions/adigunmultieditor-accounts/index.ts"
