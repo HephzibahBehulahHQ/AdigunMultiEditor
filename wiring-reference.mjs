@@ -1,3 +1,9 @@
+const fixedLinkCategories=new Set([
+ 'Terminal Blocks','Terminals and wiring','Wiring & Cables',
+ 'Electrical · Verified DIN-rail terminal','Electrical · Verified protective-earth terminal',
+ 'Installation connectors','PCB connectors','Connectors and interconnects'
+]);
+
 export function collectWiringNets(sheet,{nets,sourceParts,includeEmpty=false}){
  const byId=new Map(sheet.parts.map(part=>[part.id,part]));
  // Only fixed terminal and cable links belong in a wiring report.
@@ -5,7 +11,7 @@ export function collectWiringNets(sheet,{nets,sourceParts,includeEmpty=false}){
    const source=sourceParts[part.type];
    return source?.modelId==='ideal-terminal-block'&&source.wiring?.length&&!source.knife&&
      !source.switchingSequence&&!source.switchedContacts&&
-     /^(?:Terminal Blocks|Terminals and wiring|Wiring & Cables|Electrical · Verified (?:DIN-rail|protective-earth) terminal)$/.test(source.category);
+     fixedLinkCategories.has(source.category);
  });
  const roots=nets({parts:fixedLinks,wires:sheet.wires}),groups=new Map();
  for(const wire of sheet.wires){

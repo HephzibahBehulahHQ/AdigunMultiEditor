@@ -927,3 +927,16 @@ test('wiring reports include fixed terminal and cable links while keeping breake
   breaker.properties.knifePosition='open';
   assert.deepEqual(report(),expected);
 });
+test('wiring reports follow documented mating contacts without joining connector poles',()=>{
+  const models=[
+    ['eplan:wago-770-102_041-000',[[0,1,2],[3,4,5]]],
+    ['eplan:wago-2091-1102',[[0,1],[2,3]]],
+    ['simulator:schmalztech.st-0603-4',Array.from({length:8},(_,i)=>[i*2,i*2+1])]
+  ];
+  for(const [type,groups] of models){
+    const connector=makePart('x',type);
+    const wires=sourceParts[type].terminals.map((_,pin)=>({id:String(pin),a:{part:'x',pin},b:{x:200,y:pin*20}}));
+    const report=collectWiringNets({parts:[connector],wires},{nets,sourceParts});
+    assert.deepEqual(report.map(net=>net.wireIds),groups.map(group=>group.map(String)),type);
+  }
+});
