@@ -28,6 +28,8 @@ function importProperties(component,definition,inputs){
  }
  if(fields.pressed&&typeof active==='boolean')properties.pressed=String(active);
  if(fields.actuated&&typeof active==='boolean')properties.actuated=String(active);
+ if(!component.coilRef&&fields.switchingStep?.choices?.[2]==='Actuated'&&typeof active==='boolean')
+   properties.switchingStep=active?'2':'1';
  if(fields.switchingStep&&component.type==='selectorSwitch')
    properties.switchingStep=component.selectorPosition==='II'||!component.selectorPosition&&active===true?'2':'1';
  if(component.type==='overloadNC'||component.type==='siemens3RU21264BC0OverloadRelay')

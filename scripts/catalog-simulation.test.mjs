@@ -856,3 +856,15 @@ test('Simulator branches retain shared junctions and documented conductor appear
   assert.equal(net.junctions.length,1);
   assert.deepEqual(net.looseEnds,[]);
 });
+test('AdigunSPs imports the saved manual states of normally-open and normally-closed contacts',()=>{
+  const read=(type,active)=>readSpsElectricalProject({electrical:{
+    components:[{id:'p',type,reference:'P1',tag:'Guard',x:0,y:0}],
+    inputStates:{Guard:active},wires:[]
+  }}).pages[0].parts[0];
+  for(const [type,active,closed] of [['limitSwitchNO',true,true],['limitSwitchNO',false,false],
+    ['temperatureSwitchNC',true,false],['temperatureSwitchNC',false,true]]){
+    const part=read(type,active);
+    assert.equal(part.properties.switchingStep,active?'2':'1');
+    assert.deepEqual(conductiveGroups(part),closed?[[0,1]]:[]);
+  }
+});
