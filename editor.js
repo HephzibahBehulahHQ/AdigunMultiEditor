@@ -28,7 +28,7 @@ import {readLucidFile} from './lucid-import.mjs';
 import {readAutoCadProject} from './autocad-project-import.mjs?v=3';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs?v=3';
-import {collectWiringNets,collectCrossSheetLinks} from './wiring-reference.mjs?v=5227f1b30f33f5bb';
+import {collectWiringNets,collectCrossSheetLinks} from './wiring-reference.mjs?v=8a327f258baf3873';
 import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs?v=3';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=266752e9f6f1fe70';
 import {installDesktopApp} from './desktop-install.mjs';
@@ -3967,8 +3967,9 @@ function openWiringReference(){
  for(const entry of entries){
    const details=document.createElement('details'),heading=document.createElement('summary'),list=document.createElement('ul'),locate=document.createElement('button');
    heading.textContent=entry.name+' · '+[...new Set(entry.terminals.map(terminal=>terminal.designator))].join(', ');
-   for(const {designator,label} of entry.terminals){
-     const item=document.createElement('li');item.textContent=designator+' · '+label;list.append(item);
+   for(const {designator,label,terminalNumber} of entry.terminals){
+     const pinNumber=terminalNumber!==undefined&&String(terminalNumber)!==label?' (pin '+terminalNumber+')':'';
+     const item=document.createElement('li');item.textContent=designator+' · '+label+pinNumber;list.append(item);
    }
    for(const {x,y} of entry.looseEnds){
      const item=document.createElement('li');item.textContent=`Loose end at (${x}, ${y})`;list.append(item);
