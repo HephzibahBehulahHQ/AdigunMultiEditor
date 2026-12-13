@@ -810,3 +810,23 @@ test('winding-only XGL models preserve DC resistance and reject AC extrapolation
   setAc(doc);
   assert.throws(()=>solveDC(doc),/No frequency-dependent AC model/);
 });
+test('Simulator XGL imports select the source impedance or winding model and retain pin order',()=>{
+  for(const [libraryId,model] of [['coilcraft.xgl5020-821mec','simulator-xgl-impedance'],
+    ['coilcraft.xgl5020-500mec','simulator-xgl-winding']]){
+    const schematic=readSimulatorSchematic({
+      schemaVersion:1,metadata:{name:'Winding model'},
+      components:[
+        {libraryId,instanceId:'l',reference:'L1',position:{schematic:[0,0]}},
+        {libraryId:'passive.resistor',instanceId:'r',reference:'R1',position:{schematic:[240,0]}}
+      ],
+      nets:[{endpoints:['l:1','r:2']},{endpoints:['l:2','r:1']}],
+      schematicWires:[{id:'route',from:'l:2',to:'r:1',waypoints:[[80,40],[160,40]]}]
+    }).pages[0];
+    assert.equal(schematic.parts[0].type,libraryId);
+    assert.equal(sourceParts[schematic.parts[0].type].modelId,model);
+    assert.deepEqual(schematic.wires.map(wire=>[wire.a,wire.b]),[
+      [{part:'l',pin:0},{part:'r',pin:1}],[{part:'l',pin:1},{part:'r',pin:0}]
+    ]);
+    assert.deepEqual(schematic.wires[1].via,[{x:80,y:40},{x:160,y:40}]);
+  }
+});
