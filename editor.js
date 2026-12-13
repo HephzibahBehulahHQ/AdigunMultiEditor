@@ -57,7 +57,7 @@ let workspaceActive=false,workspaceDirty=false;
 let savedProjectState;
 clearAutomaticProjectSaves();
 let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectedPart;
-let lastPartClick; let view={x:innerWidth/2,y:innerHeight/2,k:1};
+let lastPartClick; let view=centeredView();
 let placementProperties,placementFragment;
 let refreshSimulationPanel;
 let lastMenuTrigger;
@@ -148,7 +148,7 @@ function openProject(key){
    if(!canReplaceWorkspace())return;
    rememberProject(key);
    projectKey=key;pages=loaded;pageHistories.length=0;workspaceActive=true;setWorkspaceDirty(false);
-   view={x:innerWidth/2,y:innerHeight/2,k:1};
+   view=centeredView();
    $('title').value=saved.title||'Untitled Circuit';
    savedProjectState={title:$('title').value,pages:JSON.stringify(pages)};
    setPage(0,false);
@@ -161,7 +161,7 @@ function newProject(){
  savedProjectState=undefined;
  workspaceActive=false;setWorkspaceDirty(false);
  $('title').value='Untitled Circuit';
- view={x:innerWidth/2,y:innerHeight/2,k:1};
+ view=centeredView();
  setPage(0,false);
 }
 function replace(next){if(run)toggleRun(false);if(drawingReports.has(flyout.dataset.name)||['Canvas layers','Settings','Grid settings'].includes(flyout.dataset.name))closePanels();editingGroup=undefined;doc=next;pages[page]=doc;if(tagFilter&&!doc.parts.some(part=>componentTags(part).includes(tagFilter)))tagFilter='';markWorkspaceEdited();draw()}
@@ -2040,22 +2040,29 @@ canvas.addEventListener('wheel',e=>{
  const {x,y}=canvasPoint(e.clientX,e.clientY);
  setZoom(view.k*Math.exp(-e.deltaY*.0015),x,y);
 },{passive:false});
-function fit(){
- if(!doc.parts.length&&!doc.wires.length&&!doc.graphics?.length){view={x:innerWidth/2,y:innerHeight/2,k:1};draw();return}
- const content=world.getBBox(),frame=canvas.getBoundingClientRect();
+function centeredView(){
+ return {x:(canvas.clientWidth||innerWidth)/2,y:(canvas.clientHeight||innerHeight)/2,k:1};
+}
+function drawingViewport(){
+ const frame=canvas.getBoundingClientRect();
  const visibleBounds=control=>control.getClientRects().length&&getComputedStyle(control).visibility==='visible'?control.getBoundingClientRect():null;
  const edges=(names,side)=>names.map(name=>visibleBounds($(name))).filter(Boolean).map(bounds=>bounds[side]);
  const toolbarBottom=Math.max(frame.top,...edges(['toolbar','telemetry'],'bottom'));
  const controlsTop=Math.min(frame.bottom,...edges(['dock','simulation','pages'],'top'));
  const top=toolbarBottom+18,bottom=controlsTop-18;
- const availableHeight=Math.max(1,bottom-top);
  const library=visibleBounds(componentPanel),properties=visibleBounds(propertyPanel);
  let left=library?Math.max(frame.left+45,library.right+18):frame.left+45;
  let right=properties?Math.min(frame.right-45,properties.left-18):frame.right-45;
  if(right-left<80){left=frame.left+18;right=frame.right-18}
- const availableWidth=Math.max(1,right-left);
- const k=Math.min(2,availableWidth/Math.max(1,content.width),availableHeight/Math.max(1,content.height));
- view={k,x:(left+right)/2-frame.left-(content.x+content.width/2)*k,y:(top+bottom)/2-frame.top-(content.y+content.height/2)*k};draw();
+ return {x:(left+right)/2-frame.left,y:(top+bottom)/2-frame.top,
+   width:Math.max(1,right-left),height:Math.max(1,bottom-top)};
+}
+function fit(){
+ const visible=visibleCanvasItems();
+ if(!visible.parts.length&&!visible.wires.length&&!doc.graphics?.length){view=centeredView();draw();return}
+ const content=world.getBBox(),frame=drawingViewport();
+ const k=Math.min(2,frame.width/Math.max(1,content.width),frame.height/Math.max(1,content.height));
+ view={k,x:frame.x-(content.x+content.width/2)*k,y:frame.y-(content.y+content.height/2)*k};draw();
 }
 function duplicate(fragment=clipboard,offset={x:40,y:40}){
  if(!fragment?.parts.length&&!fragment?.wires.length)return;
@@ -2312,7 +2319,7 @@ function setPage(index,persist=true){if(run)toggleRun(false);
  page=index;doc=pages[page];selection.clear();pending=null;hover=null;
  const pageHistory=pageHistories[index]??={undo:[],redo:[]};
  undo=pageHistory.undo;redo=pageHistory.redo;
- if(!previous||switching)view=pageHistory.view?{...pageHistory.view}:{x:innerWidth/2,y:innerHeight/2,k:1};
+ if(!previous||switching)view=pageHistory.view?{...pageHistory.view}:centeredView();
  if(persist)markWorkspaceEdited();
  else updatePagePicker();
  draw();
@@ -2426,7 +2433,7 @@ function openProjectData(value,{append=false}={}){
  projectKey=null;pages=loaded;pageHistories.length=0;
  savedProjectState=undefined;
  $('title').value=typeof value.title==='string'?value.title:'Untitled Circuit';
- view={x:innerWidth/2,y:innerHeight/2,k:1};
+ view=centeredView();
  setPage(0);
  return true;
 }
@@ -3862,7 +3869,8 @@ function openCrossSheetConnections(){
        const active=doc.wires.find(wire=>wire.id===end.wireId);
        if(active){
          const {x,y}=endpoint(doc,active[end.side]);
-         view.x=innerWidth/2-x*view.k;view.y=innerHeight/2-y*view.k;
+         const frame=drawingViewport();
+         view.x=frame.x-x*view.k;view.y=frame.y-y*view.k;
        }
        selectOnly(doc.wires.filter(wire=>ids.has(wire.id)));
      };
