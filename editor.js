@@ -2175,7 +2175,10 @@ function transform(key){
      for(const route of routes)for(const {x,y} of route){
        left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
      }
-     const center=snapped({x:(left+right)/2,y:(top+bottom)/2});
+     const midpoint={x:(left+right)/2,y:(top+bottom)/2};
+     const center=snapped(midpoint),anchor=routes[0][0];
+     // Choose the grid point toward the same endpoint when the midpoint falls between grid lines.
+     for(const axis of ['x','y'])if(center[axis]-midpoint[axis]===10&&anchor[axis]<midpoint[axis])center[axis]-=20;
      const transformPoint=point=>{
        const dx=point.x-center.x,dy=point.y-center.y;
        const [x,y]=key==='r'?[-dy,dx]:key==='x'?[-dx,dy]:[dx,-dy];
