@@ -1,7 +1,13 @@
 export function collectWiringNets(sheet,{nets,sourceParts,includeEmpty=false}){
  const byId=new Map(sheet.parts.map(part=>[part.id,part]));
- // A wiring reference stays the same when a relay or switch changes state.
- const roots=nets({parts:[],wires:sheet.wires}),groups=new Map();
+ // Only fixed terminal and cable links belong in a wiring report.
+ const fixedLinks=sheet.parts.filter(part=>{
+   const source=sourceParts[part.type];
+   return source?.modelId==='ideal-terminal-block'&&source.wiring?.length&&!source.knife&&
+     !source.switchingSequence&&!source.switchedContacts&&
+     /^(?:Terminal Blocks|Terminals and wiring|Wiring & Cables|Electrical · Verified (?:DIN-rail|protective-earth) terminal)$/.test(source.category);
+ });
+ const roots=nets({parts:fixedLinks,wires:sheet.wires}),groups=new Map();
  for(const wire of sheet.wires){
    const root=roots.get(wire.id);
    if(!groups.has(root))groups.set(root,{wireIds:[],conductors:[],terminals:new Map(),ends:[],junctions:new Map()});

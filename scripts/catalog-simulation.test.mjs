@@ -914,3 +914,16 @@ test('linked sheet simulation scopes auxiliary coil references to their source s
   }
   assert.equal(contact.properties.linkedCoilId,'k');
 });
+test('wiring reports include fixed terminal and cable links while keeping breaker poles out',()=>{
+  const terminal=makePart('x','sps:phoenix-contact:3209549');
+  const cable=makePart('w','eplan:lapp-1119504');
+  const breaker=makePart('q','powerlab:schneider-electric:gv3p13',{knifePosition:'closed'});
+  const wires=[...Array.from({length:3},(_,pin)=>({id:'x'+pin,a:{part:'x',pin},b:{x:0,y:pin*20}})),
+    ...Array.from({length:4},(_,pin)=>({id:'w'+pin,a:{part:'w',pin},b:{x:100,y:pin*20}})),
+    ...Array.from({length:2},(_,pin)=>({id:'q'+pin,a:{part:'q',pin},b:{x:200,y:pin*20}}))];
+  const report=()=>collectWiringNets({parts:[terminal,cable,breaker],wires},{nets,sourceParts}).map(net=>net.wireIds);
+  const expected=[['x0','x1','x2'],['w0','w1'],['w2','w3'],['q0'],['q1']];
+  assert.deepEqual(report(),expected);
+  breaker.properties.knifePosition='open';
+  assert.deepEqual(report(),expected);
+});
