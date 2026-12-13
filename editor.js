@@ -5177,7 +5177,10 @@ const menuActions={
    setDiagramFormat('mathematicalTypesetting',enabled);
    if(enabled)notice('Wrap inline equations in \\( ... \\), for example \\(P=I^2R\\).');
  },
- 'Collapse/Expand':()=>studio.classList.toggle('compact-header'),
+ 'Collapse/Expand':()=>{
+   studio.classList.toggle('compact-header');
+   layoutHud();
+ },
  'Copy on Connect':()=>{
    const enabled=doc.format?.copyOnConnect!==true;
    setDiagramFormat('copyOnConnect',enabled);
