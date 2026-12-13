@@ -3098,9 +3098,12 @@ function editGeometry(){
      flyout.hidden=true;
    };
  }else{
+   const relationship=wire.style?.relationship;
+   const elbow=!wire.via?.length&&Object.hasOwn(drawsheetElbows,relationship)?drawsheetElbows[relationship]:null;
+   const initialBend=elbow?elbow.axis==='y':Boolean(wire.bend);
    const bendChoice=geometryOption(form,'Route first',[
      ['Horizontal','false'],['Vertical','true']
-   ],String(Boolean(wire.bend)));
+   ],String(initialBend));
    const vertices=document.createElement('div'),add=document.createElement('button'),rows=new Map();
    const junctionFields=new Map(),endpointFields=new Map();
    add.type='button';add.textContent='Add waypoint';form.append(vertices,add);
@@ -3142,8 +3145,10 @@ function editGeometry(){
        const next=read();
        if(next.x!==point.x||next.y!==point.y)junctions.set(id,next);
      }
-     if(Object.keys(ends).length||junctions.size||JSON.stringify(via)!==JSON.stringify(wire.via??[])||bend!==Boolean(wire.bend))edit(()=>{
+     if(Object.keys(ends).length||junctions.size||JSON.stringify(via)!==JSON.stringify(wire.via??[])||bend!==initialBend)edit(()=>{
        Object.assign(wire,ends,{via,bend});
+       if(elbow&&!via.length&&bend!==initialBend)wire.style.relationship=bend?
+         'drawsheet-vertical-elbow':'drawsheet-horizontal-elbow';
        if(junctions.size)for(const connection of doc.wires){
          for(const point of [connection.a,connection.b,...(connection.via??[])]){
            const next=junctions.get(point.j);
