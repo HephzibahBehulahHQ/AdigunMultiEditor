@@ -5713,10 +5713,14 @@ for(const entry of [...powerLabMiniatureBreakers,...powerLabResidualAndSwitches,
 
    wiring:groups,knife:{open:open.join(' '),closed:closed.join(' ')},
    fields:{knifePosition:{type:'choice',label:isolator?'Switch position':'Breaker state',default:'closed',choices:{closed:'Closed',open:isolator?'Open':'Open / tripped'}},
+     ...(motor?{thermalSettingA:{type:'number',label:'Thermal dial setting (A)',default:'',
+       min:entry.ratings.thermalMinA,max:entry.ratings.thermalMaxA}}:{}),
      marking:{type:'string',default:'',maximumLength:40}},
    specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
    labels,previewBounds:(points[0][0]-22)+' -83 '+((count-1)*40+50)+' 169',
-   documentation:'All poles switch together. Each pole remains electrically separate. Ratings are catalog data. Trip timing and fault interruption are outside the manual model.'
+   documentation:'All poles switch together and stay electrically separate. '+
+     (motor?'The thermal dial records the specified current setting. ':'')+
+     'The manual model simulates closed and open states.'
  };
  parts[id]=[name,nameplate,paths.join(' '),points];
 }

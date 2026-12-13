@@ -1,4 +1,4 @@
-import {parts,sourceParts,isSpsAuxiliaryCoil} from './circuit.mjs?v=c589d16dd97be0f9';
+import {parts,sourceParts,isSpsAuxiliaryCoil} from './circuit.mjs?v=4e052340c0bf76de';
 
 const aliases={
  sitopPSU100C:'autocad:siemens-sitop-psu100c-6ep1332-5ba00',
