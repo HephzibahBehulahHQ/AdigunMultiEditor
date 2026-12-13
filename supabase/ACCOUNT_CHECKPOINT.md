@@ -1,8 +1,10 @@
 # MultiEditor independent account backend: local review checkpoint
 
-**Backend installation and live account activation are pending.** Native base: `5ce0735dcc2ffc97247edc85097717ea5c067169`.
+**Production update, 2026-12-13.** Supabase migration `20261213113346` installed the MultiEditor namespace and the initial worker proof hash. Edge Function version 2 normalizes the gateway's internal URL before enforcing the product route and Origin checks. Hosted preflight returned HTTP 204 and the account status request returned HTTP 200 without starting a guest trial. The browser activation flag is enabled. Live email delivery and an authenticated browser sign-in/sign-out are separate acceptance checks.
 
-The native account flyout now has a browser client for the opaque-ticket contract. It requires the exact production origin and the explicit `multieditor-online-accounts` meta flag with content `enabled`. Leave the flag out until the production deployment, CSP and browser checks below pass. An account status request must succeed before the flyout offers credential entry. Challenge tickets stay in memory and the session ticket is scoped to the current tab's session storage. Sign-out clears that tab's session and requests the server's sign-out step. Browser workspace actions keep using local storage and manual saving.
+The native account flyout uses the opaque-ticket contract. It requires the exact production origin and the explicit `multieditor-online-accounts` meta flag with content `enabled`. An account status request must succeed before the flyout offers credential entry. Challenge tickets stay in memory and the session ticket is scoped to the current tab's session storage. Sign-out clears that tab's session and requests the server's sign-out step. Browser workspace actions keep using local storage and manual saving.
+
+The original source review follows for traceability. Native base: `5ce0735dcc2ffc97247edc85097717ea5c067169`.
 
 This is an independently owned copy of the reviewed existing opaque-ticket adapter and provider-OTP/product-membership/session/proof contract. Namespace, Origin, function slug, secret names and crypto purposes are MultiEditor-specific; the provider is fixed to owner project `fqcbfnktdvqojyezxeis`. No new password algorithm or shared runtime was introduced. The established product credential-proof field and provider email verification remain the existing contract.
 
