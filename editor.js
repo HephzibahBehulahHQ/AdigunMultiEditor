@@ -2324,7 +2324,7 @@ function exportProject(){exportFile(projectData())}
 function electricalXmlPins(type){
  const definition=sourceParts[type];
  if(!Object.hasOwn(parts,type)||(!definition&&!['R','C','L','D','V','Q','U','IC','G'].includes(type))||
-   type.startsWith('drawsheet:')||definition?.logical||!pinOffsets({type}).length)return undefined;
+   definition?.logical&&!type.startsWith('drawsheet:')||!pinOffsets({type}).length)return undefined;
  return pinOffsets({type}).length;
 }
 function electricalXmlShape(part){
@@ -2332,14 +2332,14 @@ function electricalXmlShape(part){
  const image=document.createElementNS(svgNS,'svg'),body=element('g',{},image);
  image.style.position='absolute';image.style.visibility='hidden';
  Object.assign(body.style,componentSymbolStyle(part.symbolStyle??{}));
- symbol(body,part.type,part.properties);
+ symbol(body,part.type,sourceParts[part.type]?.inlineLabel?{Caption:part.value}:part.properties);
  document.body.append(image);
  let bounds;
  try{bounds=body.getBBox()}finally{image.remove()}
  const pins=pinOffsets(part);
- const x=Math.min(bounds.x,...pins.map(([x])=>x))-4,y=Math.min(bounds.y,...pins.map(([,y])=>y))-4;
- const width=Math.max(bounds.x+bounds.width,...pins.map(([x])=>x))+4-x;
- const height=Math.max(bounds.y+bounds.height,...pins.map(([,y])=>y))+4-y;
+ const halfWidth=Math.max(-bounds.x,bounds.x+bounds.width,...pins.map(([x])=>Math.abs(x)))+4;
+ const halfHeight=Math.max(-bounds.y,bounds.y+bounds.height,...pins.map(([,y])=>Math.abs(y)))+4;
+ const x=-halfWidth,y=-halfHeight,width=2*halfWidth,height=2*halfHeight;
  image.removeAttribute('style');
  for(const [key,value] of Object.entries({xmlns:svgNS,viewBox:[x,y,width,height].join(' '),width,height,color:'#172635'}))
    image.setAttribute(key,value);
