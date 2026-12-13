@@ -236,3 +236,115 @@ export const schneiderControls = [
     ]
   }
 ];
+
+// Compact Eplan green Harmony indication view.
+schneiderControls.push({
+  "schemaVersion": 1,
+  "id": "schneider-electric-xb5avb3",
+  "manufacturer": "Schneider Electric",
+  "manufacturerPartNumber": "XB5AVB3",
+  "model": "Harmony XB5 XB5AVB3",
+  "name": "Green 24 V pilot light",
+  "family": "pilot-light",
+  "referencePrefix": "H",
+  "category": "Electrical · Verified indication",
+  "symbol": {
+    "id": "indication.xb5avb3.v1",
+    "view": "schematic",
+    "unit": "mm",
+    "width": 120,
+    "height": 100,
+    "pins": [
+      {
+        "id": "terminal-x1",
+        "localNumber": "X1",
+        "name": "Pilot-light terminal X1",
+        "x": -60,
+        "y": 0,
+        "electricalType": "passive",
+        "connectionType": "screw clamp"
+      },
+      {
+        "id": "terminal-x2",
+        "localNumber": "X2",
+        "name": "Pilot-light terminal X2",
+        "x": 60,
+        "y": 0,
+        "electricalType": "passive",
+        "connectionType": "screw clamp"
+      }
+    ],
+    "internalConnections": [],
+    "numberingNote": "X1/X2 follow the exact product datasheet. Lamp load is not a zero-ohm bridge. Coordinates are schematic; illumination and electrical load are not simulated. Drawing stroke colour does not change the manufacturer lens colour."
+  },
+  "specifications": {
+    "ratedSupply": {
+      "value": "24 V AC/DC, 50/60 Hz"
+    },
+    "dcSupplyRange": {
+      "minimum": 19.2,
+      "maximum": 30,
+      "unit": "V DC"
+    },
+    "currentConsumption": {
+      "value": 18,
+      "unit": "mA"
+    },
+    "lensColour": {
+      "value": "Green"
+    },
+    "signalling": {
+      "value": "Steady; integral LED"
+    },
+    "nominalMountingDiameter": {
+      "value": 22,
+      "unit": "mm"
+    },
+    "dimensions": {
+      "width": {
+        "value": 30,
+        "unit": "mm"
+      },
+      "height": {
+        "value": 42,
+        "unit": "mm"
+      },
+      "depth": {
+        "value": 54,
+        "unit": "mm"
+      }
+    }
+  },
+  "instanceProperties": {
+    "legend": {
+      "type": "string",
+      "default": "",
+      "maximumLength": 60
+    },
+    "position": {
+      "type": "string",
+      "default": "",
+      "maximumLength": 24
+    },
+    "marking": {
+      "type": "string",
+      "default": "",
+      "maximumLength": 40
+    },
+    "comment": {
+      "type": "string",
+      "default": "Verify actual installation and indication function; no simulated illumination.",
+      "maximumLength": 160
+    }
+  },
+  "sources": [
+    {
+      "publisher": "Schneider Electric",
+      "title": "XB5AVB3 product datasheet",
+      "url": "https://cdn-reichelt.de/documents/datenblatt/C300/XB5AVB3_DB-EN.pdf",
+      "documentRevision": "4 October 2022 · 5 pages; manufacturer document hosted by Reichelt",
+      "revisionNote": "Exact identity, lens colour, X1/X2 terminals, 24 V AC/DC, 18 mA and nominal dimensions. Finished cut-out tolerances require the installation drawing.",
+      "retrievedAt": "2026-11-15"
+    }
+  ]
+});

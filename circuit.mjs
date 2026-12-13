@@ -347,7 +347,7 @@ import {siemensG2Controllers} from './sps-siemens-g2.mjs?v=1';
 import {siemensG2Modules} from './sps-siemens-g2-modules.mjs?v=1';
 import {hmiPanels} from './sps-hmi-panels.mjs?v=1';
 import {throughWagoTerminals} from './eplan-wago-through-terminals.mjs';
-import {schneiderControls} from './eplan-schneider-controls.mjs';
+import {schneiderControls} from './eplan-schneider-controls.mjs?v=caeb0ac68c80c5b2';
 import {siemensSwitchgear} from './eplan-siemens-switchgear.mjs?v=2';
 import {isolatorPressure} from './eplan-isolator-pressure.mjs';
 import {motorSwitchgear} from './eplan-siemens-motor-switchgear.mjs';
@@ -363,7 +363,7 @@ import {eplanWagoBreakers} from './eplan-wago-breakers.mjs';
 import {eplanWagoSupplies} from './eplan-wago-supplies.mjs';
 import {eplanWagoDigitalIo} from './eplan-wago-digital-io.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
-import {eplanParts,eplanFeedThrough,eplanAlternateViews,eplanCableViews} from './eplan-mapped-components.mjs?v=30';
+import {eplanParts,eplanFeedThrough,eplanAlternateViews,eplanCableViews,eplanCompactTerminations} from './eplan-mapped-components.mjs?v=31';
 import {siprotec7sj82} from './eplan-siprotec-7sj82.mjs';
 import {wagoPfc200} from './eplan-wago-pfc200.mjs';
 import {registerEplanSymbols} from './eplan-symbol-components.mjs?v=5';
@@ -5331,7 +5331,13 @@ for(const entry of eplanCableViews){
  }
  eplanAlternateArtwork[entry.id]={category:'Wiring & Cables',path,points,labels};
 }
-for(const entry of [...eplanAlternateViews,...eplanCableViews]){
+for(const entry of eplanCompactTerminations){
+ eplanAlternateArtwork[entry.id]={
+   category:'Terminal Blocks',path:'M -60 0 H -24 M 24 0 H 60 M -24 -16 H 24 V 16 H -24 Z',
+   points:[[-60,0],[60,0]],labels:[['1',-60,-9],['2',60,-9]]
+ };
+}
+for(const entry of [...eplanAlternateViews,...eplanCableViews,...eplanCompactTerminations]){
  const {category,path,points,labels}=eplanAlternateArtwork[entry.id];
  const {pins,internalConnections,numberingNote}=entry.symbol;
  const id='eplan:'+entry.id,orderCode=entry.manufacturerPartNumber;
