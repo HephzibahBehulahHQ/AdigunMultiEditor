@@ -1072,7 +1072,7 @@ function componentOrderCodes(source){
 }
 function renderLibrary(){
  const target=$('componentGroups'),query=librarySearchText(componentSearch.value.trim());
- const searchTerms=query.split(/\s+/).filter(Boolean);
+ const searchTerms=query.split(/\s+/).filter(Boolean).map(term=>({term,compact:compactPartNumber(term)}));
  const compactQuery=compactPartNumber(query);
  target.replaceChildren();componentDetails.hidden=true;
  const branches=new Map();
@@ -1081,15 +1081,16 @@ function renderLibrary(){
      if(!librarySearchIndex.has(type)){
        const source=sourceParts[type];
        const orderCodes=componentOrderCodes(source);
-       const identifiers=[type.split(':').at(-1),source?.short,source?.model,...orderCodes];
+       const identifiers=[type.split(':').at(-1),source?.short,source?.model,source?.orderCode,source?.partNumber,...orderCodes];
        const name=[
          type,category,...parts[type].slice(0,2),source?.short,source?.model,source?.manufacturer,source?.package,
-         source?.source,source?.secondarySource?.name,source?.keywords,...orderCodes,...(source?.pins||[])
+         source?.source,source?.secondarySource?.name,source?.keywords,source?.orderCode,source?.partNumber,...orderCodes,...(source?.pins||[])
        ].join(' ');
        librarySearchIndex.set(type,{text:librarySearchText(name),ids:identifiers.map(compactPartNumber).filter(Boolean)});
      }
      const {text,ids}=librarySearchIndex.get(type);
-     return searchTerms.every(term=>text.includes(term))||compactQuery.length>=4&&ids.includes(compactQuery);
+     return searchTerms.every(({term,compact})=>text.includes(term)||compact.length>=4&&ids.includes(compact))||
+       compactQuery.length>=4&&ids.includes(compactQuery);
    }):types;
    if(!matching.length)continue;
    const exact=query&&compactQuery.length>=4?matching.findIndex(type=>librarySearchIndex.get(type).ids.includes(compactQuery)):-1;
