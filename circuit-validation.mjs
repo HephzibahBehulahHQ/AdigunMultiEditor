@@ -1,9 +1,10 @@
-export function validateSchematic(sheet,{nets,normalizeCircuit,pinOffsets,sourceParts,isDcSource}){
+export function validateSchematic(sheet,{nets,normalizeCircuit,pinOffsets,sourceParts,isDcSource,isSpsAuxiliaryCoil}){
  let circuit;
  try{circuit=normalizeCircuit(sheet)}catch(error){
    return [{severity:'Error',message:error.message,ids:[]}];
  }
  const findings=[],electrical=circuit.parts.filter(part=>!sourceParts[part.type]?.logical);
+ const partsById=new Map(electrical.map(part=>[part.id,part]));
  const electricalIds=new Set(electrical.map(part=>part.id));
  const label=part=>part.designator||part.type;
  const add=(severity,message,ids=[])=>findings.push({severity,message,ids});
@@ -36,6 +37,9 @@ export function validateSchematic(sheet,{nets,normalizeCircuit,pinOffsets,source
      return [pin];
    });
    if(open.length)add('Warning',label(part)+' has unconnected terminals: '+open.join(', ')+'.',[part.id]);
+   const coilId=definition?.fields?.linkedCoilId&&part.properties?.linkedCoilId;
+   if(coilId&&!isSpsAuxiliaryCoil(partsById.get(coilId)))
+     add('Error',label(part)+' has an unavailable linked coil.',[part.id]);
    for(const [key,field] of Object.entries(definition?.fields??{})){
      const value=part.properties?.[key];
      if(value==null)continue;
