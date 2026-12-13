@@ -10,6 +10,11 @@ const standardParts={
  'relay.omron-g5v1-dc12-coil':['simulator:relay.omron-g5v1-dc12-coil-only',['COIL1','COIL2']],
  'ground.signal':['G',['0']]
 };
+const nativeTypeAliases={
+ 'display.sc56-11ewa':'simulator:kingbright.sc56-11ewa',
+ 'sensor.vishay-tsop38438':'simulator:vishay.tsop38438',
+ 'active.24lc02b-ip':'simulator:microchip.24lc02b-i-p'
+};
 // Logical pin names in AdigunSimulator core.mjs mapped to physical package pins.
 const logicalPins={
  'active.atmega328p-blink':{D13:'19',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
@@ -41,7 +46,9 @@ const logicalPins={
  'active.sn74hc161n-counter':{RESET_N:'1',Q3:'11',Q2:'12',Q1:'13',Q0:'14'},
  'active.sn74hc153n-mux':{'1G':'1',S1:'2',I3:'3',I2:'4',I1:'5',I0:'6',Y:'7',S0:'14','2G':'15'},
  'active.cd4555be-decoder':{'1E':'1',A0:'2',A1:'3',Y0:'4',Y1:'5',Y2:'6',Y3:'7','2E':'15'},
- 'active.cd4532be-encoder':{CODE1:'6',CODE0:'9',VALID:'14'}
+ 'active.cd4532be-encoder':{CODE1:'6',CODE0:'9',VALID:'14'},
+ 'sensor.vishay-tsop38438':{OUT:'1',GND:'2',VCC:'3'},
+ 'active.24lc02b-ip':{GND:'4',SDA:'5',SCL:'6',WP:'7',VCC:'8'}
 };
 const pairKey=(a,b)=>JSON.stringify([a,b].sort());
 function parseEngineeringResistance(value){
@@ -129,8 +136,9 @@ export function readSimulatorSchematic(project){
  const lightSensors=project.components.filter(part=>part?.libraryId==='passive.ldr');
  const sourceLight=lightSensors.length===1?String(lightSensors[0].value??'').match(/(?:^|;)\s*light\s+(\d+(?:\.\d+)?)\s*%/i)?.[1]:undefined;
  const definitions=project.components.map(component=>{
-   const nativeType=component?.libraryId==='display.sc56-11ewa'?'simulator:kingbright.sc56-11ewa':
-     lm2577&&component?.libraryId==='diode.schottky'&&/\b1N5822G?\b/i.test(component.value)?'simulator:onsemi.1n5822-boost':'simulator:'+component?.libraryId;
+   const libraryId=component?.libraryId;
+   const nativeType=lm2577&&libraryId==='diode.schottky'&&/\b1N5822G?\b/i.test(component.value)?'simulator:onsemi.1n5822-boost':
+     Object.hasOwn(nativeTypeAliases,libraryId)?nativeTypeAliases[libraryId]:'simulator:'+libraryId;
    const packageRelay=component?.libraryId==='relay.omron-g5v1-dc12-coil'&&project.nets.some(net=>
      net.endpoints?.some(endpoint=>sourceParts[nativeType].pins.some(pin=>endpoint===component.instanceId+':'+pin)));
    const sourceJk=component?.libraryId==='active.cd4027be-toggle'&&project.nets.some(net=>
