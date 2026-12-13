@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=4e052340c0bf76de';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=3cbe891fe467abf3';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -18,6 +18,8 @@ const nativeTypeAliases={
 // Logical pin names in AdigunSimulator core.mjs mapped to physical package pins.
 const logicalPins={
  'active.atmega328p-blink':{D13:'19',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
+ 'input.uart-frame-source':{TX:'1',GND:'2'},
+ 'active.atmega328p-uart-rx':{RX:'2',VALID:'14',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-uart-tx':{TX:'3',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-ir-decoder':{INT0:'4',TX:'3',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-spi-display':{SCK:'19',MOSI:'17',CS:'16',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20',
@@ -234,6 +236,10 @@ export function readSimulatorSchematic(project){
      type==='simulator:input.b3f-1000-sample-sequence'?{
        samples:String(value).match(/(?:^|;)\s*Samples\s+([^;]+)/i)?.[1].trim()??'',
        sampleRateHz:String(value).match(/(?:^|;)\s*Rate\s+(\d+(?:\.\d+)?)\s*Hz(?=\s*(?:;|$))/i)?.[1]??''
+     }:
+     type==='simulator:input.uart-frame-source'?{
+       frameBits:String(value).match(/(?:^|;)\s*Bits\s+([^;]+)/i)?.[1].trim()??'',
+       baud:String(value).match(/(?:^|;)\s*Baud\s+(\d+)(?=\s*(?:;|$))/i)?.[1]??''
      }:
      type==='simulator:active.atmega328p-uart-tx'?{
        byte:uartByte===undefined?'':Number(uartByte),

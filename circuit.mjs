@@ -2412,6 +2412,10 @@ for(const entry of [...simulatorNexperiaMosfet,{
      baud:{type:'number',label:'Baud rate',default:9600,min:300,max:1000000}},
    documentation:'TXD (PD1, package pin 3) generates an ideal 8N1 frame with eight LSB-first data bits. Run reports the frame and idle LED current.'};
  parts[uart]=[uartName,'Byte 0xA5; Baud 9600',path,points];
+ const receiver='simulator:active.atmega328p-uart-rx',receiverName='Microchip ATmega328P-PU · UART receiver';
+ sourceParts[receiver]={...sourceParts[id],model:receiverName,short:'UART RX',
+   documentation:'The source demonstration receives 8N1 frames on PD0/RXD (pin 2) and reports valid frames on PB0 (pin 14). Run decodes the configured external frame.'};
+ parts[receiver]=[receiverName,'8N1 frame decoder',path,points];
  const ir='simulator:active.atmega328p-ir-decoder',irName='Microchip ATmega328P-PU · NEC-like IR decoder';
  sourceParts[ir]={...sourceParts[id],model:irName,short:'NEC IR decoder',
    fields:{tolerancePercent:{type:'number',label:'Source timing tolerance (%)',default:20,min:0,max:100}},
@@ -3258,6 +3262,15 @@ for(const asset of simulatorSamtecHeaders){
    documentation:'All numbered header contacts are electrically independent.'
  };
  parts[id]=[name,order,path,points];
+}
+{
+ const header='simulator:samtec.tsw-102-07-t-s',id='simulator:input.uart-frame-source';
+ const name='Samtec TSW-102-07-T-S · External UART frame input';
+ sourceParts[id]={...sourceParts[header],model:name,short:'UART frame input',prefix:'SIG',
+   fields:{frameBits:{type:'string',label:'10 frame bits',default:'0,1,0,1,0,0,1,0,1,1',maximumLength:40},
+     baud:{type:'number',label:'Baud rate',default:9600,min:300,max:1000000}},
+   documentation:'Pin 1 supplies the configured ideal external UART frame. Pin 2 is the common return.'};
+ parts[id]=[name,'Bits 0,1,0,1,0,0,1,0,1,1; Baud 9600',...parts[header].slice(2)];
 }
 for(const [catalog,manufacturer,description,symbol,unit,rating,ratingUnit] of [
  [simulatorVishayCrcw,'Vishay','Thick-film chip resistor','R','Ω','Temperature coefficient','ppm/K'],

@@ -1,4 +1,4 @@
-import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=4e052340c0bf76de';
+import {nets,sourceParts,relayEnergized,windingConnection,conductiveGroups,contactsClosed,switchedContactState,fusePoleClosed,resolveBackplaneCpu} from './circuit.mjs?v=3cbe891fe467abf3';
 import {scanPlcProgram} from './electrocad-plc-program.mjs?v=1';
 import {inductionMotorOperatingPoint,advanceInductionMotorSpeedRpm} from './electrocad-induction-motor.mjs?v=1';
 import {traceOverloadCurrents,coldThermalOverload,advanceThermalOverload} from './electrocad-thermal.mjs?v=1';
@@ -2983,18 +2983,39 @@ function evaluateWiredControl(doc,devices,relayStates,timerClock){
          state:'D9 PWM · ADC '+adcCount+' / 1023 · '+frequency+' Hz · '+(100*dutyCycle).toFixed(2)+'% · '+(1000*averageCurrentA).toFixed(3)+' mA avg'};
      }
      const blink=part.type==='simulator:active.atmega328p-blink',uart=part.type==='simulator:active.atmega328p-uart-tx';
+     const uartReceiver=part.type==='simulator:active.atmega328p-uart-rx';
      const alu=part.type==='simulator:active.atmega328p-alu4';
      const debounce=part.type==='simulator:active.atmega328p-button-toggle';
      const temperatureMonitor=part.type==='simulator:active.atmega328p-temperature-monitor';
      const ranger=part.type==='simulator:active.atmega328p-ultrasonic-ranger';
      const servoController=part.type==='simulator:active.atmega328p-servo-control';
      const stepper=part.type==='simulator:active.atmega328p-stepper-control';
-     if(blink||uart||alu||debounce||temperatureMonitor||ranger||servoController||stepper){
+     if(blink||uart||uartReceiver||alu||debounce||temperatureMonitor||ranger||servoController||stepper){
        const supply=supplies.find(s=>s.dc&&s.positive===positive&&s.negative===ground&&s.value>=2.7&&s.value<=5.5);
        const reset=terminal('1');
        const pullup=doc.parts.some(p=>isResistor(p)&&across(p,reset,positive)&&valueOf(p)>0);
        const bypass=doc.parts.filter(p=>isCapacitor(p)&&across(p,positive,ground)&&valueOf(p)>0);
        if(!supply||!pullup||bypass.length<2)return {...result,state:'Fit a reset pull-up and two supply bypass capacitors'};
+       if(uartReceiver){
+         const rx=terminal('2'),output=terminal('14'),load=ledLoad(output,ground,positive);
+         const sources=doc.parts.filter(p=>p.type==='simulator:input.uart-frame-source'&&terminalOf(p,'1')===rx);
+         if(rx===undefined||rx===positive||rx===ground||rx===output||sources.length!==1||
+           terminalOf(sources[0],'2')!==ground||!load||!(load.resistance>0))
+           return {...result,state:'Connect one UART frame input, common return and a current-limited VALID LED'};
+         const [frameSource]=sources,fields=sourceParts[frameSource.type].fields;
+         const rawBits=String(frameSource.properties?.frameBits??fields.frameBits.default).split(',').map(bit=>bit.trim());
+         const baud=Number(frameSource.properties?.baud??fields.baud.default);
+         if(rawBits.length!==10||rawBits.some(bit=>!['0','1'].includes(bit))||!(baud>=300&&baud<=1000000))
+           return {...result,state:'Set ten comma-separated binary bits and a rate from 300 to 1,000,000 baud'};
+         const frameBits=rawBits.map(Number),startBit=frameBits[0],stopBit=frameBits[9];
+         const dataBits=frameBits.slice(1,9),byte=dataBits.reduce((value,bit,index)=>value|(bit<<index),0);
+         const byteHex='0x'+byte.toString(16).padStart(2,'0').toUpperCase();
+         const framingError=startBit!==0||stopBit!==1,valid=!framingError;
+         const validIndicatorCurrentA=valid?Math.max(0,(supply.value-load.forwardVoltage)/load.resistance):0;
+         return {...result,active:true,baud,startBit,stopBit,dataBits,frameBits,byte,byteHex,framingError,valid,
+           frameDurationSeconds:10/baud,validIndicatorCurrentA,
+           state:valid?'RXD 8N1 · '+byteHex+' · '+baud+' baud':'RXD 8N1 · framing error'};
+       }
        if(stepper){
          const [dir,step,enable]=['4','5','6'].map(terminal);
          const controls=[dir,step,enable];
