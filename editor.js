@@ -56,7 +56,7 @@ const sheetInsertionCommand=Symbol('sheet insertion');
 let workspaceActive=false,workspaceDirty=false;
 let savedProjectState;
 clearAutomaticProjectSaves();
-let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectedPart;
+let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,clipboardSheetHistory,placement,drag,pending,bend=false,hover,cursor,space=false,mode='Select',run=false,inspectedPart;
 let lastPartClick; let view=centeredView();
 let placementProperties,placementFragment;
 let refreshSimulationPanel;
@@ -2063,7 +2063,7 @@ function fit(){
  const k=Math.min(2,frame.width/Math.max(1,content.width),frame.height/Math.max(1,content.height));
  view={k,x:frame.x-(content.x+content.width/2)*k,y:frame.y-(content.y+content.height/2)*k};draw();
 }
-function duplicate(fragment=clipboard,offset={x:40,y:40}){
+function duplicate(fragment,offset={x:40,y:40},{retainExternalCpu=false}={}){
  if(!fragment?.parts.length&&!fragment?.wires.length)return;
  if(tagFilter&&fragment.parts.some(part=>!componentTags(part).includes(tagFilter)))tagFilter='';
  const layers=new Set((doc.layers??[]).filter(layer=>!layer.hidden).map(layer=>layer.id));
@@ -2071,7 +2071,7 @@ function duplicate(fragment=clipboard,offset={x:40,y:40}){
  for(const part of fragment.parts){
    const reference=String(part.properties?.backplaneCpu??'').trim();
    if(!reference)continue;
-   const cpu=resolveBackplaneCpu(fragment,part)??(reference.startsWith('id:')?resolveBackplaneCpu(doc,part):undefined);
+   const cpu=resolveBackplaneCpu(fragment,part)??(retainExternalCpu&&reference.startsWith('id:')?resolveBackplaneCpu(doc,part):undefined);
    backplaneLinks.set(part.id,cpu?.id);
  }
  edit(()=>{
@@ -2102,12 +2102,12 @@ function duplicate(fragment=clipboard,offset={x:40,y:40}){
    }
  });
 }
-function captureSelection(){
+function captureSelection({retainExternalCpu=false}={}){
  const members=groupedContainerMembers(selection);
  const selectedParts=doc.parts.filter(p=>members.has(p.id)).map(part=>{
    if(!part.properties?.backplaneCpu)return part;
    const cpu=resolveBackplaneCpu(doc,part);
-   return {...part,properties:{...part.properties,backplaneCpu:cpu?'id:'+cpu.id:''}};
+   return {...part,properties:{...part.properties,backplaneCpu:cpu&&(retainExternalCpu||members.has(cpu.id))?'id:'+cpu.id:''}};
  });
  const canCopy=a=>!a.part||members.has(a.part);
  const detach=a=>canCopy(a)?a:endpoint(doc,a);
@@ -2120,7 +2120,11 @@ function captureSelection(){
    (w.a.part&&w.b.part&&canCopy(w.a)&&canCopy(w.b))).map(w=>({...w,a:detach(w.a),b:detach(w.b)}));
  return clone({parts:selectedParts,wires:selectedWires});
 }
-function copy(){clipboard=captureSelection()}
+function copy(){
+ clipboard=captureSelection({retainExternalCpu:true});
+ clipboardSheetHistory=undo;
+}
+function paste(){duplicate(clipboard,undefined,{retainExternalCpu:clipboardSheetHistory===undo})}
 function cut(){
  copy();
  for(const item of [...clipboard.parts,...clipboard.wires])selection.add(item.id);
@@ -2901,7 +2905,7 @@ const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k
  },
  Resistor:()=>choose('R'),Ground:()=>choose('G'),Fit:fit,'100%':()=>setZoom(1),
  Undo:()=>history(undo,redo),Redo:()=>history(redo,undo),Delete:remove,
- Cut:cut,Copy:copy,Paste:()=>duplicate(),Duplicate:()=>duplicate(captureSelection()),
+ Cut:cut,Copy:copy,Paste:paste,Duplicate:()=>duplicate(captureSelection({retainExternalCpu:true}),undefined,{retainExternalCpu:true}),
  Rotate:()=>transform('r'),'Mirror horizontal':()=>transform('x'),'Mirror vertical':()=>transform('y'),
  'New page':()=>appendSheets([emptyPage()]),
  'Export circuit':exportFile,'Import circuit':importFile,
