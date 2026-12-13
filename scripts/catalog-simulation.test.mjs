@@ -3,6 +3,7 @@ import test from 'node:test';
 import {conductiveGroups,importCircuit,nets,parts,sourceParts} from '../circuit.mjs';
 import {readSpsElectricalProject} from '../sps-project-import.mjs';
 import {readSimulatorSchematic} from '../simulator-project-import.mjs';
+import {linkedSimulationCircuit} from '../linked-simulation.mjs';
 import {collectWiringNets} from '../wiring-reference.mjs';
 import {dcSimulationSupport,evaluateControl,evaluateMotors,solveAcSweep,solveDC,solveRlcTransient} from '../simulation.mjs';
 
@@ -886,4 +887,30 @@ test('AdigunSPs auxiliary contacts follow the imported coil in a wired circuit',
   };
   check(circuit,[true,true,false]);
   check(read(wires.slice(1)),[false,false,true]);
+});
+test('linked sheet simulation scopes auxiliary coil references to their source sheet',()=>{
+  const supply=makePart('s','sps:supply24vdc');
+  const coil=makePart('k','sps:relayCoil');
+  const contact=makePart('no','sps:auxiliaryNO',{linkedCoilId:'k'});
+  const lamp=makePart('h','sps:pilotLamp');
+  const continuation=(id,link,part,pin)=>({id,a:{part,pin},b:{x:200,y:40},
+    continuations:[{id:link,name:link,side:'b',direction:'right'}]});
+  const sheets=[
+    {name:'Controls',parts:[supply,coil,contact],wires:[
+      wire('wp','s',0,'k',0),wire('wn','s',1,'k',1),wire('wc','s',0,'no',0),
+      continuation('feed','Feed','no',1),continuation('common','Return','s',1)
+    ]},
+    {name:'Load',parts:[lamp,makePart('k','sps:relayCoil')],wires:[
+      continuation('feed','Feed','h',0),continuation('common','Return','h',1)
+    ]}
+  ];
+  for(const index of [0,1]){
+    const circuit=linkedSimulationCircuit(sheets,index);
+    const remoteCoilId=circuit.parts.find(part=>part.designator.endsWith('/ K')&&part.type==='sps:relayCoil')?.id;
+    const linkedContact=circuit.parts.find(part=>part.type==='sps:auxiliaryNO');
+    assert.equal(linkedContact.properties.linkedCoilId,index===0?'k':remoteCoilId);
+    const results=evaluateControl(circuit);
+    assert.ok(results.find(result=>result.designator==='H'||result.designator==='Load / H').active);
+  }
+  assert.equal(contact.properties.linkedCoilId,'k');
 });
