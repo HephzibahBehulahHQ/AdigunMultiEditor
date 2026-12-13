@@ -1,4 +1,4 @@
-import {parts,sourceParts,snapped} from './circuit.mjs?v=563';
+import {parts,sourceParts,snapped} from './circuit.mjs?v=564';
 
 const standardParts={
  'power.dc-source':['V',['+','-']],
@@ -20,6 +20,8 @@ const logicalPins={
  'active.atmega328p-blink':{D13:'19',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-uart-tx':{TX:'3',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-ir-decoder':{INT0:'4',TX:'3',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
+ 'active.atmega328p-spi-display':{SCK:'19',MOSI:'17',CS:'16',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20',
+   BIT0:'2',BIT1:'3',BIT2:'4',BIT3:'5',BIT4:'6',BIT5:'11',BIT6:'12',BIT7:'13'},
  'active.atmega328p-button-toggle':{D2:'4',D13:'19',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},
  'active.atmega328p-temperature-monitor':{A0:'23',D8:'14',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20',AREF:'21'},
  'active.atmega328p-ultrasonic-ranger':{D9:'15',D8:'14',SDA:'27',SCL:'28',MCU_RESET_N:'1',GND:'8',AGND:'22',VCC:'7',AVCC:'20'},

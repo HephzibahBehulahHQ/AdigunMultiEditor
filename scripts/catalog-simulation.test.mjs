@@ -8,12 +8,15 @@ import {dcSimulationSupport,evaluateControl,evaluateMotors,solveAcSweep,solveDC,
 const wire=(id,a,aPin,b,bPin)=>({id,a:{part:a,pin:aPin},b:{part:b,pin:bPin}});
 const makePart=(id,type,properties={})=>({id,type,designator:id.toUpperCase(),value:parts[type][1],properties});
 
-test('Simulator imports use native part identities and map logical EEPROM and IR terminals',()=>{
+test('Simulator imports use native part identities and map logical EEPROM, IR and SPI terminals',()=>{
   const devices=[
     ['active.24lc02b-ip','simulator:microchip.24lc02b-i-p',{GND:3,SDA:4,SCL:5,WP:6,VCC:7}],
     ['sensor.vishay-tsop38438','simulator:vishay.tsop38438',{OUT:0,GND:1,VCC:2}],
     ['active.atmega328p-ir-decoder','simulator:active.atmega328p-ir-decoder',
-      {INT0:3,TX:2,MCU_RESET_N:0,GND:7,AGND:21,VCC:6,AVCC:19}]
+      {INT0:3,TX:2,MCU_RESET_N:0,GND:7,AGND:21,VCC:6,AVCC:19}],
+    ['active.atmega328p-spi-display','simulator:active.atmega328p-spi-display',
+      {SCK:18,MOSI:16,CS:15,MCU_RESET_N:0,GND:7,AGND:21,VCC:6,AVCC:19,
+        BIT0:1,BIT1:2,BIT2:3,BIT3:4,BIT4:5,BIT5:10,BIT6:11,BIT7:12}]
   ];
   for(const [libraryId,type,terminals] of devices){
     const schematic=readSimulatorSchematic({
