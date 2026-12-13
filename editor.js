@@ -15,11 +15,11 @@ import {googleCloudPaths} from './drawsheet-google-cloud-paths.mjs';
 import {bpmnConnectors} from './drawsheet-bpmn-connectors.mjs';
 import {archimateRelationships} from './drawsheet-archimate-relationships.mjs';
 import {createLibraryGroups} from './catalog-template.mjs?v=43';
-import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset,formatOnboardAnalogInputs} from './simulation.mjs?v=fad42113df8a998f';
-import {linkedSimulationCircuit} from './linked-simulation.mjs?v=fad42113df8a998f';
-import {readSpsElectricalProject} from './sps-project-import.mjs?v=a54159bfd4ec5906';
+import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSimulationSupport,evaluateControl,evaluateSensors,evaluateMotors,evaluateOverloadCurrents,createThermalRun,advanceThermalRun,scanSafetyReset,formatOnboardAnalogInputs} from './simulation.mjs?v=33157bf0b55fdb04';
+import {linkedSimulationCircuit} from './linked-simulation.mjs?v=33157bf0b55fdb04';
+import {readSpsElectricalProject} from './sps-project-import.mjs?v=fc61bdbc206efeb7';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
-import {readSimulatorSchematic} from './simulator-project-import.mjs?v=11d7b48369859e75';
+import {readSimulatorSchematic} from './simulator-project-import.mjs?v=453ae58621345aec';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=20';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
@@ -33,7 +33,7 @@ import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=266752e9f6f1fe70';
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=13';
-import {parts,sourceParts,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=7c77ede170f419e8';
+import {parts,sourceParts,isSpsAuxiliaryCoil,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=7e31a458da854d19';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -347,7 +347,8 @@ function symbol(parent,type,properties,active,simulationResult,typeset=false){
  if(source?.valveTopology)element('rect',{x:active?-34:2,y:-20,width:36,height:40,fill:'#93c5fd','fill-opacity':0.28},group);
  const panel=source?.panelSymbol?panelDrawing(source.panelSymbol,source.specifications,properties):undefined;
  let symbolPath=panel?.path??(source?.switchedPath&&String(properties?.switchingStep)==='2'?source.switchedPath:parts[type][2]);
- symbolPath=source?.switchingPaths?.[Number(properties?.switchingStep??1)-1]??symbolPath;
+ const step=source?.fields?.linkedCoilId&&properties?.linkedCoilId?(active?2:1):Number(properties?.switchingStep??1);
+ symbolPath=source?.switchingPaths?.[step-1]??symbolPath;
  if(active&&source?.energizedPath)symbolPath=source.energizedPath;
  if(source?.modelId==='indicator-lamp-v1'){
    element('circle',{cx:0,cy:0,r:12,stroke:'currentColor',fill:colorValue(properties?.color,source.fields.color?.default??'#64748b'),'fill-opacity':active?1:.32},group);
@@ -775,7 +776,8 @@ function draw({showAll=false}={}){
    if(!isContainer(p))shape.classList.add('part-body');
    Object.assign(shape.style,componentSymbolStyle(p.symbolStyle??{}));
    const simulationResult=run?dcResults.find(result=>result.id===p.id||result.displayId===p.id):undefined;
-   const active=run?(relayStates.get(p.id)??simulationResult?.active):undefined;
+   const coilId=sourceParts[p.type]?.fields?.linkedCoilId&&p.properties?.linkedCoilId;
+   const active=run?(coilId?relayStates.get(coilId)===true:(relayStates.get(p.id)??simulationResult?.active)):undefined;
    if(p.type==='electrocad:user.drawn-symbol'){
      const artwork=element('g',{class:'part-symbol'},shape);
      drawGraphics(p.customSymbolGraphics,artwork);
@@ -1460,7 +1462,8 @@ function updatePropertyPanel(){
      if(!['string','choice','number'].includes(schema.type))continue;
      const label=document.createElement('label');
      const cpuSelection=key==='backplaneCpu'&&(source.inputModule||source.outputModule||source.analogModule||source.thermalModule);
-     const field=document.createElement(schema.type==='choice'||cpuSelection?'select':schema.multiline?'textarea':'input');
+     const coilSelection=key==='linkedCoilId';
+     const field=document.createElement(schema.type==='choice'||cpuSelection||coilSelection?'select':schema.multiline?'textarea':'input');
      if(schema.multiline){field.rows=5;field.spellcheck=false}
      const caption=key.replace(/[A-Z]/g,char=>' '+char.toLowerCase());
      label.textContent=schema.label??(caption[0].toUpperCase()+caption.slice(1));field.name='source:'+key;
@@ -1474,6 +1477,12 @@ function updatePropertyPanel(){
        const linked=resolveBackplaneCpu(doc,part),stored=part.properties?.backplaneCpu;
        if(stored&&!linked)field.add(new Option('Unavailable CPU',stored));
        field.value=linked?'id:'+linked.id:stored??'';
+     }else if(coilSelection){
+       field.add(new Option('Manual contact',''));
+       for(const coil of doc.parts.filter(isSpsAuxiliaryCoil))field.add(new Option(coil.designator,coil.id));
+       const stored=part.properties?.linkedCoilId??'';
+       if(stored&&![...field.options].some(option=>option.value===stored))field.add(new Option('Unavailable coil',stored));
+       field.value=stored;
      }else field.value=part.properties?.[key]??schema.default??'';
      field.dataset.initialSourceValue=field.value;
      if(key==='Caption'&&field.tagName!=='SELECT')field.defaultValue=field.value;
@@ -2068,7 +2077,7 @@ function fit(){
  const k=Math.min(2,frame.width/Math.max(1,content.width),frame.height/Math.max(1,content.height));
  view={k,x:frame.x-(content.x+content.width/2)*k,y:frame.y-(content.y+content.height/2)*k};draw();
 }
-function duplicate(fragment,offset={x:40,y:40},{retainExternalCpu=false}={}){
+function duplicate(fragment,offset={x:40,y:40},{retainExternalLinks=false}={}){
  if(!fragment?.parts.length&&!fragment?.wires.length)return;
  if(tagFilter&&fragment.parts.some(part=>!componentTags(part).includes(tagFilter)))tagFilter='';
  const layers=new Set((doc.layers??[]).filter(layer=>!layer.hidden).map(layer=>layer.id));
@@ -2076,7 +2085,7 @@ function duplicate(fragment,offset={x:40,y:40},{retainExternalCpu=false}={}){
  for(const part of fragment.parts){
    const reference=String(part.properties?.backplaneCpu??'').trim();
    if(!reference)continue;
-   const cpu=resolveBackplaneCpu(fragment,part)??(retainExternalCpu&&reference.startsWith('id:')?resolveBackplaneCpu(doc,part):undefined);
+   const cpu=resolveBackplaneCpu(fragment,part)??(retainExternalLinks&&reference.startsWith('id:')?resolveBackplaneCpu(doc,part):undefined);
    backplaneLinks.set(part.id,cpu?.id);
  }
  edit(()=>{
@@ -2093,6 +2102,11 @@ function duplicate(fragment,offset={x:40,y:40},{retainExternalCpu=false}={}){
        if(!groupIds.has(p.groupId))groupIds.set(p.groupId,id());
        copy.groupId=groupIds.get(p.groupId);
      }else delete copy.groupId;
+     const coilId=p.properties?.linkedCoilId;
+     if(coilId){
+       const linked=remap.get(coilId)??(retainExternalLinks&&doc.parts.some(part=>part.id===coilId&&isSpsAuxiliaryCoil(part))?coilId:'');
+       copy.properties={...copy.properties,linkedCoilId:linked};
+     }
      if(backplaneLinks.has(p.id)){
        const cpuId=backplaneLinks.get(p.id);
        copy.properties={...copy.properties,backplaneCpu:cpuId?'id:'+(remap.get(cpuId)??cpuId):''};
@@ -2107,12 +2121,14 @@ function duplicate(fragment,offset={x:40,y:40},{retainExternalCpu=false}={}){
    }
  });
 }
-function captureSelection({retainExternalCpu=false}={}){
+function captureSelection({retainExternalLinks=false}={}){
  const members=groupedContainerMembers(selection);
  const selectedParts=doc.parts.filter(p=>members.has(p.id)).map(part=>{
+   if(part.properties?.linkedCoilId&&!retainExternalLinks&&!members.has(part.properties.linkedCoilId))
+     return {...part,properties:{...part.properties,linkedCoilId:''}};
    if(!part.properties?.backplaneCpu)return part;
    const cpu=resolveBackplaneCpu(doc,part);
-   return {...part,properties:{...part.properties,backplaneCpu:cpu&&(retainExternalCpu||members.has(cpu.id))?'id:'+cpu.id:''}};
+   return {...part,properties:{...part.properties,backplaneCpu:cpu&&(retainExternalLinks||members.has(cpu.id))?'id:'+cpu.id:''}};
  });
  const canCopy=a=>!a.part||members.has(a.part);
  const detach=a=>canCopy(a)?a:endpoint(doc,a);
@@ -2126,10 +2142,10 @@ function captureSelection({retainExternalCpu=false}={}){
  return clone({parts:selectedParts,wires:selectedWires});
 }
 function copy(){
- clipboard=captureSelection({retainExternalCpu:true});
+ clipboard=captureSelection({retainExternalLinks:true});
  clipboardSheetHistory=undo;
 }
-function paste(){duplicate(clipboard,undefined,{retainExternalCpu:clipboardSheetHistory===undo})}
+function paste(){duplicate(clipboard,undefined,{retainExternalLinks:clipboardSheetHistory===undo})}
 function cut(){
  copy();
  for(const item of [...clipboard.parts,...clipboard.wires])selection.add(item.id);
@@ -2913,7 +2929,7 @@ const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k
  },
  Resistor:()=>choose('R'),Ground:()=>choose('G'),Fit:fit,'100%':()=>setZoom(1),
  Undo:()=>history(undo,redo),Redo:()=>history(redo,undo),Delete:remove,
- Cut:cut,Copy:copy,Paste:paste,Duplicate:()=>duplicate(captureSelection({retainExternalCpu:true}),undefined,{retainExternalCpu:true}),
+ Cut:cut,Copy:copy,Paste:paste,Duplicate:()=>duplicate(captureSelection({retainExternalLinks:true}),undefined,{retainExternalLinks:true}),
  Rotate:()=>transform('r'),'Mirror horizontal':()=>transform('x'),'Mirror vertical':()=>transform('y'),
  'New page':()=>appendSheets([emptyPage()]),
  'Export circuit':exportFile,'Import circuit':importFile,

@@ -868,3 +868,22 @@ test('AdigunSPs imports the saved manual states of normally-open and normally-cl
     assert.deepEqual(conductiveGroups(part),closed?[[0,1]]:[]);
   }
 });
+test('AdigunSPs auxiliary contacts follow the imported coil in a wired circuit',()=>{
+  const components=[
+    ['s','supply24vdc','PS1'],['k','relayCoil','K1'],['no','auxiliaryNO','K1.1',' k1 '],
+    ['nc','auxiliaryNC','K1.2','K1'],['l1','pilotLamp','H1'],['l2','pilotLamp','H2']
+  ].map(([id,type,reference,coilRef],i)=>({id,type,reference,coilRef,x:i*200,y:0}));
+  const wires=[
+    ['s','+','k','A1'],['s','−','k','A2'],['s','+','no','13'],['no','14','l1','X1'],
+    ['l1','X2','s','−'],['s','+','nc','21'],['nc','22','l2','X1'],['l2','X2','s','−']
+  ].map(([a,ap,b,bp],i)=>({id:'w'+i,from:{componentId:a,terminal:ap},to:{componentId:b,terminal:bp}}));
+  const read=wires=>readSpsElectricalProject({electrical:{components,wires}}).pages[0];
+  const circuit=read(wires);
+  assert.deepEqual(circuit.parts.slice(2,4).map(part=>part.properties.linkedCoilId),['k','k']);
+  const check=(circuit,expected)=>{
+    const results=evaluateControl(circuit);
+    assert.deepEqual(['k','l1','l2'].map(id=>results.find(result=>result.id===id).active),expected);
+  };
+  check(circuit,[true,true,false]);
+  check(read(wires.slice(1)),[false,false,true]);
+});

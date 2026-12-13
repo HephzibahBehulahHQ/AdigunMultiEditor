@@ -4666,6 +4666,7 @@ for(const entry of spsManualSwitches){
  parts[id]=[entry.name,'',switchingPaths[0],points];
 }
 const spsSensorContacts=[{"id":"limitSwitchNO","name":"normally-open limit switch","category":"Sensors","prefix":"B","terminals":["13","14"],"kind":"contact","normallyClosed":false},{"id":"limitSwitchNC","name":"normally-closed limit switch","category":"Sensors","prefix":"B","terminals":["21","22"],"kind":"contact","normallyClosed":true},{"id":"proximityNO","name":"proximity sensor · NO simulation","category":"Sensors","prefix":"B","terminals":["1","2"],"kind":"contact","normallyClosed":false},{"id":"proximityNC","name":"proximity sensor · NC simulation","category":"Sensors","prefix":"B","terminals":["1","2"],"kind":"contact","normallyClosed":true},{"id":"photoelectricNO","name":"photoelectric sensor · NO simulation","category":"Sensors","prefix":"B","terminals":["1","2"],"kind":"contact","normallyClosed":false},{"id":"photoelectricNC","name":"photoelectric sensor · NC simulation","category":"Sensors","prefix":"B","terminals":["1","2"],"kind":"contact","normallyClosed":true},{"id":"pressureSwitchNO","name":"Pressure switch · NO simulation","category":"Sensors","prefix":"B","terminals":["13","14"],"kind":"contact","normallyClosed":false},{"id":"temperatureSwitchNO","name":"Temperature switch · NO simulation","category":"Sensors","prefix":"B","terminals":["13","14"],"kind":"contact","normallyClosed":false},{"id":"temperatureSwitchNC","name":"Temperature switch · NC simulation","category":"Sensors","prefix":"B","terminals":["21","22"],"kind":"contact","normallyClosed":true},{"id":"floatSwitchNO","name":"Float switch · NO simulation","category":"Sensors","prefix":"B","terminals":["13","14"],"kind":"contact","normallyClosed":false},{"id":"auxiliaryNO","name":"normally-open auxiliary contact","category":"Contactors and relays","prefix":"K","terminals":["13","14"],"kind":"contact","normallyClosed":false},{"id":"auxiliaryNC","name":"normally-closed auxiliary contact","category":"Contactors and relays","prefix":"K","terminals":["21","22"],"kind":"contact","normallyClosed":true}];
+export const isSpsAuxiliaryCoil=part=>part?.type==='sps:relayCoil'||sourceParts[part?.type]?.modelId==='sps-wired-contactor';
 const spsContactFamilies={"limitSwitch":"Limit switches","proximity":"Proximity sensors","photoelectric":"Photoelectric sensors","pressureSwitch":"Pressure switches","temperatureSwitch":"Temperature switches","floatSwitch":"Float switches","auxiliary":"Auxiliary contacts"};
 for(const entry of spsSensorContacts){
  const type='sps:'+entry.id, stem=entry.id.replace(/N[OC]$/,'');
@@ -4679,10 +4680,11 @@ for(const entry of spsSensorContacts){
    prefix:entry.prefix,modelId:'ideal-terminal-block',pins:entry.terminals,
    terminals:entry.terminals.map(id=>({id,label:id,kind:'signal',direction:'bidirectional'})),
    wiring:[],switchingPaths,switchingSequence:entry.normallyClosed?[[[0,1]],[]]:[[],[[0,1]]],
-   fields:{switchingStep:{type:'choice',default:'1',label:'Contact input',choices:{1:'Released',2:'Actuated'}}},
+   fields:{switchingStep:{type:'choice',default:'1',label:'Contact input',choices:{1:'Released',2:'Actuated'}},
+     ...(auxiliary?{linkedCoilId:{type:'string',default:'',label:'Linked coil'}}:{})},
    circles:[[-24,0,3,'currentColor'],[24,0,3,'currentColor']],
    labels:[[suffix,0,-24],[entry.terminals[0],-47,15],[entry.terminals[1],47,15]],previewBounds:'-72 -38 144 68',
-   documentation:auxiliary?'Ideal auxiliary contact with manually selected actuation.':
+   documentation:auxiliary?'Ideal auxiliary contact. A linked coil controls actuation during simulation.':
      'Ideal sensor contact with manual actuation in Properties.'
  };
  parts[type]=[entry.name,'',switchingPaths[0],[[-60,0],[60,0]]];
@@ -6412,7 +6414,8 @@ export function conductiveGroups(part,relayStates){
  }
  if(indicator)return [[indicator.common,String(part.properties?.switchingStep)==='2'?indicator.normallyOpen:indicator.normallyClosed]];
  if(definition?.switchingSequence){
-   const step=Number(part.properties?.switchingStep??1)-1;
+   const coilId=definition.fields?.linkedCoilId&&part.properties?.linkedCoilId;
+   const step=coilId?(relayStates?.get(coilId)===true?1:0):Number(part.properties?.switchingStep??1)-1;
    return [...definition.wiring,...(definition.switchingSequence[step]??[])];
  }
  if(definition?.modelId==='catalog-fuse-switch')return [1,2,3].filter(pole=>fusePoleClosed(part.properties,pole)).map(pole=>[pole-1,pole+2]);
