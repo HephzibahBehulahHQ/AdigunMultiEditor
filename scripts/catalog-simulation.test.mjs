@@ -7,6 +7,15 @@ import {dcSimulationSupport,evaluateControl,evaluateMotors,solveAcSweep,solveDC,
 const wire=(id,a,aPin,b,bPin)=>({id,a:{part:a,pin:aPin},b:{part:b,pin:bPin}});
 const makePart=(id,type,properties={})=>({id,type,designator:id.toUpperCase(),value:parts[type][1],properties});
 
+test('compact Eplan variants retain the declared rail bond and independent motor terminals',()=>{
+  const rail=makePart('x1','eplan:phoenix-contact-3212147-rail-view');
+  const motor=makePart('m1','eplan:sew-eurodrive-drn132m4-delta-board');
+  const breaker=makePart('f1','eplan:siemens-5sy4110-7');
+  assert.deepEqual(conductiveGroups(rail),[[0,1],[0,2]]);
+  assert.deepEqual(conductiveGroups(motor),[]);
+  assert.deepEqual(conductiveGroups(breaker),[]);
+});
+
 test('imported AdigunSPs protection devices preserve the saved or signaled open state',()=>{
   const read=(type,properties,active)=>readSpsElectricalProject({electrical:{
     components:[{id:'p',type,reference:'P1',tag:'Protection',x:0,y:0,...properties}],
