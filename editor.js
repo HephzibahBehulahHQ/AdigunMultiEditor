@@ -2147,11 +2147,38 @@ function remove(clearGraphics=false){
 function transform(key){
  const movable=movableGroupMembers();
  const selected=doc.parts.filter(p=>selection.has(p.id)&&movable.has(p.id));
- if(!selected.length)return;
- edit(()=>{for(const p of selected){
-  if(key==='r')p.r=((p.r||0)+90)%360;
-  else{const axis=(p.r||0)%180===0?key:key==='x'?'y':'x';p['f'+axis]=-(p['f'+axis]||1)}
- }});
+ const visible=new Set(visibleCanvasItems().wires);
+ const freeGroups=wireJunctionGroups(doc.wires).flatMap(({indices,anchors})=>{
+   const wires=indices.map(index=>doc.wires[index]);
+   return anchors.some(anchor=>anchor.part)||!wires.every(wire=>
+     visible.has(wire)&&selection.has(wire.id)&&!wire.continuations?.length)?[]:[wires];
+ });
+ if(!selected.length&&!freeGroups.length)return;
+ edit(()=>{
+   for(const p of selected){
+     if(key==='r')p.r=((p.r||0)+90)%360;
+     else{const axis=(p.r||0)%180===0?key:key==='x'?'y':'x';p['f'+axis]=-(p['f'+axis]||1)}
+   }
+   for(const wires of freeGroups){
+     const routes=wires.map(wire=>geometry(doc,wire));
+     let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+     for(const route of routes)for(const {x,y} of route){
+       left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+     }
+     const center=snapped({x:(left+right)/2,y:(top+bottom)/2});
+     const transformPoint=point=>{
+       const dx=point.x-center.x,dy=point.y-center.y;
+       const [x,y]=key==='r'?[-dy,dx]:key==='x'?[-dx,dy]:[dx,-dy];
+       return {...point,x:center.x+x,y:center.y+y};
+     };
+     for(const [index,wire] of wires.entries()){
+       const via=!wire.via?.length&&Object.hasOwn(drawsheetElbows,wire.style?.relationship)?
+         routes[index].slice(1,-1):wire.via;
+       Object.assign(wire,{a:transformPoint(wire.a),b:transformPoint(wire.b),via:via?.map(transformPoint)});
+       if(key==='r')wire.bend=!wire.bend;
+     }
+   }
+ });
 }
 function selectMode(value){
  if(!isMeasurementMode(value)&&measurement){measurement=undefined;renderMeasurement()}
