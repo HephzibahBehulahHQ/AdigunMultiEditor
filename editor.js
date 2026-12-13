@@ -2882,7 +2882,7 @@ function toggleRun(value){
  }
  if(run&&dcResults.length&&!refreshSimulationPanel)notice(dcResults.map(result=>result.designator+' '+simulationReading(result)).join(' · '));
 }
-const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>menuActions['Select All'](),'Toggle grid':()=>setDiagramFormat('grid',doc.format?.grid===false),'Switch elbow':()=>{bend=!bend;draw()},'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
+const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k/1.25),'Select all':()=>menuActions['Select All'](),'Toggle grid':()=>setDiagramFormat('grid',doc.format?.grid===false),'Switch elbow':switchElbow,'Add resistor':()=>choose('R'),Inductor:()=>choose('L'),'Toggle telemetry':()=>document.getElementById('telemetry').toggleAttribute('hidden'),'Hide toolbar tools':()=>setToolbarExpanded(false),'Show toolbar tools':()=>setToolbarExpanded(true),
  Select:()=>{choose(null);draw()},Pan:()=>{choose(null);selectMode('Pan');draw()},
  Wire:()=>{choose(null);selectMode('Wire');notice('Click a terminal to start a wire')},
  'Measure Distance':()=>{choose(null);selectMode('Measure Distance');notice('Click two points to measure distance')},
@@ -2995,6 +2995,19 @@ function togglePositionLock(){
  });
  notice(locked?'Component position locked':'Component position unlocked');
 }
+function switchElbow(){
+ const wires=visibleCanvasItems().wires.filter(wire=>selection.has(wire.id));
+ if(pending||!wires.length){bend=!bend;draw();return}
+ edit(()=>{
+   for(const wire of wires){
+     const relationship=wire.style?.relationship;
+     const elbow=Object.hasOwn(drawsheetElbows,relationship)?drawsheetElbows[relationship]:null;
+     if(elbow&&!wire.via?.length)wire.style.relationship=elbow.axis==='x'?
+       'drawsheet-vertical-elbow':'drawsheet-horizontal-elbow';
+     else wire.bend=!wire.bend;
+   }
+ });
+}
 function clearWaypoints(){
  const wires=doc.wires.filter(wire=>selection.has(wire.id)&&wire.via?.some(point=>!point.j));
  if(!wires.length){notice('Select a wire with removable bends');return}
@@ -3014,11 +3027,12 @@ function autosizeSelectedText(){
  });
 }
 function editSelected(){
- const selected=visibleCanvasItems().parts.filter(part=>selection.has(part.id));
- if(selected.length!==1){notice('Select one component to edit its data');return}
+ const {parts,wires}=visibleCanvasItems();
+ const selected=[...parts,...wires].filter(item=>selection.has(item.id));
+ if(selected.length!==1){notice('Select one component or wire to edit its data');return}
  toggleProperties(true);
  const field=propertyFields.querySelector('[name^="source:"]:not(:disabled)')??
-   propertyFields.querySelector('[name="value"]');
+   propertyFields.querySelector('[name="value"],[name="wireRelationship"]');
  field?.focus();
 }
 function geometryCoordinate(parent,label,value){
