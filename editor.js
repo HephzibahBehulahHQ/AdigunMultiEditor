@@ -28,7 +28,7 @@ import {readLucidFile} from './lucid-import.mjs';
 import {readAutoCadProject} from './autocad-project-import.mjs?v=3';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs?v=3';
-import {collectWiringNets,collectCrossSheetLinks} from './wiring-reference.mjs?v=3';
+import {collectWiringNets,collectCrossSheetLinks} from './wiring-reference.mjs?v=5227f1b30f33f5bb';
 import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs?v=3';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=266752e9f6f1fe70';
 import {installDesktopApp} from './desktop-install.mjs';
@@ -3923,6 +3923,13 @@ function openWiringReference(){
    }
    for(const {x,y} of entry.looseEnds){
      const item=document.createElement('li');item.textContent=`Loose end at (${x}, ${y})`;list.append(item);
+   }
+   for(const {wireId,sizeMm2,gaugeAwg,color} of entry.conductors??[]){
+     const item=document.createElement('li'),choose=document.createElement('button');
+     choose.type='button';
+     choose.textContent=['Select conductor',sizeMm2.toPrecision(4)+' mm²',gaugeAwg===undefined?'':gaugeAwg+' AWG',color].filter(Boolean).join(' · ');
+     choose.onclick=()=>{closePanels();selectOnly(doc.wires.filter(wire=>wire.id===wireId))};
+     item.append(choose);list.append(item);
    }
    const ids=new Set(entry.wireIds);
    locate.type='button';locate.textContent='Select '+entry.name+' wires';

@@ -4,9 +4,15 @@ export function collectWiringNets(sheet,{nets,sourceParts,includeEmpty=false}){
  const roots=nets({parts:[],wires:sheet.wires}),groups=new Map();
  for(const wire of sheet.wires){
    const root=roots.get(wire.id);
-   if(!groups.has(root))groups.set(root,{wireIds:[],terminals:new Map(),ends:[],junctions:new Map()});
+   if(!groups.has(root))groups.set(root,{wireIds:[],conductors:[],terminals:new Map(),ends:[],junctions:new Map()});
    const group=groups.get(root);
    group.wireIds.push(wire.id);
+   const {sizeMm2,gaugeAwg}=wire.sourceConductor??{};
+   if(Number.isFinite(sizeMm2)&&sizeMm2>0){
+     group.conductors.push({wireId:wire.id,sizeMm2,
+       ...(Number.isInteger(gaugeAwg)&&gaugeAwg>=0&&gaugeAwg<=40?{gaugeAwg}:{}),
+       ...(/^#[0-9a-f]{6}$/i.test(wire.style?.color??'')?{color:wire.style.color}:{})});
+   }
    for(const side of ['a','b']){
      const anchor=wire[side];
      if(anchor.part){
@@ -30,6 +36,7 @@ export function collectWiringNets(sheet,{nets,sourceParts,includeEmpty=false}){
  }
  return [...groups.values()].filter(group=>includeEmpty||group.terminals.size).map((group,index)=>({
    name:'N'+(index+1),wireIds:group.wireIds,
+   ...(group.conductors.length?{conductors:group.conductors}:{}),
    terminals:[...group.terminals.values()].sort((a,b)=>a.designator.localeCompare(b.designator)||a.pin-b.pin),
    looseEnds:group.ends.filter(({j})=>!j||group.junctions.get(j).wires.size<2).map(({wireId,x,y})=>({wireId,x,y})),
    junctions:[...group.junctions.values()].map(({id,x,y})=>({id,x,y}))
