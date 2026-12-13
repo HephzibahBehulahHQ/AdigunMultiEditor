@@ -3405,7 +3405,7 @@ function terminalBlockPart(entry){
  return {
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
    category:entry.category,family:disconnect?'Disconnect terminals':protectiveEarth?'Protective-earth terminals':'Feed-through terminals',
-   knife:disconnect?{open:'M'+(-12*scale)+' 0L'+(12*scale)+' '+(-11*scale),closed:'M'+(-12*scale)+' 0H'+(12*scale)}:null,modelId:'ideal-terminal-block',short:entry.orderCode,prefix:'X',
+   knife:disconnect?{open:'M'+(-12*scale)+' 0L'+(12*scale)+' '+(-11*scale),closed:'M'+(-12*scale)+' 0H'+(12*scale)}:null,modelId:'ideal-terminal-block',orderCode:entry.orderCode,short:entry.orderCode,prefix:'X',
    manufacturer:entry.manufacturer,model:entry.model,package:entry.geometry.view,
    pins:terminals.map(pin=>pin.name),terminals,
    wiring:nodeGroups.map(group=>group.map(id=>terminals.findIndex(pin=>pin.id===id))),
@@ -3506,7 +3506,7 @@ for(const {artwork,bases} of [...singlePoleFuseBases,...threePoleFuseBases]){
    sourceParts[id]={
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:'Protection Devices',family:'NH fuse bases',manufacturer:'ETI',model:entry.model,
-     short:entry.manufacturerPartNumber,prefix:'F',pins:pins.map(pin=>pin.localNumber),terminals:pins,
+     orderCode:entry.manufacturerPartNumber,short:entry.manufacturerPartNumber,prefix:'F',pins:pins.map(pin=>pin.localNumber),terminals:pins,
      schematic:artwork.symbol,numberingNote:artwork.numberingNote,wiring,fuseSocketPairs,modelId:'ideal-fuse-holder',
      fields:{...entry.instanceProperties,...fuseSocketFields(fuseSocketPairs)},specifications:entry.specifications,evidence:entry.sources,
      circles:circles.map(circle=>circle.map(scale)),previewBounds:`${-extent} ${-extent} ${2*extent} ${2*extent}`,
@@ -3533,7 +3533,7 @@ for(const entry of fuseHolders){
  sourceParts[id]={
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
    category:'Protection Devices',family:'Cylindrical fuse holders',manufacturer:'ETI',model:entry.model,
-   short:entry.manufacturerPartNumber,prefix:'F',pins:pins.map(pin=>pin.localNumber),terminals:pins,
+   orderCode:entry.manufacturerPartNumber,short:entry.manufacturerPartNumber,prefix:'F',pins:pins.map(pin=>pin.localNumber),terminals:pins,
    schematic,numberingNote,fuseSocketPairs,wiring:[],modelId:'ideal-fuse-holder',
    fields:{...entry.instanceProperties,...fuseSocketFields(fuseSocketPairs)},specifications:entry.specifications,evidence:entry.sources,
    circles,labels,previewBounds:'-60 -70 120 140',
@@ -3602,7 +3602,7 @@ for(const {artwork,breakers} of [...miniatureBreakerVariants,...moldedCaseBreake
    sourceParts[id]={
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:'Protection Devices',family,manufacturer:'ETI',model:entry.model,
-     short:entry.manufacturerPartNumber,prefix:'Q',pins:pins.map(pin=>pin.localNumber),terminals:pins,
+     orderCode:entry.manufacturerPartNumber,short:entry.manufacturerPartNumber,prefix:'Q',pins:pins.map(pin=>pin.localNumber),terminals:pins,
      schematic:artwork.symbol,numberingNote:artwork.numberingNote,wiring,switchingSequence,
      switchedPath:switchingSequence?drawSegments(closed):undefined,
      fields:inferredContacts?{...entry.instanceProperties,switchingStep:{type:'choice',default:'1',label:'Breaker position',
@@ -3637,7 +3637,7 @@ for(const {artwork,transformers} of [...standardCenterTap, ...euroCenterTap, ...
    sourceParts[id]={
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:'Transformers',family:'Single-phase transformers',manufacturer:'ETI',model:entry.model,
-     short:entry.manufacturerPartNumber,prefix:'T',pins:pins.map(pin=>pin.localNumber),terminals:pins,
+     orderCode:entry.manufacturerPartNumber,short:entry.manufacturerPartNumber,prefix:'T',pins:pins.map(pin=>pin.localNumber),terminals:pins,
      schematic:artwork.symbol,numberingNote:artwork.numberingNote,
      modelId:'eti-ideal-ac-transformer',
      acTransformer:{
@@ -3671,7 +3671,7 @@ for(const {artwork,switches} of camSwitchVariants){
    sourceParts[id]={
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:'Switches & Pushbuttons',family:'Rotary cam switches',manufacturer:'ETI',model:entry.model,
-     short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
+     orderCode:entry.manufacturerPartNumber,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
      schematic:artwork.symbol,wiring,switchingSequence,switchingPaths,
      fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
      circles:circles.map(([x,y,r])=>[...coordinate(x,y),scale(r)]),
@@ -3797,7 +3797,7 @@ for(const {artwork,capacitors} of capacitorVariants){
    sourceParts[id]={
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:'Power Factor Correction',family:'Three-phase capacitors',manufacturer:'ETI',model:entry.model,
-     short:entry.manufacturerPartNumber,prefix:'C',pins:pins.map(pin=>pin.localNumber),terminals:pins,
+     orderCode:entry.manufacturerPartNumber,short:entry.manufacturerPartNumber,prefix:'C',pins:pins.map(pin=>pin.localNumber),terminals:pins,
      schematic:'capacitor.eti.lpc.delta.v1',fields:entry.instanceProperties,modelId:'eti-delta-capacitor',
      acCapacitorBranches:entry.deltaBranches.map(({terminals,capacitance})=>({
        pins:terminals.map(id=>pins.findIndex(pin=>pin.id===id)),farads:capacitance.value*1e-6,
@@ -3846,7 +3846,7 @@ for(const {artwork,devices} of [...legacySurge1, ...modularSurge1, ...overheadSu
    sourceParts[id]={
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:'Protection Devices',family:'Surge protective devices',manufacturer:'ETI',model:entry.model,
-     short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
+     orderCode:entry.manufacturerPartNumber,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
      schematic:artwork.symbol,numberingNote:artwork.note,wiring,
      surgeDevice:{ratedPair,continuousAcVoltage},
      ...(remote?{modelId:'manual-surge-alarm',switchingSequence:[[[alarmPins[0],alarmPins[1]]],[[alarmPins[0],alarmPins[2]]]],switchingPaths}:{}),
@@ -3913,7 +3913,7 @@ for(const [family,variants] of coilSwitchCatalogs)for(const {artwork,devices} of
    sourceParts[id]={
      source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',
      category:family==='Modular step relays'?'Relays':'Contactors & Starters',family,
-     manufacturer:entry.manufacturer,model:entry.model,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,
+     manufacturer:entry.manufacturer,model:entry.model,orderCode:entry.manufacturerPartNumber,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,
      pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:artwork.symbol,numberingNote:artwork.numberingNote,
      wiring,switchingSequence,switchingPaths:sequence?switchingPaths:undefined,
      fields:inferred?{...entry.instanceProperties,switchingStep:{type:'choice',default:'1',label:'Coil position',
@@ -3963,7 +3963,7 @@ for(const entry of panelControls){
  const id='autocad:'+entry.id;
  sourceParts[id]={
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',category,family,
-   manufacturer:entry.manufacturer,model:entry.model,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,
+   manufacturer:entry.manufacturer,model:entry.model,orderCode:entry.manufacturerPartNumber,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,
    pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:entry.symbol.id,fields:entry.instanceProperties,
    specifications:entry.specifications,evidence:entry.sources,circles,
    labels:points.map(([x,y],index)=>[pins[index].localNumber,x,y-8]),previewBounds:'-72 -46 144 100',
@@ -4012,7 +4012,7 @@ for(const entry of siemensPlcDevices){
  sourceParts[id]={
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',category:'PLC & I/O',
    family:siemensPlcFamilies[entry.family],manufacturer:entry.manufacturer,model:entry.model,
-   short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
+   orderCode:entry.manufacturerPartNumber,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,pins:pins.map(pin=>pin.localNumber),terminals:pins,
    schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,fields:sm1221||sm1222||dcCpu?{
      ...entry.instanceProperties,
      ...(sm1221||sm1222?{backplaneCpu:{type:'string',default:'',label:'Backplane CPU'}}:{}),
@@ -4101,7 +4101,7 @@ for(const entry of industrialDevices){
    wiredProximityProfile('pin-1-lplus','pin-3-lminus','pin-4-output',3.24):null;
  sourceParts[id]={
    source:'AdigunAiAutoCad',revision:autoCadRevision,discipline:'Electrical',category,family,
-   manufacturer:entry.manufacturer,model:entry.model,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,
+   manufacturer:entry.manufacturer,model:entry.model,orderCode:entry.manufacturerPartNumber,short:entry.manufacturerPartNumber,prefix:entry.referencePrefix,
    pins:pins.map(pin=>pin.localNumber),terminals:pins,schematic:entry.symbol.id,numberingNote:entry.symbol.numberingNote,
    ...(starDelta?{modelId:'siemens-star-delta-timer',starDeltaTimer:{
      power:['supply-a1','supply-a2'],supply:{minimumVoltageV:12,maximumVoltageV:240},
@@ -4185,7 +4185,7 @@ for(const entry of [...siemensG2Controllers,...siemensG2Modules]){
  sourceParts[key]={
    source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
    category:'PLC & I/O',family:g2Families[entry.kind],manufacturer:entry.manufacturer,
-   model:entry.name,short:entry.partNumber,prefix:entry.prefix,pins:terminals.map(pin=>pin.label),terminals,wiring,
+   model:entry.name,orderCode:entry.partNumber,short:entry.partNumber,prefix:entry.prefix,pins:terminals.map(pin=>pin.label),terminals,wiring,
    ...(cpu?{modelId:'sps-siemens-g2-cpu',plcChannels:entry.channels,controllerSupply:entry.controllerSupply}:{}),
    ...(cpuOutputs?{outputModule:{
      outputPins,supplyPositive:cpuOutputSupply,supplyNegative:entry.channels.outputReturnPin,
@@ -4392,7 +4392,7 @@ for(const entry of phoenixTerminalSwitches){
  sourceParts[id]={
    source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
    category:'Terminal Blocks',family:fuse?'Fuse terminals':'Knife-disconnect terminals',
-   manufacturer:entry.manufacturer,model:entry.name,short:entry.partNumber,prefix:entry.prefix,
+   manufacturer:entry.manufacturer,model:entry.name,orderCode:entry.partNumber,short:entry.partNumber,prefix:entry.prefix,
    modelId:'ideal-terminal-block',pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id,name:entry.terminalNotes?.[id]??'Connection '+id})),
    knife,wiring:[[0,1]],fields:{knifePosition:{type:'choice',label:fuse?'Fuse state':'Knife position',
      default:'closed',choices:fuse?{closed:'Intact / replaced',open:'Blown'}:{closed:'Closed',open:'Open'}}},
@@ -4433,7 +4433,7 @@ for(const entry of phoenixTerminalSwitches){
  sourceParts[id]={
    source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
    category:'Contactors & Starters',family:'SIRIUS contactors',manufacturer:entry.manufacturer,
-   model:entry.name,short:entry.partNumber,prefix:entry.prefix,modelId:'sps-wired-contactor',
+   model:entry.name,orderCode:entry.partNumber,short:entry.partNumber,prefix:entry.prefix,modelId:'sps-wired-contactor',
    pins:entry.terminals,terminals:entry.terminals.map(id=>({id,label:id,name:entry.terminalNotes[id]})),
    coilTerminals:entry.coil,coilSupply:entry.coilSupply,
    switchedContacts:{released:[],energized:[...entry.mainPairs,entry.auxNOPair].map(pair=>pair.map(pin=>entry.terminals.indexOf(pin)))},
@@ -4468,7 +4468,7 @@ for(const entry of phoenixTerminalSwitches){
  sourceParts[id]={
    source:'AdigunSPs',revision:'5c5426cc350900e8fae6dc468343de4f4e9b5781',discipline:'Electrical',
    category:'Protection Devices',family:'Thermal overload relays',manufacturer:entry.manufacturer,modelId:'ideal-terminal-block',
-   model:entry.name,short:entry.partNumber,prefix:entry.prefix,pins:entry.terminals,
+   model:entry.name,orderCode:entry.partNumber,short:entry.partNumber,prefix:entry.prefix,pins:entry.terminals,
    terminals:entry.terminals.map(id=>({id,label:id,name:entry.terminalNotes[id]})),wiring,switchingSequence,switchingPaths,
    fields:{switchingStep:{type:'choice',default:'1',label:'Overload state',choices:{1:'Reset',2:'Tripped'}}},
    labels,specifications:entry.terminalNotes,evidence:entry.source,documentation:entry.simulationLimitations,
@@ -4996,7 +4996,7 @@ for(const entry of wagoRailTerminals){
  sourceParts[id]={
    source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'Electrical',
    category:'Terminal Blocks',family:entry.through?'Through rail terminals':common?'Commoned rail terminals':'Isolated rail terminals',
-   manufacturer:'WAGO',model:name,short:entry.orderCode,prefix:'X',modelId:'ideal-terminal-block',
+   manufacturer:'WAGO',model:name,orderCode:entry.orderCode,short:entry.orderCode,prefix:'X',modelId:'ideal-terminal-block',
    pins:terminals.map(pin=>pin.id),terminals,wiring:common?[groups.flat()]:groups,
    fields:{marking:{type:'string',default:'',maximumLength:40}},
    specifications:{'Clamp connections':entry.clampCount,Levels:entry.levelCount,Mounting:entry.mounting,
@@ -5039,7 +5039,7 @@ for(const entry of [...wagoPcbTerminals,...stackableWagoPcbTerminals]){
    ['Alternate pad pitch',entry.alternatePadPitchMm],['Pad width',entry.padWidthMm],['Pad length',entry.padLengthMm],['Solder pin length',entry.solderPinLengthMm]];
  sourceParts[id]={
    source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'Electrical',category:'Terminal Blocks',
-   family:'WAGO '+series+' PCB terminals',manufacturer:'WAGO',model:name,short:entry.orderCode,prefix:'X',modelId:'ideal-terminal-block',
+   family:'WAGO '+series+' PCB terminals',manufacturer:'WAGO',model:name,orderCode:entry.orderCode,short:entry.orderCode,prefix:'X',modelId:'ideal-terminal-block',
    pins:terminals.map(pin=>pin.id),terminals,wiring:groups,fields:{marking:{type:'string',default:'',maximumLength:40}},
    specifications:{Poles:entry.poles,'Solder terminals per pole':padCount,Technology:entry.connectionTechnology??'Push-in CAGE CLAMP',
      'Rated voltage':{value:entry.nominalVoltage,unit:'V'},'Rated current':{value:entry.ratedCurrent,unit:'A'},
@@ -5085,7 +5085,7 @@ for(const entry of [...wagoWinstaConnectors,...eplanWagoMcsConnectors]){
  const name='WAGO '+entry.orderCode+' · '+(mcs?entry.kind:series+' '+entry.gender);
  sourceParts[id]={
    source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'Electrical',
-   category:mcs?'PCB connectors':'Installation connectors',family:series+' '+entry.gender,manufacturer:'WAGO',model:name,short:entry.orderCode,
+   category:mcs?'PCB connectors':'Installation connectors',family:series+' '+entry.gender,manufacturer:'WAGO',model:name,orderCode:entry.orderCode,short:entry.orderCode,
    prefix:'X',modelId:'ideal-terminal-block',pins:terminals.map(pin=>pin.id),terminals,wiring,
    fields:{marking:{type:'string',default:'',maximumLength:40},comment:{type:'string',default:'',maximumLength:160}},
    specifications:{Series:series,Style:entry.gender,'Pole markings':markings.join(' / '),
@@ -5122,7 +5122,7 @@ for(const entry of eplanWagoCables){
  sourceParts[id]={
    source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'Electrical',
    category:'Wiring & Cables',family:entry.productKind??'WINSTA '+entry.series+' cables',
-   manufacturer:'WAGO',model:name,short:entry.orderCode,prefix:'W',modelId:'ideal-terminal-block',
+   manufacturer:'WAGO',model:name,orderCode:entry.orderCode,short:entry.orderCode,prefix:'W',modelId:'ideal-terminal-block',
    pins:terminals.map(pin=>pin.id),terminals,wiring,labels,fields:{marking:{type:'string',default:'',maximumLength:40}},
    specifications:{'End A':start,'End B':end,'Cable length':{value:entry.lengthM,unit:'m'},Conductors:entry.markings.join(' / '),
      ...(entry.coding?{Coding:entry.coding,'Cable type':entry.cableType}:{}),
@@ -5156,7 +5156,7 @@ for(const entry of eplanWagoRelays){
  const coilSupply={minimumVoltageV:entry.coilVoltage??entry.coilVoltageMin,maximumVoltageV:entry.coilVoltage??entry.coilVoltageMax};
  sourceParts[id]={
    source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'Electrical',
-   category:'Relays',family:'WAGO '+entry.kind,manufacturer:'WAGO',model:name,short:entry.orderCode,
+   category:'Relays',family:'WAGO '+entry.kind,manufacturer:'WAGO',model:name,orderCode:entry.orderCode,short:entry.orderCode,
    prefix:'K',modelId:'eplan-wired-relay',pins,terminals:pins.map(id=>({id,label:id})),
    coilTerminals:['A1','A2'],coilSupply,coilMode:entry.coilSupply,
    switchedContacts:{released,energized},contactPaths,
@@ -5181,7 +5181,7 @@ for(const entry of eplanWagoBreakers){
  const switchingPaths=[base+' M -22 0 L 15 -15',base+' M -22 0 H 22'];
  sourceParts[id]={
    source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'Electrical',
-   category:'Protection Devices',family:'WAGO electronic breakers',manufacturer:'WAGO',model:name,short:entry.orderCode,
+   category:'Protection Devices',family:'WAGO electronic breakers',manufacturer:'WAGO',model:name,orderCode:entry.orderCode,short:entry.orderCode,
    prefix:'F',modelId:'ideal-terminal-block',pins:names.map((_,i)=>String(i+1)),
    terminals:names.map((name,i)=>({id:String(i+1),label:String(i+1),name})),
    wiring:[[1,2],[3,7],[5,6]],switchingSequence:[[],[[1,5]]],switchingPaths,
@@ -5213,7 +5213,7 @@ for(const entry of eplanWagoSupplies){
  const ranges=[...entry.inputRange.matchAll(/([0-9]+) … ([0-9]+) V(AC|DC)/g)].map(([,min,max,mode])=>({min:Number(min),max:Number(max),dc:mode==='DC'}));
  sourceParts[id]={
    source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'Electrical',
-   category:'Power Supplies',family:'WAGO AC/DC supplies',manufacturer:'WAGO',model:name,short:entry.orderCode,prefix:'PS',
+   category:'Power Supplies',family:'WAGO AC/DC supplies',manufacturer:'WAGO',model:name,orderCode:entry.orderCode,short:entry.orderCode,prefix:'PS',
    modelId:'eplan-wired-supply',terminals,pins:terminals.map(pin=>pin.id),wiring:groups,
    supplyProfile:{inputs:entry.inputs.flatMap((label,i)=>label==='PE'?[]:[i]),outputs:groups,
      ranges,output:entry.nominalOutputVoltage},
@@ -5244,7 +5244,7 @@ for(const entry of eplanWagoDigitalIo){
  const low=entry.switching==='low',wiring=railNames.map(group=>group.map(pin=>pins.indexOf(pin)));
  sourceParts[id]={
    source:'adigunEplanAI',revision:'08de2baef08e1284926c29277797a1ce6fe83ec3',discipline:'PLC',category:'WAGO '+entry.orderCode.slice(0,3)+' I/O',
-   family:input?'Digital inputs':'Digital outputs',manufacturer:'WAGO',model:name,short:entry.orderCode,prefix:'A',
+   family:input?'Digital inputs':'Digital outputs',manufacturer:'WAGO',model:name,orderCode:entry.orderCode,short:entry.orderCode,prefix:'A',
    modelId:'eplan-digital-io',pins,terminals:pins.map((id,i)=>({id,label:ribbon?id.replace(/^(?:DO|24V-|0V-)/,''):id,
      name:id,kind:channels.includes(id)?'signal':'power',direction:channels.includes(id)?input?'input':'output':'bidirectional'})),
    digitalInputs:input?channels:[],digitalOutputs:!input&&railNames.length?channels:[],ioRails:railNames,lowSide:low,wiring,
@@ -5345,6 +5345,7 @@ for(const entry of [...eplanAlternateViews,...eplanCableViews,...eplanCompactTer
  sourceParts[id]={
    source:'adigunEplanAI',revision:'b28eb02ab9dd15625f929ef5dbc4e6089f4bdf94',discipline:'Electrical',category,
    family:category,manufacturer:entry.manufacturer,model:entry.model,
+   orderCode,
    short:entry.id.endsWith('rail-view')?orderCode+' · RAIL':entry.id.endsWith('delta-board')?orderCode+' · Δ':orderCode,
    prefix:entry.referencePrefix,schematic:entry.symbol.id,pins:pins.map(pin=>pin.localNumber),terminals:pins,
    fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
@@ -5368,7 +5369,7 @@ for(const entry of schneiderControls){
  sourceParts[id]={
    source:'adigunEplanAI',revision:'b28eb02ab9dd15625f929ef5dbc4e6089f4bdf94',discipline:'Electrical',
    category,family:pilot?'Pilot lights':'Auxiliary contact blocks',manufacturer:entry.manufacturer,
-   model:name,short:orderCode,prefix:entry.referencePrefix,pins:terminals.map(terminal=>terminal.localNumber),
+   model:name,orderCode,short:orderCode,prefix:entry.referencePrefix,pins:terminals.map(terminal=>terminal.localNumber),
    terminals,schematic:entry.symbol.id,labels,previewBounds:'-75 -40 150 100',
    fields:{...entry.instanceProperties,...(pilot?{}:{pressed:{type:'choice',label:'Contact position',default:'false',choices:{false:'Released',true:'Actuated'}}})},
    specifications:entry.specifications,datasheet:entry.sources[0].url,evidence:entry.sources,
@@ -5607,7 +5608,7 @@ for(const entry of powerLabEatonPvFuses){
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
    category:'Protection Devices',family:'Eaton Bussmann PV fuses',manufacturer:entry.manufacturer,
-   model:name,short:entry.orderCode,prefix:'FU',modelId:'ideal-terminal-block',pins,
+   model:name,orderCode:entry.orderCode,short:entry.orderCode,prefix:'FU',modelId:'ideal-terminal-block',pins,
    terminals:entry.terminals.map((terminal,i)=>({...terminal,label:String(i+1),name:terminal.connector??terminal.interface})),
    wiring:[[0,1]],knife:{closed:'M -23 0 H 23',open:'M -23 0 H -8 M 8 0 H 23'},
    fields:{knifePosition:{type:'choice',label:'Fuse state',default:'closed',choices:{closed:'Intact / replaced',open:'Open'}},
@@ -5641,7 +5642,7 @@ for(const entry of powerLabLappCables){
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
    category:'Wiring & Cables',family:entry.model.split(/\s+(?=\d+[GXgx]|\d+\/\d+ V)/)[0],
-   manufacturer:entry.manufacturer,model:name,short:entry.orderCode,prefix:'W',modelId:'ideal-terminal-block',
+   manufacturer:entry.manufacturer,model:name,orderCode:entry.orderCode,short:entry.orderCode,prefix:'W',modelId:'ideal-terminal-block',
    pins:entry.terminals.map(terminal=>terminal.id),terminals:entry.terminals.map(terminal=>({...terminal,label:terminal.id.toUpperCase(),name:terminal.connector})),
    wiring,labels,fields:{marking:{type:'string',default:'',maximumLength:40},installedLengthM:{type:'number',default:1,min:0,label:'Installed length (m)'}},
    specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
@@ -5664,7 +5665,7 @@ for(const entry of powerLabTransformers){
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
    category:'Transformers',family:single?'ABL6 control transformers':'ABT7 dual-secondary transformers',
-   manufacturer:entry.manufacturer,model:name,short:entry.orderCode,prefix:'T',
+   manufacturer:entry.manufacturer,model:name,orderCode:entry.orderCode,short:entry.orderCode,prefix:'T',
    modelId:single?'powerlab-abl6-transformer':undefined,pins:terminals.map(pin=>pin.id),terminals,
    transformerProfile:single?{inputVoltages:entry.ratings.primaryV,secondaryVoltage:entry.ratings.secondaryV}:undefined,
    acTransformer:{
@@ -5702,7 +5703,7 @@ for(const entry of [...powerLabMiniatureBreakers,...powerLabResidualAndSwitches,
    entry.ratings.curve?entry.ratings.curve+entry.ratings.ratedCurrentA:entry.ratings.ratedCurrentA+' A';
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
-   category:isolator?'Switchgear':'Protection Devices',family:'Schneider '+entry.family,manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
+   category:isolator?'Switchgear':'Protection Devices',family:'Schneider '+entry.family,manufacturer:entry.manufacturer,model:name,orderCode:entry.orderCode,short:entry.orderCode,
    prefix:isolator?'QS':'QF',modelId:'ideal-terminal-block',pins:entry.terminals.map(pin=>pin.id),
    terminals:entry.terminals.map((pin,i)=>({...pin,label:terminalLabels[i],name:motor?pin.connector:pin.id})),
 
@@ -5732,7 +5733,7 @@ for(const entry of powerLabContactors){
  const {coilMinV,coilMaxV}=entry.ratings;
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
-   category:'Contactors & Starters',family:'Schneider iCT contactors',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
+   category:'Contactors & Starters',family:'Schneider iCT contactors',manufacturer:entry.manufacturer,model:name,orderCode:entry.orderCode,short:entry.orderCode,
    prefix:'KM',modelId:'powerlab-wired-contactor',pins:entry.terminals.map(pin=>pin.id),
    terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.id})),
    coilTerminals:['a1','a2'],coilSupply:{minimumVoltageV:coilMinV,maximumVoltageV:coilMaxV},coilMode:'AC',
@@ -5752,7 +5753,7 @@ for(const entry of powerLabHeaters){
  const path='M -60 0 H -31 M 31 0 H 60 M -31 -17 H 31 V 17 H -31 Z M -25 7 Q -19 -13 -13 7 T -1 7 T 11 7 T 23 7';
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
-   category:'Industrial Loads',family:'Chromalox strip heaters',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
+   category:'Industrial Loads',family:'Chromalox strip heaters',manufacturer:entry.manufacturer,model:name,orderCode:entry.orderCode,short:entry.orderCode,
    prefix:'EH',modelId:'powerlab-ac-heater',pins,terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.connector})),
    fields:{enabled:{type:'choice',label:'Simulation',default:'true',choices:{true:'Enabled',false:'Disabled'}},marking:{type:'string',default:'',maximumLength:40}},
    heaterRating:{voltage:entry.ratings.ratedVoltageV,power:entry.ratings.powerW},
@@ -5777,7 +5778,7 @@ for(const entry of powerLabMeters){
  const {voltageV,voltageTolerancePercent=0}=entry.ratings,tolerance=voltageV*voltageTolerancePercent/100;
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
-   category:'Measuring & Indication',family:'Schneider iEM meters',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
+   category:'Measuring & Indication',family:'Schneider iEM meters',manufacturer:entry.manufacturer,model:name,orderCode:entry.orderCode,short:entry.orderCode,
    prefix:'EM',modelId:'powerlab-energy-meter',pins:entry.terminals.map(pin=>pin.id),
    terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.id})),wiring:pairs,
    meterSupply:{line:entry.terminals[pairs[0][0]].id,neutral:entry.terminals[pairs[1][0]].id,
@@ -5800,7 +5801,7 @@ for(const entry of powerLabAltivarDrives){
    points.map(([x,y])=>x===0?'M 0 43 V 60':'M '+x+' '+y+' H '+Math.sign(x)*46).join(' ');
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
-   category:'Drives',family:'Altivar 320 Compact',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
+   category:'Drives',family:'Altivar 320 Compact',manufacturer:entry.manufacturer,model:name,orderCode:entry.orderCode,short:entry.orderCode,
    prefix:'VFD',modelId:'powerlab-altivar-drive',pins:entry.terminals.map(pin=>pin.id),
    terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.connector})),
    driveInput:{count:inputs,min:entry.ratings.supplyMinV,max:entry.ratings.supplyMaxV},
@@ -5822,7 +5823,7 @@ for(const entry of powerLabEvlink){
    points.filter(([x])=>x<0).map(([x,y])=>'M '+x+' '+y+' H -47').join(' ');
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
-   category:'EV Charging',family:'Schneider EVlink Home',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
+   category:'EV Charging',family:'Schneider EVlink Home',manufacturer:entry.manufacturer,model:name,orderCode:entry.orderCode,short:entry.orderCode,
    prefix:'EVSE',modelId:'powerlab-evlink',pins:entry.terminals.map(pin=>pin.id),
    terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.connector})),
    evlinkPhases:entry.ratings.phases,
@@ -5853,7 +5854,7 @@ for(const entry of powerLabApcUps){
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
    category:'Power Supplies',family:entry.orderCode.startsWith('SMV')?'APC Easy UPS SMV':'APC Easy UPS SRV',manufacturer:entry.manufacturer,
-   model:name,short:entry.orderCode,prefix:'UPS',modelId:iec?'powerlab-apc-ups':undefined,pins:terminals.map(pin=>pin.id),terminals,
+   model:name,orderCode:entry.orderCode,short:entry.orderCode,prefix:'UPS',modelId:iec?'powerlab-apc-ups':undefined,pins:terminals.map(pin=>pin.id),terminals,
    wiring:iec?outputGroups:[],upsProfile:iec?{inputVoltage:entry.ratings.inputNominalV,frequencies:entry.conditions.inputFrequencyHz,
      outputVoltage:entry.ratings.outputNominalV,outputOptions,outputGroups}:undefined,
    fields:{marking:{type:'string',default:'',maximumLength:40},...(iec?{
@@ -5895,7 +5896,7 @@ for(const entry of powerLabLinergy){
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
    category:'Wiring & Cables',family:'Schneider Linergy '+(entry.function==='protective-earth-bar'?'PE bars':entry.function==='neutral-terminal-strip'?'neutral bars':'distribution blocks'),
-   manufacturer:entry.manufacturer,model:name,short:entry.orderCode,prefix:'X',modelId:'ideal-terminal-block',
+   manufacturer:entry.manufacturer,model:name,orderCode:entry.orderCode,short:entry.orderCode,prefix:'X',modelId:'ideal-terminal-block',
    pins:entry.terminals.map(pin=>pin.id),terminals:entry.terminals.map(pin=>({...pin,label:pin.id,name:pin.connector})),
    wiring,labels,circles:dots,fields:{marking:{type:'string',default:'',maximumLength:40}},
    specifications:{...entry.ratings,...entry.conditions,Source:entry.source.url,'Source page':entry.source.pageLabel??entry.source.page},
@@ -5911,7 +5912,7 @@ for(const entry of powerLabPeTerminals){
  for(const [x,y] of points)if(x)paths.push('M '+x+' '+y+' H 0');
  sourceParts[id]={
    source:'AdigunPowerLab',revision:powerLabRevision,discipline:'Electrical',category:'Terminal Blocks',
-   family:'Protective-earth terminals',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,prefix:'XPE',
+   family:'Protective-earth terminals',manufacturer:entry.manufacturer,model:name,orderCode:entry.orderCode,short:entry.orderCode,prefix:'XPE',
    modelId:'ideal-terminal-block',pins:entry.terminals.map(pin=>pin.id),
    terminals:entry.terminals.map(pin=>({...pin,label:pin.id==='rail-foot'?'PE rail':pin.id.replace('clamp-',''),name:pin.connector})),
    wiring:[points.map((_,i)=>i)],fields:{marking:{type:'string',default:'',maximumLength:40}},
@@ -5935,7 +5936,7 @@ for(const entry of powerLabDcSources){
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
    category:'Power Sources',family:solar?'Photovoltaic modules':'AGM batteries',manufacturer:entry.manufacturer,model:name,
-   short:entry.orderCode??entry.model,prefix:solar?'PV':'BAT',modelId:'powerlab-dc-source',dcNominalVoltage:voltage,
+   orderCode:entry.orderCode,short:entry.orderCode??entry.model,prefix:solar?'PV':'BAT',modelId:'powerlab-dc-source',dcNominalVoltage:voltage,
    pins:entry.terminals.map(pin=>pin.id),
    terminals:entry.terminals.map(pin=>({...pin,label:pin.id==='positive'?'+':pin.id==='negative'?'−':'Frame',name:pin.connector})),
    fields:{marking:{type:'string',default:'',maximumLength:40}},
@@ -5957,7 +5958,7 @@ for(const entry of powerLabInverters){
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',category:'Inverters',
    family:'Victron VE.Direct '+entry.ratings.outputNominalV+' V',manufacturer:entry.manufacturer,model:name,
-   short:entry.orderCode??entry.model,prefix:'INV',modelId:'powerlab-vedirect-inverter',pins:terminals.map(pin=>pin.id),terminals,
+   orderCode:entry.orderCode,short:entry.orderCode??entry.model,prefix:'INV',modelId:'powerlab-vedirect-inverter',pins:terminals.map(pin=>pin.id),terminals,
    inverterProfile:{minimumVoltageV:minimum,maximumVoltageV:maximum,voltage:entry.ratings.outputNominalV,frequencies},
    fields:{outputEnabled:{type:'choice',label:'Output',default:'true',choices:{true:'On',false:'Off'}},
      frequencyHz:{type:'choice',label:'Output frequency',default:String(frequencies[0]),choices:Object.fromEntries(frequencies.map(hz=>[hz,hz+' Hz']))},
@@ -5976,7 +5977,7 @@ for(const entry of powerLabDownlights){
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
    category:'Lighting',family:entry.conditions.control==='DALI-2'?'Philips DALI downlights':'Philips switched downlights',
-   manufacturer:entry.manufacturer,model:name,short:entry.orderCode,prefix:'EL',modelId:'powerlab-downlight',
+   manufacturer:entry.manufacturer,model:name,orderCode:entry.orderCode,short:entry.orderCode,prefix:'EL',modelId:'powerlab-downlight',
    pins:entry.terminals.map(pin=>pin.id),terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.connector})),
    lightingSupply:{minimumVoltageV:entry.ratings.inputMinV,maximumVoltageV:entry.ratings.inputMaxV,frequencies:entry.conditions.frequencyHz},
    fields:{marking:{type:'string',default:'',maximumLength:40},
@@ -6003,7 +6004,7 @@ for(const entry of powerLabPhaseRelays){
  }
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',category:'Protection Devices',
-   family:'Schneider RM17 phase monitors',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,
+   family:'Schneider RM17 phase monitors',manufacturer:entry.manufacturer,model:name,orderCode:entry.orderCode,short:entry.orderCode,
    prefix:'K',modelId:'powerlab-phase-relay',pins:entry.terminals.map(pin=>pin.id),
    terminals:entry.terminals.map(pin=>({...pin,label:pin.id.toUpperCase(),name:pin.group})),
    phaseRating:{min:entry.ratings.voltageMinV,max:entry.ratings.voltageMaxV},
@@ -6023,7 +6024,7 @@ for(const entry of powerLabWegMotors){
  const operating=entry.ratings.operatingPoints[0];
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',category:'Motors',
-   family:'WEG W22 NEMA terminal boards',manufacturer:entry.manufacturer,model:name,short:entry.orderCode,prefix:'M',
+   family:'WEG W22 NEMA terminal boards',manufacturer:entry.manufacturer,model:name,orderCode:entry.orderCode,short:entry.orderCode,prefix:'M',
    modelId:'ideal-terminal-block',pins:entry.terminals.map(pin=>pin.id),
    terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.connector})),
    wiring:[],fields:{marking:{type:'string',default:'',maximumLength:40}},
@@ -6047,7 +6048,7 @@ for(const entry of powerLabStamford){
  sourceParts[id]={
    source:'AdigunPowerLab',revision:'826c065cd1a353fd086d76a6410095fffda4db46',discipline:'Electrical',
    category:avr?'Generator Controls':'Alternators',family:avr?'Stamford AVR':'Stamford winding 311',manufacturer:entry.manufacturer,
-   model:name,short:entry.orderCode??entry.model,prefix:avr?'AVR':'G',modelId:avr?'powerlab-as480':'ideal-terminal-block',
+   model:name,orderCode:entry.orderCode,short:entry.orderCode??entry.model,prefix:avr?'AVR':'G',modelId:avr?'powerlab-as480':'ideal-terminal-block',
    pins:entry.terminals.map(pin=>pin.id),terminals:entry.terminals.map(pin=>({...pin,label:pin.group,name:pin.connector})),
    avrProfile:avr?{points:entry.ratings.outputVoltagePoints,frequencies:entry.conditions.supplyFrequencyHz}:undefined,
    fields:{marking:{type:'string',default:'',maximumLength:40}},
