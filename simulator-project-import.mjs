@@ -86,6 +86,19 @@ function readWires(project,terminals,componentIds){
    }
    for(const [a,b] of junction.bridges??[])bridges.add(pairKey(a,b));
  }
+ const color=value=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:undefined;
+ const paletteColor=color(project.palette?.colors?.wire);
+ function wireAppearance(appearance){
+   const stroke=color(appearance?.color)??paletteColor;
+   const {sizeMm2,gaugeAwg}=appearance??{};
+   const area=Number.isFinite(sizeMm2)&&sizeMm2>=.001&&sizeMm2<=300?sizeMm2:undefined;
+   const gauge=area!==undefined&&Number.isInteger(gaugeAwg)&&gaugeAwg>=0&&gaugeAwg<=40?gaugeAwg:undefined;
+   const style={...(stroke?{color:stroke}:{}),...(area===undefined?{}:{width:Math.min(5,1.5+Math.log10(1+area)*1.5)})};
+   return {
+     ...(Object.keys(style).length?{style}:{}),
+     ...(area===undefined?{}:{sourceConductor:{sizeMm2:area,...(gauge===undefined?{}:{gaugeAwg:gauge})}})
+   };
+ }
  function addRoute(route){
    const junctions=junctionsByWire.get(route.id)??[];
    const matched=new Set();
@@ -100,7 +113,7 @@ function readWires(project,terminals,componentIds){
    const a=readAnchor(route.from),via=(route.waypoints??[]).map(routed);
    const b=route.to===null?routed(route.end):readAnchor(route.to);
    if(matched.size!==junctions.length)throw Error('AdigunSimulator junction is missing its route waypoint');
-   wires.push({id:wireId(),a,b,via});
+   wires.push({id:wireId(),a,b,via,...wireAppearance(route.appearance)});
  }
  for(const route of project.schematicWires??[]){
    if(route.to===null){addRoute(route);continue}
@@ -122,7 +135,7 @@ function readWires(project,terminals,componentIds){
      const key=pairKey(from,to),route=routes.get(key);
      if(bridges.has(key))continue; // Already connected by the explicit routed junction.
      if(route){addRoute(route);routes.delete(key)}
-     else wires.push({id:wireId(),a:readAnchor(from),b:readAnchor(to)});
+     else wires.push({id:wireId(),a:readAnchor(from),b:readAnchor(to),...wireAppearance()});
    }
  }
  if(routes.size)throw Error('AdigunSimulator route has no matching net connection');

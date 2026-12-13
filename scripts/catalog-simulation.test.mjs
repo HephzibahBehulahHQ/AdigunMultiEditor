@@ -830,3 +830,24 @@ test('Simulator XGL imports select the source impedance or winding model and ret
     assert.deepEqual(schematic.wires[1].via,[{x:80,y:40},{x:160,y:40}]);
   }
 });
+test('Simulator branches retain shared junctions and documented conductor appearance',()=>{
+  const sizeMm2=Math.PI/4*(.127*92**((36-16)/39))**2;
+  const {wires}=readSimulatorSchematic({
+    schemaVersion:1,metadata:{name:'Wired branch'},palette:{colors:{wire:'#224466'}},
+    components:['r','s','t'].map((instanceId,i)=>({libraryId:'passive.resistor',instanceId,reference:instanceId.toUpperCase(),
+      position:{schematic:[i*200,0]}})),
+    nets:[{endpoints:['r:2','s:1','t:1'],connections:[['r:2','s:1'],['r:2','t:1']]}],
+    schematicWires:[
+      {id:'trunk',from:'r:2',to:'s:1',waypoints:[[150,10]],appearance:{color:'#ff8800',sizeMm2,gaugeAwg:16}},
+      {id:'branch',from:'t:1',to:null,end:[150,10],waypoints:[]}
+    ],
+    schematicJunctions:[{id:'J1',point:[150,10],wires:['trunk','branch'],bridges:[['r:2','t:1']]}]
+  }).pages[0];
+  const [branch,trunk]=wires;
+  assert.equal(wires.length,2);
+  assert.deepEqual(trunk.via,[{x:160,y:20,j:'source-junction:J1'}]);
+  assert.deepEqual(branch.b,trunk.via[0]);
+  assert.deepEqual(branch.style,{color:'#224466'});
+  assert.deepEqual(trunk.style,{color:'#ff8800',width:1.5+Math.log10(1+sizeMm2)*1.5});
+  assert.deepEqual(trunk.sourceConductor,{sizeMm2,gaugeAwg:16});
+});
