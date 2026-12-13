@@ -62,6 +62,13 @@
  .hud>header .product-name strong{display:block;max-width:18vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .hud>header{max-width:calc(100vw - var(--account-width, 0px) - 30px)}
 }
+@media(max-width:420px){
+ .hud>header .brand{min-width:0;flex-shrink:1}
+ .hud>header .product-name{min-width:0}
+ .hud>header .product-name small{overflow:hidden;text-overflow:ellipsis}
+ .hud>header #title{min-width:42px;flex-shrink:1}
+ .hud>header #menus{flex:1 0 56px}
+}
 .library-panel{pointer-events:auto;position:absolute;top:clamp(130px,19vh,184px);width:min(290px,calc(100vw - 32px));max-height:calc(100vh - clamp(130px,19vh,184px) - 76px);padding:12px;display:grid;align-content:start;gap:10px;overflow:auto;overscroll-behavior:contain;background:var(--surface)}
 .library-panel header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .library-panel header button{padding:2px 8px}
