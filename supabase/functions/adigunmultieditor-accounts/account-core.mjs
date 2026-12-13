@@ -218,8 +218,13 @@ async function verify(body, request, env, origin) {
       { error: "product-account-not-authorized" },
       cleared,
     );
-  if (registration) return reply(200, { step: "registered" }, cleared);
   if (recovery) return reply(200, { step: "password-reset" }, cleared);
+  if (registration && !(await rpc(env, "adigunmultieditor_verify_product_session", {
+    email_address: challenge.email,
+    password_proof: challenge.passwordProof,
+  }, session.access_token))) {
+    return reply(200, { step: "registered" }, cleared);
+  }
   const serverNow = Date.now();
   const expiresAt = serverNow + sessionAge * 1000;
   const sessionValue = await seal(env, {kind: "session", expiresAt});
