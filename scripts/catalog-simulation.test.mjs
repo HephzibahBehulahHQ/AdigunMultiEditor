@@ -3,6 +3,7 @@ import test from 'node:test';
 import {conductiveGroups,importCircuit,nets,parts,sourceParts} from '../circuit.mjs';
 import {readSpsElectricalProject} from '../sps-project-import.mjs';
 import {readSimulatorSchematic} from '../simulator-project-import.mjs';
+import {collectWiringNets} from '../wiring-reference.mjs';
 import {dcSimulationSupport,evaluateControl,evaluateMotors,solveAcSweep,solveDC,solveRlcTransient} from '../simulation.mjs';
 
 const wire=(id,a,aPin,b,bPin)=>({id,a:{part:a,pin:aPin},b:{part:b,pin:bPin}});
@@ -832,7 +833,7 @@ test('Simulator XGL imports select the source impedance or winding model and ret
 });
 test('Simulator branches retain shared junctions and documented conductor appearance',()=>{
   const sizeMm2=Math.PI/4*(.127*92**((36-16)/39))**2;
-  const {wires}=readSimulatorSchematic({
+  const sheet=readSimulatorSchematic({
     schemaVersion:1,metadata:{name:'Wired branch'},palette:{colors:{wire:'#224466'}},
     components:['r','s','t'].map((instanceId,i)=>({libraryId:'passive.resistor',instanceId,reference:instanceId.toUpperCase(),
       position:{schematic:[i*200,0]}})),
@@ -843,11 +844,15 @@ test('Simulator branches retain shared junctions and documented conductor appear
     ],
     schematicJunctions:[{id:'J1',point:[150,10],wires:['trunk','branch'],bridges:[['r:2','t:1']]}]
   }).pages[0];
-  const [branch,trunk]=wires;
+  const {wires}=sheet,[branch,trunk]=wires;
   assert.equal(wires.length,2);
   assert.deepEqual(trunk.via,[{x:160,y:20,j:'source-junction:J1'}]);
   assert.deepEqual(branch.b,trunk.via[0]);
   assert.deepEqual(branch.style,{color:'#224466'});
   assert.deepEqual(trunk.style,{color:'#ff8800',width:1.5+Math.log10(1+sizeMm2)*1.5});
   assert.deepEqual(trunk.sourceConductor,{sizeMm2,gaugeAwg:16});
+  const [net]=collectWiringNets(sheet,{nets,sourceParts});
+  assert.deepEqual(net.conductors,[{wireId:trunk.id,sizeMm2,gaugeAwg:16,color:'#ff8800'}]);
+  assert.equal(net.junctions.length,1);
+  assert.deepEqual(net.looseEnds,[]);
 });
