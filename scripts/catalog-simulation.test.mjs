@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {conductiveGroups,importCircuit,nets,parts,sourceParts} from '../circuit.mjs';
+import {conductiveGroups,importCircuit,nets,normalizeCircuit,parts,pinOffsets,sourceParts} from '../circuit.mjs';
 import {readSpsElectricalProject} from '../sps-project-import.mjs';
 import {readSimulatorSchematic} from '../simulator-project-import.mjs';
 import {linkedSimulationCircuit} from '../linked-simulation.mjs';
 import {collectWiringNets} from '../wiring-reference.mjs';
-import {dcSimulationSupport,evaluateControl,evaluateMotors,solveAcSweep,solveDC,solveRlcTransient} from '../simulation.mjs';
+import {validateSchematic} from '../circuit-validation.mjs';
+import {dcSimulationSupport,evaluateControl,isDcSource,evaluateMotors,solveAcSweep,solveDC,solveRlcTransient} from '../simulation.mjs';
 
 const wire=(id,a,aPin,b,bPin)=>({id,a:{part:a,pin:aPin},b:{part:b,pin:bPin}});
 const makePart=(id,type,properties={})=>({id,type,designator:id.toUpperCase(),value:parts[type][1],properties});
@@ -939,4 +940,16 @@ test('wiring reports follow documented mating contacts without joining connector
     const report=collectWiringNets({parts:[connector],wires},{nets,sourceParts});
     assert.deepEqual(report.map(net=>net.wireIds),groups.map(group=>group.map(String)),type);
   }
+});
+test('schematic validation accepts cleared optional dial settings and still checks populated values',()=>{
+  const breaker=makePart('q','powerlab:schneider-electric:gv3p13',{thermalSettingA:''});
+  const coil=makePart('k','sps:relayCoil',{ratedVoltageV:''});
+  const errors=()=>validateSchematic({parts:[breaker,coil].map((part,i)=>({...part,x:i*200,y:0})),wires:[]},
+    {nets,normalizeCircuit,pinOffsets,sourceParts,isDcSource}).filter(item=>item.severity==='Error').map(item=>item.ids);
+  assert.deepEqual(errors(),[['k']]);
+  breaker.properties.thermalSettingA='14';
+  coil.properties.ratedVoltageV='24';
+  assert.deepEqual(errors(),[['q']]);
+  breaker.properties.thermalSettingA='10.5';
+  assert.deepEqual(errors(),[]);
 });

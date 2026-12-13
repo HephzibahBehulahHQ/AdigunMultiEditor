@@ -40,6 +40,7 @@ export function validateSchematic(sheet,{nets,normalizeCircuit,pinOffsets,source
      const value=part.properties?.[key];
      if(value==null)continue;
      if(field.type==='number'){
+       if(field.default===''&&typeof value==='string'&&!value.trim())continue;
        const number=Number(value);
        if(!['number','string'].includes(typeof value)||String(value).trim()===''||!Number.isFinite(number)||
          (field.integer&&!Number.isInteger(number))||(field.min!==undefined&&number<field.min)||(field.max!==undefined&&number>field.max))
