@@ -28,7 +28,7 @@ import {readLucidFile} from './lucid-import.mjs';
 import {readAutoCadProject} from './autocad-project-import.mjs?v=3';
 import {componentInventory,inventoryCsv} from './component-bom.mjs';
 import {validateSchematic} from './circuit-validation.mjs?v=3';
-import {collectWiringNets,collectCrossSheetLinks} from './wiring-reference.mjs?v=8a327f258baf3873';
+import {collectWiringNets,collectCrossSheetLinks} from './wiring-reference.mjs?v=d62cc5a080a5e855';
 import {wireJunctionGroups,wireTranslationPlan,translateWireRoutes} from './wire-translation.mjs?v=3';
 import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=266752e9f6f1fe70';
 import {installDesktopApp} from './desktop-install.mjs';
