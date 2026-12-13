@@ -3294,21 +3294,29 @@ function arrangementOffset(root,axis,value){
 function arrangementGroups(){
  const byId=new Map(doc.parts.map(part=>[part.id,part]));
  const movable=movableGroupMembers();
- const covered=new Set(),members=new Map();
- const roots=doc.parts.filter(part=>{
-   if(!selection.has(part.id)||!movable.has(part.id))return false;
+ const ownerByMember=new Map(),members=new Map();
+ for(const part of doc.parts){
+   if(!selection.has(part.id)||!movable.has(part.id)||ownerByMember.has(part.id))continue;
+   if(hasSelectedContainer(part))continue;
+   const group=groupedContainerMembers([part.id]);
+   const overlappingRoots=new Set([...group].map(id=>ownerByMember.get(id)).filter(Boolean));
+   const root=overlappingRoots.values().next().value??part.id;
+   for(const overlap of overlappingRoots){
+     for(const id of members.get(overlap))group.add(id);
+     if(overlap!==root)members.delete(overlap);
+   }
+   members.set(root,group);
+   for(const id of group)ownerByMember.set(id,root);
+ }
+ return {roots:[...members.keys()].map(id=>byId.get(id)),members,byId};
+ function hasSelectedContainer(part){
    const seen=new Set([part.id]);
    for(let id=part.containerId;id&&!seen.has(id);id=byId.get(id)?.containerId){
-     if(selection.has(id))return false;
+     if(selection.has(id))return true;
      seen.add(id);
    }
-   if(covered.has(part.id))return false;
-   const group=groupedContainerMembers([part.id]);
-   for(const id of group)covered.add(id);
-   members.set(part.id,group);
-   return true;
- });
- return {roots,members,byId};
+   return false;
+ }
 }
 function layoutSelection(mode){
  const {roots,members,byId}=arrangementGroups();
