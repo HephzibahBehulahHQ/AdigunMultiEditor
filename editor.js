@@ -1873,7 +1873,11 @@ function selectionDrag(a,members,requiredWireId){
 canvas.addEventListener('pointermove',e=>{
  if(drag&&e.pointerId!==drag.pointerId)return;
  cursor=point(e);
- if(drag?.kind==='pan'){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;applyView();applyDiagramFormat();updateCanvasScrollbars();return}
+ if(drag?.kind==='pan'){
+   view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;
+   cursor=point(e);hover=atPin(cursor);
+   applyView();applyDiagramFormat();updateCanvasScrollbars();renderWireInteraction();return;
+ }
  if(drag?.kind==='waypoint'||drag?.kind==='move'){
    const delta=snapped({x:cursor.x-drag.a.x,y:cursor.y-drag.a.y});
    if(drag.wireEndpoint){
@@ -2048,7 +2052,18 @@ form.addEventListener('submit',e=>{
  });
  closeInspector();
 });
-function setZoom(k,x=canvas.clientWidth/2,y=canvas.clientHeight/2){const prev=view.k;view.k=Math.min(4,Math.max(Math.min(.12,prev),k));view.x=x-(x-view.x)*view.k/prev;view.y=y-(y-view.y)*view.k/prev;draw()}
+function reprojectCursor(previous){
+ if(!cursor)return;
+ cursor={x:(previous.x+cursor.x*previous.k-view.x)/view.k,
+   y:(previous.y+cursor.y*previous.k-view.y)/view.k};
+ hover=atPin(cursor);
+}
+function setZoom(k,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
+ const previous={...view};
+ view.k=Math.min(4,Math.max(Math.min(.12,previous.k),k));
+ view.x=x-(x-previous.x)*view.k/previous.k;view.y=y-(y-previous.y)*view.k/previous.k;
+ reprojectCursor(previous);draw();
+}
 canvas.addEventListener('wheel',e=>{
  e.preventDefault();
  const {x,y}=canvasPoint(e.clientX,e.clientY);
@@ -2082,7 +2097,9 @@ function fit(){
  if(!visible.parts.length&&!visible.wires.length&&!doc.graphics?.length){view=centeredView();draw();return}
  const content=drawingBounds(),frame=drawingViewport();
  const k=Math.min(2,frame.width/Math.max(1,content.width),frame.height/Math.max(1,content.height));
- view={k,x:frame.x-(content.x+content.width/2)*k,y:frame.y-(content.y+content.height/2)*k};draw();
+ const previous=view;
+ view={k,x:frame.x-(content.x+content.width/2)*k,y:frame.y-(content.y+content.height/2)*k};
+ reprojectCursor(previous);draw();
 }
 function duplicate(fragment,offset={x:40,y:40},{retainExternalLinks=false}={}){
  if(!fragment?.parts.length&&!fragment?.wires.length)return;
