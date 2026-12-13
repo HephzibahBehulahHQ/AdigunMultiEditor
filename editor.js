@@ -833,7 +833,14 @@ function renderWireInteraction(){
  }
  canvas.style.cursor=hover||placement||placementFragment||pending||mode==='Freehand'||isMeasurementMode()?'crosshair':mode==='Pan'?'grab':'';
 }
-function point(e){return {x:(e.clientX-view.x)/view.k,y:(e.clientY-view.y)/view.k}}
+function canvasPoint(clientX,clientY){
+ const {left,top}=canvas.getBoundingClientRect();
+ return {x:clientX-left,y:clientY-top};
+}
+function point(e){
+ const {x,y}=canvasPoint(e.clientX,e.clientY);
+ return {x:(x-view.x)/view.k,y:(y-view.y)/view.k};
+}
 const isMeasurementMode=(value=mode)=>value==='Measure Distance'||value==='Add Dimension';
 function measurementPoint(position){
  const terminal=atPin(position);
@@ -1884,7 +1891,8 @@ canvas.addEventListener('pointermove',e=>{
  if(drag?.kind==='freehand'){sampleFreehand(drag,cursor);return}
  if(drag?.kind==='box'){
    const box=$('marquee');box.removeAttribute('hidden');
-   for(const [key,value] of Object.entries({x:Math.min(e.clientX,drag.x),y:Math.min(e.clientY,drag.y),width:Math.abs(e.clientX-drag.x),height:Math.abs(e.clientY-drag.y)}))box.setAttribute(key,value);
+   const corner=canvasPoint(Math.min(e.clientX,drag.x),Math.min(e.clientY,drag.y));
+   for(const [key,value] of Object.entries({...corner,width:Math.abs(e.clientX-drag.x),height:Math.abs(e.clientY-drag.y)}))box.setAttribute(key,value);
    return;
  }
  const next=atPin(cursor);
@@ -1939,8 +1947,10 @@ function finish(e){
    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>2){
      for(const node of world.querySelectorAll('[data-part]')){
        const bounds=node.querySelector('.part-symbol')?.getBoundingClientRect();
-       if(bounds&&(bounds.width||bounds.height)&&intersects((bounds.left-view.x)/view.k,(bounds.top-view.y)/view.k,
-         (bounds.right-view.x)/view.k,(bounds.bottom-view.y)/view.k))crossedSymbols.add(node.dataset.part);
+       if(!bounds||(!bounds.width&&!bounds.height))continue;
+       const start=point({clientX:bounds.left,clientY:bounds.top});
+       const end=point({clientX:bounds.right,clientY:bounds.bottom});
+       if(intersects(start.x,start.y,end.x,end.y))crossedSymbols.add(node.dataset.part);
      }
    }
    for(const part of visible.parts){
@@ -2024,24 +2034,28 @@ form.addEventListener('submit',e=>{
  });
  closeInspector();
 });
-function setZoom(k,x=innerWidth/2,y=innerHeight/2){const prev=view.k;view.k=Math.min(4,Math.max(Math.min(.12,prev),k));view.x=x-(x-view.x)*view.k/prev;view.y=y-(y-view.y)*view.k/prev;draw()}
-canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(view.k*Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
+function setZoom(k,x=canvas.clientWidth/2,y=canvas.clientHeight/2){const prev=view.k;view.k=Math.min(4,Math.max(Math.min(.12,prev),k));view.x=x-(x-view.x)*view.k/prev;view.y=y-(y-view.y)*view.k/prev;draw()}
+canvas.addEventListener('wheel',e=>{
+ e.preventDefault();
+ const {x,y}=canvasPoint(e.clientX,e.clientY);
+ setZoom(view.k*Math.exp(-e.deltaY*.0015),x,y);
+},{passive:false});
 function fit(){
  if(!doc.parts.length&&!doc.wires.length&&!doc.graphics?.length){view={x:innerWidth/2,y:innerHeight/2,k:1};draw();return}
- const content=world.getBBox();
+ const content=world.getBBox(),frame=canvas.getBoundingClientRect();
  const visibleBounds=control=>control.getClientRects().length&&getComputedStyle(control).visibility==='visible'?control.getBoundingClientRect():null;
  const edges=(names,side)=>names.map(name=>visibleBounds($(name))).filter(Boolean).map(bounds=>bounds[side]);
- const toolbarBottom=Math.max(0,...edges(['toolbar','telemetry'],'bottom'));
- const controlsTop=Math.min(innerHeight,...edges(['dock','simulation','pages'],'top'));
+ const toolbarBottom=Math.max(frame.top,...edges(['toolbar','telemetry'],'bottom'));
+ const controlsTop=Math.min(frame.bottom,...edges(['dock','simulation','pages'],'top'));
  const top=toolbarBottom+18,bottom=controlsTop-18;
  const availableHeight=Math.max(1,bottom-top);
  const library=visibleBounds(componentPanel),properties=visibleBounds(propertyPanel);
- let left=library?Math.max(45,library.right+18):45;
- let right=properties?Math.min(innerWidth-45,properties.left-18):innerWidth-45;
- if(right-left<80){left=18;right=innerWidth-18}
+ let left=library?Math.max(frame.left+45,library.right+18):frame.left+45;
+ let right=properties?Math.min(frame.right-45,properties.left-18):frame.right-45;
+ if(right-left<80){left=frame.left+18;right=frame.right-18}
  const availableWidth=Math.max(1,right-left);
  const k=Math.min(2,availableWidth/Math.max(1,content.width),availableHeight/Math.max(1,content.height));
- view={k,x:(left+right)/2-(content.x+content.width/2)*k,y:(top+bottom)/2-(content.y+content.height/2)*k};draw();
+ view={k,x:(left+right)/2-frame.left-(content.x+content.width/2)*k,y:(top+bottom)/2-frame.top-(content.y+content.height/2)*k};draw();
 }
 function duplicate(fragment=clipboard,offset={x:40,y:40}){
  if(!fragment?.parts.length&&!fragment?.wires.length)return;
