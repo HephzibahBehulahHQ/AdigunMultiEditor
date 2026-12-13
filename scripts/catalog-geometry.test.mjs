@@ -37,3 +37,14 @@ test('two-terminal electrical symbols span 96–120 px at 100%',()=>{
     assert.ok(span>=96&&span<=120,`${type} has a ${span} px terminal span`);
   }
 });
+
+test('physical catalog pins have unique source terminal IDs',()=>{
+  for(const [type,source] of Object.entries(sourceParts)){
+    const count=pinOffsets({type}).length;
+    if(source.logical||!count)continue;
+    assert.equal(source.terminals?.length,count,type+' terminal definitions');
+    const ids=source.terminals.map(terminal=>terminal.id);
+    assert.ok(ids.every(id=>typeof id==='string'&&id.trim()),type+' terminal IDs');
+    assert.equal(new Set(ids).size,count,type+' unique terminal IDs');
+  }
+});

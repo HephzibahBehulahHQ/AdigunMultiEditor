@@ -2057,7 +2057,8 @@ for(const record of [...omronEncoderCatalog,...hbkLoadCellCatalog]){
  parts[key]=[name,orderCode,fullPath,pinPoints];
 }
 for(const terminal of spsTerminals){
- sourceParts[terminal.id]={...terminal,fields:{marking:{type:'string',default:'',maximumLength:40}}};parts[terminal.id]=[terminal.caption,terminal.model,terminal.path,terminal.pinPoints];
+ const terminals=terminal.pins.map((id,index)=>({id,label:id,kind:'passive',x:terminal.pinPoints[index][0],y:terminal.pinPoints[index][1]}));
+ sourceParts[terminal.id]={...terminal,terminals,fields:{marking:{type:'string',default:'',maximumLength:40}}};parts[terminal.id]=[terminal.caption,terminal.model,terminal.path,terminal.pinPoints];
 }
 parts[sm1223.id]=['Siemens SM 1223 · 8 DI / 8 DQ',sm1223.package,sm1223.path,sm1223.pinPoints];
 export {sourceParts};
@@ -3339,6 +3340,7 @@ const xglWindingResistance={
  'coilcraft.xgl5030-550mec':0.00062
 };
 for(const [id,source] of Object.entries(coilcraftParts)){
+ source.terminals=source.pins.map((name,index)=>({id:String(index+1),label:String(index+1),name,kind:'passive'}));
  const model=coilcraftAcModels[id];
  if(model){
    source.modelId='simulator-xgl-impedance';source.acModel=model;
