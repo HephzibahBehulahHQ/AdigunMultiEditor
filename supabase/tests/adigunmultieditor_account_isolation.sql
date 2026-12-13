@@ -38,6 +38,10 @@ begin
      or (expired->>'expiresAt')::bigint >= (expired->>'serverNow')::bigint then
     raise exception 'Expired first entry was renewed';
   end if;
+  if public.adigunmultieditor_account_rate_limit(proof,'guest:edge-global') is distinct from true
+     or public.adigunmultieditor_account_rate_limit(proof,'guest:edge-global') is distinct from true then
+    raise exception 'Correct-proof throttle insert/upsert did not allow initial requests';
+  end if;
   if public.adigunmultieditor_account_rate_limit(repeat('b',72),'guest:edge-global') is distinct from false
      or public.adigunmultieditor_account_rate_limit(proof,'another-product:unbounded') is distinct from false then
     raise exception 'Throttle proof or bucket scope failed';
@@ -65,6 +69,9 @@ $$;
 set local role anon;
 do $$
 begin
+  if public.adigunmultieditor_account_rate_limit(repeat('a',72),'guest:edge-global') is distinct from true then
+    raise exception 'Anon correct-proof throttle wrapper failed';
+  end if;
   if public.adigunmultieditor_guest_trial_status(repeat('a',72),repeat('c',64),false) is null then
     raise exception 'Anon correct-proof wrapper failed to read its existing lease';
   end if;
