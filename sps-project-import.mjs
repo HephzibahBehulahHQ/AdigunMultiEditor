@@ -1,4 +1,4 @@
-import {parts,sourceParts} from './circuit.mjs?v=567';
+import {parts,sourceParts} from './circuit.mjs?v=7c77ede170f419e8';
 
 const aliases={
  sitopPSU100C:'autocad:siemens-sitop-psu100c-6ep1332-5ba00',
