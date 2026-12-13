@@ -2408,7 +2408,9 @@ function undoSheetInsertion(batch){
  redo.push(batch);
 }
 function appendSheets(sheets){
- insertSheets({[sheetInsertionCommand]:true,origin:pageHistories[page],sheets,
+ const origin=pageHistories[page];
+ origin.redo.length=0;
+ insertSheets({[sheetInsertionCommand]:true,origin,sheets,
    histories:sheets.map(()=>({undo:[],redo:[]}))});
 }
 function openProjectData(value,{append=false}={}){
