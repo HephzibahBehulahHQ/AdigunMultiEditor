@@ -14,20 +14,38 @@ const messages = {
   'product-account-not-authorized': 'This account could not be verified.',
 };
 
-export async function mountOnlineAccount(container, translate, reposition) {
+export const accountEnabled = () => location.origin === origin &&
+  Boolean(document.querySelector('meta[name="multieditor-online-accounts"][content="enabled"]'));
+
+export function storedSession() {
+  try { return sessionStorage.getItem(sessionKey); } catch { return null; }
+}
+
+export async function accountRequest(body, tickets = {}) {
+  const response = await fetch(endpoint, {
+    method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store',
+    signal: AbortSignal.timeout(12000),
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({...body, tickets}),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(messages[result.error] ?? 'Online sign-in is currently unavailable.');
+  return result;
+}
+
+export async function mountOnlineAccount(container, translate, reposition, onSessionChange = () => {}) {
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   const controls = document.createElement('div');
   container.append(status, controls);
   const announce = text => { status.textContent = translate(text); reposition(); };
-  if (location.origin !== origin || !document.querySelector('meta[name="multieditor-online-accounts"][content="enabled"]')) {
+  if (!accountEnabled()) {
     announce('Online sign-in is currently unavailable.');
     return;
   }
 
   let challenge;
-  let session;
-  try { session = sessionStorage.getItem(sessionKey); } catch { /* Storage can be disabled. */ }
+  let session = storedSession();
   function updateSession(value) {
     session = value;
     try {
@@ -39,15 +57,9 @@ export async function mountOnlineAccount(container, translate, reposition) {
     const tickets = {};
     if (sealed.test(session ?? '')) tickets.session = session;
     if (sealed.test(challenge ?? '')) tickets.challenge = challenge;
-    const response = await fetch(endpoint, {
-      method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store',
-      signal: AbortSignal.timeout(12000),
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({...body, tickets}),
-    });
-    const result = await response.json().catch(() => ({}));
+    const result = await accountRequest(body, tickets);
     if (!container.isConnected) throw new Error('Online sign-in is currently unavailable.');
-    if (!response.ok || !expected.includes(result.step)) {
+    if (!expected.includes(result.step)) {
       throw new Error(messages[result.error] ?? 'Online sign-in is currently unavailable.');
     }
     const updates = result.ticketUpdates ?? {};
@@ -114,7 +126,10 @@ export async function mountOnlineAccount(container, translate, reposition) {
       controls.replaceChildren();
       form([['Email code', {autocomplete: 'one-time-code', inputMode: 'numeric', pattern: '[0-9]{6,10}'}]], 'Verify email code', async code => {
         const step = await request({step: 'verify', code}, ['signed-in', 'registered', 'password-reset']);
-        if (step === 'signed-in' && session) signedIn();
+        if (['signed-in', 'registered'].includes(step) && session) {
+          signedIn();
+          onSessionChange();
+        }
         else if (step === 'registered') signedOut('Account verified. Sign in to continue.');
         else if (step === 'password-reset') signedOut('Password reset. Sign in to continue.');
         else announce('Online sign-in is currently unavailable.');
@@ -131,6 +146,7 @@ export async function mountOnlineAccount(container, translate, reposition) {
       const signOut = request({step: 'sign-out'}, ['signed-out']);
       updateSession(undefined);
       signedOut();
+      onSessionChange();
       void signOut.catch(() => { /* The browser session has already been removed. */ });
     });
     announce('Signed in.');

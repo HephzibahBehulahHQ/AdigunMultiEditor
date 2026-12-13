@@ -50,16 +50,16 @@ test('missing store, invalid DB deadlines and unavailable throttle fail closed w
 test('syntactically valid forged encrypted ticket cannot create a fresh trial',async()=>{
   const f=fixture();const bad='00'.repeat(12)+'.'+'00'.repeat(32);const r=await f.post({step:'guest',allowStart:true,installationId,tickets:{trial:bad}});assert.equal(r.data.remainingMs,0);assert.equal(r.data.trialAvailable,false);assert.equal(f.leases.size,0);
 });
-test('native product password plus email verification issues a real session; it overrides expired guest and signout clears only its ticket',async()=>{
+for(const mode of ['sign-in','register']) test(mode+' after email verification overrides an expired guest trial; signout clears the session ticket',async()=>{
   const f=fixture();const first=await f.post({step:'guest',allowStart:true,installationId});f.advance(240000);let sends=0,checks=0;
   const stub=mock.method(globalThis,'fetch',async(url,init)=>{
     const payload=JSON.parse(init.body);
-    if(url.pathname==='/auth/v1/otp'){sends++;return Response.json({});}
+    if(url.pathname==='/auth/v1/otp'){assert.equal(payload.create_user,mode==='register');sends++;return Response.json({});}
     if(url.pathname==='/auth/v1/verify')return Response.json({access_token:'synthetic-provider-access',refresh_token:'synthetic-refresh',user:{id:'synthetic-user',email:'synthetic@example.test',email_confirmed_at:'2026-01-01'}});
     assert.equal(url.hostname,'fqcbfnktdvqojyezxeis.supabase.co');assert.ok(url.pathname.startsWith('/rest/v1/rpc/adigunmultieditor_'));assert.equal(payload.worker_proof,'test-only-proof');checks++;return Response.json(true);
   });
   try{
-    const begin=await f.post({step:'begin',mode:'sign-in',email:'synthetic@example.test',password:'Only synthetic product password'});assert.equal(begin.data.step,'verify');
+    const begin=await f.post({step:'begin',mode,email:'synthetic@example.test',password:'Only synthetic product password'});assert.equal(begin.data.step,'verify');
     const verified=await f.post({step:'verify',code:'123456',tickets:{challenge:begin.data.ticketUpdates.challenge}});assert.equal(verified.data.step,'signed-in');assert.equal(verified.data.ticketUpdates.challenge,null);assert.ok(verified.data.ticketUpdates.session);assert.equal(verified.data.expiresAt-verified.data.serverNow,8*60*60*1000);assert.equal(verified.data.remainingMs,8*60*60*1000);
     const tickets={session:verified.data.ticketUpdates.session,trial:first.data.ticketUpdates.trial};const active=await f.post({step:'guest',tickets});assert.equal(active.data.step,'signed-in');assert.ok(active.data.remainingMs>240000);
     const out=await f.post({step:'sign-out',tickets});assert.deepEqual(out.data.ticketUpdates,{session:null});assert.equal(sends,1);assert.equal(checks,2);for(const privateValue of ['synthetic-provider-access','synthetic-refresh','test-only-proof','test-only-encryption-key'])assert.ok(!JSON.stringify(verified.data).includes(privateValue));

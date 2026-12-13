@@ -1,5 +1,6 @@
 import {mountCircuitCopilot} from './circuit-copilot.mjs';
-import {mountOnlineAccount} from './online-account.mjs?v=5c8210f0d3cb52ed';
+import {mountOnlineAccount} from './online-account.mjs?v=72d4e215c042424a';
+import {mountStudioTrial} from './studio-trial.mjs?v=7db563cee3b6842f';
 import {processBarType,processStepType,processStepOffsets} from './drawsheet-process-bar.mjs';
 import {assignContainer,containerMembers,isContainer,orderedContainers} from './drawsheet-containers.mjs?v=3';
 import {autosizeTextType,autosizeTextLayout,linkAnnotationType,defaultLinkUrl,linkAnnotationUrl} from './drawsheet-general-shapes.mjs?v=15';
@@ -3645,7 +3646,7 @@ function openBrowserWorkspace(){
  flyout.append(online);
  void mountOnlineAccount(online,translateMenu,()=>{
    if(online.isConnected&&!flyout.hidden&&popoverOrigins.has(flyout))positionPopover(flyout);
- });
+ },()=>refreshStudioAccess?.());
  const open=panelButton(translateMenu('Open saved project'),()=>openMenuPanel('Saved projects'));
  const save=panelButton(translateMenu('Save current project'),()=>store());
  save.disabled=!workspaceActive;
@@ -5407,6 +5408,7 @@ const circuitCopilot=mountCircuitCopilot({
 });
 window.AdigunCircuitCopilot=circuitCopilot;localizeCopilot();
 
+const refreshStudioAccess=mountStudioTrial(studio,translateMenu);
 dispatchEvent(new Event('multieditor-ready'));
 
 function localizeCopilot(){

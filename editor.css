@@ -109,3 +109,13 @@ body:has(#studio .canvas-controls-hidden) :is(.hb-native-actions,.circuit-copilo
 #pagePicker[hidden]{display:none}
 #pagePicker:focus-within{outline:2px solid currentColor;outline-offset:2px}
 #pagePicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+
+.account [data-action="Account"]{position:relative}
+.account-status-dot{position:absolute;right:4px;bottom:4px;width:7px;height:7px;border-radius:50%;background:#8993a2;pointer-events:none}
+.account-status-dot.signed-in{background:var(--green)}
+.studio-trial{width:min(360px,calc(100vw - 28px));max-height:calc(100vh - 28px);padding:20px;border:1px solid var(--edge);border-radius:12px;color:var(--ink);background:var(--surface)}
+.studio-trial::backdrop{background:#07101bd9;backdrop-filter:blur(4px)}
+.studio-trial h2{margin:0 0 12px;font-size:1.15rem}
+.studio-trial section{margin-bottom:12px}
+.studio-trial section button{margin:0 4px 4px 0}
+.studio-trial a{display:inline-block;margin-left:8px;color:var(--ink)}
