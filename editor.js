@@ -1010,8 +1010,7 @@ function place(type,a,properties){
    if(type===processBarType){
      names.add(p.designator);
      for(const [i,offset] of processStepOffsets.entries()){
-       while(names.has(prefix+n))n++;
-       const designator=prefix+n;
+       const designator=nextDesignator(processStepType,names);
        names.add(designator);
        doc.parts.push({id:id(),type:processStepType,...snapped({x:p.x+offset.x,y:p.y+offset.y}),
          containerId:p.id,designator,value:'',properties:{Caption:'Step '+(i+1)}});
