@@ -75,13 +75,21 @@ jobs:
         run: |
           set -euo pipefail
           origin="https://$(tr -d '\r\n' < CNAME)"
+          landing=$(grep -oE 'landing\.js\?v=[0-9a-f]+' index.html)
+          editor=$(grep -oE 'editor\.js\?v=[0-9a-f]+' landing.js)
+          catalog=$(grep -oE 'circuit\.mjs\?v=[0-9a-f]+' editor.js)
+          verify_module() {
+            curl -fsS --max-time 15 "$origin/$1" -o "$RUNNER_TEMP/live-module" &&
+              cmp -s "$(cut -d '?' -f1 <<< "$1")" "$RUNNER_TEMP/live-module"
+          }
           for attempt in {1..12}; do
             if curl -fsS --max-time 15 "$origin/" -o "$RUNNER_TEMP/live-index.html" &&
                cmp -s index.html "$RUNNER_TEMP/live-index.html" &&
                curl -fsS --max-time 15 "$origin/.well-known/hb-product.json" -o "$RUNNER_TEMP/live-metadata.json" &&
                cmp -s .well-known/hb-product.json "$RUNNER_TEMP/live-metadata.json" &&
+               verify_module "$landing" && verify_module "$editor" && verify_module "$catalog" &&
                curl -fsS --max-time 15 "$origin/release.json" | jq -e --arg sha "$GITHUB_SHA" ' .commit == $sha ' >/dev/null; then
-              echo 'Verified the original public address, exact entry page and metadata.'
+              echo 'Verified the public entry page, studio modules, and release metadata.'
               exit 0
             fi
             sleep 5
