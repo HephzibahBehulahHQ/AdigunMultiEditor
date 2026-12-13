@@ -1,4 +1,5 @@
 import {mountCircuitCopilot} from './circuit-copilot.mjs';
+import {mountOnlineAccount} from './online-account.mjs?v=5c8210f0d3cb52ed';
 import {processBarType,processStepType,processStepOffsets} from './drawsheet-process-bar.mjs';
 import {assignContainer,containerMembers,isContainer,orderedContainers} from './drawsheet-containers.mjs?v=3';
 import {autosizeTextType,autosizeTextLayout,linkAnnotationType,defaultLinkUrl,linkAnnotationUrl} from './drawsheet-general-shapes.mjs?v=15';
@@ -74,6 +75,7 @@ function setWorkspaceDirty(dirty){
  workspaceDirty=dirty;
  if(dirty)window.addEventListener('beforeunload',warnUnsaved);
  else window.removeEventListener('beforeunload',warnUnsaved);
+ refreshBrowserWorkspaceStatus();
 }
 function markWorkspaceEdited(){
  workspaceActive=true;
@@ -3625,20 +3627,27 @@ function panelButton(label,onClick){
  flyout.append(control);
  return control;
 }
+function refreshBrowserWorkspaceStatus(){
+ if(flyout.hidden||flyout.dataset.name!=='Account')return;
+ const status=flyout.querySelector('[data-workspace-account-status]');
+ if(status)status.textContent=translateMenu(workspaceDirty?'You have unsaved changes.':
+   projectKey?'This project is saved in this browser.':'No saved project is open.');
+}
 function openBrowserWorkspace(){
  flyout.replaceChildren();flyout.dataset.name='Account';
  const heading=document.createElement('strong'),status=document.createElement('p');
  heading.textContent=translateMenu('Browser workspace');
- const updateStatus=()=>{
-   status.textContent=translateMenu(workspaceDirty?'You have unsaved changes.':
-     projectKey?'This project is saved in this browser.':'No saved project is open.');
- };
  status.setAttribute('role','status');
- updateStatus();
- const scope=document.createElement('p');scope.textContent=translateMenu('Projects stay in this browser. Online sign-in is not available.');
+ status.dataset.workspaceAccountStatus='';
+ const scope=document.createElement('p');scope.textContent=translateMenu('Projects stay in this browser.');
  flyout.append(heading,scope,status);
+ const online=document.createElement('section');
+ flyout.append(online);
+ void mountOnlineAccount(online,translateMenu,()=>{
+   if(online.isConnected&&!flyout.hidden&&popoverOrigins.has(flyout))positionPopover(flyout);
+ });
  const open=panelButton(translateMenu('Open saved project'),()=>openMenuPanel('Saved projects'));
- const save=panelButton(translateMenu('Save current project'),()=>{if(store())updateStatus()});
+ const save=panelButton(translateMenu('Save current project'),()=>store());
  save.disabled=!workspaceActive;
  const download=panelButton(translateMenu('Download project backup'),exportProject);
  download.disabled=!workspaceActive;
@@ -3646,6 +3655,7 @@ function openBrowserWorkspace(){
  const launcher=studio.querySelector('.account [data-action="Account"]');
  const anchor=(launcher.getClientRects().length?launcher:$('menus').firstElementChild).getBoundingClientRect();
  popover(flyout,anchor.left,anchor.bottom+5);
+ refreshBrowserWorkspaceStatus();
  open.focus();
 }
 function renderGridSettings(){
