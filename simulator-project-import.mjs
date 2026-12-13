@@ -140,7 +140,9 @@ export function readSimulatorSchematic(project){
  const sourceLight=lightSensors.length===1?String(lightSensors[0].value??'').match(/(?:^|;)\s*light\s+(\d+(?:\.\d+)?)\s*%/i)?.[1]:undefined;
  const definitions=project.components.map(component=>{
    const libraryId=component?.libraryId;
-   const nativeType=lm2577&&libraryId==='diode.schottky'&&/\b1N5822G?\b/i.test(component.value)?'simulator:onsemi.1n5822-boost':
+   const xglModel=sourceParts[libraryId]?.modelId;
+   const nativeXgl=xglModel==='simulator-xgl-impedance'||xglModel==='simulator-xgl-winding';
+   const nativeType=nativeXgl?libraryId:lm2577&&libraryId==='diode.schottky'&&/\b1N5822G?\b/i.test(component.value)?'simulator:onsemi.1n5822-boost':
      Object.hasOwn(nativeTypeAliases,libraryId)?nativeTypeAliases[libraryId]:'simulator:'+libraryId;
    const packageRelay=component?.libraryId==='relay.omron-g5v1-dc12-coil'&&project.nets.some(net=>
      net.endpoints?.some(endpoint=>sourceParts[nativeType].pins.some(pin=>endpoint===component.instanceId+':'+pin)));
@@ -148,7 +150,7 @@ export function readSimulatorSchematic(project){
      net.endpoints?.includes(component.instanceId+':CLK'));
    const jkType='simulator:active.cd4027be-toggle-clocked';
    const [type,pinNames]=sourceJk?[jkType,sourceParts[jkType].pins]:!packageRelay&&Object.hasOwn(standardParts,component?.libraryId)?standardParts[component.libraryId]:
-     [nativeType,sourceParts[nativeType]?.pins];
+     [nativeType,nativeXgl?sourceParts[nativeType].terminals.map(terminal=>terminal.id):sourceParts[nativeType]?.pins];
    return {component,type,pinNames};
  });
  const missing=new Map();

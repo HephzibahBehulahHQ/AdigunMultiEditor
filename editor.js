@@ -19,7 +19,7 @@ import {solveDC,solveAcSweep,solveRcTransient,solveRlcTransient,isDcSource,dcSim
 import {linkedSimulationCircuit} from './linked-simulation.mjs?v=fad42113df8a998f';
 import {readSpsElectricalProject} from './sps-project-import.mjs?v=6df6f90f8db8f6c7';
 import {solveOhmsLaw} from './powerlab-ohms-law.mjs';
-import {readSimulatorSchematic} from './simulator-project-import.mjs?v=79c9c91ec9397678';
+import {readSimulatorSchematic} from './simulator-project-import.mjs?v=15be711d7c704be5';
 import {panelDrawing} from './electrocad-panel.mjs?v=1';
 import {menus} from './menus.mjs?v=20';
 import {readGliffy,readGliffyFile} from './gliffy-import.mjs?v=2';
