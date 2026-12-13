@@ -5,10 +5,14 @@ import {createEdgeAccountHandler, PRODUCT_ORIGIN} from '../supabase/functions/ad
 function check(value: unknown, message: string): asserts value {if(!value)throw Error(message);}
 Deno.test('actual Deno HTTP preserves exact CORS, opaque lease updates and no browser cookies',async()=>{
  const leases=new Map<string,{startedAt:number;expiresAt:number}>();const now=Date.now();
- const env={SUPABASE_URL:'http://127.0.0.1',SUPABASE_PUBLISHABLE_KEY:'explicit-fixture-public',ACCOUNT_SECRET:'a'.repeat(72),ACCOUNT_RPC_PROOF:'b'.repeat(72),ACCOUNT_LIMITER:{limit:async()=>({success:true})},GUEST_TRIALS:{
+ const env={SUPABASE_URL:'https://fqcbfnktdvqojyezxeis.supabase.co',SUPABASE_PUBLISHABLE_KEY:'explicit-fixture-public',ACCOUNT_SECRET:'a'.repeat(72),ACCOUNT_RPC_PROOF:'b'.repeat(72),ACCOUNT_LIMITER:{limit:async()=>({success:true})},GUEST_TRIALS:{
   async claim(key:string){if(!leases.has(key))leases.set(key,{startedAt:now,expiresAt:now+240000});return {...leases.get(key),serverNow:now};},
   async read(key:string){return leases.has(key)?{...leases.get(key),serverNow:now}:null;}}};
- const controller=new AbortController();const server=Deno.serve({hostname:'127.0.0.1',port:0,onListen:()=>{},signal:controller.signal},createEdgeAccountHandler({core,env}));
+ const controller=new AbortController();const server=Deno.serve({hostname:'127.0.0.1',port:0,onListen:()=>{},signal:controller.signal},request=>{
+  // Emulate the public gateway URL; this is not hosted URL-normalization acceptance.
+  const publicURL='https://fqcbfnktdvqojyezxeis.supabase.co'+new URL(request.url).pathname;
+  return createEdgeAccountHandler({core,env})(new Request(publicURL,request));
+ });
  const endpoint='http://127.0.0.1:'+(server.addr as Deno.NetAddr).port+'/functions/v1/adigunmultieditor-accounts';
  try{
   const preflight=await fetch(endpoint,{method:'OPTIONS',headers:{Origin:PRODUCT_ORIGIN,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}});
