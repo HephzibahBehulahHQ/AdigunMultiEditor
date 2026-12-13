@@ -2071,10 +2071,16 @@ function drawingViewport(){
  return {x:(left+right)/2-frame.left,y:(top+bottom)/2-frame.top,
    width:Math.max(1,right-left),height:Math.max(1,bottom-top)};
 }
+function drawingBounds(){
+ const previews=[...world.querySelectorAll(':scope > [data-wire-interaction],:scope > [data-freehand-preview]')];
+ for(const preview of previews)preview.style.display='none';
+ try{return world.getBBox()}
+ finally{for(const preview of previews)preview.style.removeProperty('display')}
+}
 function fit(){
  const visible=visibleCanvasItems();
  if(!visible.parts.length&&!visible.wires.length&&!doc.graphics?.length){view=centeredView();draw();return}
- const content=world.getBBox(),frame=drawingViewport();
+ const content=drawingBounds(),frame=drawingViewport();
  const k=Math.min(2,frame.width/Math.max(1,content.width),frame.height/Math.max(1,content.height));
  view={k,x:frame.x-(content.x+content.width/2)*k,y:frame.y-(content.y+content.height/2)*k};draw();
 }
@@ -4924,7 +4930,7 @@ function openDesktopInstall(){
 }
 function circuitSvg(){
  if(tagFilter)draw({showAll:true});
- const bounds=world.getBBox();
+ const bounds=drawingBounds();
  const copy=canvas.cloneNode(true);
  if(tagFilter)draw();
  copy.setAttribute('xmlns',svgNS);copy.setAttribute('width',innerWidth);copy.setAttribute('height',innerHeight);
