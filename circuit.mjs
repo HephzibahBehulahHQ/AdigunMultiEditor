@@ -2416,6 +2416,10 @@ for(const entry of [...simulatorNexperiaMosfet,{
    fields:{tolerancePercent:{type:'number',label:'Source timing tolerance (%)',default:20,min:0,max:100}},
    documentation:'INT0 (PD2, pin 4) receives the demodulated signal and TXD (PD1, pin 3) is the serial output. MultiEditor checks supply and reset wiring. The AdigunSimulator decoding fixture is required to exercise NEC timing.'};
  parts[ir]=[irName,'Program Decode NEC-like; Input INT0; Output TX; Tolerance 20%',path,points];
+ const spi='simulator:active.atmega328p-spi-display',spiName='Microchip ATmega328P-PU · SPI byte LED display';
+ sourceParts[spi]={...sourceParts[id],model:spiName,short:'SPI byte display',
+   documentation:'Mode 0 fixture wiring uses SCK (PB5), MOSI (PB3), and chip select (PB2/SS). PD0–PD7 carry LED bits 0–7. MultiEditor checks supply and reset wiring. The AdigunSimulator transfer fixture exercises the configured SPI byte.'};
+ parts[spi]=[spiName,'Mode 0 byte LED display',path,points];
  const alu='simulator:active.atmega328p-alu4',aluName='Microchip ATmega328P-PU · Four-bit ALU';
  sourceParts[alu]={...sourceParts[blink],model:aluName,short:'Four-bit ALU',fields:{},
    documentation:'The source demonstration reads operands on PD0–PD7 and the subtract selector on PB0. PC0–PC4 carry the four result bits and carry or no-borrow flag. Run evaluates the combinational behavior.'};
