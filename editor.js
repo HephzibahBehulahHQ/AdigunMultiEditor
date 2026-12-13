@@ -2932,7 +2932,7 @@ const actions={ 'Zoom in':()=>setZoom(view.k*1.25),'Zoom out':()=>setZoom(view.k
  Undo:()=>history(undo,redo),Redo:()=>history(redo,undo),Delete:remove,
  Cut:cut,Copy:copy,Paste:paste,Duplicate:()=>duplicate(captureSelection({retainExternalLinks:true}),undefined,{retainExternalLinks:true}),
  Rotate:()=>transform('r'),'Mirror horizontal':()=>transform('x'),'Mirror vertical':()=>transform('y'),
- 'New page':()=>appendSheets([emptyPage()]),
+ 'New page':()=>workspaceActive?appendSheets([emptyPage()]):setPage(0),
  'Export circuit':exportFile,'Import circuit':importFile,
  Run:()=>toggleRun(!run),Reset:()=>{dcResults=[];toggleRun(false);notice('Simulation reset')},
  Share:shareCircuit,
