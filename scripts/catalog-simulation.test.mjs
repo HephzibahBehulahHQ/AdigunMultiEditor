@@ -1,10 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {conductiveGroups,importCircuit,nets,parts,sourceParts} from '../circuit.mjs';
+import {readSpsElectricalProject} from '../sps-project-import.mjs';
 import {dcSimulationSupport,evaluateControl,evaluateMotors,solveAcSweep,solveDC,solveRlcTransient} from '../simulation.mjs';
 
 const wire=(id,a,aPin,b,bPin)=>({id,a:{part:a,pin:aPin},b:{part:b,pin:bPin}});
 const makePart=(id,type,properties={})=>({id,type,designator:id.toUpperCase(),value:parts[type][1],properties});
+
+test('imported AdigunSPs protection devices preserve the saved or signaled open state',()=>{
+  const read=(type,properties,active)=>readSpsElectricalProject({electrical:{
+    components:[{id:'p',type,reference:'P1',tag:'Protection',x:0,y:0,...properties}],
+    inputStates:{Protection:active},wires:[]
+  }}).pages[0].parts[0];
+  assert.deepEqual(conductiveGroups(read('overloadNC',{tripped:true},false)),[]);
+  assert.deepEqual(conductiveGroups(read('overloadNC',{tripped:false},false)),[[0,1]]);
+  const relay='siemens3RU21264BC0OverloadRelay';
+  assert.notDeepEqual(conductiveGroups(read(relay,{},true)),conductiveGroups(read(relay,{},false)));
+  assert.deepEqual(conductiveGroups(read('fuse',{closed:true},true)),[]);
+  assert.deepEqual(conductiveGroups(read('fuse',{closed:true},false)),[[0,1]]);
+  const breaker='siemensSirius3RV20111JA10';
+  assert.equal(read(breaker,{breakerOpen:false},true).properties.switchingStep,'2');
+  assert.equal(read(breaker,{breakerOpen:false},false).properties.switchingStep,'1');
+});
 
 test('importing the alternate ElectroCAD Siemens breaker preserves manual continuity on all poles',()=>{
   for(const closed of [undefined,false,true]){
