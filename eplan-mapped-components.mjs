@@ -16,3 +16,404 @@ export const eplanParts = [
   {"id":"wago-750-530","name":"8-channel digital output; 24 VDC; 0.5 A per channel","manufacturer":"WAGO","model":"750-530","category":"automation","datasheet":"https://wago.partcommunity.com/3d-cad-models/?info=wago%2Fpg15%2Fserie750%2F0750-0530_0999-0962.prj","ratings":{"channels":{"value":8.0},"fieldVoltageV":{"value":24.0},"outputCurrentPerChannelA":{"value":0.5}},"symbol":{"id":"library-digital-output-eight","view":"schematic","unit":"mm","width":72,"height":100,"artwork":[{"kind":"line","from":{"x":-28,"y":-46},"to":{"x":28,"y":-46}},{"kind":"line","from":{"x":28,"y":-46},"to":{"x":28,"y":46}},{"kind":"line","from":{"x":28,"y":46},"to":{"x":-28,"y":46}},{"kind":"line","from":{"x":-28,"y":46},"to":{"x":-28,"y":-46}},{"kind":"line","from":{"x":-36,"y":-42},"to":{"x":-28,"y":-42}},{"kind":"line","from":{"x":-36,"y":42},"to":{"x":-28,"y":42}},{"kind":"line","from":{"x":4,"y":-28},"to":{"x":14,"y":-28}},{"kind":"line","from":{"x":14,"y":-30},"to":{"x":14,"y":-26}},{"kind":"line","from":{"x":14,"y":-26},"to":{"x":19,"y":-28}},{"kind":"line","from":{"x":19,"y":-28},"to":{"x":14,"y":-30}},{"kind":"line","from":{"x":19,"y":-28},"to":{"x":28,"y":-28}},{"kind":"line","from":{"x":4,"y":-20},"to":{"x":14,"y":-20}},{"kind":"line","from":{"x":14,"y":-22},"to":{"x":14,"y":-18}},{"kind":"line","from":{"x":14,"y":-18},"to":{"x":19,"y":-20}},{"kind":"line","from":{"x":19,"y":-20},"to":{"x":14,"y":-22}},{"kind":"line","from":{"x":19,"y":-20},"to":{"x":28,"y":-20}},{"kind":"line","from":{"x":4,"y":-12},"to":{"x":14,"y":-12}},{"kind":"line","from":{"x":14,"y":-14},"to":{"x":14,"y":-10}},{"kind":"line","from":{"x":14,"y":-10},"to":{"x":19,"y":-12}},{"kind":"line","from":{"x":19,"y":-12},"to":{"x":14,"y":-14}},{"kind":"line","from":{"x":19,"y":-12},"to":{"x":28,"y":-12}},{"kind":"line","from":{"x":4,"y":-4},"to":{"x":14,"y":-4}},{"kind":"line","from":{"x":14,"y":-6},"to":{"x":14,"y":-2}},{"kind":"line","from":{"x":14,"y":-2},"to":{"x":19,"y":-4}},{"kind":"line","from":{"x":19,"y":-4},"to":{"x":14,"y":-6}},{"kind":"line","from":{"x":19,"y":-4},"to":{"x":28,"y":-4}},{"kind":"line","from":{"x":4,"y":4},"to":{"x":14,"y":4}},{"kind":"line","from":{"x":14,"y":2},"to":{"x":14,"y":6}},{"kind":"line","from":{"x":14,"y":6},"to":{"x":19,"y":4}},{"kind":"line","from":{"x":19,"y":4},"to":{"x":14,"y":2}},{"kind":"line","from":{"x":19,"y":4},"to":{"x":28,"y":4}},{"kind":"line","from":{"x":4,"y":12},"to":{"x":14,"y":12}},{"kind":"line","from":{"x":14,"y":10},"to":{"x":14,"y":14}},{"kind":"line","from":{"x":14,"y":14},"to":{"x":19,"y":12}},{"kind":"line","from":{"x":19,"y":12},"to":{"x":14,"y":10}},{"kind":"line","from":{"x":19,"y":12},"to":{"x":28,"y":12}},{"kind":"line","from":{"x":4,"y":20},"to":{"x":14,"y":20}},{"kind":"line","from":{"x":14,"y":18},"to":{"x":14,"y":22}},{"kind":"line","from":{"x":14,"y":22},"to":{"x":19,"y":20}},{"kind":"line","from":{"x":19,"y":20},"to":{"x":14,"y":18}},{"kind":"line","from":{"x":19,"y":20},"to":{"x":28,"y":20}},{"kind":"line","from":{"x":4,"y":28},"to":{"x":14,"y":28}},{"kind":"line","from":{"x":14,"y":26},"to":{"x":14,"y":30}},{"kind":"line","from":{"x":14,"y":30},"to":{"x":19,"y":28}},{"kind":"line","from":{"x":19,"y":28},"to":{"x":14,"y":26}},{"kind":"line","from":{"x":19,"y":28},"to":{"x":28,"y":28}}],"pins":[{"id":"supply","localNumber":"supply","name":"supply","x":-36,"y":-42,"electricalType":"control","connectionType":"schematic"},{"id":"common","localNumber":"common","name":"common","x":-36,"y":42,"electricalType":"control","connectionType":"schematic"},{"id":"OUT0","localNumber":"OUT0","name":"OUT0","x":36,"y":-28,"electricalType":"signal","connectionType":"schematic"},{"id":"OUT1","localNumber":"OUT1","name":"OUT1","x":36,"y":-20,"electricalType":"signal","connectionType":"schematic"},{"id":"OUT2","localNumber":"OUT2","name":"OUT2","x":36,"y":-12,"electricalType":"signal","connectionType":"schematic"},{"id":"OUT3","localNumber":"OUT3","name":"OUT3","x":36,"y":-4,"electricalType":"signal","connectionType":"schematic"},{"id":"OUT4","localNumber":"OUT4","name":"OUT4","x":36,"y":4,"electricalType":"signal","connectionType":"schematic"},{"id":"OUT5","localNumber":"OUT5","name":"OUT5","x":36,"y":12,"electricalType":"signal","connectionType":"schematic"},{"id":"OUT6","localNumber":"OUT6","name":"OUT6","x":36,"y":20,"electricalType":"signal","connectionType":"schematic"},{"id":"OUT7","localNumber":"OUT7","name":"OUT7","x":36,"y":28,"electricalType":"signal","connectionType":"schematic"}],"internalConnections":[],"numberingNote":"Original Eplan schematic pin identities; no manufacturer terminal assignment or internal conductive path is inferred."},"fields":{"comment":{"type":"string","default":"","maximumLength":160}}},
   {"id":"siemens-p1j122728","name":"SIPROTEC 7SJ82 overcurrent protection; standard variant","manufacturer":"Siemens","model":"P1J122728","category":"protection","datasheet":"https://mall.industry.siemens.com/mall/en/de/Catalog/Product/P1J122728","ratings":{"binaryInputs":{"value":11.0},"binaryOutputs":{"value":9.0},"currentInputs":{"value":4.0},"voltageInputs":{"value":4.0},"auxiliarySupplyMinV":{"value":24.0},"auxiliarySupplyMaxV":{"value":48.0},"auxiliarySupplyType":{"value":"DC"}},"symbol":{"id":"library-protection-relay-three-phase-trip","view":"schematic","unit":"mm","width":56,"height":76,"artwork":[{"kind":"line","from":{"x":-20,"y":-38},"to":{"x":20,"y":-38}},{"kind":"line","from":{"x":20,"y":-38},"to":{"x":20,"y":38}},{"kind":"line","from":{"x":20,"y":38},"to":{"x":-20,"y":38}},{"kind":"line","from":{"x":-20,"y":38},"to":{"x":-20,"y":-38}},{"kind":"line","from":{"x":-28,"y":-34},"to":{"x":-20,"y":-34}},{"kind":"line","from":{"x":-28,"y":34},"to":{"x":-20,"y":34}},{"kind":"line","from":{"x":-28,"y":-30},"to":{"x":-20,"y":-30}},{"kind":"line","from":{"x":-20,"y":-30},"to":{"x":-14,"y":-30}},{"kind":"line","from":{"x":-28,"y":-22},"to":{"x":-20,"y":-22}},{"kind":"line","from":{"x":-20,"y":-22},"to":{"x":-14,"y":-22}},{"kind":"line","from":{"x":-28,"y":-14},"to":{"x":-20,"y":-14}},{"kind":"line","from":{"x":-20,"y":-14},"to":{"x":-14,"y":-14}},{"kind":"line","from":{"x":-28,"y":-6},"to":{"x":-20,"y":-6}},{"kind":"line","from":{"x":-20,"y":-6},"to":{"x":-14,"y":-6}},{"kind":"line","from":{"x":-28,"y":2},"to":{"x":-20,"y":2}},{"kind":"line","from":{"x":-20,"y":2},"to":{"x":-14,"y":2}},{"kind":"line","from":{"x":-28,"y":10},"to":{"x":-20,"y":10}},{"kind":"line","from":{"x":-20,"y":10},"to":{"x":-14,"y":10}},{"kind":"line","from":{"x":-28,"y":18},"to":{"x":-20,"y":18}},{"kind":"line","from":{"x":-20,"y":18},"to":{"x":-14,"y":18}},{"kind":"line","from":{"x":-28,"y":26},"to":{"x":-20,"y":26}},{"kind":"line","from":{"x":-20,"y":26},"to":{"x":-14,"y":26}},{"kind":"circle","center":{"x":-8,"y":-10},"radiusMm":7},{"kind":"line","from":{"x":-8,"y":-13},"to":{"x":-8,"y":-7}},{"kind":"line","from":{"x":-1,"y":-10},"to":{"x":5,"y":-10}},{"kind":"line","from":{"x":-2,"y":-3},"to":{"x":2,"y":0}},{"kind":"line","from":{"x":2,"y":0},"to":{"x":-2,"y":3}},{"kind":"line","from":{"x":8,"y":0},"to":{"x":28,"y":0}},{"kind":"line","from":{"x":8,"y":0},"to":{"x":12,"y":-12}},{"kind":"circle","center":{"x":8,"y":0},"radiusMm":0.7},{"kind":"circle","center":{"x":13,"y":-14},"radiusMm":0.7},{"kind":"circle","center":{"x":13,"y":14},"radiusMm":0.7},{"kind":"line","from":{"x":13,"y":-14},"to":{"x":28,"y":-14}},{"kind":"line","from":{"x":13,"y":14},"to":{"x":28,"y":14}}],"pins":[{"id":"supply","localNumber":"supply","name":"supply","x":-28,"y":-34,"electricalType":"control","connectionType":"schematic"},{"id":"common","localNumber":"common","name":"common","x":-28,"y":34,"electricalType":"control","connectionType":"schematic"},{"id":"I_A_plus","localNumber":"I_A_plus","name":"I_A_plus","x":-28,"y":-30,"electricalType":"signal","connectionType":"schematic"},{"id":"I_A_minus","localNumber":"I_A_minus","name":"I_A_minus","x":-28,"y":-22,"electricalType":"signal","connectionType":"schematic"},{"id":"I_B_plus","localNumber":"I_B_plus","name":"I_B_plus","x":-28,"y":-14,"electricalType":"signal","connectionType":"schematic"},{"id":"I_B_minus","localNumber":"I_B_minus","name":"I_B_minus","x":-28,"y":-6,"electricalType":"signal","connectionType":"schematic"},{"id":"I_C_plus","localNumber":"I_C_plus","name":"I_C_plus","x":-28,"y":2,"electricalType":"signal","connectionType":"schematic"},{"id":"I_C_minus","localNumber":"I_C_minus","name":"I_C_minus","x":-28,"y":10,"electricalType":"signal","connectionType":"schematic"},{"id":"I_4_plus","localNumber":"I_4_plus","name":"I_4_plus","x":-28,"y":18,"electricalType":"signal","connectionType":"schematic"},{"id":"I_4_minus","localNumber":"I_4_minus","name":"I_4_minus","x":-28,"y":26,"electricalType":"signal","connectionType":"schematic"},{"id":"trip_common","localNumber":"trip_common","name":"trip_common","x":28,"y":0,"electricalType":"control","connectionType":"schematic"},{"id":"trip_NC","localNumber":"trip_NC","name":"trip_NC","x":28,"y":-14,"electricalType":"control","connectionType":"schematic"},{"id":"trip_NO","localNumber":"trip_NO","name":"trip_NO","x":28,"y":14,"electricalType":"control","connectionType":"schematic"}],"internalConnections":[],"numberingNote":"Original Eplan schematic pin identities; no manufacturer terminal assignment or internal conductive path is inferred."},"fields":{"comment":{"type":"string","default":"","maximumLength":160}}},
 ];
+
+// Compact schematic definitions from adigunEplanAI cad-engine.js at b28eb02ab9dd15625f929ef5dbc4e6089f4bdf94.
+export const eplanAlternateViews=[
+  {
+    "id": "phoenix-contact-3212147-rail-view",
+    "manufacturer": "Phoenix Contact",
+    "manufacturerPartNumber": "3212147",
+    "model": "PT 16 N-PE",
+    "name": "PT 16 N-PE · explicit grounding-foot schematic view",
+    "referencePrefix": "X",
+    "symbol": {
+      "id": "terminal.phoenix.pt16npe.rail-view.v1",
+      "view": "schematic",
+      "unit": "mm",
+      "width": 70,
+      "height": 80,
+      "pins": [
+        {
+          "id": "connection-1",
+          "localNumber": "1",
+          "name": "PE connection 1 · model-local index",
+          "x": -35,
+          "y": 0,
+          "electricalType": "passive",
+          "connectionType": "push-in"
+        },
+        {
+          "id": "connection-2",
+          "localNumber": "2",
+          "name": "PE connection 2 · model-local index",
+          "x": 35,
+          "y": 0,
+          "electricalType": "passive",
+          "connectionType": "push-in"
+        },
+        {
+          "id": "rail-foot",
+          "localNumber": "RAIL",
+          "name": "Grounding foot · mounting interface, not a wire terminal",
+          "x": 0,
+          "y": 40,
+          "electricalType": "passive",
+          "connectionType": "grounding-foot"
+        }
+      ],
+      "internalConnections": [
+        [
+          "connection-1",
+          "connection-2"
+        ],
+        [
+          "connection-1",
+          "rail-foot"
+        ]
+      ],
+      "numberingNote": "Two manufacturer wire connections plus an explicitly modeled conductive grounding foot. 1/2 and RAIL are model-local labels, not manufacturer numbering. RAIL is a mounting interface, not a third conductor clamp. Rail continuity and current capacity require installation verification; unrelated terminals are not automatically bonded."
+    },
+    "instanceProperties": {
+      "terminalStrip": {
+        "type": "string",
+        "default": "",
+        "maximumLength": 40
+      },
+      "position": {
+        "type": "string",
+        "default": "",
+        "maximumLength": 24
+      },
+      "marking": {
+        "type": "string",
+        "default": "",
+        "maximumLength": 40
+      },
+      "comment": {
+        "type": "string",
+        "default": "",
+        "maximumLength": 160
+      }
+    },
+    "specifications": {
+      "ratedCrossSection": {
+        "value": 16,
+        "unit": "mm²"
+      },
+      "rigidConductorRange": {
+        "minimum": 0.5,
+        "maximum": 25,
+        "unit": "mm²"
+      },
+      "flexibleConductorRange": {
+        "minimum": 0.5,
+        "maximum": 25,
+        "unit": "mm²"
+      },
+      "connectionCount": {
+        "value": 2,
+        "unit": "connections"
+      },
+      "connectionMethod": {
+        "value": "Push-in"
+      },
+      "productStandard": {
+        "value": "IEC 60947-7-2"
+      },
+      "groundingFoot": {
+        "value": true
+      },
+      "mountingRails": {
+        "value": [
+          "NS 35/7.5",
+          "NS 35/15"
+        ]
+      },
+      "color": {
+        "value": "Green-yellow"
+      }
+    },
+    "sources": [
+      {
+        "publisher": "Phoenix Contact",
+        "title": "PT 16 N-PE · Protective conductor terminal block · Item 3212147",
+        "url": "https://www.phoenixcontact.com/en-nl/products/ground-terminal-pt-16-n-pe-3212147",
+        "documentRevision": "Live manufacturer product data · retrieved 2026-11-12",
+        "revisionNote": "Manufacturer specifies two push-in connections, 16 mm² rated cross-section, 0.5–25 mm² conductor range, IEC 60947-7-2, green-yellow color and a grounding foot. It does not number the connection points.",
+        "retrievedAt": "2026-11-12"
+      },
+      {
+        "publisher": "Phoenix Contact",
+        "title": "PT 16 N-PE connection data — grounding foot and rail capacity",
+        "url": "https://www.phoenixcontact.com/en-nl/products/ground-terminal-pt-16-n-pe-3212147",
+        "documentRevision": "Live product data reviewed 2026-11-15",
+        "revisionNote": "Grounding foot: Yes; two push-in connections; manufacturer instructs observing DIN-rail current capacity. Explicit rail-foot schematic endpoint is a model representation, not an additional wire terminal.",
+        "retrievedAt": "2026-11-15"
+      }
+    ]
+  },
+  {
+    "id": "siemens-5sy4110-7",
+    "manufacturer": "Siemens",
+    "manufacturerPartNumber": "5SY4110-7",
+    "model": "SENTRON 5SY4110-7",
+    "name": "Single-pole miniature circuit breaker · C10",
+    "referencePrefix": "F",
+    "symbol": {
+      "id": "breaker.5sy4110-7.v1",
+      "view": "schematic",
+      "unit": "mm",
+      "width": 100,
+      "height": 100,
+      "pins": [
+        {
+          "id": "terminal-top",
+          "localNumber": "TOP",
+          "name": "Top terminal · model-local designation",
+          "x": -50,
+          "y": 0,
+          "electricalType": "passive",
+          "connectionType": "screw"
+        },
+        {
+          "id": "terminal-bottom",
+          "localNumber": "BOTTOM",
+          "name": "Bottom terminal · model-local designation",
+          "x": 50,
+          "y": 0,
+          "electricalType": "passive",
+          "connectionType": "screw"
+        }
+      ],
+      "internalConnections": [],
+      "numberingNote": "Source verifies combined top and bottom terminals. TOP/BOTTOM are model-local physical-side identifiers, not claimed manufacturer terminal numbers. Coordinates are schematic; tripping is not simulated."
+    },
+    "instanceProperties": {
+      "position": {
+        "type": "string",
+        "default": "",
+        "maximumLength": 24
+      },
+      "marking": {
+        "type": "string",
+        "default": "",
+        "maximumLength": 40
+      },
+      "comment": {
+        "type": "string",
+        "default": "Verify fault level, cable protection and ambient derating.",
+        "maximumLength": 160
+      }
+    },
+    "specifications": {
+      "ratedCurrent": {
+        "value": 10,
+        "unit": "A"
+      },
+      "trippingCharacteristic": {
+        "value": "C"
+      },
+      "poleCount": {
+        "value": 1
+      },
+      "ratedVoltage": {
+        "value": "230/400 V AC"
+      },
+      "breakingCapacityEN60898": {
+        "value": 10,
+        "unit": "kA"
+      },
+      "neutralSwitching": {
+        "value": false
+      }
+    },
+    "sources": [
+      {
+        "publisher": "Siemens",
+        "title": "5SY4110-7 manufacturer data sheet",
+        "url": "https://cdn-reichelt.de/documents/datenblatt/D710/LS_4110_7_DB_EN.pdf",
+        "documentRevision": "12.05.2015 · 5 pages; Siemens document hosted by Reichelt",
+        "revisionNote": "Exact C10 single-pole identity, EN 60898 breaking capacity and top/bottom terminal construction. TOP/BOTTOM labels are explicitly model-local.",
+        "retrievedAt": "2026-11-15"
+      }
+    ]
+  },
+  {
+    "id": "sew-eurodrive-drn132m4-delta-board",
+    "manufacturer": "SEW-EURODRIVE",
+    "manufacturerPartNumber": "DRN132M4",
+    "model": "DRN132M4",
+    "name": "DRN132M4 · delta terminal-board schematic view",
+    "referencePrefix": "M",
+    "symbol": {
+      "id": "motor.drn132m4.delta-board.v1",
+      "view": "schematic",
+      "unit": "mm",
+      "width": 210,
+      "height": 120,
+      "representation": {
+        "standard": "IEC",
+        "text": "M 3~",
+        "symbolType": "three-phase induction motor"
+      },
+      "pins": [
+        {
+          "id": "winding-u1",
+          "localNumber": "U1",
+          "name": "Winding U line end",
+          "x": -50,
+          "y": -30,
+          "electricalType": "passive",
+          "connectionType": "terminal-block"
+        },
+        {
+          "id": "winding-v1",
+          "localNumber": "V1",
+          "name": "Winding V line end",
+          "x": 0,
+          "y": -30,
+          "electricalType": "passive",
+          "connectionType": "terminal-block"
+        },
+        {
+          "id": "winding-w1",
+          "localNumber": "W1",
+          "name": "Winding W line end",
+          "x": 50,
+          "y": -30,
+          "electricalType": "passive",
+          "connectionType": "terminal-block"
+        },
+        {
+          "id": "winding-u2",
+          "localNumber": "U2",
+          "name": "Winding U star end",
+          "x": 0,
+          "y": 30,
+          "electricalType": "passive",
+          "connectionType": "terminal-block"
+        },
+        {
+          "id": "winding-v2",
+          "localNumber": "V2",
+          "name": "Winding V star end",
+          "x": 50,
+          "y": 30,
+          "electricalType": "passive",
+          "connectionType": "terminal-block"
+        },
+        {
+          "id": "winding-w2",
+          "localNumber": "W2",
+          "name": "Winding W star end",
+          "x": -50,
+          "y": 30,
+          "electricalType": "passive",
+          "connectionType": "terminal-block"
+        },
+        {
+          "id": "protective-earth",
+          "localNumber": "PE",
+          "name": "Protective earth connection",
+          "x": 100,
+          "y": 0,
+          "electricalType": "passive",
+          "connectionType": "protective-earth"
+        }
+      ],
+      "internalConnections": [],
+      "numberingNote": "Alternative schematic view of the same DRN132M4 motor, not a different order code. U1–W2, V1–U2 and W1–V2 delta bridges must be explicitly wired; no internal shorts are inferred. Diagram positions are schematic, not a verified physical footprint."
+    },
+    "instanceProperties": {
+      "terminalStrip": {
+        "type": "string",
+        "default": "",
+        "maximumLength": 40
+      },
+      "position": {
+        "type": "string",
+        "default": "",
+        "maximumLength": 24
+      },
+      "marking": {
+        "type": "string",
+        "default": "",
+        "maximumLength": 40
+      },
+      "comment": {
+        "type": "string",
+        "default": "",
+        "maximumLength": 160
+      }
+    },
+    "specifications": {
+      "frame": {
+        "value": "132M"
+      },
+      "ratedOutputPower": {
+        "value": 7.5,
+        "unit": "kW"
+      },
+      "ratedLineCurrentAt400V50Hz": {
+        "value": 15.2,
+        "unit": "A"
+      },
+      "ratedVoltage": {
+        "value": "400 V Δ / 690 V Y"
+      },
+      "ratedFrequency": {
+        "value": 50,
+        "unit": "Hz"
+      },
+      "ratedSpeed": {
+        "value": 1468,
+        "unit": "rpm"
+      },
+      "ratedTorque": {
+        "value": 49,
+        "unit": "Nm"
+      },
+      "powerFactor": {
+        "value": 0.78
+      },
+      "phaseCount": {
+        "value": 3
+      },
+      "mountingMethod": {
+        "value": "IEC frame 132M; mounting variant not specified"
+      },
+      "connectionMethod": {
+        "value": "Six-terminal motor board; bolted winding connections"
+      },
+      "supplyConnectionAt400V": {
+        "value": "Delta; starting method and supply suitability remain project-specific"
+      }
+    },
+    "sources": [
+      {
+        "publisher": "SEW-EURODRIVE",
+        "title": "DRN.. motor data table · 400 V / 50 Hz / 4-pole",
+        "url": "https://download.sew-eurodrive.com/download/pdf/30590116.pdf",
+        "documentRevision": "Manufacturer document 30590116/EN, 03/2023.",
+        "revisionNote": "Motor table records DRN132M4, 7.5 kW, 15.2 A, 1468 rpm, 49 Nm and power factor 0.78 at 400 V / 50 Hz.",
+        "retrievedAt": "2026-11-12"
+      },
+      {
+        "publisher": "SEW-EURODRIVE",
+        "title": "DRN.. AC motors · standard-voltage table",
+        "url": "https://download.sew-eurodrive.com/download/pdf/30590116.pdf",
+        "documentRevision": "Manufacturer document 30590116/EN, 03/2023.",
+        "revisionNote": "Standard voltage table assigns 400 V Δ / 690 V Y at 50 Hz to DRN132M–DRN315 (7.5–200 kW).",
+        "retrievedAt": "2026-11-12"
+      },
+      {
+        "publisher": "SEW-EURODRIVE",
+        "title": "AC Motors DR..71–315, DRN63–315 · Operating Instructions",
+        "url": "https://download.sew-eurodrive.com/download/pdf/25957074.pdf",
+        "documentRevision": "Manufacturer operating instructions 25957074/EN, 06/2019.",
+        "revisionNote": "Wiring diagrams identify the six winding ends U1/V1/W1, U2/V2/W2 and PE.",
+        "retrievedAt": "2026-11-12"
+      }
+    ]
+  }
+];

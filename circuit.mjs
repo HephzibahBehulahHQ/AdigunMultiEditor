@@ -363,7 +363,7 @@ import {eplanWagoBreakers} from './eplan-wago-breakers.mjs';
 import {eplanWagoSupplies} from './eplan-wago-supplies.mjs';
 import {eplanWagoDigitalIo} from './eplan-wago-digital-io.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
-import {eplanParts,eplanFeedThrough} from './eplan-mapped-components.mjs?v=28';
+import {eplanParts,eplanFeedThrough,eplanAlternateViews} from './eplan-mapped-components.mjs?v=29';
 import {siprotec7sj82} from './eplan-siprotec-7sj82.mjs';
 import {wagoPfc200} from './eplan-wago-pfc200.mjs';
 import {registerEplanSymbols} from './eplan-symbol-components.mjs?v=5';
@@ -5289,6 +5289,39 @@ for(const entry of [...eplanParts,siprotec7sj82,wagoPfc200]){
    previewBounds:[-symbol.width*scale/2-12,-symbol.height*scale/2-12,symbol.width*scale+24,symbol.height*scale+24].join(' ')
  };
  parts[id]=[entry.manufacturer+' '+entry.model+' · '+entry.name,entry.model,paths.join(' '),pinPoints];
+}
+// Compact editor artwork, with leads and terminal marks aligned to the engineering grid.
+const eplanAlternateArtwork={
+ 'phoenix-contact-3212147-rail-view':{
+   category:'Terminal Blocks',path:'M -60 0 H -24 M 24 0 H 60 M -24 -16 H 24 V 16 H -24 Z M 0 16 V 24 M -15 24 H 15 M -10 30 H 10 M -4 36 H 4 M 0 36 V 60',
+   points:[[-60,0],[60,0],[0,60]],labels:[['PE',0,4],['1',-60,-9],['2',60,-9],['RAIL',25,66]]
+ },
+ 'siemens-5sy4110-7':{
+   category:'Circuit Breakers',path:'M -60 0 H -18 L 15 -18 M 18 0 H 60 M -30 -30 H 30 V 30 H -30 Z',
+   points:[[-60,0],[60,0]],labels:[['C10',0,44],['TOP',-60,-10],['BOTTOM',60,-10]]
+ },
+ 'sew-eurodrive-drn132m4-delta-board':{
+   category:'Motors',path:'M -100 -60 H 100 V 60 H -100 Z',
+   points:[[-60,-40],[0,-40],[60,-40],[0,40],[60,40],[-60,40],[120,0]],
+   labels:[['M · Δ terminal view',0,4],['U1',-60,-49],['V1',0,-49],['W1',60,-49],
+     ['U2',0,54],['V2',60,54],['W2',-60,54],['PE',120,-9]]
+ }
+};
+for(const entry of eplanAlternateViews){
+ const {category,path,points,labels}=eplanAlternateArtwork[entry.id];
+ const {pins,internalConnections,numberingNote}=entry.symbol;
+ const id='eplan:'+entry.id,orderCode=entry.manufacturerPartNumber;
+ const wiring=internalConnections.map(group=>group.map(terminal=>pins.findIndex(pin=>pin.id===terminal)));
+ sourceParts[id]={
+   source:'adigunEplanAI',revision:'b28eb02ab9dd15625f929ef5dbc4e6089f4bdf94',discipline:'Electrical',category,
+   family:category,manufacturer:entry.manufacturer,model:entry.model,
+   short:entry.id.endsWith('rail-view')?orderCode+' · RAIL':entry.id.endsWith('delta-board')?orderCode+' · Δ':orderCode,
+   prefix:entry.referencePrefix,schematic:entry.symbol.id,pins:pins.map(pin=>pin.localNumber),terminals:pins,
+   fields:entry.instanceProperties,specifications:entry.specifications,evidence:entry.sources,
+   wiring,modelId:wiring.length?'ideal-terminal-block':undefined,documentation:numberingNote,
+   circles:points.map(([x,y])=>[x,y,3]),labels
+ };
+ parts[id]=[entry.manufacturer+' '+orderCode+' · '+entry.name,orderCode,path,points];
 }
 for(const entry of schneiderControls){
  const id='eplan:'+entry.id,orderCode=entry.manufacturerPartNumber;
