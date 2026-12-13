@@ -11,18 +11,23 @@ canvasControlsToggle.addEventListener('click',()=>{
 canvasControlsToggle.disabled=false;
 
 const studioHash='#studio';
+let studioRequested=false;
+function showStudioLoadError(error){
+ console.error('Studio failed to start',error);
+ const notice=document.getElementById('notice'),retry=document.createElement('button');
+ retry.type='button';retry.textContent='Retry Studio';
+ retry.onclick=()=>location.reload();
+ notice.classList.add('glass');
+ notice.replaceChildren('Studio could not load. ',retry);
+ notice.hidden=false;
+}
 function route(){
  const open=location.hash===studioHash||location.hash.startsWith(studioHash+'?circuit=');
  document.documentElement.dataset.route=open?'studio':'landing';
- if(open){
-   if(!document.querySelector('script[data-studio-entry]')){
-     const entry=document.createElement('script');
-     entry.type='module';entry.src='./editor.js?v=3f769948f0ef3928';entry.dataset.studioEntry='';
-     document.head.append(entry);
-   }else{
-     dispatchEvent(new Event('resize'));
-   }
- }
+ if(!open)return;
+ if(studioRequested){dispatchEvent(new Event('resize'));return}
+ studioRequested=true;
+ import('./editor.js?v=3f769948f0ef3928').catch(showStudioLoadError);
 }
 addEventListener('hashchange',route);
 route();
