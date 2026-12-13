@@ -363,7 +363,7 @@ import {eplanWagoBreakers} from './eplan-wago-breakers.mjs';
 import {eplanWagoSupplies} from './eplan-wago-supplies.mjs';
 import {eplanWagoDigitalIo} from './eplan-wago-digital-io.mjs';
 import {mappedWagoTerminals} from './eplan-wago-mapped-terminals.mjs';
-import {eplanParts,eplanFeedThrough,eplanAlternateViews} from './eplan-mapped-components.mjs?v=29';
+import {eplanParts,eplanFeedThrough,eplanAlternateViews,eplanCableViews} from './eplan-mapped-components.mjs?v=30';
 import {siprotec7sj82} from './eplan-siprotec-7sj82.mjs';
 import {wagoPfc200} from './eplan-wago-pfc200.mjs';
 import {registerEplanSymbols} from './eplan-symbol-components.mjs?v=5';
@@ -5316,7 +5316,22 @@ const eplanAlternateArtwork={
      ['U2',0,54],['V2',60,54],['W2',-60,54],['PE',120,-9]]
  }
 };
-for(const entry of eplanAlternateViews){
+for(const entry of eplanCableViews){
+ const {pins,internalConnections}=entry.symbol;
+ const points=pins.map(({x,y})=>[Math.sign(x)*100,Math.round(y/20)*20]);
+ const labels=[
+   ['ÖLFLEX 110 · '+entry.specifications.coreCount.value+'G'+entry.specifications.crossSection.value,0,-59],
+   ...points.map(([x,y],i)=>[pins[i].localNumber,x,y-6])
+ ];
+ let path='M -65 -52 H 65 V 52 H -65 Z';
+ for(const [from] of internalConnections){
+   const y=points[pins.findIndex(pin=>pin.id===from)][1];
+   path+=' M -100 '+y+' H 100';
+   labels.push([pins.find(pin=>pin.id===from).localNumber.slice(2),0,y-4]);
+ }
+ eplanAlternateArtwork[entry.id]={category:'Wiring & Cables',path,points,labels};
+}
+for(const entry of [...eplanAlternateViews,...eplanCableViews]){
  const {category,path,points,labels}=eplanAlternateArtwork[entry.id];
  const {pins,internalConnections,numberingNote}=entry.symbol;
  const id='eplan:'+entry.id,orderCode=entry.manufacturerPartNumber;

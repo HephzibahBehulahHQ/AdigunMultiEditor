@@ -8,6 +8,15 @@ import {dcSimulationSupport,evaluateControl,evaluateMotors,solveAcSweep,solveDC,
 const wire=(id,a,aPin,b,bPin)=>({id,a:{part:a,pin:aPin},b:{part:b,pin:bPin}});
 const makePart=(id,type,properties={})=>({id,type,designator:id.toUpperCase(),value:parts[type][1],properties});
 
+test('compact Eplan LAPP cables retain separate conductors and their documented earth terminals',()=>{
+  for(const [code,count] of [['1119504',4],['1120360',4],['1120307',3]]){
+    const type='eplan:lapp-'+code,source=sourceParts[type];
+    assert.deepEqual(source.terminals.slice(-2).map(terminal=>terminal.id),['a-PE','b-PE']);
+    assert.deepEqual(conductiveGroups(makePart('w',type)),Array.from({length:count},(_,i)=>[i*2,i*2+1]));
+    for(const field of ['route','lengthAssumption','comment'])assert.ok(source.fields[field]);
+  }
+});
+
 test('Simulator imports use native part identities and map logical EEPROM, IR and SPI terminals',()=>{
   const devices=[
     ['active.24lc02b-ip','simulator:microchip.24lc02b-i-p',{GND:3,SDA:4,SCL:5,WP:6,VCC:7}],
