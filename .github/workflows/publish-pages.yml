@@ -23,6 +23,17 @@ jobs:
         run: node --test scripts/stage-pages.test.mjs scripts/catalog-geometry.test.mjs scripts/catalog-simulation.test.mjs scripts/native-lesson.test.mjs
       - name: Stage only public application assets
         run: node scripts/stage-pages.mjs "$RUNNER_TEMP/public-site"
+      - name: Verify canonical candidate evidence remains honest
+        run: node scripts/product-release-gate.mjs --report
+      - name: Install locked browser QA tools
+        run: |
+          npm ci --prefix development/qa --ignore-scripts --no-audit --no-fund
+          development/qa/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify actual cinematic film and native circuit workflow from staged public files
+        run: |
+          python3 -m http.server 4377 --bind 127.0.0.1 --directory "$RUNNER_TEMP/public-site" > "$RUNNER_TEMP/cinematic-http.log" 2>&1 &
+          MULTI_PREVIEW_BASE=http://127.0.0.1:4377 node development/qa/verify-movie.mjs
+          MULTI_PREVIEW_BASE=http://127.0.0.1:4377 node development/qa/verify-cinematic.mjs
       - name: Verify the existing Pages domain before publication
         if: github.ref == 'refs/heads/main'
         uses: actions/github-script@v7

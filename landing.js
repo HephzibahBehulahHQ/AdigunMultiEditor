@@ -31,3 +31,6 @@ function route(){
 }
 addEventListener('hashchange',route);
 route();
+
+import {mountCinematic} from './cinematic-landing.mjs';
+mountCinematic();
