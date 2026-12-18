@@ -1,0 +1,105 @@
+{
+  "index.html": {
+    "matchesLocal": true,
+    "bytes": 6098,
+    "sha256": "0f5322c2f066b64872750a568f0d8cd7813d14177601c61e13dd946b2cd216c0"
+  },
+  "landing.js": {
+    "matchesLocal": true,
+    "bytes": 1437,
+    "sha256": "9c78da9cea04755bcb832a35bff9c5fd678e29cf0b1b76f198ed93b18303c10f"
+  },
+  "cinematic-landing.mjs": {
+    "matchesLocal": true,
+    "bytes": 9835,
+    "sha256": "79770e64ea3cf542c3437af010bbb40e535ec477d9764673ef45c90e5f1eeac1"
+  },
+  "cinematic-study.mjs": {
+    "matchesLocal": true,
+    "bytes": 3258,
+    "sha256": "af4bd247a6d5436a52ccfb6fba2365e09317cfd60d3162a14203c39dfe2c52ce"
+  },
+  "cinematic.css": {
+    "matchesLocal": true,
+    "bytes": 6819,
+    "sha256": "59f77c34d5f48f1c2b6a2392ea02a5414baa802fbd7c96c70e4dd89f0c3a8089"
+  },
+  "online-account.mjs": {
+    "matchesLocal": true,
+    "bytes": 7180,
+    "sha256": "72d4e215c042424aaa772a50e2ef8cda1bb54808f777eb60238e6d3d23135bc5"
+  },
+  "studio-trial.mjs": {
+    "matchesLocal": true,
+    "bytes": 4506,
+    "sha256": "7db563cee3b6842fa7c1ac89456f584e2c3cf210fdeea7220efd3aa7e0578571"
+  },
+  "cinema/components-7314028.webm": {
+    "matchesLocal": true,
+    "bytes": 674857,
+    "sha256": "06d96f0d768fb770d6397b2fc200028f06cf49c4b9ff148230fdddd8a602e28d"
+  },
+  "cinema/components-7314028.mp4": {
+    "matchesLocal": true,
+    "bytes": 1299230,
+    "sha256": "cf5f0a4121678ab2a0ecf08da355c425e85fea35869a526778de0a7a614f91b3"
+  },
+  "cinema/components-7314028.jpg": {
+    "matchesLocal": true,
+    "bytes": 78035,
+    "sha256": "70bb35299772c2131cbaf5d6d8138e0f280169f4c748ae2d83081b9f242d265f"
+  },
+  "cinema/components-7314028-provenance.json": {
+    "matchesLocal": true,
+    "bytes": 2588,
+    "sha256": "5cc19b2ea6a38a047ca1cdf1ffa9d42eb6cc335fcd527d953b1bfba4815a35ff"
+  },
+  "cinema/traces-6754820.webm": {
+    "matchesLocal": true,
+    "bytes": 768069,
+    "sha256": "7225feecb38328de47d8db4a9bf0b43f886c1528440c11587bcff035a2314fe1"
+  },
+  "cinema/traces-6754820.mp4": {
+    "matchesLocal": true,
+    "bytes": 1786580,
+    "sha256": "cfcae6e36c33b373c2f5b0e77c7a265f17b7d09b69136480381edbcf0a967928"
+  },
+  "cinema/traces-6754820-provenance.json": {
+    "matchesLocal": true,
+    "bytes": 2550,
+    "sha256": "3ca3e7e381fcca777d83efdecf0c825ca25608f9554d9828397f89eefab5bfb9"
+  },
+  "cinema/Pexels-license.txt": {
+    "matchesLocal": true,
+    "bytes": 717,
+    "sha256": "44269cfab4fd1e05a579c8468c26eff024b6f313a39ac1bcc91a845aa9d39a58"
+  },
+  "cinema/Rajdhani-OFL.txt": {
+    "matchesLocal": true,
+    "bytes": 4373,
+    "sha256": "f62ef357d3a1c3d27edd35a6e1ba350e8a8d13499797964eeadefbf0b3b15d1f"
+  },
+  "release": {
+    "commit": "13b98b84d8512fd653226197fb369429c826508d"
+  },
+  "media/multieditor-native-studio.mp4": {
+    "matchesLocal": true,
+    "bytes": 763870,
+    "sha256": "578c3a3ba21b23680faf9cc07443fcf49d1e07bd0c193bc226e940ba017fd26f"
+  },
+  "media/multieditor-native-studio-poster.png": {
+    "matchesLocal": true,
+    "bytes": 111660,
+    "sha256": "8e444ec979c115969709ee4ac62f13c87dc55b0ad15407fc9b89367545e8ec5e"
+  },
+  "media/multieditor-native-studio.vtt": {
+    "matchesLocal": true,
+    "bytes": 815,
+    "sha256": "f3561f85f349404bcf22f8364cba64e019c96978719b5845955ad72ae9b64540"
+  },
+  "cinema/Rajdhani-SemiBold.ttf": {
+    "matchesLocal": true,
+    "bytes": 390340,
+    "sha256": "94bbd25a18ca665999feb05a537de9fd2b860dcfb78bbe9ca00270825bf235da"
+  }
+}
