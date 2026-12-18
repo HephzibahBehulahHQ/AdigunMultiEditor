@@ -1,0 +1,5 @@
+node_modules/
+development/qa/node_modules/
+outputs/
+dist/
+.openai/

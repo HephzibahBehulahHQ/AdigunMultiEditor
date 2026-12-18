@@ -8,7 +8,9 @@ const extensions = new Set(['.html','.css','.js','.mjs','.json','.png','.jpg','.
 const drawRoot = new Set(['index.html','overview.js','overview.css','image.png']);
 const multiImages = new Set(['app-icon-192.png','app-icon-512.png','landing-circuit.png','hb-official.jpg']);
 const special = new Set(['CNAME','.nojekyll','.well-known/hb-product.json','media/multieditor-native-studio.mp4','media/multieditor-native-studio-poster.png','media/multieditor-native-studio.vtt']);
+const cinema = new Set(['cinema/components-7314028.mp4','cinema/components-7314028.webm','cinema/components-7314028.jpg','cinema/components-7314028-provenance.json','cinema/traces-6754820.mp4','cinema/traces-6754820.webm','cinema/traces-6754820.jpg','cinema/traces-6754820-provenance.json','cinema/Rajdhani-SemiBold.ttf','cinema/Rajdhani-OFL.txt','cinema/Pexels-license.txt']);
 function allowed(file) {
+  if (cinema.has(file)) return true;
   if (special.has(file)) return true;
   if (file.split('/').some(part => part.startsWith('.'))) return false;
   if (file === 'adigun-bot.config.json') return false;

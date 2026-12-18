@@ -1,0 +1,80 @@
+{
+  "title": "Printed Circuit Board Close up",
+  "creator": "Tima Miroshnichenko",
+  "creatorPage": "https://www.pexels.com/@tima-miroshnichenko/",
+  "sourcePage": "https://www.pexels.com/video/printed-circuit-board-close-up-6754820/",
+  "license": "Pexels License (free stock; not Creative Commons)",
+  "licenseURL": "https://www.pexels.com/license/",
+  "sourceURL": "https://videos.pexels.com/video-files/6754820/6754820-hd_1920_1080_25fps.mp4",
+  "sourceSHA256": "345ca41b6eb59503ce0ac1003561c10955b0b7c4ccf7170eea395fca48c2db2b",
+  "adaptation": {
+    "startSeconds": 1,
+    "durationSeconds": 8,
+    "operations": "Silent full-source-frame H264/VP9 derivative at original1080px height; no interpolation, crop, generated content or overlays.",
+    "audio": "Removed; no soundtrack rights assumed."
+  },
+  "purpose": "Real component/circuit assembly and physical board traces for atmosphere; not a claim of manufacturing, hardware control, physical measurement or simulation model coverage.",
+  "review": "Root reviewed actual posters before conversion; composed entrance review pending.",
+  "files": [
+    {
+      "path": "traces-6754820.mp4",
+      "bytes": 1786580,
+      "sha256": "cfcae6e36c33b373c2f5b0e77c7a265f17b7d09b69136480381edbcf0a967928",
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1080,
+            "avg_frame_rate": "25/1"
+          }
+        ],
+        "format": {
+          "duration": "8.000000"
+        }
+      }
+    },
+    {
+      "path": "traces-6754820.jpg",
+      "bytes": 130119,
+      "sha256": "d398a6f88f5eacea9d86c3a2c82ea42d0478e41c125dcfac20c1c1d310739a69",
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "mjpeg",
+            "width": 1920,
+            "height": 1080,
+            "avg_frame_rate": "25/1"
+          }
+        ],
+        "format": {
+          "duration": "0.040000"
+        }
+      }
+    },
+    {
+      "path": "traces-6754820.webm",
+      "bytes": 768069,
+      "sha256": "7225feecb38328de47d8db4a9bf0b43f886c1528440c11587bcff035a2314fe1",
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "vp9",
+            "width": 1920,
+            "height": 1080,
+            "avg_frame_rate": "25/1"
+          }
+        ],
+        "format": {
+          "duration": "8.000000"
+        }
+      }
+    }
+  ]
+}
