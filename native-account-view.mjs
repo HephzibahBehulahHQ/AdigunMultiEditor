@@ -52,6 +52,7 @@ export function mountNativeAccount({document:doc,client,localCandidate=true,init
   const remaining=client.remainingMs(),member=typeof client.mode==='function'?client.mode()==='member':last?.step==='signed-in'&&remaining>0,verify=last?.step==='verify';
   guestDownload.hidden=member||(typeof client.canDownloadGuest==='function'&&!client.canDownloadGuest());guestDownload.textContent=({en:'Download guest project JSON',de:'Gastprojekt als JSON herunterladen',yo:'Gba iṣẹ́ àlejò bí JSON',pcm:'Download guest project JSON'})[root.lang]||'Download guest project JSON';status.textContent=member?t.member:t[message]||t.error;
   timer.textContent=member||accountOnly?'':last?.step==='guest'&&Number.isFinite(remaining)?`${t.guest}: ${Math.ceil(Math.max(0,remaining)/1000)} s`:'';
+  if(!accountOnly&&!member&&last?.step==='guest'&&message==='guest'&&remaining>0)status.textContent='';
   if(accountOnly&&last?.step==='guest'&&message==='guest')status.textContent=t.required;
   if(!accountOnly&&!member&&last?.step==='guest'&&remaining===0&&message==='guest')status.textContent=t.expired;
   if(!member&&last?.step==='signed-in'&&remaining===0&&message==='member')status.textContent=t.sessionexpired;
