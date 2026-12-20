@@ -1,4 +1,4 @@
-import './landing-controls.mjs?v=5b85d7633814707e';
+import './public-preference-bootstrap.mjs?v=2801d37320579bf7';
 import {connectNativeWorkspace} from './native-workspace-bridge.mjs?v=424384adc1aea679';
 import {accountEnabled} from './online-account.mjs?v=2f4b45dcab5d263c';
 const enabled=accountEnabled()&&document.querySelector('meta[name=multieditor-verified-workspaces]')?.content==='enabled';
