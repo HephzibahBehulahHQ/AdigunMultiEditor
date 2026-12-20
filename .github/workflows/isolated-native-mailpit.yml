@@ -1,0 +1,63 @@
+name: Isolated AdigunMultiEditor native Auth and Mailpit
+on:
+  push:
+    branches: ['codex/multieditor-mailpit-auth-followup']
+    paths: ['tests/mailpit/**', '.github/workflows/isolated-native-mailpit.yml']
+  pull_request:
+    paths: ['tests/mailpit/**', '.github/workflows/isolated-native-mailpit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-local-auth-native-projects:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install pinned isolated CLI and locked native browser tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/owned-mailpit-cli" --no-audit --no-fund supabase@3.7.0
+          npm ci --prefix development/qa --ignore-scripts --no-audit --no-fund
+          development/qa/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify native Fetch transport contracts without provider credentials
+        run: node --test tests/mailpit/transport.test.mjs
+      - name: Run real local Auth and native product acceptance without production access
+        run: |
+          set -euo pipefail
+          mailpitProductRoot="$PWD"
+          mailpitCli="$RUNNER_TEMP/owned-mailpit-cli/node_modules/.bin/supabase"
+          mailpitStage="$(mktemp -d "$RUNNER_TEMP/adigunmultieditor-mailpit.XXXXXX")"
+          mkdir -p "$mailpitStage/supabase/migrations"
+          cp tests/mailpit/config.json tests/mailpit/otp.html "$mailpitStage/supabase/"
+          chmod 644 "$mailpitStage/supabase/otp.html"
+          cd "$mailpitStage"
+          mailpitNetwork=''
+          trap '"$mailpitCli" stop --no-backup >/dev/null 2>&1 || true; if [ -n "$mailpitNetwork" ]; then docker network rm "$mailpitNetwork" >/dev/null 2>&1 || true; fi' EXIT
+          mailpitNetwork="$(docker network create --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 adigunmultieditor-mailpit-ci)"
+          "$mailpitCli" start --network-id "$mailpitNetwork" --exclude realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > "$mailpitStage/stack-private.log" 2>&1
+          mailpitProject="$(node -p "require('./supabase/config.json').project_id")"
+          for mailpitTemplate in confirmation magic_link recovery; do
+            docker exec "supabase_kong_$mailpitProject" cat "/home/kong/templates/email/$mailpitTemplate.html" | cmp - supabase/otp.html
+          done
+          # Auth may cache link-only defaults before Kong is ready. Restart only this disposable Auth once.
+          docker restart "supabase_auth_$mailpitProject" >/dev/null
+          for mailpitAttempt in {1..30}; do
+            if [ "$(docker inspect --format '{{.State.Health.Status}}' "supabase_auth_$mailpitProject")" = healthy ]; then break; fi
+            sleep 1
+          done
+          test "$(docker inspect --format '{{.State.Health.Status}}' "supabase_auth_$mailpitProject")" = healthy
+          umask 077
+          "$mailpitCli" status -o env > "$mailpitStage/local-provider.env"
+          MAILPIT_STATUS_FILE="$mailpitStage/local-provider.env" MAILPIT_PLAYWRIGHT_PACKAGE="$mailpitProductRoot/development/qa/node_modules/playwright" MAILPIT_EVIDENCE_FILE="$RUNNER_TEMP/adigunmultieditor-mailpit-evidence.json" node "$mailpitProductRoot/tests/mailpit/native-journey.cjs"
+      - name: Keep only sanitized acceptance counts
+        uses: actions/upload-artifact@v4
+        with:
+          name: adigunmultieditor-isolated-auth-native-evidence
+          path: ${{ runner.temp }}/adigunmultieditor-mailpit-evidence.json
+          if-no-files-found: error
+          retention-days: 7
