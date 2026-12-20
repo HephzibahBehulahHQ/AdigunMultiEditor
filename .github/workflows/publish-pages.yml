@@ -31,6 +31,8 @@ jobs:
         run: |
           npm ci --prefix development/qa --ignore-scripts --no-audit --no-fund
           development/qa/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify bounded account decoder in the original browser UI
+        run: NODE_PATH=development/qa/node_modules node --test tests/product-account-client-browser.cjs
       - name: Verify actual cinematic film and native circuit workflow from staged public files
         run: |
           python3 -m http.server 4377 --bind 127.0.0.1 --directory "$RUNNER_TEMP/public-site" > "$RUNNER_TEMP/cinematic-http.log" 2>&1 &

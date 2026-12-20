@@ -1,3 +1,4 @@
+import {confirmedIdentity,validMemberId} from './private-identity.mjs';
 const providerOrigin = 'https://fqcbfnktdvqojyezxeis.supabase.co';
 const productOrigin = 'https://adigunmultieditor.hephzibahbehulah.com';
 const cookieName = "__Host-adigunmultieditor-account";
@@ -41,8 +42,11 @@ async function handleRequest(request, env, origin) {
     if (!(await env.ACCOUNT_LIMITER.limit({ key: bucket + ip })).success)
       return reply(429, { error: "wait-and-retry" });
     if (body?.step === "guest") return await guestTrial(body, request, env);
-    if (body?.step === "sign-out")
-      return reply(200, { step: "signed-out" }, cookie("", 0, sessionCookieName));
+    if (body?.step === "sign-out"){
+      const session=await open(env,readCookie(request,sessionCookieName));let serverSessionRevoked=false;
+      if(validMemberId(session?.userId)&&session.accessToken){try{serverSessionRevoked=await rpc(env,'adigunmultieditor_revoke_own_product_session',{},session.accessToken)===true;}catch{}}
+      return reply(200,{step:'signed-out',serverSessionRevoked},[cookie('',0,sessionCookieName),cookie('',0)]);
+    }
     if (body?.step === "begin") {
       return await begin(body, env, origin);
     }
@@ -66,8 +70,11 @@ function readCookie(request, name) {
 async function guestTrial(body, request, env) {
   const session = await open(env, readCookie(request, sessionCookieName));
   const now = Date.now();
-  if (session?.kind === "session" && session.expiresAt > now)
-    return reply(200, { step: "signed-in", expiresAt: session.expiresAt, serverNow: now, remainingMs: session.expiresAt - now });
+  if (session?.kind === "session" && session.expiresAt > now){
+    const identified=validMemberId(session.userId),userId=await confirmedIdentity(session,(...args)=>provider(env,...args));
+    if(identified&&!userId)return reply(401,{error:'private-session-expired'},cookie('',0,sessionCookieName));
+    return reply(200, { step: "signed-in", expiresAt: session.expiresAt, serverNow: now, remainingMs: session.expiresAt - now,userId,privateSessionReady:!!userId,privateStorageReady:false });
+  }
   const saved = readCookie(request, guestCookieName);
   const trial = saved ? await open(env, saved) : null;
   if (!env.GUEST_TRIALS) return reply(503, { error: "account-unavailable" });
@@ -186,7 +193,7 @@ async function verify(body, request, env, origin) {
     return reply(401, { error: "invalid-or-expired-email-code" });
   const session = await checked.json();
   if (
-    !session?.access_token ||
+    typeof session?.access_token!=='string' || !session.access_token || session.access_token.length>6000 || !validMemberId(session.user?.id) ||
     !session.refresh_token ||
     !session.user?.email_confirmed_at ||
     session.user.is_anonymous ||
@@ -211,26 +218,43 @@ async function verify(body, request, env, origin) {
     },
     session.access_token,
   );
+  // A prior activation may have succeeded before its response reached the user.
+  // Both new and resumed registrations still require the existing fresh-OTP,
+  // same-user and current-product-password session authorization. Never reset
+  // or replace an existing product password to make registration succeed.
+  // Successful explicit recovery uses that same verified provider session too.
+  const authorized = registration || (recovery && accepted)
+    ? await rpc(
+        env,
+        "adigunmultieditor_verify_product_session",
+        {
+          email_address: challenge.email,
+          password_proof: challenge.passwordProof,
+        },
+        session.access_token,
+      )
+    : accepted;
   const cleared = cookie("", 0);
-  if (!accepted)
+  if (!authorized)
     return reply(
       registration ? 409 : 401,
       { error: "product-account-not-authorized" },
       cleared,
     );
-  if (recovery) return reply(200, { step: "password-reset" }, cleared);
-  if (registration && !(await rpc(env, "adigunmultieditor_verify_product_session", {
-    email_address: challenge.email,
-    password_proof: challenge.passwordProof,
-  }, session.access_token))) {
-    return reply(200, { step: "registered" }, cleared);
+  if(registration||recovery){
+    let revoked=false;try{revoked=await rpc(env,'adigunmultieditor_revoke_own_product_session',{},session.access_token)===true;}catch{}
+    if(!revoked)return reply(503,{error:'account-session-cleanup-unavailable'},[cleared,cookie('',0,sessionCookieName)]);
+    return reply(200,{step:registration?'registered':'password-reset'},[cleared,cookie('',0,sessionCookieName)]);
   }
   const serverNow = Date.now();
-  const expiresAt = serverNow + sessionAge * 1000;
-  const sessionValue = await seal(env, {kind: "session", expiresAt});
-  return reply(200, {step: "signed-in", expiresAt, serverNow, remainingMs: sessionAge * 1000}, [
+  const identityCapable=(request.headers.get('Accept')||'').split(',').some(value=>value.trim()==='application/json;hb-account-identity=1'),userId=identityCapable?session.user.id.toLowerCase():null;
+  const providerExpiresAt=typeof session.expires_at==='number'?session.expires_at*1000:NaN;
+  if(identityCapable&&(!Number.isFinite(providerExpiresAt)||providerExpiresAt<=serverNow||await confirmedIdentity({userId,accessToken:session.access_token},(...args)=>provider(env,...args))!==userId))return reply(401,{error:'private-session-expired'},[cleared,cookie('',0,sessionCookieName)]);
+  const expiresAt=identityCapable?Math.min(serverNow+sessionAge*1000,providerExpiresAt):serverNow+sessionAge*1000;
+  const sessionValue = await seal(env, identityCapable?{kind:"session",expiresAt,userId,accessToken:session.access_token}:{kind:"session",expiresAt});
+  return reply(200, {step: "signed-in", expiresAt, serverNow, remainingMs: expiresAt-serverNow,userId,privateSessionReady:identityCapable,privateStorageReady:false}, [
     cleared,
-    cookie(sessionValue, sessionAge, sessionCookieName),
+    cookie(sessionValue, Math.floor((expiresAt-serverNow)/1000), sessionCookieName),
   ]);
 }
 
@@ -242,9 +266,9 @@ function provider(env, path, data, token, schema) {
   if (token) headers.Authorization = "Bearer " + token;
   if (schema) headers["Content-Profile"] = schema;
   return fetch(new URL(path, env.SUPABASE_URL), {
-    method: "POST",
+    method: data===undefined?"GET":"POST",
     headers,
-    body: JSON.stringify(data),
+    body: data===undefined?undefined:JSON.stringify(data),
     redirect: "error",
     signal: AbortSignal.timeout(10_000),
   });
@@ -325,7 +349,7 @@ async function seal(env, data) {
 }
 
 async function open(env, value) {
-  if (!value || !/^[0-9a-f]{24}\.(?:[0-9a-f]{2}){17,1024}$/.test(value))
+  if (!value || !/^[0-9a-f]{24}\.(?:[0-9a-f]{2}){17,8192}$/.test(value))
     return null;
   try {
     const [iv, ciphertext] = value.split(".");
