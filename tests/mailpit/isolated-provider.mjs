@@ -21,9 +21,10 @@ export async function createLocalProductProvider(root){
  check(setup.status===0,'Disposable product-only SQL setup failed');await delay(1500);
  const mappedFetch=async(input,init={})=>{
   const url=new URL(typeof input==='string'?input:input.url);
-  check(url.origin===providerOrigin&&!url.search,'Provider transport must remain the fixed owned API');
+  const ownRedirect=url.pathname==='/auth/v1/otp'&&[...url.searchParams.keys()].length===1&&url.searchParams.get('redirect_to')===productOrigin;
+  check(url.origin===providerOrigin&&(!url.search||ownRedirect),'Provider transport must remain the fixed owned API');
   check(['/auth/v1/otp','/auth/v1/verify','/auth/v1/user','/auth/v1/logout'].includes(url.pathname)||/^\/rest\/v1\/rpc\/adigunmultieditor_[a-z_]+$/.test(url.pathname),'Another product/provider path is forbidden');
-  return nativeFetch(localProvider+url.pathname,{...init,redirect:'error'});
+  return nativeFetch(localProvider+url.pathname+url.search,{...init,redirect:'error'});
  };
  // Only this test process remaps the product's fixed provider transport. Production adapters stay pinned.
  globalThis.fetch=mappedFetch;
