@@ -4,22 +4,22 @@ export const PROVIDER_ORIGIN = 'https://fqcbfnktdvqojyezxeis.supabase.co';
 const SLUG = 'adigunmultieditor-accounts';
 const COOKIE_PREFIX = '__Host-adigunmultieditor-';
 const TICKETS = Object.freeze({challenge:'account', trial:'trial', session:'session'});
-const FIELDS = new Set(['step','mode','email','password','code','allowStart','installationId','tickets']);
-const SEALED = /^[0-9a-f]{24}\.(?:[0-9a-f]{2}){17,1024}$/;
+const FIELDS = new Set(['step','mode','email','password','code','allowStart','installationId','tickets','attemptId']);
+const SEALED = /^[0-9a-f]{24}\.(?:[0-9a-f]{2}){17,8192}$/;
 const MAX = 16384;
-async function readJSON(request) {
+async function readJSON(request,maximum=MAX,allowed=FIELDS) {
   const reader = request.body?.getReader(); if (!reader) throw Error('body');
   const chunks = []; let length = 0;
   try {
     for (;;) {
       const {done,value} = await reader.read(); if (done) break;
-      length += value.byteLength; if (length > MAX) throw Error('body'); chunks.push(value);
+      length += value.byteLength; if (length > maximum) throw Error('body'); chunks.push(value);
     }
   } finally { await reader.cancel().catch(() => {}); }
   const bytes = new Uint8Array(length); let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk,offset); offset += chunk.byteLength; }
   const value = JSON.parse(new TextDecoder().decode(bytes));
-  if (!value || Array.isArray(value) || typeof value !== 'object' || Object.keys(value).some(k => !FIELDS.has(k))) throw Error('body');
+  if (!value || Array.isArray(value) || typeof value !== 'object' || Object.keys(value).some(k => !allowed.has(k))) throw Error('body');
   return value;
 }
 function reply(status, payload, cors = false) {
@@ -36,7 +36,8 @@ export function createEdgeAccountHandler({core, env}) {
   return async request => {
     if (request.headers.get('Origin') !== PRODUCT_ORIGIN) return reply(403,{error:'origin-required'});
     const url = new URL(request.url);
-    if (url.origin !== PROVIDER_ORIGIN || ![('/'+SLUG),('/functions/v1/'+SLUG)].includes(url.pathname.replace(/\/$/,'')) || url.search)
+    const workspace=url.pathname.replace(/\/$/,'').endsWith('/'+SLUG+'/workspace');
+    if (url.origin !== PROVIDER_ORIGIN || ![('/'+SLUG),('/functions/v1/'+SLUG),('/'+SLUG+'/workspace'),('/functions/v1/'+SLUG+'/workspace')].includes(url.pathname.replace(/\/$/,'')) || url.search)
       return reply(404,{error:'not-found'},true);
     if (request.method === 'OPTIONS') {
       if (request.headers.get('Access-Control-Request-Method') !== 'POST') return reply(405,{error:'method-not-allowed'},true);
@@ -47,7 +48,8 @@ export function createEdgeAccountHandler({core, env}) {
     if (request.method !== 'POST') return reply(405,{error:'method-not-allowed'},true);
     if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return reply(415,{error:'json-required'},true);
     let body;
-    try { body = await readJSON(request); } catch { return reply(400,{error:'invalid-request'},true); }
+    if(workspace&&env.PRIVATE_WORKSPACE_ENABLED!=='true')return reply(503,{ok:false,error:'unavailable'},true);
+    try { body = await readJSON(request,workspace?5283840:MAX,workspace?new Set(['step','userId','operation','payload','tickets']):FIELDS); } catch { return reply(400,{error:'invalid-request'},true); }
     const tickets = body.tickets ?? {};
     if (!tickets || Array.isArray(tickets) || typeof tickets !== 'object' || Object.keys(tickets).some(k => !Object.hasOwn(TICKETS,k)))
       return reply(400,{error:'invalid-ticket-envelope'},true);
@@ -60,12 +62,12 @@ export function createEdgeAccountHandler({core, env}) {
     try {
       // Explicit bearer tickets are converted only inside this server process.
       // No cross-site cookies, corporate account proxy or caller-selected provider.
-      const internal = new Request(PRODUCT_ORIGIN + '/api/account', {method:'POST',
-        headers:{'Origin':PRODUCT_ORIGIN,'Content-Type':'application/json','Cookie':cookieParts.join('; '),
+      const internal = new Request(PRODUCT_ORIGIN + (workspace?'/api/workspace':'/api/account'), {method:'POST',
+        headers:{'Origin':PRODUCT_ORIGIN,'Content-Type':'application/json','Accept':request.headers.get('Accept')||'application/json','Cookie':cookieParts.join('; '),
           // Conservative global product throttle; never trust a caller-provided IP.
           'CF-Connecting-IP':'edge-global'}, body:JSON.stringify(body)});
       const result = await core.fetch(internal,env);
-      if (![200,400,401,403,409,415,429,503].includes(result.status)) throw Error('response');
+      if (![200,400,401,403,404,409,415,429,503].includes(result.status)) throw Error('response');
       const payload = await result.json(); const updates = {};
       if (typeof result.headers.getSetCookie !== 'function') throw Error('response');
       for (const cookie of result.headers.getSetCookie()) {
@@ -77,7 +79,7 @@ export function createEdgeAccountHandler({core, env}) {
         else if (SEALED.test(value)) updates[kind]=value;
         else throw Error('response');
       }
-      return reply(result.status,{...payload,ticketUpdates:updates},true);
+      const outgoing=reply(result.status,{...payload,ticketUpdates:updates},true);if(result.headers.has('Retry-After')){outgoing.headers.set('Retry-After',result.headers.get('Retry-After'));outgoing.headers.set('Access-Control-Expose-Headers','Retry-After');}return outgoing;
     } catch { return reply(503,{error:'account-unavailable'},true); }
   };
 }

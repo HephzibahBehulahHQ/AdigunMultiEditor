@@ -1,7 +1,7 @@
 const origin = 'https://adigunmultieditor.hephzibahbehulah.com';
 const endpoint = 'https://fqcbfnktdvqojyezxeis.supabase.co/functions/v1/adigunmultieditor-accounts';
 const sessionKey = 'adigunmultieditor:account-session';
-const sealed = /^[0-9a-f]{24}\.(?:[0-9a-f]{2}){17,1024}$/;
+const sealed = /^[0-9a-f]{24}\.(?:[0-9a-f]{2}){17,8192}$/;
 
 const messages = {
   'invalid-product-credentials': 'Email or password is incorrect.',
@@ -25,7 +25,7 @@ export async function accountRequest(body, tickets = {}) {
   const response = await fetch(endpoint, {
     method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store',
     signal: AbortSignal.timeout(12000),
-    headers: {'Content-Type': 'application/json'},
+    headers: {'Content-Type': 'application/json',Accept:'application/json;hb-account-identity=1, application/json;q=0.9'},
     body: JSON.stringify({...body, tickets}),
   });
   const result = await response.json().catch(() => ({}));

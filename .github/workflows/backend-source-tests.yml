@@ -32,6 +32,7 @@ jobs:
             /tests/fixtures/local-postgres-auth-shims.sql
             /scripts/stage-pages.mjs
             /index.html
+            /native-lesson.mjs
             /CNAME
             /.well-known/hb-product.json
             /.github/workflows/backend-source-tests.yml
@@ -39,7 +40,7 @@ jobs:
         with:
           node-version: '24'
       - name: Verify isolated account contract and private artifact boundary
-        run: node --test tests/product-account-edge.test.mjs tests/product-account-provider.test.mjs tests/product-account-source-boundary.test.mjs tests/product-account-hardening.test.mjs
+        run: node --test tests/product-account-edge.test.mjs tests/product-account-provider.test.mjs tests/product-account-source-boundary.test.mjs tests/product-account-hardening.test.mjs tests/product-account-private-workspace.test.mjs
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
         with:
           deno-version: v2.9.9
@@ -53,3 +54,7 @@ jobs:
           docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d multieditor_contract_fixture -v ON_ERROR_STOP=1 < tests/fixtures/local-postgres-auth-shims.sql
           docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d multieditor_contract_fixture -v ON_ERROR_STOP=1 --single-transaction < supabase/migrations/DRAFT_adigunmultieditor_product_accounts.sql
           docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d multieditor_contract_fixture -v ON_ERROR_STOP=1 < supabase/tests/adigunmultieditor_account_isolation.sql
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d multieditor_contract_fixture -v ON_ERROR_STOP=1 --single-transaction < supabase/migrations/20261220132200_multieditor_session_lifecycle.sql
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d multieditor_contract_fixture -v ON_ERROR_STOP=1 < supabase/tests/session-lifecycle.sql
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d multieditor_contract_fixture -v ON_ERROR_STOP=1 < supabase/migrations/20261220155000_multieditor_private_workspace.sql
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d multieditor_contract_fixture -v ON_ERROR_STOP=1 < supabase/tests/private-workspace-isolation.sql

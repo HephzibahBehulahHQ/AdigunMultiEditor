@@ -1,4 +1,4 @@
-import {accountEnabled, accountRequest, mountOnlineAccount, storedSession} from './online-account.mjs?v=72d4e215c042424a';
+import {accountEnabled, accountRequest, mountOnlineAccount, storedSession} from './online-account.mjs?v=2f4b45dcab5d263c';
 
 const installationKey = 'adigunmultieditor:trial-installation';
 

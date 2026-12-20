@@ -1,6 +1,9 @@
+import {openNamedProjectSave} from './named-project-save.mjs?v=424384adc1aea679';
+import {saveNativeProjectFile} from './native-project-file.mjs?v=424384adc1aea679';
+import {workspaceBridge,projectStorage,mountNativeWorkspaceControls,awaitNativeStudioAccess} from './native-workspace-bridge.mjs?v=424384adc1aea679';
 import {mountCircuitCopilot} from './circuit-copilot.mjs';
-import {mountOnlineAccount} from './online-account.mjs?v=72d4e215c042424a';
-import {mountStudioTrial} from './studio-trial.mjs?v=7db563cee3b6842f';
+import {mountOnlineAccount} from './online-account.mjs?v=2f4b45dcab5d263c';
+import {mountStudioTrial} from './studio-trial.mjs?v=05857ab68b034cd9';
 import {processBarType,processStepType,processStepOffsets} from './drawsheet-process-bar.mjs';
 import {assignContainer,containerMembers,isContainer,orderedContainers} from './drawsheet-containers.mjs?v=3';
 import {autosizeTextType,autosizeTextLayout,linkAnnotationType,defaultLinkUrl,linkAnnotationUrl} from './drawsheet-general-shapes.mjs?v=15';
@@ -36,6 +39,7 @@ import {studioLanguages,menuWords} from './studio-menu-language.mjs?v=266752e9f6
 import {installDesktopApp} from './desktop-install.mjs';
 import {readDrawSheetXml,writeDrawSheetXml} from './drawsheet-xml-import.mjs?v=13';
 import {parts,sourceParts,isSpsAuxiliaryCoil,pin,pinOffsets,snapped,route,endpoint,geometry,nets,normalizeCircuit,importCircuit,backplaneCpuCandidates,resolveBackplaneCpu,contactsClosed,relayEnergized,windingConnection,switchedContactState,fusePoleClosed,linearDimensionType} from './circuit.mjs?v=4e052340c0bf76de';
+await awaitNativeStudioAccess();
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),world=$('world'),studio=$('studio'),form=$('inspector'),flyout=$('flyout');
 const svgNS='http://www.w3.org/2000/svg';
@@ -52,12 +56,12 @@ const drawingReports=new Set([
  'AC Frequency Sweep Results','RC Transient Analysis','RLC Transient Analysis'
 ]);
 const emptyPage=()=>({parts:[],wires:[]});
-let projectKey=null,pages=[emptyPage()];
+let projectKey=null,cloudProject=null,pages=[emptyPage()];
 const pageHistories=[];
 const sheetInsertionCommand=Symbol('sheet insertion');
 let workspaceActive=false,workspaceDirty=false;
 let savedProjectState;
-clearAutomaticProjectSaves();
+if(!workspaceBridge())clearAutomaticProjectSaves();
 let page=0,doc=pages[0],selection=new Set(),undo=[],redo=[],clipboard,clipboardSheetHistory,placement,drag,pending,bend=false,hover,cursor,space=false,spacePanned=false,mode='Select',run=false,inspectedPart;
 let lastPartClick; let view=centeredView();
 let placementProperties,placementFragment;
@@ -72,6 +76,7 @@ let tagFilter='';
 let freehandBrush={color:'#22c55e',width:2,opacity:100,erase:false};
 function warnUnsaved(event){event.preventDefault();event.returnValue=true}
 function setWorkspaceDirty(dirty){
+ if(dirty)workspaceBridge()?.dirty();
  if(dirty===workspaceDirty)return;
  workspaceDirty=dirty;
  if(dirty)window.addEventListener('beforeunload',warnUnsaved);
@@ -92,49 +97,49 @@ function canReplaceWorkspace(){
 }
 function recentProjectKeys(){
  try{
-   const keys=JSON.parse(localStorage.getItem(recentProjectStorageKey)??'[]');
+   const keys=JSON.parse(projectStorage().getItem(recentProjectStorageKey)??'[]');
    return Array.isArray(keys)?keys.filter(key=>typeof key==='string'&&(key===legacyProjectKey||key.startsWith(projectPrefix))):[];
  }catch{return []}
 }
 function rememberProject(key){
  try{
-   localStorage.setItem(recentProjectStorageKey,JSON.stringify([key,...recentProjectKeys().filter(item=>item!==key)].slice(0,20)));
+   projectStorage().setItem(recentProjectStorageKey,JSON.stringify([key,...recentProjectKeys().filter(item=>item!==key)].slice(0,20)));
  }catch{}
 }
 function savedProjectKeys(recent=false){
- return (recent?recentProjectKeys():Object.keys(localStorage))
+ return (recent?recentProjectKeys():projectStorage().keys())
    .filter(key=>key===legacyProjectKey||key.startsWith(projectPrefix));
 }
 function deleteSavedProject(key){
- localStorage.removeItem(key);
+ projectStorage().removeItem(key);
  if(key===projectKey){projectKey=null;savedProjectState=undefined;markWorkspaceEdited()}
 }
 function pruneRecentProjects(){
  try{
-   const keys=recentProjectKeys().filter(key=>localStorage.getItem(key)!==null);
-   localStorage.setItem(recentProjectStorageKey,JSON.stringify(keys));
+   const keys=recentProjectKeys().filter(key=>projectStorage().getItem(key)!==null);
+   projectStorage().setItem(recentProjectStorageKey,JSON.stringify(keys));
  }catch{}
 }
 function readSavedProject(key){
  try{
-   const saved=JSON.parse(localStorage.getItem(key));
+   const saved=JSON.parse(projectStorage().getItem(key));
    return Array.isArray(saved?.pages)&&saved.pages.length?saved:null;
  }catch{return null}
 }
 function clearAutomaticProjectSaves(){
  try{
-   localStorage.removeItem('adigun-multi-editor:autosave');
+   projectStorage().removeItem('adigun-multi-editor:autosave');
    for(const key of savedProjectKeys()){
      const saved=readSavedProject(key);
-     if(saved?.saveMode==='auto'||saved?.saveMode==='autosave')localStorage.removeItem(key);
+     if(saved?.saveMode==='auto'||saved?.saveMode==='autosave')projectStorage().removeItem(key);
    }
-   if(localStorage.getItem(recentProjectStorageKey)!==null)pruneRecentProjects();
+   if(projectStorage().getItem(recentProjectStorageKey)!==null)pruneRecentProjects();
  }catch{}
 }
 function store(key=projectKey||projectPrefix+id(),title=$('title').value){
  cancelDrag();
  try{
-   localStorage.setItem(key,JSON.stringify({pages,title,saveMode:'manual'}));
+   projectStorage().setItem(key,JSON.stringify({pages,title,saveMode:'manual'}));
    savedProjectState={title,pages:JSON.stringify(pages)};
    if(key!==projectKey||recentProjectKeys()[0]!==key)rememberProject(key);
    $('title').value=title;
@@ -150,7 +155,7 @@ function openProject(key){
    if(!loaded.length)throw Error('Empty project');
    if(!canReplaceWorkspace())return;
    rememberProject(key);
-   projectKey=key;pages=loaded;pageHistories.length=0;workspaceActive=true;setWorkspaceDirty(false);
+   cloudProject=null;projectKey=key;pages=loaded;pageHistories.length=0;workspaceActive=true;setWorkspaceDirty(false);
    view=centeredView();
    $('title').value=saved.title||'Untitled Circuit';
    savedProjectState={title:$('title').value,pages:JSON.stringify(pages)};
@@ -160,7 +165,7 @@ function openProject(key){
 }
 function newProject(){
  if(!canReplaceWorkspace())return;
- projectKey=null;pages=[emptyPage()];pageHistories.length=0;
+ cloudProject=null;projectKey=null;pages=[emptyPage()];pageHistories.length=0;
  savedProjectState=undefined;
  workspaceActive=false;setWorkspaceDirty(false);
  $('title').value='Untitled Circuit';
@@ -2417,7 +2422,22 @@ function downloadBlob(blob,extension,title=$('title').value||'Circuit'){
 function exportFile(value=doc){
  downloadBlob(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),'json');
 }
-function exportProject(){exportFile(projectData())}
+function namedProjectSave({file=false,copy=false}={}){
+ const bridge=workspaceBridge();if(!bridge)return file?exportProject():store();const captured=bridge.access();if(!captured.allowed)return;
+ const isCurrent=()=>{const now=bridge.access();return now.allowed&&now.epoch===captured.epoch&&now.owner===captured.owner;};
+ const cc=({en:['A newer cloud revision exists. Reopen or save a copy.','Cloud save failed. Your current work is preserved.','Native project saved to your account cloud.'],de:['Eine neuere Cloud-Version existiert. Erneut öffnen oder Kopie speichern.','Cloud-Speichern fehlgeschlagen. Ihre aktuelle Arbeit bleibt erhalten.','Natives Projekt in Ihrer Konto-Cloud gespeichert.'],yo:['Ẹ̀dà cloud tuntun wà. Tún ṣí tàbí fi ẹ̀dà mìíràn pamọ́.','Ìpamọ́ cloud kò ṣiṣẹ́. Iṣẹ́ rẹ wà láìyípadà.','A ti fi iṣẹ́ abinibi pamọ́ sí cloud àkọọ́lẹ̀ rẹ.'],pcm:['Newer cloud copy dey. Reopen am or save another copy.','Cloud save fail. Your current work still dey.','Native project don save for your account cloud.']})[document.documentElement.lang]||['A newer cloud revision exists. Reopen or save a copy.','Cloud save failed. Your current work is preserved.','Native project saved to your account cloud.'];
+ return openNamedProjectSave({title:copy?($('title').value+' (copy)'):$('title').value,allowBrowser:Boolean(captured.owner),allowCloud:Boolean(captured.cloud),initial:file?'file':'browser',isCurrent,save:(name,destination)=>{
+  if(destination==='cloud'){
+   const snapshot=structuredClone(projectData());snapshot.title=name;const reference=!copy&&cloudProject?cloudProject:{id:crypto.randomUUID(),revision:null};
+   const document={schemaVersion:1,id:reference.id,name,kind:'multieditor-native',data:snapshot};
+   return bridge.cloud('project-save',{id:reference.id,document,expectedRevision:reference.revision},captured.epoch).then(result=>{if(!isCurrent())throw new DOMException('Stale save','AbortError');if(result?.ok!==true)throw Error(result?.error==='conflict'?cc[0]:cc[1]);cloudProject={id:result.project.id,revision:result.project.revision};if(JSON.stringify(snapshot.pages)===JSON.stringify(pages)){$('title').value=name;savedProjectState={title:name,pages:JSON.stringify(pages)};setWorkspaceDirty(false);}notice(cc[2]);return {status:'saved'};}).catch(error=>{if(error.message==='conflict')throw Error(cc[0]);throw error;});
+  }
+  if(destination==='browser'){if(!store(copy?projectPrefix+id():projectKey||projectPrefix+id(),name))throw Error(translateMenu('Could not save this project in the browser'));notice(translateMenu('Circuit saved in this browser'));return {status:'saved'};}
+  const project=structuredClone(projectData());project.title=name;
+  return saveNativeProjectFile(project,{isCurrent,download:(blob,filename)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}).then(result=>{if(isCurrent()&&result.status!=='cancelled'){if(result.status==='saved'&&JSON.stringify(project.pages)===JSON.stringify(pages)){$('title').value=name;savedProjectState={title:name,pages:JSON.stringify(pages)};setWorkspaceDirty(false);}notice(result.status==='saved'?'Project file saved.':'File download requested. Browser settings control its save location.');}return result;});
+ }});
+}
+function exportProject(){if(workspaceBridge())return namedProjectSave({file:true});exportFile(projectData())}
 function electricalXmlPins(type){
  const definition=sourceParts[type];
  if(!Object.hasOwn(parts,type)||(!definition&&!['R','C','L','D','V','Q','U','IC','G'].includes(type))||
@@ -2495,7 +2515,7 @@ function openProjectData(value,{append=false}={}){
  }
  if(!canReplaceWorkspace())return false;
  if(run)toggleRun(false);
- projectKey=null;pages=loaded;pageHistories.length=0;
+ cloudProject=null;projectKey=null;pages=loaded;pageHistories.length=0;
  savedProjectState=undefined;
  $('title').value=typeof value.title==='string'?value.title:'Untitled Circuit';
  view=centeredView();
@@ -2569,6 +2589,7 @@ async function shareCircuit(){
    return;
  }
  const url=new URL(location.href);
+ url.searchParams.delete('hb-workspace');
  url.hash=sharedCircuitPrefix+payload;
  try{
    await navigator.clipboard.writeText(url.href);
@@ -3635,6 +3656,7 @@ function refreshBrowserWorkspaceStatus(){
    projectKey?'This project is saved in this browser.':'No saved project is open.');
 }
 function openBrowserWorkspace(){
+ if(workspaceBridge()){workspaceBridge().openAccount();return;}
  flyout.replaceChildren();flyout.dataset.name='Account';
  const heading=document.createElement('strong'),status=document.createElement('p');
  heading.textContent=translateMenu('Browser workspace');
@@ -3648,7 +3670,7 @@ function openBrowserWorkspace(){
    if(online.isConnected&&!flyout.hidden&&popoverOrigins.has(flyout))positionPopover(flyout);
  },()=>refreshStudioAccess?.());
  const open=panelButton(translateMenu('Open saved project'),()=>openMenuPanel('Saved projects'));
- const save=panelButton(translateMenu('Save current project'),()=>store());
+ const save=panelButton(translateMenu('Save current project'),()=>workspaceBridge()?namedProjectSave():store());
  save.disabled=!workspaceActive;
  const download=panelButton(translateMenu('Download project backup'),exportProject);
  download.disabled=!workspaceActive;
@@ -4123,7 +4145,7 @@ function openTags(){
  refresh();
 }
 function readScratchpad(){
- const entries=JSON.parse(localStorage.getItem(scratchpadStorageKey)??'[]');
+ const entries=JSON.parse(projectStorage().getItem(scratchpadStorageKey)??'[]');
  if(!Array.isArray(entries)||entries.length>60)throw Error('Invalid Scratchpad');
  return entries.map(entry=>{
    if(typeof entry?.id!=='string'||typeof entry.name!=='string'||!entry.fragment?.parts?.length)throw Error('Invalid Scratchpad item');
@@ -4202,7 +4224,7 @@ function loadComponentLibrary(value){
  });
  const saved=readScratchpad();
  if(saved.length+items.length>60)throw Error('Remove saved items to make room in the Scratchpad before importing');
- localStorage.setItem(scratchpadStorageKey,JSON.stringify([...saved,...items]));
+ projectStorage().setItem(scratchpadStorageKey,JSON.stringify([...saved,...items]));
  openScratchpad();
  notice('Library opened in Scratchpad');
 }
@@ -4218,7 +4240,7 @@ function openLibraryFromDevice(){
 }
 const pluginStorageKey='adigunmultieditor:plugins';
 function readPlugins(){
- const plugins=JSON.parse(localStorage.getItem(pluginStorageKey)??'[]');
+ const plugins=JSON.parse(projectStorage().getItem(pluginStorageKey)??'[]');
  if(!Array.isArray(plugins))throw Error('Saved plugins could not be read.');
  return plugins;
 }
@@ -4259,7 +4281,7 @@ function openPlugins(){
  const update=change=>{
    try{
      const plugins=change(readPlugins());
-     localStorage.setItem(pluginStorageKey,JSON.stringify(plugins));
+     projectStorage().setItem(pluginStorageKey,JSON.stringify(plugins));
      render();
      status.textContent='';
      return true;
@@ -4348,7 +4370,7 @@ function openScratchpad(){
  const update=change=>{
    try{
      const entries=change(readScratchpad());
-     localStorage.setItem(scratchpadStorageKey,JSON.stringify(entries));
+     projectStorage().setItem(scratchpadStorageKey,JSON.stringify(entries));
      status.textContent='';
      render();
    }catch(error){status.textContent=error.message||'Could not save the Scratchpad'}
@@ -5142,9 +5164,9 @@ const menuActions={
  'Open from / GitHub':()=>importUrl({provider:'GitHub'}),'Open from / GitLab':()=>importUrl({provider:'GitLab'}),
  ...Object.fromEntries(Object.keys(cloudProjectProviders).map(provider=>['Open from / '+provider,()=>openCloudProject(provider)])),
  'Open from / Browser':()=>openMenuPanel('Saved projects'),'Open Recent':()=>openMenuPanel('Recent projects'),
- Save:()=>{if(store())notice('Circuit saved in this browser')},'Save as...':exportProject,'Export...':()=>openMenuPanel('Export formats'),
+ Save:()=>{if(workspaceBridge())return namedProjectSave();if(store())notice('Circuit saved in this browser')},'Save as...':exportProject,'Export...':()=>openMenuPanel('Export formats'),
  'Share...':actions.Share,'Rename...':renameProject,'Make a Copy...':()=>{
-   if(store(projectPrefix+id(),`${$('title').value || 'Untitled Circuit'} (copy)`))notice('Project copy saved in this browser');
+   if(workspaceBridge())return namedProjectSave({copy:true});if(store(projectPrefix+id(),`${$('title').value || 'Untitled Circuit'} (copy)`))notice('Project copy saved in this browser');
  },
  'Export as / AdigunMultiEditor JSON':exportProject,'Export as / SVG':downloadSvg,'Export as / PDF':printCircuit,'Export as / URL':actions.Share,
  'Export as / PNG':()=>downloadImage('png'),'Export as / JPEG':()=>downloadImage('jpg'),
@@ -5408,7 +5430,13 @@ const circuitCopilot=mountCircuitCopilot({
 });
 window.AdigunCircuitCopilot=circuitCopilot;localizeCopilot();
 
-const refreshStudioAccess=mountStudioTrial(studio,translateMenu);
+mountNativeWorkspaceControls();
+workspaceBridge()?.onSnapshot(()=>structuredClone(projectData()));
+workspaceBridge()?.onCloudMetadata(project=>{if(cloudProject?.id!==project.id)return;if(project.deleted){cloudProject=null;return;}cloudProject={id:project.id,revision:project.revision};$('title').value=project.name;if(savedProjectState)savedProjectState={...savedProjectState,title:project.name};});
+workspaceBridge()?.onCloudOpen(project=>{if(!workspaceBridge().access().cloud)throw Error('WORKSPACE_AUTHORITY_REQUIRED');if(!openProjectData(project.document.data))return false;cloudProject={id:project.id,revision:project.revision};savedProjectState={title:$('title').value,pages:JSON.stringify(pages)};setWorkspaceDirty(false);return true;});
+
+addEventListener('hb-workspace-suspend',()=>{cancelDrag();if(run)toggleRun(false);flyout.hidden=true;form.hidden=true;});
+const refreshStudioAccess=workspaceBridge()?undefined:mountStudioTrial(studio,translateMenu);
 dispatchEvent(new Event('multieditor-ready'));
 
 function localizeCopilot(){
