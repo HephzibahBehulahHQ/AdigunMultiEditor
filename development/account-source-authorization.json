@@ -6,9 +6,9 @@
   "decision": {
     "status": "approved",
     "reviewer": "/root",
-    "reviewedAt": "2026-12-20T23:10:39Z"
+    "reviewedAt": "2026-12-20T23:40:33Z"
   },
-  "reviewedCommit": "215bcf73f19a7fed34e6016debc8ec66f997183d",
+  "reviewedCommit": "ff53892d69a4b220bc997fa334a5ee0217caaa20",
   "source": {
     "files": [
       {
@@ -25,6 +25,11 @@
         "path": ".github/workflows/cleanup-artifacts.yml",
         "mode": "100644",
         "sha256": "1a2290d826436dd9fe719089ef432e3f4f6c4e34808e36e1ade2c7d5c7b88bd3"
+      },
+      {
+        "path": ".github/workflows/isolated-native-mailpit.yml",
+        "mode": "100644",
+        "sha256": "526a3a6754aa2dd855e70f0958642512be263dd7600454dfa0b30c63feb6fb0c"
       },
       {
         "path": ".github/workflows/native-account-candidate.yml",
@@ -2637,6 +2642,36 @@
         "sha256": "b759aea86ddc9fbf7c103e25c8f3daedfc4690fb5a658c1ab866ecf97f49938c"
       },
       {
+        "path": "tests/mailpit/README.md",
+        "mode": "100644",
+        "sha256": "7b7a4a6a30886a2de90c972bbcb84c5fef8649b14bc1c730c82b5baa3163eca4"
+      },
+      {
+        "path": "tests/mailpit/config.json",
+        "mode": "100644",
+        "sha256": "76878cd62976dfdc2e3c0d5b3f742ec275c8037ee42aa3b9ad80a1883062c006"
+      },
+      {
+        "path": "tests/mailpit/isolated-provider.mjs",
+        "mode": "100644",
+        "sha256": "01c5222c19c567c9cad4fde301bdc706e7567ad7c75722b9fa60ce9c7a8d129b"
+      },
+      {
+        "path": "tests/mailpit/native-journey.cjs",
+        "mode": "100644",
+        "sha256": "87535332b5128404c86a50acccc883fb44120e524448d1ad549d4ccc4f58e3fd"
+      },
+      {
+        "path": "tests/mailpit/otp.html",
+        "mode": "100644",
+        "sha256": "45df2f02107965b36e710971cff62f40398c091e38f6cf3c2f1385fbd4605ed1"
+      },
+      {
+        "path": "tests/mailpit/transport.test.mjs",
+        "mode": "100644",
+        "sha256": "8ad9bfbb7d6dd42b15e54508a5c5d6f29096e0fb347aa6c72bde33e10687b741"
+      },
+      {
         "path": "tests/product-account-avatar-boundary.cjs",
         "mode": "100644",
         "sha256": "46a16892eb51468a3df9d80be6e5e726e6a2b84c5f1d048ec8dcfaee5e5ed503"
@@ -2707,7 +2742,7 @@
         "sha256": "fd82e099df5e3eacbe666bb70d937659d14c31ab119e8ebf7de2cbfac797a1e3"
       }
     ],
-    "sha256": "4ff04f60915cd4d2accf05fb6efa0aeff86dd5d899ba12fa1aff1293c749698b"
+    "sha256": "f13968619ebbbd965cfa0db7b67603fa4b85e6d56896b8049494f5897f97fada"
   },
   "canonicalGateSHA256": "ae4db5c180367a305ac630645a547d3e2a56f94a41af00754ba221fae1497bb7",
   "limits": {
