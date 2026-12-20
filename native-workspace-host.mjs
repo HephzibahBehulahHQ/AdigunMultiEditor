@@ -1,7 +1,7 @@
 import {mountPrivateWorkspaceView} from './native-private-workspace-view.mjs?v=424384adc1aea679';
 import {createOwnerBrowserStore} from './native-owner-storage.mjs?v=424384adc1aea679';
 import {createEdgeStateTransport} from './native-account-transport.mjs?v=424384adc1aea679';
-import {mountNativeAccount} from './native-account-view.mjs?v=424384adc1aea679';
+import {mountNativeAccount} from './native-account-view.mjs?v=01db026a558da6bd';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const copies={en:['Reopen your own previous workspace? Unsaved work in the new workspace will be replaced.','Keep this guest workspace for explicit import after THIS sign-in? Cancel leaves it unassigned. Download a snapshot first if you need a lasting copy.','Import this guest workspace now?'],de:['Ihren vorherigen Arbeitsbereich öffnen? Ungespeicherte Arbeit im neuen Bereich wird ersetzt.','Diesen Gastbereich nach DIESER Anmeldung ausdrücklich importieren? Abbrechen lässt ihn ohne Zuordnung. Laden Sie zuerst eine Kopie herunter.','Diesen Gastbereich jetzt importieren?'],yo:['Ṣí ibi iṣẹ́ rẹ̀ àtijọ́? Iṣẹ́ tuntun tí a kò fi pamọ́ yóò yí padà.','Pa iṣẹ́ àlejò mọ́ fún ìwọlé YÌÍ? Fagilé kò so mọ́ àkọọ́lẹ̀. Gba ẹ̀dà kọ́kọ́.','Gbé iṣẹ́ àlejò yìí wọlé báyìí?'],pcm:['Reopen your own last workspace? New unsaved work go change.','Keep guest workspace to import after THIS sign-in? Cancel leaves am without owner. Download snapshot first.','Import this guest workspace now?']};
 export function mountAccountWorkspaceShell(){
