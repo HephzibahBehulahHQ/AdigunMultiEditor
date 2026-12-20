@@ -108,7 +108,7 @@ export function createAccountClient({store=createAccountStore(),fetcher=globalTh
    if(requestGeneration!==generation||saved.conflict)throw Error('stale');
    if(saved.changed)onTicketChange();
    if(requestGeneration!==generation)throw Error('stale');
-   if(!response.ok){const error=Error(response.status===429?'wait':[400,401,409].includes(response.status)?'invalid':'unavailable');error.status=response.status;error.retryAfter=response.headers.get('Retry-After');throw error;}
+   if(!response.ok){const error=Error(body.step==='workspace'&&['unauthorized','invalid','conflict','not-found','limit','wait-and-retry'].includes(data.error)?data.error:response.status===429?'wait':[400,401,409].includes(response.status)?'invalid':'unavailable');error.status=response.status;error.retryAfter=response.headers.get('Retry-After');throw error;}
    // Storage wait is part of response age, including a queued/slow IDB commit.
    const elapsed=Math.max(0,time.mono()-startMono,time.wall()-startWall);
    return {data,elapsed,record:saved.record,pendingChallenge:!!saved.record.tickets.challenge};

@@ -1,6 +1,6 @@
-import {openNamedProjectSave} from './named-project-save.mjs?v=7e92f26e97a2b8b6';
-import {saveNativeProjectFile} from './native-project-file.mjs?v=7e92f26e97a2b8b6';
-import {workspaceBridge,projectStorage,mountNativeWorkspaceControls,awaitNativeStudioAccess} from './native-workspace-bridge.mjs?v=7e92f26e97a2b8b6';
+import {openNamedProjectSave} from './named-project-save.mjs?v=424384adc1aea679';
+import {saveNativeProjectFile} from './native-project-file.mjs?v=424384adc1aea679';
+import {workspaceBridge,projectStorage,mountNativeWorkspaceControls,awaitNativeStudioAccess} from './native-workspace-bridge.mjs?v=424384adc1aea679';
 import {mountCircuitCopilot} from './circuit-copilot.mjs';
 import {mountOnlineAccount} from './online-account.mjs?v=2f4b45dcab5d263c';
 import {mountStudioTrial} from './studio-trial.mjs?v=05857ab68b034cd9';
@@ -2425,11 +2425,12 @@ function exportFile(value=doc){
 function namedProjectSave({file=false,copy=false}={}){
  const bridge=workspaceBridge();if(!bridge)return file?exportProject():store();const captured=bridge.access();if(!captured.allowed)return;
  const isCurrent=()=>{const now=bridge.access();return now.allowed&&now.epoch===captured.epoch&&now.owner===captured.owner;};
+ const cc=({en:['A newer cloud revision exists. Reopen or save a copy.','Cloud save failed. Your current work is preserved.','Native project saved to your account cloud.'],de:['Eine neuere Cloud-Version existiert. Erneut öffnen oder Kopie speichern.','Cloud-Speichern fehlgeschlagen. Ihre aktuelle Arbeit bleibt erhalten.','Natives Projekt in Ihrer Konto-Cloud gespeichert.'],yo:['Ẹ̀dà cloud tuntun wà. Tún ṣí tàbí fi ẹ̀dà mìíràn pamọ́.','Ìpamọ́ cloud kò ṣiṣẹ́. Iṣẹ́ rẹ wà láìyípadà.','A ti fi iṣẹ́ abinibi pamọ́ sí cloud àkọọ́lẹ̀ rẹ.'],pcm:['Newer cloud copy dey. Reopen am or save another copy.','Cloud save fail. Your current work still dey.','Native project don save for your account cloud.']})[document.documentElement.lang]||['A newer cloud revision exists. Reopen or save a copy.','Cloud save failed. Your current work is preserved.','Native project saved to your account cloud.'];
  return openNamedProjectSave({title:copy?($('title').value+' (copy)'):$('title').value,allowBrowser:Boolean(captured.owner),allowCloud:Boolean(captured.cloud),initial:file?'file':'browser',isCurrent,save:(name,destination)=>{
   if(destination==='cloud'){
    const snapshot=structuredClone(projectData());snapshot.title=name;const reference=!copy&&cloudProject?cloudProject:{id:crypto.randomUUID(),revision:null};
    const document={schemaVersion:1,id:reference.id,name,kind:'multieditor-native',data:snapshot};
-   return bridge.cloud('project-save',{id:reference.id,document,expectedRevision:reference.revision},captured.epoch).then(result=>{if(!isCurrent())throw new DOMException('Stale save','AbortError');if(result?.ok!==true)throw Error(result?.error==='conflict'?'A newer cloud revision exists. Reopen or save a copy.':'Cloud save failed. Your current work is preserved.');cloudProject={id:result.project.id,revision:result.project.revision};if(JSON.stringify(snapshot.pages)===JSON.stringify(pages)){$('title').value=name;savedProjectState={title:name,pages:JSON.stringify(pages)};setWorkspaceDirty(false);}notice('Native project saved to your account cloud.');return {status:'saved'};});
+   return bridge.cloud('project-save',{id:reference.id,document,expectedRevision:reference.revision},captured.epoch).then(result=>{if(!isCurrent())throw new DOMException('Stale save','AbortError');if(result?.ok!==true)throw Error(result?.error==='conflict'?cc[0]:cc[1]);cloudProject={id:result.project.id,revision:result.project.revision};if(JSON.stringify(snapshot.pages)===JSON.stringify(pages)){$('title').value=name;savedProjectState={title:name,pages:JSON.stringify(pages)};setWorkspaceDirty(false);}notice(cc[2]);return {status:'saved'};}).catch(error=>{if(error.message==='conflict')throw Error(cc[0]);throw error;});
   }
   if(destination==='browser'){if(!store(copy?projectPrefix+id():projectKey||projectPrefix+id(),name))throw Error(translateMenu('Could not save this project in the browser'));notice(translateMenu('Circuit saved in this browser'));return {status:'saved'};}
   const project=structuredClone(projectData());project.title=name;
@@ -5431,6 +5432,7 @@ window.AdigunCircuitCopilot=circuitCopilot;localizeCopilot();
 
 mountNativeWorkspaceControls();
 workspaceBridge()?.onSnapshot(()=>structuredClone(projectData()));
+workspaceBridge()?.onCloudMetadata(project=>{if(cloudProject?.id!==project.id)return;if(project.deleted){cloudProject=null;return;}cloudProject={id:project.id,revision:project.revision};$('title').value=project.name;if(savedProjectState)savedProjectState={...savedProjectState,title:project.name};});
 workspaceBridge()?.onCloudOpen(project=>{if(!workspaceBridge().access().cloud)throw Error('WORKSPACE_AUTHORITY_REQUIRED');if(!openProjectData(project.document.data))return false;cloudProject={id:project.id,revision:project.revision};savedProjectState={title:$('title').value,pages:JSON.stringify(pages)};setWorkspaceDirty(false);return true;});
 
 addEventListener('hb-workspace-suspend',()=>{cancelDrag();if(run)toggleRun(false);flyout.hidden=true;form.hidden=true;});

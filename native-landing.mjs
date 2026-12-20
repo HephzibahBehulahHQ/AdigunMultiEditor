@@ -1,4 +1,4 @@
-import {workspaceBridge,mountNativeWorkspaceControls} from './native-workspace-bridge.mjs?v=7e92f26e97a2b8b6';
+import {workspaceBridge,mountNativeWorkspaceControls} from './native-workspace-bridge.mjs?v=424384adc1aea679';
 import './landing-controls.mjs?v=5b85d7633814707e';
 import './desktop-install.mjs';
 import {mountCinematic} from './cinematic-landing.mjs';

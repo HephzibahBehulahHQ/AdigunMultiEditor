@@ -27,4 +27,4 @@ jobs:
           development/qa/node_modules/.bin/playwright install --with-deps chromium
       - name: Verify the original account decoder and actual native workspace with isolated provider and OS fixtures
         # No production provider, mail, projects, credentials, deployment or approval record is used.
-        run: timeout 240s env NODE_PATH=development/qa/node_modules node --test tests/product-account-client-browser.cjs tests/product-account-native-workspace.cjs
+        run: timeout 240s env NODE_PATH=development/qa/node_modules node --test --test-concurrency=1 tests/product-account-client-browser.cjs tests/product-account-native-workspace.cjs tests/product-account-avatar-boundary.cjs
