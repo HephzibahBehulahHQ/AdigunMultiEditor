@@ -80,14 +80,14 @@ export function createAccessClock(monotonic,wallNow){
 export function createAccountClient({store=createAccountStore(),fetcher=globalThis.fetch,now:monotonic,wallNow,onTicketChange=()=>{},onStorageFailure=()=>{}}={}){
  const time=clocks(monotonic,wallNow);
  let queue=Promise.resolve(),generation=0;const activeRequests=new Set(),abortRequests=()=>{for(const request of activeRequests)request.abort();};
- async function readResponse(response){
+ async function readResponse(response,maximum=32768){
   if(!response.body||response.headers.get('Content-Type')?.split(';',1)[0].trim().toLowerCase()!=='application/json')throw Error();const reader=response.body.getReader(),parts=[];let size=0;
-  try{for(;;){const r=await reader.read();if(r.done)break;size+=r.value.length;if(size>32768)throw Error();parts.push(r.value);}}finally{await reader.cancel().catch(()=>{});}
-  const data=JSON.parse(new TextDecoder().decode(new Uint8Array(parts.flatMap(p=>[...p]))));
+  try{for(;;){const r=await reader.read();if(r.done)break;size+=r.value.length;if(size>maximum)throw Error();parts.push(r.value);}}finally{await reader.cancel().catch(()=>{});}
+  const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}const data=JSON.parse(new TextDecoder().decode(bytes));
   if(!plain(data)||!validUpdates(data.ticketUpdates))throw Error();return data;
  }
  function request(body,{expectedChallenge}={}){
-  if(!plain(body)||!['guest','begin','verify','sign-out'].includes(body.step)||Object.keys(body).some(k=>!['step','allowStart','mode','email','password','code','attemptId'].includes(k)))return Promise.reject(Error('invalid'));
+  if(!plain(body)||!['guest','begin','verify','sign-out','workspace'].includes(body.step)||Object.keys(body).some(k=>!(body.step==='workspace'?['step','userId','operation','payload']:['step','allowStart','mode','email','password','code','attemptId']).includes(k)))return Promise.reject(Error('invalid'));
   if(body.step==='sign-out'){generation++;abortRequests();}
   // Capture identity when the caller enqueues the operation, before either queue.
   const requestGeneration=generation,startMono=time.mono(),startWall=time.wall();
@@ -98,9 +98,9 @@ export function createAccountClient({store=createAccountStore(),fetcher=globalTh
    current();if(expectedChallenge!==undefined&&snapshot.tickets.challenge!==expectedChallenge)throw Error('stale');const outgoingTickets={...snapshot.tickets};
    if(body.step==='sign-out'){const cleared=await store.apply(snapshot,{session:null,challenge:null});current();if(cleared.conflict)throw Error('stale');snapshot=cleared.record;if(cleared.changed)onTicketChange();current();}
    const abort=new AbortController();activeRequests.add(abort);const timeout=setTimeout(()=>abort.abort(),15000);try{
-   const response=await fetcher(ACCOUNT_ENDPOINT,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json',Accept:'application/json;hb-account-identity=1, application/json;q=0.9'},body:JSON.stringify({...body,...(body.allowStart?{installationId:snapshot.installationId}:{}),tickets:outgoingTickets}),signal:abort.signal});
+   const response=await fetcher(ACCOUNT_ENDPOINT+(body.step==='workspace'?'/workspace':''),{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json',Accept:'application/json;hb-account-identity=1, application/json;q=0.9'},body:JSON.stringify({...body,...(body.allowStart?{installationId:snapshot.installationId}:{}),tickets:outgoingTickets}),signal:abort.signal});
    if(requestGeneration!==generation){await response.body?.cancel().catch(()=>{});throw Error('stale');}
-   const data=await readResponse(response);
+   const data=await readResponse(response,body.step==='workspace'?5283840:32768);
    if(requestGeneration!==generation)throw Error('stale');
    const saved=await store.apply(snapshot,data.ticketUpdates);
    // Invalidation can occur while the atomic IndexedDB transaction is pending.

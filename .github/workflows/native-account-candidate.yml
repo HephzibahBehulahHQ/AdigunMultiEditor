@@ -20,7 +20,7 @@ jobs:
       - name: Preserve original staging, artwork, geometry, solver and native lesson
         run: node --test scripts/stage-pages.test.mjs scripts/catalog-geometry.test.mjs scripts/catalog-simulation.test.mjs scripts/native-lesson.test.mjs
       - name: Check identity, opaque transport, native browser storage and file-saving primitives
-        run: node --test tests/product-account-edge.test.mjs tests/product-account-provider.test.mjs tests/product-account-source-boundary.test.mjs tests/product-account-hardening.test.mjs tests/product-account-owner-storage.test.mjs tests/product-account-native-file.test.mjs
+        run: node --test tests/product-account-edge.test.mjs tests/product-account-provider.test.mjs tests/product-account-source-boundary.test.mjs tests/product-account-hardening.test.mjs tests/product-account-owner-storage.test.mjs tests/product-account-native-file.test.mjs tests/product-account-private-workspace.test.mjs
       - name: Install existing locked browser QA dependencies
         run: |
           npm ci --prefix development/qa --ignore-scripts --no-audit --no-fund

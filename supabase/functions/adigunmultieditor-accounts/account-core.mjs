@@ -1,4 +1,5 @@
 import {confirmedIdentity,validMemberId} from './private-identity.mjs';
+import {privateWorkspace} from './private-workspace.mjs';
 const providerOrigin = 'https://fqcbfnktdvqojyezxeis.supabase.co';
 const productOrigin = 'https://adigunmultieditor.hephzibahbehulah.com';
 const cookieName = "__Host-adigunmultieditor-account";
@@ -13,7 +14,7 @@ const textEncoder = new TextEncoder();
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname !== "/api/account")
+    if (!["/api/account","/api/workspace"].includes(url.pathname))
       return reply(404, { error: "not-found" });
     const origin = request.headers.get("Origin");
     if (origin !== productOrigin || url.origin !== productOrigin) return reply(403, { error: "origin-required" });
@@ -24,6 +25,7 @@ export default {
 };
 
 async function handleRequest(request, env, origin) {
+  const url=new URL(request.url);
   if (
     env.SUPABASE_URL !== providerOrigin ||
     !env.SUPABASE_PUBLISHABLE_KEY ||
@@ -41,6 +43,14 @@ async function handleRequest(request, env, origin) {
     const bucket = body?.step === "guest" ? "guest:" : "ip:";
     if (!(await env.ACCOUNT_LIMITER.limit({ key: bucket + ip })).success)
       return reply(429, { error: "wait-and-retry" });
+    if(url.pathname==='/api/workspace'){
+      if(env.PRIVATE_WORKSPACE_ENABLED!=='true')return reply(503,{ok:false,error:'unavailable'});
+      if(body?.step!=='workspace')return reply(400,{ok:false,error:'invalid'});
+      const session=await open(env,readCookie(request,sessionCookieName));
+      const result=await privateWorkspace({session,command:body,provider:(...args)=>provider(env,...args),workerProof:env.ACCOUNT_RPC_PROOF});
+      const status=result.ok?200:({unauthorized:401,invalid:400,conflict:409,'not-found':404,limit:409,'wait-and-retry':429}[result.error]||503);
+      return reply(status,result,result.error==='unauthorized'?cookie('',0,sessionCookieName):undefined,result.retryAfter);
+    }
     if (body?.step === "guest") return await challengeHints(await guestTrial(body, request, env),request,env,origin);
     if (body?.step === "sign-out"){
       const session=await open(env,readCookie(request,sessionCookieName));let serverSessionRevoked=false;
@@ -78,7 +88,7 @@ async function guestTrial(body, request, env) {
   if (session?.kind === "session" && session.expiresAt > now){
     const identified=validMemberId(session.userId),userId=await confirmedIdentity(session,(...args)=>provider(env,...args));
     if(identified&&!userId)return reply(401,{error:'private-session-expired'},cookie('',0,sessionCookieName));
-    return reply(200, { step: "signed-in", expiresAt: session.expiresAt, serverNow: now, remainingMs: session.expiresAt - now,userId,privateSessionReady:!!userId,privateStorageReady:false });
+    return reply(200, { step: "signed-in", expiresAt: session.expiresAt, serverNow: now, remainingMs: session.expiresAt - now,userId,privateSessionReady:!!userId,privateStorageReady:env.PRIVATE_WORKSPACE_ENABLED==='true'&&!!userId });
   }
   const saved = readCookie(request, guestCookieName);
   const trial = saved ? await open(env, saved) : null;
@@ -260,7 +270,7 @@ async function verify(body, request, env, origin) {
   if(identityCapable&&(!Number.isFinite(providerExpiresAt)||providerExpiresAt<=serverNow||await confirmedIdentity({userId,accessToken:session.access_token},(...args)=>provider(env,...args))!==userId))return reply(401,{error:'private-session-expired'},[cleared,cookie('',0,sessionCookieName)]);
   const expiresAt=identityCapable?Math.min(serverNow+sessionAge*1000,providerExpiresAt):serverNow+sessionAge*1000;
   const sessionValue = await seal(env, identityCapable?{kind:"session",expiresAt,userId,accessToken:session.access_token}:{kind:"session",expiresAt});
-  return reply(200, {step: "signed-in", expiresAt, serverNow, remainingMs: expiresAt-serverNow,userId,privateSessionReady:identityCapable,privateStorageReady:false,...(challenge.attemptId?{attemptId:challenge.attemptId}:{})}, [
+  return reply(200, {step: "signed-in", expiresAt, serverNow, remainingMs: expiresAt-serverNow,userId,privateSessionReady:identityCapable,privateStorageReady:env.PRIVATE_WORKSPACE_ENABLED==='true'&&!!userId,...(challenge.attemptId?{attemptId:challenge.attemptId}:{})}, [
     cleared,
     cookie(sessionValue, Math.floor((expiresAt-serverNow)/1000), sessionCookieName),
   ]);

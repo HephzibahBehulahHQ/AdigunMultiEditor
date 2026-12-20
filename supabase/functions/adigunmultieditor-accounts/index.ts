@@ -2,14 +2,14 @@ import core from './account-core.mjs';
 import {createEdgeAccountHandler, PROVIDER_ORIGIN} from './edge-transport.mjs';
 import {productServerEnvironment} from './provider-adapter.mjs';
 const env=productServerEnvironment({providerURL:Deno.env.get('SUPABASE_URL'),publicKey:Deno.env.get('SUPABASE_ANON_KEY'),
-  accountSecret:Deno.env.get('ADIGUNMULTIEDITOR_ACCOUNT_SECRET'),workerProof:Deno.env.get('ADIGUNMULTIEDITOR_ACCOUNT_RPC_PROOF')});
+  accountSecret:Deno.env.get('ADIGUNMULTIEDITOR_ACCOUNT_SECRET'),workerProof:Deno.env.get('ADIGUNMULTIEDITOR_ACCOUNT_RPC_PROOF'),privateWorkspaceEnabled:Deno.env.get('ADIGUNMULTIEDITOR_PRIVATE_WORKSPACE_ENABLED')==='true'});
 const handle = createEdgeAccountHandler({core,env});
 Deno.serve(req => {
   // Supabase's gateway dispatches this slug before forwarding to the isolate.
   // Its internal URL can use a different host and strip the route prefix.
   const incoming = new URL(req.url);
   const expected = '/functions/v1/adigunmultieditor-accounts';
-  const path = incoming.pathname === '/' ? expected : incoming.pathname;
+  const path = incoming.pathname === '/' ? expected : incoming.pathname==='/workspace'?expected+'/workspace':incoming.pathname;
   const canonical = new URL(PROVIDER_ORIGIN);
   canonical.pathname = path;
   canonical.search = incoming.search;
