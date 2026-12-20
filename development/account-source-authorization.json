@@ -6,13 +6,13 @@
   "decision": {
     "status": "pending"
   },
-  "reviewedCommit": "a5f6a090ad05b45bdf74969c6ee0fef3af90700c",
+  "reviewedCommit": "dfb574303a46a50a6f5869016296b430cf7fc290",
   "source": {
     "files": [
       {
         "path": ".github/workflows/account-source-authorization.yml",
         "mode": "100644",
-        "sha256": "dcf6f6ba99c292afdd6bcf2a47e3ea9989747d4a02d3e6f6b7ebabd41e54ba61"
+        "sha256": "fa3736140792b93466b376b39baf0e0099220b1d7a7846b1cd1647d8ba0bdefb"
       },
       {
         "path": ".github/workflows/backend-source-tests.yml",
@@ -37,7 +37,7 @@
       {
         "path": ".github/workflows/publish-pages.yml",
         "mode": "100644",
-        "sha256": "914f45872aad1728d2bf93d17d3c4a97cc57240c67e43de939ffe28dd74599cf"
+        "sha256": "3cadf84ea9a2760c548c9273f043e5ef8654611be288f2175d9386bcdd847369"
       },
       {
         "path": ".gitignore",
@@ -982,7 +982,7 @@
       {
         "path": "development/account-source-authorization-proposal.md",
         "mode": "100644",
-        "sha256": "9f05244b078dc527bfa4f1bd6a24b69556ea83816dd0f770e7a4fa65f0e11382"
+        "sha256": "bd0b487eb32ece5fdbd6f6acdd93d3759beecb6e78869feb29e0c91cddddeb3f"
       },
       {
         "path": "development/cinematic-preview.md",
@@ -2365,6 +2365,16 @@
         "sha256": "c7047eb3946b7d86494380790ac36f82f08a18979ec6628b5395852cf359fc6f"
       },
       {
+        "path": "scripts/multieditor-publication-source.mjs",
+        "mode": "100644",
+        "sha256": "fb573eb75ca1b224641e6ad83bdac8f893a56266f74018a5ea7c99abe22fdab2"
+      },
+      {
+        "path": "scripts/multieditor-publication-source.test.mjs",
+        "mode": "100644",
+        "sha256": "fc56fedf7586c32e809d21c0a4cc223132b034d295e63a038fb47b4e61634f1c"
+      },
+      {
         "path": "scripts/multieditor-reviewed-release.mjs",
         "mode": "100644",
         "sha256": "9eb8da497286343667fde9394ff270684f0def80a6dc38bce762412cbc0e8e33"
@@ -2372,7 +2382,7 @@
       {
         "path": "scripts/multieditor-reviewed-release.test.mjs",
         "mode": "100644",
-        "sha256": "93f498e5f87cda4e47c326cca14212be5bf2387bfa9e669eab1552b7aee100a8"
+        "sha256": "ab77ded43c2421f45555f71aa7d4e69c6dcf291fee5c3675e09bbf047fe356c9"
       },
       {
         "path": "scripts/native-lesson.test.mjs",
@@ -2690,7 +2700,7 @@
         "sha256": "fd82e099df5e3eacbe666bb70d937659d14c31ab119e8ebf7de2cbfac797a1e3"
       }
     ],
-    "sha256": "39867dcd8c5f85d2e63638e572fb1a8bb6945103cc7da9118e396d9d4c86eb29"
+    "sha256": "794a24889a855e5645f39030b609047c59ec2fcf15d59d03813c50ed4e2e64b6"
   },
   "canonicalGateSHA256": "ae4db5c180367a305ac630645a547d3e2a56f94a41af00754ba221fae1497bb7",
   "limits": {
