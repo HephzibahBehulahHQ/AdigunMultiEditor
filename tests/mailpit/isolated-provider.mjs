@@ -10,7 +10,7 @@ export const check=(condition,label)=>{if(!condition)throw Object.assign(Error(l
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 export async function createLocalProductProvider(root){
  check(process.env.CI==='true'&&!!process.env.MAILPIT_STATUS_FILE,'Dedicated hosted CI and private local status file are required');
- const nativeFetch=globalThis.fetch,counts={mailMessages:0,registrations:0,verifiedSignIns:0,recoveries:0,signOuts:0,workspaceCalls:0,otpBegins:0},seen=new Set();let stage='local provider setup',session=null,owner=null,lastProject=null;
+ const nativeFetch=globalThis.fetch,counts={mailMessages:0,registrations:0,verifiedSignIns:0,recoveries:0,signOuts:0,workspaceCalls:0,otpBegins:0},seen=new Set(),diagnostics=[];let stage='local provider setup',session=null,owner=null,lastProject=null;
  const status=await readFile(process.env.MAILPIT_STATUS_FILE,'utf8');
  const publicKey=status.split(/\r?\n/).map(line=>line.match(/^(PUBLISHABLE_KEY|ANON_KEY)=(?:"([^"]*)"|'([^']*)'|([^\s]+))$/)).filter(Boolean).sort((a,b)=>a[1]==='PUBLISHABLE_KEY'?-1:b[1]==='PUBLISHABLE_KEY'?1:0).map(m=>m[2]??m[3]??m[4])[0];
  check(typeof publicKey==='string'&&publicKey.length>20&&!publicKey.startsWith('sb_secret_'),'Local public publishable key is required');
@@ -24,7 +24,7 @@ export async function createLocalProductProvider(root){
   const ownRedirect=url.pathname==='/auth/v1/otp'&&[...url.searchParams.keys()].length===1&&url.searchParams.get('redirect_to')===productOrigin;
   check(url.origin===providerOrigin&&(!url.search||ownRedirect),'Provider transport must remain the fixed owned API');
   check(['/auth/v1/otp','/auth/v1/verify','/auth/v1/user','/auth/v1/logout'].includes(url.pathname)||/^\/rest\/v1\/rpc\/adigunmultieditor_[a-z_]+$/.test(url.pathname),'Another product/provider path is forbidden');
-  return nativeFetch(localProvider+url.pathname+url.search,{...init,redirect:'error'});
+  const response=await nativeFetch(localProvider+url.pathname+url.search,{...init,redirect:'error'});diagnostics.push({layer:'local-provider',path:url.pathname,status:response.status});return response;
  };
  // Only this test process remaps the product's fixed provider transport. Production adapters stay pinned.
  globalThis.fetch=mappedFetch;
@@ -34,7 +34,7 @@ export async function createLocalProductProvider(root){
  async function handle(request){
   if(request.method==='OPTIONS')return handler(request);
   const incoming=await readJSON(request.clone(),'Owned account request');if(incoming.step==='begin')counts.otpBegins++;
-  const response=await handler(request),data=await readJSON(response.clone(),'Owned account handler');
+  const response=await handler(request),data=await readJSON(response.clone(),'Owned account handler');diagnostics.push({layer:'product',step:['guest','begin','verify','sign-out','workspace'].includes(incoming.step)?incoming.step:'invalid',status:response.status});
   if(data.step==='registered')counts.registrations++;if(data.step==='password-reset')counts.recoveries++;if(data.step==='signed-out')counts.signOuts++;
   if(data.step==='signed-in'&&data.ticketUpdates?.session){session=data.ticketUpdates.session;owner=data.userId;counts.verifiedSignIns++;}
   if(data.step==='workspace'||request.url.endsWith('/workspace')){counts.workspaceCalls++;const project=data.project??data.data;if(project?.id)lastProject=project.id;}
@@ -52,5 +52,5 @@ export async function createLocalProductProvider(root){
    await delay(250);
   }throw Object.assign(Error('Fresh local verification email was not delivered'),{safe:true});
  }
- return {handle,direct,receiveCode,beforeSend:()=>delay(1100),phase:value=>{stage=value;},stage:()=>stage,counts,identity:()=>({owner,session}),latestProject:()=>lastProject,freshAddress:label=>label+'-'+randomBytes(12).toString('hex')+'@mailpit.example.invalid',freshPassword:()=>randomBytes(24).toString('hex'),restore:()=>{globalThis.fetch=nativeFetch;}};
+ return {handle,direct,receiveCode,beforeSend:()=>delay(1100),phase:value=>{stage=value;},stage:()=>stage,counts,identity:()=>({owner,session}),latestProject:()=>lastProject,diagnostics:()=>diagnostics.slice(-24),freshAddress:label=>label+'-'+randomBytes(12).toString('hex')+'@mailpit.example.invalid',freshPassword:()=>randomBytes(24).toString('hex'),restore:()=>{globalThis.fetch=nativeFetch;}};
 }
