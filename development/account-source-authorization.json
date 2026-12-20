@@ -6,7 +6,7 @@
   "decision": {
     "status": "pending"
   },
-  "reviewedCommit": "dfb574303a46a50a6f5869016296b430cf7fc290",
+  "reviewedCommit": "dab3fc7a7d2cca08152d332d1114ea1c09783a6c",
   "source": {
     "files": [
       {
@@ -2102,7 +2102,7 @@
       {
         "path": "index.html",
         "mode": "100644",
-        "sha256": "97511d222101957b5fb9913a743dbc3edf9bcbc649850dcf780c08522042cc3f"
+        "sha256": "65e9d296dee8a8510cd9746cd237ea367f1b0dd05a04a61d260b872668cf7279"
       },
       {
         "path": "landing-circuit.png",
@@ -2122,7 +2122,7 @@
       {
         "path": "landing.js",
         "mode": "100644",
-        "sha256": "265d4925c2d056d63688d9f0533a12983915a8c5e5267fafc41067443cffa549"
+        "sha256": "d412fb15f5fe95136300e3d27d5420c48219113a391c96b72ef77b66d4cc4618"
       },
       {
         "path": "linked-simulation.mjs",
@@ -2172,12 +2172,12 @@
       {
         "path": "native-account-view.css",
         "mode": "100644",
-        "sha256": "a0702370a203facc6a1f776adf777cda650d4a737e9f3ccfc384b2d7b0488a94"
+        "sha256": "b9389abe0ce33fc6558c3502f3aacb33765ca61ee67b61edb83fab5f8703e734"
       },
       {
         "path": "native-account-view.mjs",
         "mode": "100644",
-        "sha256": "01db026a558da6bd8daf699bbe22cdf21f7f70b8d0dee80d0bb7659f7823d30c"
+        "sha256": "a1f09b9b3ef0a30063ec47be2d86895c63807e9ba011b34eb14f052ce6675710"
       },
       {
         "path": "native-landing.mjs",
@@ -2212,7 +2212,7 @@
       {
         "path": "native-workspace-host.mjs",
         "mode": "100644",
-        "sha256": "5ff0eb77e41fa2748a012f895e21a9ca7956fe19d2d7ddcb15803f90f5147a9e"
+        "sha256": "89148636b22874da3b9bf095ed70f58f754a09b50496e06f259a1a5060346898"
       },
       {
         "path": "online-account.mjs",
@@ -2662,7 +2662,7 @@
       {
         "path": "tests/product-account-native-workspace.cjs",
         "mode": "100644",
-        "sha256": "ef0344071d648a4eb91bb775899f344836c788edeb415dc8ee7a89e0bb9a955f"
+        "sha256": "37f24df953dc2742756faf2c5dccee5202815af4d5e9c70131acc0624a76b8c3"
       },
       {
         "path": "tests/product-account-owner-storage.test.mjs",
@@ -2700,7 +2700,7 @@
         "sha256": "fd82e099df5e3eacbe666bb70d937659d14c31ab119e8ebf7de2cbfac797a1e3"
       }
     ],
-    "sha256": "794a24889a855e5645f39030b609047c59ec2fcf15d59d03813c50ed4e2e64b6"
+    "sha256": "50f24bd7052649539ac148804cf4f81962ae076ecc78372dde792f5d1fe43d3e"
   },
   "canonicalGateSHA256": "ae4db5c180367a305ac630645a547d3e2a56f94a41af00754ba221fae1497bb7",
   "limits": {
