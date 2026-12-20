@@ -16,17 +16,19 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - name: Test public staging, catalog geometry, and simulation
-        run: node --test scripts/stage-pages.test.mjs scripts/catalog-geometry.test.mjs scripts/catalog-simulation.test.mjs scripts/native-lesson.test.mjs scripts/multieditor-reviewed-release.test.mjs
+        run: node --test scripts/stage-pages.test.mjs scripts/catalog-geometry.test.mjs scripts/catalog-simulation.test.mjs scripts/native-lesson.test.mjs scripts/multieditor-reviewed-release.test.mjs scripts/multieditor-account-source-authorization.test.mjs scripts/multieditor-publication-source.test.mjs
       - name: Stage only public application assets
         run: node scripts/stage-pages.mjs "$RUNNER_TEMP/public-site"
       - name: Verify canonical candidate evidence remains honest
         run: node scripts/product-release-gate.mjs --report
-      - name: Require exact root-reviewed MultiEditor frontend source
-        run: node scripts/multieditor-reviewed-release.mjs
+      - name: Require an independently reviewed exact MultiEditor source scope
+        run: node scripts/multieditor-publication-source.mjs
       - name: Install locked browser QA tools
         run: |
           npm ci --prefix development/qa --ignore-scripts --no-audit --no-fund
