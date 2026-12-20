@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "product": "AdigunMultiEditor",
+  "repository": "HephzibahBehulahHQ/AdigunMultiEditor",
+  "scope": "dormant-native-account-foundation-private-ui-disabled",
+  "decision": {
+    "status": "pending"
+  },
+  "reviewedCommit": null,
+  "source": null,
+  "canonicalGateSHA256": "ae4db5c180367a305ac630645a547d3e2a56f94a41af00754ba221fae1497bb7",
+  "limits": {
+    "canonicalReleaseGatePassed": false,
+    "runtimeIsolationActivated": false,
+    "privateCloudActivationCertified": false,
+    "realEmailLifecycleAccepted": false,
+    "realTwoUserPrivacyAccepted": false,
+    "allOriginalRequiredCIStillRequired": true
+  }
+}
