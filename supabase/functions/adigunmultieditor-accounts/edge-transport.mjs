@@ -4,7 +4,7 @@ export const PROVIDER_ORIGIN = 'https://fqcbfnktdvqojyezxeis.supabase.co';
 const SLUG = 'adigunmultieditor-accounts';
 const COOKIE_PREFIX = '__Host-adigunmultieditor-';
 const TICKETS = Object.freeze({challenge:'account', trial:'trial', session:'session'});
-const FIELDS = new Set(['step','mode','email','password','code','allowStart','installationId','tickets']);
+const FIELDS = new Set(['step','mode','email','password','code','allowStart','installationId','tickets','attemptId']);
 const SEALED = /^[0-9a-f]{24}\.(?:[0-9a-f]{2}){17,8192}$/;
 const MAX = 16384;
 async function readJSON(request) {
@@ -77,7 +77,7 @@ export function createEdgeAccountHandler({core, env}) {
         else if (SEALED.test(value)) updates[kind]=value;
         else throw Error('response');
       }
-      return reply(result.status,{...payload,ticketUpdates:updates},true);
+      const outgoing=reply(result.status,{...payload,ticketUpdates:updates},true);if(result.headers.has('Retry-After')){outgoing.headers.set('Retry-After',result.headers.get('Retry-After'));outgoing.headers.set('Access-Control-Expose-Headers','Retry-After');}return outgoing;
     } catch { return reply(503,{error:'account-unavailable'},true); }
   };
 }

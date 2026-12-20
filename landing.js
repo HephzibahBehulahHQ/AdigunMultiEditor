@@ -1,36 +1,5 @@
-import './landing-controls.mjs?v=5b85d7633814707e';
-import './desktop-install.mjs';
-
-const canvasControlsToggle=document.getElementById('canvasControlsToggle');
-const canvasHud=canvasControlsToggle.parentElement;
-canvasControlsToggle.addEventListener('click',()=>{
- const hidden=canvasHud.classList.toggle('canvas-controls-hidden');
- canvasControlsToggle.setAttribute('aria-pressed',String(hidden));
- canvasControlsToggle.textContent=hidden?'Show canvas controls':'Hide canvas controls';
-});
-canvasControlsToggle.disabled=false;
-
-const studioHash='#studio';
-let studioRequested=false;
-function showStudioLoadError(error){
- console.error('Studio failed to start',error);
- const notice=document.getElementById('notice'),retry=document.createElement('button');
- retry.type='button';retry.textContent='Retry Studio';
- retry.onclick=()=>location.reload();
- notice.classList.add('glass');
- notice.replaceChildren('Studio could not load. ',retry);
- notice.hidden=false;
-}
-function route(){
- const open=location.hash===studioHash||location.hash.startsWith(studioHash+'?circuit=');
- document.documentElement.dataset.route=open?'studio':'landing';
- if(!open)return;
- if(studioRequested){dispatchEvent(new Event('resize'));return}
- studioRequested=true;
- import('./editor.js?v=8dc55ad8e415e19b').catch(showStudioLoadError);
-}
-addEventListener('hashchange',route);
-route();
-
-import {mountCinematic} from './cinematic-landing.mjs';
-mountCinematic();
+import {connectNativeWorkspace} from './native-workspace-bridge.mjs?v=0b988f8deacaf095';
+import {accountEnabled} from './online-account.mjs?v=2f4b45dcab5d263c';
+const enabled=accountEnabled()&&document.querySelector('meta[name=multieditor-verified-workspaces]')?.content==='enabled';
+if(enabled&&!new URL(location.href).searchParams.has('hb-workspace')){const link=document.createElement('link');link.rel='stylesheet';link.href='./native-account-view.css?v=0b988f8deacaf095';document.head.append(link);const {mountAccountWorkspaceShell}=await import('./native-workspace-host.mjs?v=0b988f8deacaf095');mountAccountWorkspaceShell();}
+else if(!enabled||!connectNativeWorkspace()){const {mountNativeLanding}=await import('./native-landing.mjs?v=cad709012c809d1d');mountNativeLanding({loadEditor:()=>import('./editor.js?v=bebb506b7cb96a78')});}

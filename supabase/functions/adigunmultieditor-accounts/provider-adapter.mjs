@@ -9,7 +9,7 @@ export function productServerEnvironment({providerURL, publicKey, accountSecret,
     if (!ALLOWED.has(name)) throw Error('PRODUCT_ACCOUNT_RPC_NOT_ALLOWED');
     const response=await fetcher(PROVIDER+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:publicKey,'Content-Type':'application/json','Content-Profile':'public'},
       body:JSON.stringify({...data,worker_proof:workerProof}),redirect:'error',signal:AbortSignal.timeout(10000)});
-    if(!response.ok)throw Error('PRODUCT_ACCOUNT_PROVIDER_UNAVAILABLE');
+    if(!response.ok)throw Object.assign(Error('PRODUCT_ACCOUNT_PROVIDER_UNAVAILABLE'),{status:response.status,retryAfter:response.headers.get('Retry-After')});
     return response.json();
   }
   return {SUPABASE_URL:PROVIDER,SUPABASE_PUBLISHABLE_KEY:publicKey,ACCOUNT_SECRET:accountSecret,ACCOUNT_RPC_PROOF:workerProof,

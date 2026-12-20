@@ -1,6 +1,7 @@
 /* Local company chrome; native product state and commands remain independent. */
 (() => {
-  if (window.parent !== window || document.getElementById('hb-company-header')) return;
+  let ownedWorkspace=false;try{const nonce=new URL(location.href).searchParams.get('hb-workspace');ownedWorkspace=window.parent!==window&&parent.location.origin===location.origin&&Boolean(parent.HBMultiEditorWorkspaceHost?.connect(window,nonce));}catch{}
+  if ((window.parent !== window&&!ownedWorkspace) || document.getElementById('hb-company-header')) return;
   const script = document.currentScript;
   const root = new URL('.', script.src);
   const company = 'https://hephzibahbehulah.com';
