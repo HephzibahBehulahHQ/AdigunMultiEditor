@@ -4,9 +4,11 @@
   "repository": "HephzibahBehulahHQ/AdigunMultiEditor",
   "scope": "dormant-native-account-foundation-private-ui-disabled",
   "decision": {
-    "status": "pending"
+    "status": "approved",
+    "reviewer": "/root",
+    "reviewedAt": "2026-12-20T23:10:39Z"
   },
-  "reviewedCommit": "dab3fc7a7d2cca08152d332d1114ea1c09783a6c",
+  "reviewedCommit": "215bcf73f19a7fed34e6016debc8ec66f997183d",
   "source": {
     "files": [
       {
@@ -2102,7 +2104,7 @@
       {
         "path": "index.html",
         "mode": "100644",
-        "sha256": "65e9d296dee8a8510cd9746cd237ea367f1b0dd05a04a61d260b872668cf7279"
+        "sha256": "c2de2b894357800737afe6cc32b8ce57462645c2a9c429343794ea3da1638173"
       },
       {
         "path": "landing-circuit.png",
@@ -2122,7 +2124,7 @@
       {
         "path": "landing.js",
         "mode": "100644",
-        "sha256": "d412fb15f5fe95136300e3d27d5420c48219113a391c96b72ef77b66d4cc4618"
+        "sha256": "f00e994285b78ad79487dedd94ebddba8f1baea5feeac7be1cd4b0a8264f3430"
       },
       {
         "path": "linked-simulation.mjs",
@@ -2338,6 +2340,11 @@
         "path": "properties.css",
         "mode": "100644",
         "sha256": "36f8e60f39d2e9af042fd4ffe07e83cd2291e7af20a050e932a3c1dec106c8d7"
+      },
+      {
+        "path": "public-preference-bootstrap.mjs",
+        "mode": "100644",
+        "sha256": "2801d37320579bf7564362365cfbd33eca72630cc0772d9935b417cfc5514633"
       },
       {
         "path": "scripts/catalog-geometry.test.mjs",
@@ -2700,7 +2707,7 @@
         "sha256": "fd82e099df5e3eacbe666bb70d937659d14c31ab119e8ebf7de2cbfac797a1e3"
       }
     ],
-    "sha256": "50f24bd7052649539ac148804cf4f81962ae076ecc78372dde792f5d1fe43d3e"
+    "sha256": "4ff04f60915cd4d2accf05fb6efa0aeff86dd5d899ba12fa1aff1293c749698b"
   },
   "canonicalGateSHA256": "ae4db5c180367a305ac630645a547d3e2a56f94a41af00754ba221fae1497bb7",
   "limits": {
