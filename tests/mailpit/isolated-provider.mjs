@@ -8,6 +8,13 @@ const localProvider='http://127.0.0.1:54321',localMail='http://127.0.0.1:54324';
 const migrations=["DRAFT_adigunmultieditor_product_accounts.sql", "20261220132200_multieditor_session_lifecycle.sql", "20261220155000_multieditor_private_workspace.sql"];
 export const check=(condition,label)=>{if(!condition)throw Object.assign(Error(label),{safe:true});};
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+export function ownedLoopbackURL(input){
+  const url=new URL(input instanceof URL?input.href:typeof input==='string'?input:input.url);
+  const ownRedirect=url.pathname==='/auth/v1/otp'&&[...url.searchParams.keys()].length===1&&url.searchParams.get('redirect_to')===productOrigin;
+  check(url.origin===providerOrigin&&(!url.search||ownRedirect),'Provider transport must remain the fixed owned API');
+  check(['/auth/v1/otp','/auth/v1/verify','/auth/v1/user','/auth/v1/logout'].includes(url.pathname)||/^\/rest\/v1\/rpc\/adigunmultieditor_[a-z_]+$/.test(url.pathname),'Another product/provider path is forbidden');
+  return new URL(url.pathname+url.search,localProvider);
+}
 export async function createLocalProductProvider(root){
  check(process.env.CI==='true'&&!!process.env.MAILPIT_STATUS_FILE,'Dedicated hosted CI and private local status file are required');
  const nativeFetch=globalThis.fetch,counts={mailMessages:0,registrations:0,verifiedSignIns:0,recoveries:0,signOuts:0,workspaceCalls:0,otpBegins:0},seen=new Set(),diagnostics=[];let stage='local provider setup',session=null,owner=null,lastProject=null;
@@ -20,11 +27,8 @@ export async function createLocalProductProvider(root){
  const setup=spawnSync('psql',['-h','127.0.0.1','-p','54322','-U','postgres','-d','postgres','-X','-q','-v','ON_ERROR_STOP=1'],{input:sql.join('\n'),encoding:'utf8',env:{PATH:process.env.PATH,PGPASSWORD:'postgres'},stdio:['pipe','pipe','pipe']});
  check(setup.status===0,'Disposable product-only SQL setup failed');await delay(1500);
  const mappedFetch=async(input,init={})=>{
-  const url=new URL(typeof input==='string'?input:input.url);
-  const ownRedirect=url.pathname==='/auth/v1/otp'&&[...url.searchParams.keys()].length===1&&url.searchParams.get('redirect_to')===productOrigin;
-  check(url.origin===providerOrigin&&(!url.search||ownRedirect),'Provider transport must remain the fixed owned API');
-  check(['/auth/v1/otp','/auth/v1/verify','/auth/v1/user','/auth/v1/logout'].includes(url.pathname)||/^\/rest\/v1\/rpc\/adigunmultieditor_[a-z_]+$/.test(url.pathname),'Another product/provider path is forbidden');
-  const response=await nativeFetch(localProvider+url.pathname+url.search,{...init,redirect:'error'});diagnostics.push({layer:'local-provider',path:url.pathname,status:response.status});return response;
+  const url=ownedLoopbackURL(input);
+  const response=await nativeFetch(url,{...init,redirect:'error'});diagnostics.push({layer:'local-provider',path:url.pathname,status:response.status});return response;
  };
  // Only this test process remaps the product's fixed provider transport. Production adapters stay pinned.
  globalThis.fetch=mappedFetch;
