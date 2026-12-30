@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 24529)
+Total output lines: 2763
+
 {
   "schemaVersion": 1,
   "product": "AdigunMultiEditor",
@@ -6,50 +9,50 @@
   "decision": {
     "status": "approved",
     "reviewer": "/root",
-    "reviewedAt": "2026-12-20T23:40:33Z"
+    "reviewedAt": "2026-12-30T18:36:44Z"
   },
-  "reviewedCommit": "ff53892d69a4b220bc997fa334a5ee0217caaa20",
+  "reviewedCommit": "6a0e7aea2d1fd3f8fde59cc31bb5c0a05b0ae900",
   "source": {
     "files": [
       {
         "path": ".github/workflows/account-source-authorization.yml",
         "mode": "100644",
-        "sha256": "fa3736140792b93466b376b39baf0e0099220b1d7a7846b1cd1647d8ba0bdefb"
+        "sha256": "2bf5920f6e0630b55c34716098bdb2aafebdda21a40866350106270305fc25dd"
       },
       {
         "path": ".github/workflows/backend-source-tests.yml",
         "mode": "100644",
-        "sha256": "91ae53e04c34cdf4822745f791134ee1f55497198561872a36158d0cca8ed61f"
+        "sha256": "418fbc7ab41a866743a5a9c07d60bd451251dcd554436d2297b30e0d4c45d6cd"
       },
       {
         "path": ".github/workflows/cleanup-artifacts.yml",
         "mode": "100644",
-        "sha256": "1a2290d826436dd9fe719089ef432e3f4f6c4e34808e36e1ade2c7d5c7b88bd3"
+        "sha256": "cecba7142c8dab896c274e9df0341161e82a1d992297a7c8120a352a511c8372"
       },
       {
         "path": ".github/workflows/isolated-native-mailpit.yml",
         "mode": "100644",
-        "sha256": "526a3a6754aa2dd855e70f0958642512be263dd7600454dfa0b30c63feb6fb0c"
+        "sha256": "3c05caac1d61f82324aba0d8bfeb49b9971fa36d4ecf549484741387c5c7364a"
       },
       {
         "path": ".github/workflows/native-account-candidate.yml",
         "mode": "100644",
-        "sha256": "0fe1c985f1662c15d29df2a28b13bc978eafa71f15839d0287cd7d2e1fd6a8a3"
+        "sha256": "35c23df0b06b2803552de50513883135cfa432a462e05655e966d8600fa4e525"
       },
       {
         "path": ".github/workflows/notify-public-product.yml",
         "mode": "100644",
-        "sha256": "836710de44551a604d220e369a5cca311b86d50823bdd80831e0238c1c093afe"
+        "sha256": "38e2d0ff975b85e7e7f34cb16c3418dc4dbafcea94c4b8e9d5e2f0b2a462535b"
       },
       {
         "path": ".github/workflows/publish-pages.yml",
         "mode": "100644",
-        "sha256": "3cadf84ea9a2760c548c9273f043e5ef8654611be288f2175d9386bcdd847369"
+        "sha256": "4431e8bf7363f7c9cee7fdcc7f92ac78f431346624a380c29139b9d723f16ab8"
       },
       {
         "path": ".gitignore",
         "mode": "100644",
-        "sha256": "942034b902e22b1396d1e7e8d6d5e8ca3b00a2a93fddb544b9902ede690d766b"
+        "sha256": "97dea749e46d34faf6732685fac0bcdb42dd0125b6dbeec7b5ce31cf866ce99a"
       },
       {
         "path": ".nojekyll",
@@ -59,12 +62,12 @@
       {
         "path": ".well-known/hb-product.json",
         "mode": "100644",
-        "sha256": "5d3beed52dd1885eca12062c3f16798e33772eaecdebffb944b2a47c4dd1a6f1"
+        "sha256": "2431db4815cdad6862710b0453444ca9243b56ab455393045496ea7cdd6557fd"
       },
       {
         "path": "AGENTS.md",
         "mode": "100644",
-        "sha256": "9bacdb7ac43e4603abe8438aba30f8cb5fd1025b3d5d102c203f994fd48a97bc"
+        "sha256": "8fad65030ae5743f7edb63cc2535c87a207142622acfa049e570c49f76d45480"
       },
       {
         "path": "CNAME",
@@ -74,22 +77,27 @@
       {
         "path": "COPILOT.md",
         "mode": "100644",
-        "sha256": "85db397681821881461e328abd998f380012d6331216ff790a87160a1340a1c5"
+        "sha256": "ad31229714bdef9b1202496f2585e094dd1519f5f653670af6cb8c914c2adc64"
       },
       {
         "path": "README.md",
         "mode": "100644",
-        "sha256": "e90b7bed82f16d89f6429670048fc59084b6f87aa18849ab766cf770632a9a91"
+        "sha256": "a2a35262855e9cbf904c94dba1a17e58f1c1d8c9d5ca8a95bd49ee941f5c9d51"
+      },
+      {
+        "path": "_headers",
+        "mode": "100644",
+        "sha256": "39b77bbd2df311a44c98703a31e33e702d64ad0a1e0ed760c79f0361e770d51a"
       },
       {
         "path": "account-state-client.mjs",
         "mode": "100644",
-        "sha256": "99e8c3ae9993fd26d2131b4d021991ccb95157b6d48f027295998c02fe4b9584"
+        "sha256": "a43191bd4e7d32cf1d30cd33fd6794db72e15b32ae7f5a8343cefbf06434b747"
       },
       {
         "path": "adigun-bot.config.json",
         "mode": "100644",
-        "sha256": "3068fa485c6100e9abb0ca841dc9eb6b3045cc5ac3be8be368ff1eea7ba8e083"
+        "sha256": "933f63791270693325719b0f7ae5f4c71ce8f6a050d791ba4309b3c752440727"
       },
       {
         "path": "app-icon-192.png",
@@ -104,797 +112,797 @@
       {
         "path": "autocad-eti-bottle.mjs",
         "mode": "100644",
-        "sha256": "0bd7827a5f6bcefd875ee41d4b409a4d4948dae2b6a95232b781fa8bf5fbdaaf"
+        "sha256": "acb84e12c75a44a185ce8f5f3cf65492b8707888ef6d47dec8efc009e8c631e2"
       },
       {
         "path": "autocad-eti-cam-switches.mjs",
         "mode": "100644",
-        "sha256": "d8f1fc0f9ad572dc656742955e3022d8e4af2b5f505e220200426510884c1287"
+        "sha256": "d8a9f2fc0879b6cbd1da52f583eac861fd02f1143bcaee3a9917551b4fe1e10c"
       },
       {
         "path": "autocad-eti-ch10x38.mjs",
         "mode": "100644",
-        "sha256": "7ef560cf75ebdae98a42ad7453a46973cb087bd0257b81ca6fb9ef6d0c8b9e5f"
+        "sha256": "dcf0db594809e74e4ab5222751abcb037df7a0c58b79f1d9ccd577ffa77b0eb5"
       },
       {
         "path": "autocad-eti-ch10x85.mjs",
         "mode": "100644",
-        "sha256": "88e15529b76447f7d4eec53a6a0ff0ae2f9c9762772f08769a462f828c7a03ab"
+        "sha256": "98342636721e922fba60aafa37660648731395a26c42a76f98ab1880e9881ad5"
       },
       {
         "path": "autocad-eti-ch14x51.mjs",
         "mode": "100644",
-        "sha256": "a16c1f3528db6cbb2bd1b47d0b362f325bef496e963f7f2ec4864f84806d320e"
+        "sha256": "5f82195259f9f35b4b78e824998c5bb25ed7fba0d846d63c8a06583028092e1e"
       },
       {
         "path": "autocad-eti-ch22x58.mjs",
         "mode": "100644",
-        "sha256": "0a14fd77d9823cf51d947dc3b93afa1c29fe816f9eef5866be6e03ec4effc88d"
+        "sha256": "a2f22ac47ad40b429e91f8b26fcbf286023780a979c4694b34cc4bb55b264c20"
       },
       {
         "path": "autocad-eti-ch5x20.mjs",
         "mode": "100644",
-        "sha256": "3b59aa8d198d495207dd4597a230cd52e82195f489c3c73ae348e66fe7216926"
+        "sha256": "20a6afc1ed83354e90df8d6db2b520d2f84fccbe6c1b0f4b18cd3c11bf61c4c6"
       },
       {
         "path": "autocad-eti-ch6-3x32.mjs",
         "mode": "100644",
-        "sha256": "2e8fdeb0478b0c95eaa70755ef4dcf2be79fbf5ca7973a0eedb151fbd0d134b2"
+        "sha256": "302966ca4371aca9c2f0ad41f79567c15e65a5f7dbd4ab07386d15d4aba359f4"
       },
       {
         "path": "autocad-eti-ch8x32.mjs",
         "mode": "100644",
-        "sha256": "370f284403ee8715b8385585b8efd9bad53f6bc0789d89b25fb4aad614dd5e96"
+        "sha256": "efe87ce12d4f42b73ccf0b09cfdab60954c608e7fce9acc1b5f7a89ba66b0365"
       },
       {
         "path": "autocad-eti-eb2-3p.mjs",
         "mode": "100644",
-        "sha256": "4b566ccc516e21d4ce715183fafd7a282731627c4abfb71dbcc8bbbba0934126"
+        "sha256": "0ae2170b87d52265522e7911357b7440b521389dafb353c1dfc761c1008c57a2"
       },
       {
         "path": "autocad-eti-eb2-4p.mjs",
         "mode": "100644",
-        "sha256": "4f44ce094e1cb37430813e18f7f0d8320759776a87052fa867158bfd60c331d0"
+        "sha256": "5104dd2fcc75c867da0aae12556e6b4412eca5b7754219a72641217955c8bc35"
       },
       {
         "path": "autocad-eti-eb2s-3p.mjs",
         "mode": "100644",
-        "sha256": "6f2c0d673b804f8b3af62310fa6a49245edeac1d113abdf3b2167556f1b00efa"
+        "sha256": "e30d900a6d7a8756da5ac67c8f4e4a8fa5b86cb518f1e17125c3d21a60f28097"
       },
       {
         "path": "autocad-eti-eb2s-4p.mjs",
         "mode": "100644",
-        "sha256": "349e3d95502b2d8f6734a515fd6adc58d65f20d4f35523a1f82c8619d3bb0e0c"
+        "sha256": "5b1c06818a5e060332e27bf4d8c63da457822ee42df57ad593ff8ea05c83f587"
       },
       {
         "path": "autocad-eti-efi-2-neutral-left.mjs",
         "mode": "100644",
-        "sha256": "74322a39bdb61b538b691796fe827282d4de57e5dd5099792761490e55e6ef33"
+        "sha256": "bf8aa7a8daea55324fc5bbc19cdebe6e10c1b7e0b97156edb632dea2441ebda1"
       },
       {
         "path": "autocad-eti-efi-2-neutral-right.mjs",
         "mode": "100644",
-        "sha256": "a4a45117aab0d511b98501f9db62e14f59e5954c1c8393fb7018e449672f460d"
+        "sha256": "65e49f10a8b59d05e95e0d3dfe8792fa638f0c76f6998b97e04d99d838355750"
       },
       {
         "path": "autocad-eti-efi-4-neutral-left.mjs",
         "mode": "100644",
-        "sha256": "39ac7f22de657760d1869f81e28a2d810ae2a5f1ae919261123011ac3f5f86b0"
+        "sha256": "c66444405c68091d548c45bd7b9b9a1fdc8c8fbe694050554788386bfdec8dd8"
       },
       {
         "path": "autocad-eti-efi-4-neutral-right.mjs",
         "mode": "100644",
-        "sha256": "337fe01bd5ef43ee1f4f2afaa94af298c39054e8a9f10146543961b6f525f09b"
+        "sha256": "d6bb8851251022b0854fe7d8738e0671bd6fdeaa0149b99df1ed989be241b5ad"
       },
       {
         "path": "autocad-eti-etimat10-1p-n.mjs",
         "mode": "100644",
-        "sha256": "f801c494255bce0c7425b2263ce8a3d4359f079eee97fed512bc0daa4057687d"
+        "sha256": "1387b0772ed63c213e94f39457f80a5670ea8065ff1c6be23efb537de035637f"
       },
       {
         "path": "autocad-eti-etimat10-1p.mjs",
         "mode": "100644",
-        "sha256": "cc98cf65ad6762be5343c60126bbb7d1509cdbaad5bf1ba04b46ba627c07e1c9"
+        "sha256": "308fe68b39887233d33c7c985aa2055c2c068ab5f70d83596cbfc80728356b12"
       },
       {
         "path": "autocad-eti-etimat10-2p.mjs",
         "mode": "100644",
-        "sha256": "2995e208fdd896a4798c19b5974acbdd6ede5ab2ad12e2ae7fc90fc449de63a0"
+        "sha256": "6e796390352687b2b1b8d520fbd9d36310bf891ce18afb31b4136bd5e58ff2d4"
       },
       {
         "path": "autocad-eti-etimat10-3p-n.mjs",
         "mode": "100644",
-        "sha256": "3ff9aa6019c1aa85c4d2cea5282df3ea09d864215bd6ce39add73f3f013da225"
+        "sha256": "473bd5288b455d9bf09cbb76f653611b849e89d309d328f31395818e3155b8e6"
       },
       {
         "path": "autocad-eti-etimat10-3p.mjs",
         "mode": "100644",
-        "sha256": "3413cb5178a93a73e7a96b470e4c5eacd17e1c6daad1d592cf3b968555cf194d"
+        "sha256": "45452c673a6d2f3ee31131da16576bc72ffd880c2eccca1dc290e0e4e564c3dd"
       },
       {
         "path": "autocad-eti-etimat10-4p.mjs",
         "mode": "100644",
-        "sha256": "c051eb5578e9c984af67b772c66155f15729b528ddea98e8b926aafbf3232303"
+        "sha256": "900dcb4b0a721eb36350db39d6c2161d5ad578a58c2ebf09811bf820beb94493"
       },
       {
         "path": "autocad-eti-etimat1n-1p-n.mjs",
         "mode": "100644",
-        "sha256": "3589c76a82bc8225fa995aea1ed42a02f9fbccb47c0f1ab9bd3d687edf43ed2b"
+        "sha256": "168ce0f941d5a9551137dafb3fde37248c9261ff100a2d06fc95efda19cf668c"
       },
       {
         "path": "autocad-eti-etimat6-1p-n.mjs",
         "mode": "100644",
-        "sha256": "090b5ccd21d39b1f7ba73f4ae60b4d90e967a6cf27552c5a57baf054a37e864a"
+        "sha256": "fc80e8f732a705c472d48c8682b21f413dcf8784c50d7f9c33150fb0f139d1b5"
       },
       {
         "path": "autocad-eti-etimat6-1p.mjs",
         "mode": "100644",
-        "sha256": "35d40580ca9430d210e4f70fdd6c471f138b53f1d380a8670c7507355e6cf33c"
+        "sha256": "060448f5301b283c0ab7290fb68a644ec7ab69d909d9d6b3f0ebe8091d23a27d"
       },
       {
         "path": "autocad-eti-etimat6-2p.mjs",
         "mode": "100644",
-        "sha256": "99472d94585efdf1067bd6b9dc439b2dd098280e475a989f1f3f832fa966502e"
+        "sha256": "6ac86ab6af33fda82712ce1110c32b8c29b8e2979e2c83f856748fc02639aa88"
       },
       {
         "path": "autocad-eti-etimat6-3p-n.mjs",
         "mode": "100644",
-        "sha256": "0f7dbc0841da790267bdd11897683dff7dbd76829fc0adfed847e1037b7f43ab"
+        "sha256": "d06798c700243d2929992a92019f0f1658ca2b51e590465efbb4a02c4fdbf65e"
       },
       {
         "path": "autocad-eti-etimat6-3p.mjs",
         "mode": "100644",
-        "sha256": "f49f71a87ff2a02fbab459201492b1febf4245417c09be51196442c10ab30d50"
+        "sha256": "b72b758bc427a58ad291beb361ccd60bf99b7aeb52a1a84cee798bdfc6146175"
       },
       {
         "path": "autocad-eti-etimatp10-1p-n.mjs",
         "mode": "100644",
-        "sha256": "5a9047353ab8daf3312cd749bc01fd35669e12ffd953c38a3b582b2c09580ea1"
+        "sha256": "4fa86d8250c7fe90eaff69c18398ec568943a08ea6700d323175e9a87a27007f"
       },
       {
         "path": "autocad-eti-etimatp10-1p.mjs",
         "mode": "100644",
-        "sha256": "d9bdeac7df62fc3084a01e34af282ca8f196ddc08fc836f01014426ad629c2f4"
+        "sha256": "19718ac350c65b96d1f16bf9e3d29eea782fd43380161674d4abc2d4e91b2cc9"
       },
       {
         "path": "autocad-eti-etimatp10-2p.mjs",
         "mode": "100644",
-        "sha256": "83ae2a70cf3725574b0bf14d3cf7d1214d4f54a0c8eeae69f3d4fb69a110f4a4"
+        "sha256": "924003a0e421571639f3b0dd628744d55c62f59d9fabb228e72e9c2fd9bf3bd0"
       },
       {
         "path": "autocad-eti-etimatp10-3p-n.mjs",
         "mode": "100644",
-        "sha256": "ccdf267ca935413e83c303de6e109c3727cdef3f9bc49a3b841d1f108bf0fb34"
+        "sha256": "67c56290970cb449f627e999f073c04e8e3ba1d5b1eaa906554ba245fd75befe"
       },
       {
         "path": "autocad-eti-etimatp10-3p.mjs",
         "mode": "100644",
-        "sha256": "7e45fcd66a70a5c806d5bc131b34ce8849de5b56f3a786cb7c5f50a993564960"
+        "sha256": "f4fa26e5e220aa0829dd266ff73d6e40c811cff0a427ae7f81638dc58abfab4d"
       },
       {
         "path": "autocad-eti-etimatp10-dc-1p.mjs",
         "mode": "100644",
-        "sha256": "0632a054ceee23fccaf5588ed9b3ff62a5c44541c74e6cae4c62017c4639d567"
+        "sha256": "cf1bc0ee825d7e40a6b7bf1f5ff64ca52d659e874026e44fb069a1c699f6f8ac"
       },
       {
         "path": "autocad-eti-etimatp10-dc-2p.mjs",
         "mode": "100644",
-        "sha256": "38004f1df3ce0e089d8fc95c1513df3bb095bb376df5f8b774cf50c808d57e19"
+        "sha256": "b20dea48838ee82fc8730be29e90864109f70b0e430a44953b55a08d03711e2f"
       },
       {
         "path": "autocad-eti-etimatp10-qc-3p-n.mjs",
         "mode": "100644",
-        "sha256": "60e30b515e3200389a12124726aef43da7659400f295ad2f274c47bce73c8a12"
+        "sha256": "b60e9873ae8774fe9728483ebd986f1df4de1fb8ef18d4b8b2cde96a3dbd72b4"
       },
       {
         "path": "autocad-eti-etimatp6-1p-n.mjs",
         "mode": "100644",
-        "sha256": "d04493602469e02f9865f08bff213f75d4e7643b482aff6e4cd520de68712173"
+        "sha256": "472666672a81a8faa6debb9898b24e86efa746710cf2e979dcc558476e0e3015"
       },
       {
         "path": "autocad-eti-etimatp6-1p.mjs",
         "mode": "100644",
-        "sha256": "21db95dcfae4c6582d4afb68d4ba32a703195f66368597a4c0d393fff270edab"
+        "sha256": "33cdd4e20054f13de1804c7f56f476fe91e56f8de28205bf2eaeb21c49ab1945"
       },
       {
         "path": "autocad-eti-etimatp6-2p.mjs",
         "mode": "100644",
-        "sha256": "3e9dd79aeeaf6b8cf62a3b1f0d519c8fcdff0e109f376b17f89d8e484938fe61"
+        "sha256": "0b92e82eb60dd2ffab8497f3ec48c1048429765701b7138f99279c14e1599ea5"
       },
       {
         "path": "autocad-eti-etimatp6-3p-n.mjs",
         "mode": "100644",
-        "sha256": "a9601e00b54b1c456ec8c86b98744b0de4826f7eef8621c4203a8b1ffdf55c30"
+        "sha256": "045dff4e4cccdea4460e45dbfdd18a9800e9fadce11af6f682712a8f8ab1fe6c"
       },
       {
         "path": "autocad-eti-etimatp6-3p.mjs",
         "mode": "100644",
-        "sha256": "85b2a07cc5dc9391cd87ec1606054d91107d0420cfa4b44ccbcd01a731abad2f"
+        "sha256": "e2098c60c9a510c71ee2a965fc5791e3f0e95534935bdd75edf7624900ad317d"
       },
       {
         "path": "autocad-eti-fuse-bases-1p.mjs",
         "mode": "100644",
-        "sha256": "404c66d5fa18aa867a1008b1bcbc8921ed44b421bbc51de323ea43f0dfb492fc"
+        "sha256": "e6a1e819abb8cfe635c691713f4c3f17354abcd287acf54369cd7513079510bd"
       },
       {
         "path": "autocad-eti-fuse-bases-3p.mjs",
         "mode": "100644",
-        "sha256": "4c2b325993510a94e394f3351d1d08b0cd3a60a9f07300e0fc5984a32b318ab4"
+        "sha256": "c172301ba5efbffc9372fdee82969073954da774efd366922190433277c6a99b"
       },
       {
         "path": "autocad-eti-fuse-holders.mjs",
         "mode": "100644",
-        "sha256": "b11a4458f25f4bd954fc0b5df639a3ae305af3cd0d8fc59c0672f1d0d04d45cc"
+        "sha256": "42f48bc336d66719642df92d76981a14246a110d09f2d36451b6a28d0821d920"
       },
       {
         "path": "autocad-eti-green-protect-ch-in.mjs",
         "mode": "100644",
-        "sha256": "eb1cfa67cb1ac15935fd27e98a564eae5132afc530dff2b270e3aa369df21c73"
+        "sha256": "52373a0f850cbd73cc7e014628f839075b91b37fedccfbeebe2b46f331cf1f64"
       },
       {
         "path": "autocad-eti-green-protect-ch-su.mjs",
         "mode": "100644",
-        "sha256": "ea1b9ef6cea46ccef27dd633d08400c7ddd3b10d1fc8df736877f615193b55af"
+        "sha256": "2fbbee3d4c065de46d1b9646793da589025e3c6004632eb7adec21bb27c13c3c"
       },
       {
         "path": "autocad-eti-green-protect-ch.mjs",
         "mode": "100644",
-        "sha256": "1818454d28928697c1ba3c6afe75be93fa062d6f6922b2c7e31d365cfbfc7331"
+        "sha256": "2a71d66b5129dd8f9465313a77e4a228664ab728c9417d477774c8ab61f7f4bc"
       },
       {
         "path": "autocad-eti-green-protect-nh-g.mjs",
         "mode": "100644",
-        "sha256": "f26f5ed67c09790eda0f880d7ec5b4d54af58e0cc4fe77cd043d5bb916be2d33"
+        "sha256": "96fdd5568d6477edbfa98d46b28f052e277a4b2fea6439756fb37aebb1807844"
       },
       {
         "path": "autocad-eti-green-protect-nh-s.mjs",
         "mode": "100644",
-        "sha256": "242ba97f108710d34669261ff7c7ef54dddc03d9aa302d7aeae92284389c3c90"
+        "sha256": "0fcfd90819fe6464b7d3fb39e1204a1d23599f94e898fe742464630bb6680c98"
       },
       {
         "path": "autocad-eti-green-protect-nh-u.mjs",
         "mode": "100644",
-        "sha256": "a2674ce677c8813701c66f4295971b5a0844d3067b79f38d34f12787423dfadc"
+        "sha256": "7696848ff93162010ec741fcd99b9afb47cc58aba7214cfbefc243ad12c7344a"
       },
       {
         "path": "autocad-eti-green-protect-nh.mjs",
         "mode": "100644",
-        "sha256": "18d0e6c88cea3f6a7d41e449ec1ed8e1ff51e382070e5df83ef245f41c7efbbe"
+        "sha256": "095a0f8bc9051e6ea0eaa561637d4be8e52fe3bb38aebeaff45ab16d4fe2f11e"
       },
       {
         "path": "autocad-eti-kzs1m-fn-1p-n.mjs",
         "mode": "100644",
-        "sha256": "250876661b5d1128d8aa377a9ec40d634f6bb70afd3b1b4be7a51075a6802612"
+        "sha256": "116e96358c29357120491bb52e5d56f8ce8c7099cf35418f3792e3972f8efb9e"
       },
       {
         "path": "autocad-eti-kzs1m-uni-1p-n.mjs",
         "mode": "100644",
-        "sha256": "2bf6ac2aaa0ff41c4d102404852ab01c05744282523d6cf4a641fdf8cb835bbc"
+        "sha256": "97efcf4c63e1c1f4a03d5659e212c0e81042a49b743deebab471fc6b0d40a72b"
       },
       {
         "path": "autocad-eti-kzs2m-1p-n.mjs",
         "mode": "100644",
-        "sha256": "082d084b9f48d3d2cdd29107edad0bcf61f747e7ee4f206a04784dc6b39b71b3"
+        "sha256": "293587acf429e198ac36088ab5559c87121731adf40da022d013621edceb45fe"
       },
       {
         "path": "autocad-eti-kzs2m2p-2p.mjs",
         "mode": "100644",
-        "sha256": "a57cd354634b65be84508f8e3dd06651c43f86cbddd87ba5feb9f459dd906ba9"
+        "sha256": "718fd3ca0f482e41607fe7043df83c92a581c26c7625598a758a871291542f5f"
       },
       {
         "path": "autocad-eti-kzs4m-2p.mjs",
         "mode": "100644",
-        "sha256": "091975c7cdc9b186720647b11eabd9a22275ea88e05c7ad8dca42dc881fc0a08"
+        "sha256": "8fd5cdb487d2db9de9b17222c6f2fb0ce875a24ef706859add5c2861a54bb084"
       },
       {
         "path": "autocad-eti-kzs4m-3p-n.mjs",
         "mode": "100644",
-        "sha256": "f2639bf70c704c0eb59189b85f53be9410a6c7571efdf6b4d71d548e6051e98b"
+        "sha256": "ac869c32e057f7fdb8c44144e5a5d7fcb5f9c39fdde57b6c57127eba771b742a"
       },
       {
         "path": "autocad-eti-kzs4m-3p.mjs",
         "mode": "100644",
-        "sha256": "8d13da8a70667ea9a132821276440bc2ddb7aae314541f3a2bb08da415e0e0ca"
+        "sha256": "be83bc8fe9011c54e5ecaa301732b44973a8354a35b4f02572d20482377ca9ce"
       },
       {
         "path": "autocad-eti-kzsafdd-2p.mjs",
         "mode": "100644",
-        "sha256": "62ac5ab2163c424f6efc2559b57d812be41a395a2c265657cbae4e0285116cdf"
+        "sha256": "b90586e7d52b32d2ab5de06d8fa4fe572271fd5518a09fc2eebcfff4c2c14b2a"
       },
       {
         "path": "autocad-eti-lpc-capacitors.mjs",
         "mode": "100644",
-        "sha256": "197bf0ed065aa6e20c569f3c71c0d90b3a921bcc3d5df437ecb744db4571baa0"
+        "sha256": "0dd5bd66fa79d85f51ff1fd5caf2bb02bfd80338c9c0f288219ab861e7c4a2fb"
       },
       {
         "path": "autocad-eti-medium-voltage-1.mjs",
         "mode": "100644",
-        "sha256": "a08afe0ed539d2cbb523f480cd9d4b75e5c675a9929157a5f75ecbf676d4afa9"
+        "sha256": "cd41aecbc8199ae6c39be0673b83a5e200d10a648ce0853fd91f8b96f5849786"
       },
       {
         "path": "autocad-eti-medium-voltage-2.mjs",
         "mode": "100644",
-        "sha256": "0f8d69edf46ab85a5be96805cefa459c85f1f4475a605f826ed469f79b2bf91c"
+        "sha256": "fe21cdf8bfed3761af16337edd21067aca857ac56a495bb381d9c36db8fc1a90"
       },
       {
         "path": "autocad-eti-medium-voltage-3.mjs",
         "mode": "100644",
-        "sha256": "e0e8c23445e5511ee5116998a63933a69080ed14d6e4f2b5fc6c5f54a93cdb01"
+        "sha256": "830c5412fe774a86fbf6d155528d55a85af13567ee643168bda022f1f4c8a6c6"
       },
       {
         "path": "autocad-eti-medium-voltage-4.mjs",
         "mode": "100644",
-        "sha256": "29922074d2892a472fb4ac0a2ba08fbfec4a240a5cfc492976184ae2923b3de6"
+        "sha256": "c5ceb1be2730165f4b5978976639ae618d77f00402f43d0dba37f1fe8dbefb1a"
       },
       {
         "path": "autocad-eti-medium-voltage-5.mjs",
         "mode": "100644",
-        "sha256": "14cbf8a53eec526b2d62a3ee5b88dff51e26718667d7bddc7dd4f2266b94a13a"
+        "sha256": "0c303a8371a2ce9b00ff42242cddedf3965a076ea70c38c2680e08cc3fb1ee59"
       },
       {
         "path": "autocad-eti-nh-xl.mjs",
         "mode": "100644",
-        "sha256": "ae4351910a8cb9ac04c48805802ec666ae721cf041aa7e48ebe3d093cdbffdda"
+        "sha256": "4e1ad7d90ca101ce542d3e832ef92380753c7ac98eaf55fb672608a7f700c3fd"
       },
       {
         "path": "autocad-eti-nh0.mjs",
         "mode": "100644",
-        "sha256": "1a2e38da488fae2578bd85a781c1461d06e6704fac1e7d4c1c0bf1eb93ab967c"
+        "sha256": "541feac2a44650b23432f78420c1c67da046aef16537533221782f3ea46e4328"
       },
       {
         "path": "autocad-eti-nh00.mjs",
         "mode": "100644",
-        "sha256": "d7f330badc3dadd00b632cd8bcc4f885cdfebe87607f944128661e90b5eb6b6d"
+        "sha256": "a12cd5de624a5bff3b84f0606c3004cc4b63e9276579620bc00c9e6b7c729dd8"
       },
       {
         "path": "autocad-eti-nh000.mjs",
         "mode": "100644",
-        "sha256": "99611c3d88fd64a2938c965adce530b2653fb1605daabda11a32b80acb7b04f4"
+        "sha256": "ad1f52c8b3e8239b1de25075e33ee72493a2e6e98e1d220b1990b03153e67730"
       },
       {
         "path": "autocad-eti-nh1-k.mjs",
         "mode": "100644",
-        "sha256": "ac49d733b80a56662201c066eb55d2eb57c6ac300f1c243d1cc1cdc30d877b46"
+        "sha256": "081d39d16cd4bbbc61de4fc5dd2a26d8d7876fafb964346b7afe86e3212fd85c"
       },
       {
         "path": "autocad-eti-nh1.mjs",
         "mode": "100644",
-        "sha256": "c05a6be6d456043e525c1adc607ee517cdf45e5496d32f227929127acaf274d3"
+        "sha256": "fa35339fe5826dcb8d2a29a9d8dc1cf159a8893bfd6ed9c2787321d1e4e79428"
       },
       {
         "path": "autocad-eti-nh1c.mjs",
         "mode": "100644",
-        "sha256": "bdc1713d69acdc3b878f544918a9efece0f928c60ba9330fdc5b58fd4ad3ad27"
+        "sha256": "4799c98b109ae78e48cb3ff0c15852a4dd210f056f5a3364a229056503473622"
       },
       {
         "path": "autocad-eti-nh2-k.mjs",
         "mode": "100644",
-        "sha256": "9820d056b09a5af8d4b87460331f310fc89e745c176bb53df916dd9918bde2fa"
+        "sha256": "072d71fca4d0236c7bfbe81cc387657357c04472a5077d370cbb411dd8810224"
       },
       {
         "path": "autocad-eti-nh2.mjs",
         "mode": "100644",
-        "sha256": "0448716e758cd753256e30342ef0bf4609371df38d94733fbef92d4615497b4c"
+        "sha256": "0645c2f12389bfb4df810c3157fff0b70560e4bb6463fc7bf5fa0162633357ec"
       },
       {
         "path": "autocad-eti-nh2c.mjs",
         "mode": "100644",
-        "sha256": "fda576f5d9b09650d2754090b34afdde9f537ad772e3add408a6624d069381d1"
+        "sha256": "dbf64cce1cfdb375c1d08e2ea13fefe3f9dbc0eb3272f8fb92d78bbdb5e0dde8"
       },
       {
         "path": "autocad-eti-nh3-k.mjs",
         "mode": "100644",
-        "sha256": "c2d8f29a7560a9e0667c84bc14e21428c06e45985ebfd2186fd0e9f988660b8a"
+        "sha256": "33755b2451db281d1dd67b63bad81c22a11e5ba100b02376837790020d99fc09"
       },
       {
         "path": "autocad-eti-nh3.mjs",
         "mode": "100644",
-        "sha256": "ccadf2521d60b813517df3ea143ce0e1e85dd17b39c9d439cdd96a3fcfe01ecb"
+        "sha256": "d2f18b36dee05897c680bd4fceec8a30ab794c479aa3d788ef4b3e5550f45d15"
       },
       {
         "path": "autocad-eti-nh3c.mjs",
         "mode": "100644",
-        "sha256": "41fffcb2be87cf9df5cc82b1b903215845ee720542508540a0186c23344b6456"
+        "sha256": "282c2140e1cf7e3c96c63001a67afddba12deea2f1b8981242b12efd9c2f4744"
       },
       {
         "path": "autocad-eti-nh4.mjs",
         "mode": "100644",
-        "sha256": "dec1aca0292014493baec52f64bc7cdf2fbec3cec1d80f6f18d97843859be83e"
+        "sha256": "8bb49f40e04615a88f9d2ebd25131dae05f2672bd7ab4ee86c68c41c934548cd"
       },
       {
         "path": "autocad-eti-nh4a.mjs",
         "mode": "100644",
-        "sha256": "0d2519971e8a0fb4962ed1b4c030bb8bd5c48489aa3cf9485a41f00175ba230e"
+        "sha256": "807312e3be4e3e79cc2d811236cf363721d24149e111980439428ad4a3fe9c46"
       },
       {
         "path": "autocad-eti-nhs1-110.mjs",
         "mode": "100644",
-        "sha256": "974b06039d4104ac56e6360b601b4e79a447081568d7e77ac33d77255efd1c00"
+        "sha256": "3df7fe7a61a76f61488ead96f3d9605115777a555df169ef15eda7eb953b312d"
       },
       {
         "path": "autocad-eti-nhs2-110.mjs",
         "mode": "100644",
-        "sha256": "3c01de51429502482bf6e80352875e199f937fe195d23acbf2a09a0bc4a0acea"
+        "sha256": "ceef65fd1f4745b27589b50d7a01a94387dc63e8bab1c3ee66087633607a98b8"
       },
       {
         "path": "autocad-eti-nhs3-110.mjs",
         "mode": "100644",
-        "sha256": "a051f25229c25bda5e137c7f4ae5b94a569dec47c1c19dc26c4f527294aae900"
+        "sha256": "748d37300978a4caf74a7ec6f1bc34f05470bd720d0b68c785756c7475c17571"
       },
       {
         "path": "autocad-eti-semiconductor-ch10x38.mjs",
         "mode": "100644",
-        "sha256": "d8cf6342fd172cdafcd4109a827dfebeed280c85d51a1f20ef85be7da924ddeb"
+        "sha256": "d7b5fac05d1a2d41367534bf86a120fb4398da4d69e3f98bd25f8b5bb07d9b1a"
       },
       {
         "path": "autocad-eti-semiconductor-ch10x38su.mjs",
         "mode": "100644",
-        "sha256": "00fd6369a722f982c6842155b044a3b8c478111627360ce6df5d423ee781f040"
+        "sha256": "02a3f6087db7aa6378692ccb80bcd21f0d632a7d2d2bdbf5c95b76b1a5b141bd"
       },
       {
         "path": "autocad-eti-semiconductor-ch10x85.mjs",
         "mode": "100644",
-        "sha256": "e0433b2f2deb9a6315b58d40e14a92cb6bb35e3d6548cbd2a42d80b96d81fd14"
+        "sha256": "876d6d146ff57b5b694da85ef72a4fc9fbbd12b110cef8fdd7624fc0eba10c68"
       },
       {
         "path": "autocad-eti-semiconductor-ch10x85su.mjs",
         "mode": "100644",
-        "sha256": "4a65903880507be49adecab16e778e4e02f9d135636a84635b138a9f13e69c7a"
+        "sha256": "4534f29d365539d547f1b7a7770a3adc52345652a3f333017a2adb589f8c479d"
       },
       {
         "path": "autocad-eti-semiconductor-ch14x51-p.mjs",
         "mode": "100644",
-        "sha256": "42446bfe5c6684d083c936a2ddf288d1c6e1a1f6d0844fa0b42dd7cc18c9070c"
+        "sha256": "d991b75dd70d286f58c483b3ed88e73c86787e4146079dffaff37d17976ad5ea"
       },
       {
         "path": "autocad-eti-semiconductor-ch14x51.mjs",
         "mode": "100644",
-        "sha256": "91ed3a107836220968a7feaa4c0c0e6fb06a5c161e23ddfc8b6cf8340d1cdcf3"
+        "sha256": "6fbfc36187162b43c4d9dd78662f74116d6f034dbb4c046586be3d4f595213b2"
       },
       {
         "path": "autocad-eti-semiconductor-ch22x58-p.mjs",
         "mode": "100644",
-        "sha256": "2befa8028b9fbfb5e0c00ccde0d89ff9543c8c9f2d9f67695426cedbe30e0858"
+        "sha256": "341439eeec364a37c09aca931c31b8262407aa40e40988d99a6a1f092ba8217c"
       },
       {
         "path": "autocad-eti-semiconductor-ch22x58.mjs",
         "mode": "100644",
-        "sha256": "103a3492d5e77112ca025ffd16b6e37d098ec9c5240136292bc8f5052e6db51c"
+        "sha256": "50b17c5eb381edb2d921a2c2f3a8e9fa7e2de4e9aacdee32ddc27f9a93a2fa1c"
       },
       {
         "path": "autocad-eti-semiconductor-green-protect-nh-e-indicator.mjs",
         "mode": "100644",
-        "sha256": "2ef02c64f8cd230073d5705d763e9ae54ffd10e302fcf60a34b6ca3354f2bd3e"
+        "sha256": "d234acf7d25711e209e1e69a88d1d8c929b0df8abcb9442a27e28198e2ffead1"
       },
       {
         "path": "autocad-eti-semiconductor-green-protect-nh-e.mjs",
         "mode": "100644",
-        "sha256": "74defb88e16210b31cf9d505108ae415a56675e9b178a828669fc9211fd43b30"
+        "sha256": "867a2c9666ed94295080fe9bca627360281f78ea1482ad3bbeb538a1fac8c3e4"
       },
       {
         "path": "autocad-eti-semiconductor-green-protect-nh-g-indicator.mjs",
         "mode": "100644",
-        "sha256": "a025f0817c014448ed6ed80fdcce3155c5d2d955d4d7733aeb135cc256ee6848"
+        "sha256": "fb34770c45806e41e4cd896e424daafab810a96935a03711f0c8c908ea006bd9"
       },
       {
         "path": "autocad-eti-semiconductor-green-protect-nh-g.mjs",
         "mode": "100644",
-        "sha256": "201e2459231899da371f7c687e1c071ea6f48cbb1db69871eddf95e22fca8622"
+        "sha256": "e0acaf705bd5eec65d2bca90f5b86e6dff2e3c802ce1c8fbfba2244a9942cfbc"
       },
       {
         "path": "autocad-eti-semiconductor-green-protect-nh-s-indicator.mjs",
         "mode": "100644",
-        "sha256": "4d0cb17b2e85cda42b54665155fbc43e5a0d7d6310f7e2282c9a6ae87ee20110"
+        "sha256": "a9ce0f37c6a89ee1913ebc06fe72e3727ef398d06a7d2ef2d6821f9d1503ad17"
       },
       {
         "path": "autocad-eti-semiconductor-green-protect-nh-s.mjs",
         "mode": "100644",
-        "sha256": "cbf842f97b2d72bfb41ad6d9b322da30dc1fee96f14ea80c2f94e61b5c43ab44"
+        "sha256": "4f6898c0b5716e5167cea7619fc07619ce159456ef63ca1dacb1ba52419b5c23"
       },
       {
         "path": "autocad-eti-semiconductor-green-protect-nh-u-indicator.mjs",
         "mode": "100644",
-        "sha256": "1cd4cca34da494aa9db244832453ae562c09f6112427810d1c701999eba8caa9"
+        "sha256": "e325549a94f4dc4b7f2b615e2246a76a2a0922b823a32eaa78e225cfab55d539"
       },
       {
         "path": "autocad-eti-semiconductor-green-protect-nh-u.mjs",
         "mode": "100644",
-        "sha256": "f15aa8b041bfbac5c175616fd04f593036c4f995ef9144cfb62dc0825a975581"
+        "sha256": "6a7e27f6ef39e405c182ddcebe4636839b565d025d792c06f47548aa9a0df18f"
       },
       {
         "path": "autocad-eti-semiconductor-green-protect-nh.mjs",
         "mode": "100644",
-        "sha256": "d3919e59c50e0ccf7402933ccf562bcac11d8316492f5db58f757261db23cfd6"
+        "sha256": "4e5f72a2d05a80e61215655a11203a13677e9b7fc6f0b2cf6e5110d6785c3c6b"
       },
       {
         "path": "autocad-eti-semiconductor-ultraquick-bolted-lug.mjs",
         "mode": "100644",
-        "sha256": "6d5c19f5ccdb314be83205d0acb75a8461271d417bc9d62fda92fe8907a5c02c"
+        "sha256": "9182592cf589d3e5ded8cc4c107a3b3be9308b42a5f891d9880680fe4eee8164"
       },
       {
         "path": "autocad-eti-semiconductor-ultraquick-knife-blade.mjs",
         "mode": "100644",
-        "sha256": "fce88be574f17174167aa35b96a1c1e4825058411697e25e1d79461698fad98e"
+        "sha256": "aaf56fc2f9535015f0469fef807c9189fc8aebaef6079807864f071daf1612f8"
       },
       {
         "path": "autocad-eti-semiconductor-ultraquick-slotted-blade.mjs",
         "mode": "100644",
-        "sha256": "7783f8259b5de03f891eec109f314a29119fdd378abfef101c5fbc777cee2ae3"
+        "sha256": "bf30195f3542dfff3458aeab1830f8566076e067dedbdcfe3e3b157e88bb5196"
       },
       {
         "path": "autocad-eti-semiconductor-ultraquick-threaded-stud.mjs",
         "mode": "100644",
-        "sha256": "78c261b5eaed02f29372dc5cba8f6c06c046542f9a204a35dec2077b56c08678"
+        "sha256": "22bd6698ddc37a2bb5fc7a1f7ede6752dbffac8c5702a0fe32256375f97d6ca2"
       },
       {
         "path": "autocad-eti-semiconductor-ultraquick-threaded-terminal.mjs",
         "mode": "100644",
-        "sha256": "319765a854785ef5223029da2d5959d00fa6e75998c43618c045354a45db1e69"
+        "sha256": "142f64ca7da27dfefe618c85941d47c7bad7b58956e619b9b206cf55f1448a9b"
       },
       {
         "path": "autocad-eti-spd-legacy-1.mjs",
         "mode": "100644",
-        "sha256": "bf5258f9e496b1d3d4eed90f88f7cd783e45aad2bdaf0a989cefabe3818bdb7d"
+        "sha256": "c4b8fb9ee2a3046b01c281b7ebc2cf4ec0ec5759f626baf378936d9237eb0cb6"
       },
       {
         "path": "autocad-eti-spd-modular-1.mjs",
         "mode": "100644",
-        "sha256": "aabe0f8f29436fed48406a601a9a629488c2f7060c58102d2eb03507deff1f16"
+        "sha256": "18486b7620ceac71714d632321fc26c1709b23da4af7c4392e80019df1e590b6"
       },
       {
         "path": "autocad-eti-spd-overhead-1.mjs",
         "mode": "100644",
-        "sha256": "c571e651607a676cfd0e6f695b57bea00e8e1bf645c9c96891c50b98332d284d"
+        "sha256": "4c100b00d920df7f6c35cbe907e052b049cf475fc944b12600e853bdaf79644a"
       },
       {
         "path": "autocad-eti-spd-overhead-2.mjs",
         "mode": "100644",
-        "sha256": "aea385707b9d171aa18901ba1b335c8bc72aa0c71de37216b8402b4dfc52ea85"
+        "sha256": "0e788c340da76f0a3a210339cec909c20112571cabbbefa96225b99ba74e3101"
       },
       {
         "path": "autocad-eti-spd-overhead-3.mjs",
         "mode": "100644",
-        "sha256": "1c48de1a8c0323b146911f89848f36f1b088c5a27580307cd84330eb7a81e2b2"
+        "sha256": "61192e28dea84d8458429e85b75ea59e085b7af24ed83012aace5bef9c3e5f5f"
       },
       {
         "path": "autocad-eti-transformer-euro-center-tap.mjs",
         "mode": "100644",
-        "sha256": "866f49721228abc034976d80a3b3a2ce8dfb26b75091a6a991a58663b7ebd883"
+        "sha256": "574311ee46f070716ef8029f5b18add508a79c549030d54c03623eddc3391e7f"
       },
       {
         "path": "autocad-eti-transformer-euro-dual.mjs",
         "mode": "100644",
-        "sha256": "c522964489c31af518215f121f64c070190bc86463683490695bc6ad0fbd90bc"
+        "sha256": "6da64692da0d0dd8f534f79e44de1c060e865ac95bcf6ba6e394688be43eb638"
       },
       {
         "path": "autocad-eti-transformer-standard-center-tap.mjs",
         "mode": "100644",
-        "sha256": "327a63c57a04b8a6d0d6b8220cccbfdbc3496b63cd23ce615f948ec2409189dc"
+        "sha256": "96d4cc92ccfb391ec119cc6ef8b9b25c0d5654b8bc8e472e92a18f12574f40fc"
       },
       {
         "path": "autocad-eti-transformer-standard-single.mjs",
         "mode": "100644",
-        "sha256": "179e6671b8e5ae9d784d30ff5d1d2e66d3bd46b109d2614217867b14a761a0b9"
+        "sha256": "3b227f7a7d0fe133aeeffdca3d8289fbfc052211b6660aa125d013aedccd0b71"
       },
       {
         "path": "autocad-finder-series40-part-2.mjs",
         "mode": "100644",
-        "sha256": "3adb511161756c1003541d9a92a073a863cee16329336d3a8dc290e5815b8dbc"
+        "sha256": "8f94bed253e2fdfa37850b1ac3df59c0c9281cfdbb7aa98cacc24159467b26ef"
       },
       {
         "path": "autocad-finder-series40-part-3.mjs",
         "mode": "100644",
-        "sha256": "8bc540e2edabfc0f2dc3e03714453fc840d3919fc7e9c042679d52cf7f342a72"
+        "sha256": "7fb25346446a417f7b83abf27426f19cb8725af3cce0b99ed0f06c19e92fdef2"
       },
       {
         "path": "autocad-finder-series40-part-4.mjs",
         "mode": "100644",
-        "sha256": "28da9757eba7af2dccf5d6f28241ccc03a7ccdce64b57e4ba0a1c3d4aa01436d"
+        "sha256": "f718ae4c8af68df19b0f05a3ab740a5a7ab2047b74e1204cf41d836d67d7d0e1"
       },
       {
         "path": "autocad-finder-series40-part-5.mjs",
         "mode": "100644",
-        "sha256": "8e7e4f989a9da9d56e9b4239b2e874ab6d2cf767e1c3c69c9e4768c92fd21edc"
+        "sha256": "0bb300e308538db179b34e27a153e5de9c333c9c2acdbdac79aa97f383e67669"
       },
       {
         "path": "autocad-finder-series40-part-6.mjs",
         "mode": "100644",
-        "sha256": "77b8544a590cb142102297d1cbea5ae6de9beab9fc3d0b6fb7594f904bdf5724"
+        "sha256": "21ee61c811417e7904686784fe0f36630a9956bb40c0bceb30a701a3f4d3df10"
       },
       {
         "path": "autocad-finder-series40.mjs",
         "mode": "100644",
-        "sha256": "f9239bcef920510db32127c9cdf75bd5f7fb974d6995a46e9384fb1c7d259e9b"
+        "sha256": "1d51a7335f7621050ea500753b924822084e79c9dd27d31fb0e30eda2f4edbea"
       },
       {
         "path": "autocad-finder-series41.mjs",
         "mode": "100644",
-        "sha256": "b9da2a3480f48fd9af03b014002c239eb80d34116b2a0d1504652e48fd135511"
+        "sha256": "2ce2665a21935b90fc9510a2b8131601fd479227481a23cc4b6ab3f462b6ec41"
       },
       {
         "path": "autocad-finder-series43.mjs",
         "mode": "100644",
-        "sha256": "7880c18affe15ceaf7d3094c4a5818f237c7399ebe40f339208de8b95ff5eedf"
+        "sha256": "347e267ce07da38223dc5d259304194a4f9162e7e288551954169b1625e4a0b2"
       },
       {
         "path": "autocad-finder-series45.mjs",
         "mode": "100644",
-        "sha256": "fe2d4248fce8cd9b4fd2e3f49037f9b1e5236d885cc5d4cb790d51f2663453aa"
+        "sha256": "99cab7c372237974f5db33a8c8a74afbc98149410c471aac07c82d5032f52065"
       },
       {
         "path": "autocad-finder-series46.mjs",
         "mode": "100644",
-        "sha256": "0353f6b2cdfb5c4f149b4fcb5612bb07ae4d20980554b67f3170b048743cde03"
+        "sha256": "7b3525e3a48a531cab574a5b83f1b44e58e81dd67dcbfbf6221eb7862264b7f7"
       },
       {
         "path": "autocad-finder-series55-part-2.mjs",
         "mode": "100644",
-        "sha256": "200afaec5c50ed608673fd95103a90b0ef3ba581f06ebef0a393bd98c49a27aa"
+        "sha256": "ecd3ee3f4d249d7f620cfdc139cb241b55b36c3aa643199436ea3b30a45111b2"
       },
       {
         "path": "autocad-finder-series55-part-3.mjs",
         "mode": "100644",
-        "sha256": "e2483dd06dc75a63a1be798835eb8faf5e10f4bd9699653bd7c3e1436b3e7458"
+        "sha256": "3bf185e6e7df9d189b376be3eac2c733e67941085c19aa54f15bdac31fe82806"
       },
       {
         "path": "autocad-finder-series55-part-4.mjs",
         "mode": "100644",
-        "sha256": "8d4dd40190547630237f9350380ec8c2d73261cd83a7bfdd13200f07865ef7f2"
+        "sha256": "a8332af3c27a88e8e7d54cb33549709433d41022e02bf0bf13ae6badc6e4d79a"
       },
       {
         "path": "autocad-finder-series55-part-5.mjs",
         "mode": "100644",
-        "sha256": "d8e2796e301c513078ff229a387d5ee9d5bb92dba9216dc3b8c469b1c52be074"
+        "sha256": "69282c9b1a6a7483a93cb37e0cc3ef64a16f4a2960f497a2eaffe5f24dffa822"
       },
       {
         "path": "autocad-finder-series55-part-6.mjs",
         "mode": "100644",
-        "sha256": "af790e9b863dae78134b2482d98ffb577c011f87314db711cfd240bdbf5ef3ef"
+        "sha256": "9b6001ec7c6663c4217d0eddc8ba6a3aa47330bf9c63e559f5923ccd5c5a3df3"
       },
       {
         "path": "autocad-finder-series55.mjs",
         "mode": "100644",
-        "sha256": "e228981e0d8151b0b5894b17faa95dd839d2c6003832f04380cfb90c776828d0"
+        "sha256": "39fa54ae4317c16775b2751a641da01110836521fe2f72657f93a991f40966a5"
       },
       {
         "path": "autocad-finder-series56-part-2.mjs",
         "mode": "100644",
-        "sha256": "50f7f132ce5d0bdbf3ca4b3cda829ab9992f69c6fb5f81f897933c46c1652b52"
+        "sha256": "3694c7d31753e4033837cf9e950b48e9ad970f9f0e290483b9c5b0124352b74d"
       },
       {
         "path": "autocad-finder-series56.mjs",
         "mode": "100644",
-        "sha256": "829b1a461509e90ceed1e365d91220c1cdd336258a79b2cd3b559b7c0d678c73"
+        "sha256": "4c44d7eb43b73c72cab8e8ce9e4c6acde30b78dded955a10f5f5279e0fa0caf3"
       },
       {
         "path": "autocad-finder-series60-part-2.mjs",
         "mode": "100644",
-        "sha256": "b92e6e20d47222d43d182276fe188ae071bf6a655eb269a4521590c32027c5fd"
+        "sha256": "b5d9a999c2e630a22d79898f17d85866f01ffea58d01518a4863844743e2f9bb"
       },
       {
         "path": "autocad-finder-series60-part-3.mjs",
         "mode": "100644",
-        "sha256": "9c2480c952f066b0d1e3d0b02914b64e85bcee4b7b5011a088444fdca6376dea"
+        "sha256": "cb3883e5e03f0428001307e56a22703b7d959419619ce27778ef57bc22205138"
       },
       {
         "path": "autocad-finder-series60.mjs",
         "mode": "100644",
-        "sha256": "ab946fa8c1053202ebf1f1e8e86d721ab60fc80d8facf8533974f2542b4cbb52"
+        "sha256": "bb1458a2765d5fe3d7c9a7b50a6b5400fe40371fd5db1548d97283cce778456f"
       },
       {
         "path": "autocad-finder-series62-part-2.mjs",
         "mode": "100644",
-        "sha256": "25e1a09f0c969a446eb1ad40e24f435608b907619320e638842db9d38fd2d75b"
+        "sha256": "e550c936a1d01d76c7915a9c9ab8d56e72bc2eca897ec234b58d3ba736379d93"
       },
       {
         "path": "autocad-finder-series62.mjs",
         "mode": "100644",
-        "sha256": "a521bd3a3c6d5d3ff75aafb0b67579d1550568b9d189245e8bd75ddca825356e"
+        "sha256": "3baa2aa6aee59587c2ee640c8e1138d79d984ce848d57dc0463a7bba4f74cc9c"
       },
       {
         "path": "autocad-finder-series66.mjs",
         "mode": "100644",
-        "sha256": "bb768cef9e7dc95b4dc4bb61ad635010b4c962fc558f1820f81b5f810fde705a"
+        "sha256": "238db0ed03b616decf01e7cda120133a27637325c756d5cbba9702874134d0c2"
       },
       {
         "path": "autocad-import-pin-layouts.mjs",
         "mode": "100644",
-        "sha256": "4315b5217e423c95362436a1fcc798d7ca31b3f046b762084786601fd11f67d0"
+        "sha256": "4d950362e41247cf604af844c37fec48ea0496d492eb70f1ec48a7a8f1c03dbd"
       },
       {
         "path": "autocad-industrial-devices.mjs",
         "mode": "100644",
-        "sha256": "cba47380d9725233f67aaf471205c8e839f6f2a3dc0f547d3c73cb97e539a974"
+        "sha256": "e0f3487092a9f3d873414c5009818e441870383a328900fa54e4ade6c0bb2b8d"
       },
       {
         "path": "autocad-industrial-motor-contactor-1.mjs",
         "mode": "100644",
-        "sha256": "107cd40ed5698a0631fb8b1689e03d002635dc1122a0fbb5344d1221154cb261"
+        "sha256": "9b26d4430841a3bbb0b9143a01e1caaa6ee391e4fab92694288fa05908f1c7a7"
       },
       {
         "path": "autocad-industrial-motor-contactor-2.mjs",
         "mode": "100644",
-        "sha256": "754f17050135e380436b97a242d48904098a48be5635c362cb0aab6453345f1f"
+        "sha256": "7c5238b60c8916af7e2892520e9a28b9d05db8dbc1bb800496fc308b43352dcf"
       },
       {
         "path": "autocad-industrial-motor-contactor-3.mjs",
         "mode": "100644",
-        "sha256": "d61ce77b2c5a55afb27652d4f1cca3d21a4dd0de939f2403eb002e3bac6ef972"
+        "sha256": "3ac812b7da482cfa65c2217d6df2c0c3958a10b84175f81388326c927e2fe35f"
       },
       {
         "path": "autocad-industrial-motor-contactor-4.mjs",
         "mode": "100644",
-        "sha256": "76dc4fa767e9bcb473ce0c7101698f35a2c24e79c3ccfccb9b5f87e1c1996238"
+        "sha256": "a967044c3c5c1f1bd0875534ee39f5aefe45ccaaa4a9d3f350ae2119d40ddb13"
       },
       {
         "path": "autocad-interface-relays.mjs",
         "mode": "100644",
-        "sha256": "79e46a9a588f971799c7183d5bf819f0b339971072eb2973b3e0832583742976"
+        "sha256": "d6674f96bc5282d7ccb7da689fea27e147d8b8276f2687d96186e086c1c8d300"
       },
       {
         "path": "autocad-modular-contactor-1.mjs",
         "mode": "100644",
-        "sha256": "c93551c62ac7e3efa4f781dadfbd46cc0c5fa2a099dffc0b2e7ee0b53ef2b390"
+        "sha256": "ffc701ec4d80d6c86d8a251428997a29c7652a3a7a9448baf5b8fcde5d7a1eeb"
       },
       {
         "path": "autocad-modular-contactor-2.mjs",
         "mode": "100644",
-        "sha256": "079fcf3b52f52ba5f4d3e946e5e311462b4655472ad852afea935ffdfa656ff0"
+        "sha256": "539e05a3ba6e3527bc824d58708d7968f7f28d9a362670521f88a11ff6476129"
       },
       {
         "path": "autocad-modular-contactor-3.mjs",
         "mode": "100644",
-        "sha256": "d85d499314f11514eb6e0a36b5d7568f7d3fa4c62f8f3c38217bb92b52e836c3"
+        "sha256": "7b8184ae6a487acf3afe1562703853900ed9817ad9f431e79c237b627be612c9"
       },
       {
         "path": "autocad-modular-contactor-4.mjs",
         "mode": "100644",
-        "sha256": "0b89fbef7a0195d1b05c605152adabe88b6495bed0726e140cb9799e58254671"
+        "sha256": "43e0ff683ce0982148ccf2cf1a796a3f5492abf53150b9c89e0a3ff814f6641d"
       },
       {
         "path": "autocad-modular-step-relay-1.mjs",
         "mode": "100644",
-        "sha256": "eaae04d096d21d242e0f7b5affa529e5d57eb27010358849c647f0f818b59dc8"
+        "sha256": "f38e7026539768990d0b06f27236428a26a9573adb05de5e7064e964dd78035f"
       },
       {
         "path": "autocad-modular-step-relay-2.mjs",
         "mode": "100644",
-        "sha256": "e6d1d8e8e5786e537825a7595e83cf62c10553a35eecaa8309ccad00b6e818d1"
+        "sha256": "7aa1291b39c5de6103476d6fdde7bdb9faed5bdfff24908f9b4eb9fbeb83a123"
       },
       {
         "path": "autocad-panel-controls.mjs",
         "mode": "100644",
-        "sha256": "22686da5e063eb29bcb3eb66c7f45db2d01e1a6a16147164437fc6cd4377b2a1"
+        "sha256": "5c1819fcf3e06dfa209b7a71648bfe496cb80122b1ab487337804e5bc9407b40"
       },
       {
         "path": "autocad-project-import.mjs",
         "mode": "100644",
-        "sha256": "8d40c14df6e0c156fdeb20d48d93996be6e190e437debaba1e3e0c9802cd10bc"
+        "sha256": "50f3e9483690d40765e5e7d1aaebceab263364daf18a220b4b4eb339fd22f86f"
       },
       {
         "path": "autocad-siemens-plc.mjs",
         "mode": "100644",
-        "sha256": "d641a6af0eb45b2ea01677d6b37cc00ebc8c2b487911b0ca272a2e53071ee458"
+        "sha256": "e17623b6b00527b7bab705d28824c0a349459389b3665af585a39eac66772ad0"
       },
       {
         "path": "autocad-terminals.mjs",
         "mode": "100644",
-        "sha256": "d258690c3f7983febb1bf5eb6e12a8da1ce33d046810e744f086185e2c502c85"
+        "sha256": "884f1c4996ab32035d574c000bbbc245d7a9e38727394fdbc19b9a981536095d"
       },
       {
         "path": "catalog-template.mjs",
         "mode": "100644",
-        "sha256": "f6ca7364c121301daa8f545ab962787eaa92ef3ab65df7aeb40cd44752ffe3fc"
+        "sha256": "9e022b64c4913590f6dcc4f4d4845e8df636b076854f8a705ef877dce2ae2bb7"
       },
       {
         "path": "cinema/Pexels-license.txt",
         "mode": "100644",
-        "sha256": "44269cfab4fd1e05a579c8468c26eff024b6f313a39ac1bcc91a845aa9d39a58"
+        "sha256": "10513c5764fd42f46104760282b16b1b27ffef7b05a1c2c7becf09d9fe2cdb95"
       },
       {
         "path": "cinema/Rajdhani-OFL.txt",
         "mode": "100644",
-        "sha256": "f62ef357d3a1c3d27edd35a6e1ba350e8a8d13499797964eeadefbf0b3b15d1f"
+        "sha256": "bb36ea0b5e02431f0372edde87b029ceb071806f5296c4ffb38756850a54e2ed"
       },
       {
         "path": "cinema/Rajdhani-SemiBold.ttf",
@@ -904,7 +912,7 @@
       {
         "path": "cinema/components-7314028-provenance.json",
         "mode": "100644",
-        "sha256": "5cc19b2ea6a38a047ca1cdf1ffa9d42eb6cc335fcd527d953b1bfba4815a35ff"
+        "sha256": "a78dd063d2dbf95b4e36fe9de7a8db15f4aff9d9534cd8422c1670996a0b1de7"
       },
       {
         "path": "cinema/components-7314028.jpg",
@@ -924,7 +932,7 @@
       {
         "path": "cinema/traces-6754820-provenance.json",
         "mode": "100644",
-        "sha256": "3ca3e7e381fcca777d83efdecf0c825ca25608f9554d9828397f89eefab5bfb9"
+        "sha256": "733e76d29a57209e15614d9bc2aaaf0bcd333f4762803ec92e22981c249ce105"
       },
       {
         "path": "cinema/traces-6754820.jpg",
@@ -944,57 +952,57 @@
       {
         "path": "cinematic-landing.mjs",
         "mode": "100644",
-        "sha256": "79770e64ea3cf542c3437af010bbb40e535ec477d9764673ef45c90e5f1eeac1"
+        "sha256": "bc4ae22dfd7d0bbbfb5039fb72c6afb3416e8fe8e2aa98e669cbf8452ad6f96f"
       },
       {
         "path": "cinematic-study.mjs",
         "mode": "100644",
-        "sha256": "af4bd247a6d5436a52ccfb6fba2365e09317cfd60d3162a14203c39dfe2c52ce"
+        "sha256": "77194b93fe32d6ffe35d63879ddb05c2f9304b3d21c02a82999eef6eb948a6e6"
       },
       {
         "path": "cinematic.css",
         "mode": "100644",
-        "sha256": "59f77c34d5f48f1c2b6a2392ea02a5414baa802fbd7c96c70e4dd89f0c3a8089"
+        "sha256": "ceac1161272b7fc59854d370a26ec6d44017303d05c4336e9f834d5393c37adb"
       },
       {
         "path": "circuit-copilot.mjs",
         "mode": "100644",
-        "sha256": "ed993c36f43595db6da8a6ba9aa999bcbe5d4a34b36c0a5a0e9673cb1120ce3b"
+        "sha256": "dd8cd8c81dc819137582d0711b294bca52f231bfc4b65318a23cf0cf777a6b2c"
       },
       {
         "path": "circuit-validation.mjs",
         "mode": "100644",
-        "sha256": "029e89db62cb731439bed4582f266d28a44db0587e931f41cb25cd9bd5cf34c4"
+        "sha256": "c98877184527abfe4699436f6f6f2bac9b96111482b0434da39b226b08bdcc35"
       },
       {
         "path": "circuit.mjs",
         "mode": "100644",
-        "sha256": "4e052340c0bf76de3c78e4a176ec7a0a8c0120229e4a598ed479126242210d7a"
+        "sha256": "227364cc8b5a831230c7022266bea64187ae2bd0c601c3f4c19fb7f94580e2a5"
       },
       {
         "path": "component-bom.mjs",
         "mode": "100644",
-        "sha256": "34bac107b5664e9116a76aae64b9a5ab76e44d6946570f71e661b204b337c49c"
+        "sha256": "702120d0984f63d8c0bc5ba93b259a441c7f7596df13d516d6943cf15dc6eb22"
       },
       {
         "path": "desktop-install.mjs",
         "mode": "100644",
-        "sha256": "195ca501822a58b1381eab2254180f3fd6d6ce4d4788cc9551f78b72d536d5e7"
+        "sha256": "d34f6d1a1bafd20b35480f65a75b91dbbddd92ed9fd402bddd4635299a5d6f6f"
       },
       {
         "path": "development/account-identity-review.md",
         "mode": "100644",
-        "sha256": "63a6ad08d1869f360938b3cf7d1730d7630293b744a8233507f6f17730514a89"
+        "sha256": "e2fcb4c45d2519bcf12ff2ecdcd60203b8add439a604a8e78980881856a04eda"
       },
       {
         "path": "development/account-source-authorization-proposal.md",
         "mode": "100644",
-        "sha256": "bd0b487eb32ece5fdbd6f6acdd93d3759beecb6e78869feb29e0c91cddddeb3f"
+        "sha256": "6c0569bb42924af910d5c14ba464131922f990c503e92689cbc1dfa726e36c54"
       },
       {
         "path": "development/cinematic-preview.md",
         "mode": "100644",
-        "sha256": "feb0c7a0a12ec85b33f59699592e3bbd0a4d629479657137a96af5b7e8bcb8e1"
+        "sha256": "a0f86e4a63a15ae3a617e92792023711c42667afa86d474976f236edd6f2c530"
       },
       {
         "path": "development/media-research/6754820-source.html.gz",
@@ -1004,7 +1012,7 @@
       {
         "path": "development/media-research/6754820-source.json",
         "mode": "100644",
-        "sha256": "1bfa77dacf90f4c418aacddb17d184d6f2dd561242d90814c2984d7d78a72a71"
+        "sha256": "1fccc7b1fdb5e0472f69b02d9c92acac05cbeadcded951dc51c06d8bad2a9998"
       },
       {
         "path": "development/media-research/7314028-source.html.gz",
@@ -1014,7 +1022,7 @@
       {
         "path": "development/media-research/7314028-source.json",
         "mode": "100644",
-        "sha256": "8b059514b47cab96394f11a62ae0d5e3f24cf969592dbb9cf653f8e0a88987fa"
+        "sha256": "d5f0cacc80da7e349d804916aad2d5efd9d0f82e201bf27d6f4d84971bdfd25e"
       },
       {
         "path": "development/media-research/pexels-license.html.gz",
@@ -1024,1072 +1032,564 @@
       {
         "path": "development/multieditor-reviewed-release.json",
         "mode": "100644",
-        "sha256": "7541079d91855e3a696caa0d51f3894835162e4f4a272d534a872904b140a698"
+        "sha256": "4a778c931372228be93735ee00fc5d4388b6b2eede0cd52d8dcd176da9ef715c"
       },
       {
         "path": "development/qa/package-lock.json",
         "mode": "100644",
-        "sha256": "c906fd8284999f46e43a379f6b9300b85556957bb711e51ffc90e2103190ecde"
+        "sha256": "de35617bd1ffdbf01c991b2877711b611296971ad4138b875b719865929722a9"
       },
       {
         "path": "development/qa/package.json",
         "mode": "100644",
-        "sha256": "9078336850ce24cd32c617c46473057363ca62b63d4bb1a4cebe989d0690d3ba"
+        "sha256": "348c23a22aa19510f730eeae05869245937347578117f6cc086ebff40fdab2a7"
       },
       {
         "path": "development/qa/verify-cinematic.mjs",
         "mode": "100644",
-        "sha256": "52c07fdaa055aafbd8184f2f3cc13a2914613a820be7fab7cc8762f43f942e3d"
+        "sha256": "583f558b9b95bfed06db915319aae6bc97c527f25d86ee7519724cc7bc737a0f"
       },
       {
         "path": "development/qa/verify-movie.mjs",
         "mode": "100644",
-        "sha256": "2fba46b0002f8f19fc42f07dd0d2aec69018d18745c4d7da1e1efde1dbbe7e37"
+        "sha256": "9bd63be3f66125fdbd992c8992ff792b47474a457584d58166b1aa362d1338f3"
       },
       {
         "path": "development/release-gate.json",
         "mode": "100644",
-        "sha256": "ae4db5c180367a305ac630645a547d3e2a56f94a41af00754ba221fae1497bb7"
+        "sha256": "ad0a7f44657b0bc690edb292f951d5704f98bd4b57257f9342bd32d208a6cf6b"
       },
       {
         "path": "diagram-zip.mjs",
         "mode": "100644",
-        "sha256": "36b67bc71b21ebdb69a68c1e07b3896314d36f30046ebe65c70564737ca5e3ce"
+        "sha256": "794ee98f288f4e19d70faf84e62205758c66dce3cf841d2dad520ba24ec3c660"
       },
       {
         "path": "docs/NATIVE_STUDIO_FILM.json",
         "mode": "100644",
-        "sha256": "a10882178bcff80b4315be7a41a32db6fcb4e7b4f1f87f4a1ab2d5db13db7416"
+        "sha256": "cf8b95d8f75eda120cd05f6afa1c4d7e75224c83cec7e7e3e1726841597c1984"
       },
       {
         "path": "docs/NATIVE_UI_RELEASE.md",
         "mode": "100644",
-        "sha256": "5e4c7735755c5512a2ad4d8c9e134dd5b7383a68c29ab67390702d10a9050f02"
+        "sha256": "9be85ed50e864f52704c431e5003220005fdf50db021571a5673bb6027ca84bf"
       },
       {
         "path": "drawsheet-alibaba-cloud.mjs",
         "mode": "100644",
-        "sha256": "c1107105ad3e9b0d250abe977d5a4d94303b64da75aedf827f2ed757b1b3fcfc"
+        "sha256": "8361b3190698ceb9d409c7912dad1c3ce5060bc1a83ebdee265dd480c03a01b6"
       },
       {
         "path": "drawsheet-allied-telesis.mjs",
         "mode": "100644",
-        "sha256": "a88e47d3f3e994d9d0c8903df8f08b86688b8ddec7d5030af8ec25311af22ba6"
+        "sha256": "c529c58ea0bcf378ac31880c47d30c7f78d1518b8d0983c309d56b65379d1f4b"
       },
       {
         "path": "drawsheet-archimate-relationships.mjs",
         "mode": "100644",
-        "sha256": "b908e1cff4c08ab4d2d3d0766f883dd5325e91ff60c3033ccf3743bf2b3f4e1e"
+        "sha256": "a34f037f379f41c7fa4d4472c9725fda469b05e62146d6f394aa6266b586ace2"
       },
       {
         "path": "drawsheet-archimate.mjs",
         "mode": "100644",
-        "sha256": "06b6b42f131d3d02973dff48de3d1a0122a764e03cd0d7f4eb529c7423fa7197"
+        "sha256": "6bb7bd455fe38d075f2f8f2d64fcd1306a14d6de2679f58cb74f3c0f9569a9ca"
       },
       {
         "path": "drawsheet-atlassian-composites.mjs",
         "mode": "100644",
-        "sha256": "e25a69b16949853cbc7f60faec110a42c9b190df95273ba32d1d54af45883179"
+        "sha256": "b25ae7be679d8c82b182ddebdf23fb33e30c25a63bd7512aad775bb7d5be05a4"
       },
       {
         "path": "drawsheet-atlassian-controls.mjs",
         "mode": "100644",
-        "sha256": "057d1b081c410cb4e9e39de395cebf3cfdb1ac7e28862c49d04a39b4db50a09d"
+        "sha256": "8b655a04f711a93a1c376599892d6aca6b9f23401a81efb778acd9419532d6bb"
       },
       {
         "path": "drawsheet-atlassian-form-details.mjs",
         "mode": "100644",
-        "sha256": "ac8c51f3bcda7fd21696f977f2e9db75ed516fcf3c706d1a1290365f2fa2e282"
+        "sha256": "6e7e8cb3463a8c515add56106772b3f656b2c9d9ad60da8444cfa65f030762a0"
       },
       {
         "path": "drawsheet-atlassian-icons.mjs",
         "mode": "100644",
-        "sha256": "65fe2bb9cc6f354672aa834246ad2453eee7b2001ca9652cf8ddbd14a9d1eb09"
+        "sha256": "b39d114102ec5e29337b18a1cc9fc986ae83116f8033d1ee08a0af4ac0b020b7"
       },
       {
         "path": "drawsheet-atlassian-issue.mjs",
         "mode": "100644",
-        "sha256": "5750adf87897ab8da602676d2141ed9e621fb9ce7250511e66998d981f17a09a"
+        "sha256": "f29c1a3397e2d0eabc54307535a76c2406d3d6cc29d00df618d9ba9409985fd9"
       },
       {
         "path": "drawsheet-atlassian-legacy.mjs",
         "mode": "100644",
-        "sha256": "5894878a9eadf1b17ce8ba58823a6f09f188170bd2c785f4b92157ec9e8db643"
+        "sha256": "9c485f3655c415be94bc1216f3d19f8a5ad0cf727822ebd4bdc8af0a06b7fd60"
       },
-      {
-        "path": "drawsheet-atlassian-logos.mjs",
-        "mode": "100644",
-        "sha256": "cd89317ef77fe084817708281dc74de0dc0da96f73441308bd3bfc8fa0f8f5ee"
-      },
-      {
-        "path": "drawsheet-atlassian-messages.mjs",
-        "mode": "100644",
-        "sha256": "6428d2d2bc9c830633dcb3fa4389fdc6155c176f2511bd9560368f52c078eaa2"
-      },
-      {
-        "path": "drawsheet-atlassian-selects.mjs",
-        "mode": "100644",
-        "sha256": "4f2464cee766ab4e5945fbfc3a17ba9b6216f89628dbd17484c981220f6d8d7f"
-      },
-      {
-        "path": "drawsheet-atlassian-status.mjs",
-        "mode": "100644",
-        "sha256": "2a76dbd33b1cd080751bb41c23d9c38bd4159f240d2008a5f25055b84f240b72"
-      },
-      {
-        "path": "drawsheet-atlassian-tables.mjs",
-        "mode": "100644",
-        "sha256": "a15a3ad77637d4316c6a49cc75c7c7fac971be96c33ae82c6550617fbed74dee"
-      },
-      {
-        "path": "drawsheet-aws17-infrastructure.mjs",
-        "mode": "100644",
-        "sha256": "376bfdb7a848c91084da605cbc84c0ddf87f8e0447e3dc568344effdbefa2e9a"
-      },
-      {
-        "path": "drawsheet-aws17-operations.mjs",
-        "mode": "100644",
-        "sha256": "29917bb493006f83976ab4f412c1a1282320c159e2e0c494dd1c874b03840ff1"
-      },
-      {
-        "path": "drawsheet-aws17-platform.mjs",
-        "mode": "100644",
-        "sha256": "66938a3590dccab68966e1df080f16f32fb47d1e6bf450d348675fc387ce1aef"
-      },
-      {
-        "path": "drawsheet-aws17-services.mjs",
-        "mode": "100644",
-        "sha256": "ddeb3eee9b1d1d00d434e4720642dd1383612f92661243f79f8a1fea0ebc3cd7"
-      },
-      {
-        "path": "drawsheet-aws17-tools.mjs",
-        "mode": "100644",
-        "sha256": "96729aa04c443092ad20aaabc840e1a704f8c795ed78b4da5b99ca5993493647"
-      },
-      {
-        "path": "drawsheet-aws18-arrows.mjs",
-        "mode": "100644",
-        "sha256": "6e7d5a538c90b5de7b19e130b72f8c188cc094dcdc7f7c43baf0f43d2f9f5506"
-      },
-      {
-        "path": "drawsheet-azure.mjs",
-        "mode": "100644",
-        "sha256": "56f6c45e6bdeb92af0d8f5bdeb662af78f02bdde16d65540d37f14b83d102078"
-      },
-      {
-        "path": "drawsheet-basic-arrows.mjs",
-        "mode": "100644",
-        "sha256": "904b48ee11d6d1381df70a6e30d8099c17ca62e25c1f4b5973b68869b760aba9"
-      },
-      {
-        "path": "drawsheet-bootstrap-controls.mjs",
-        "mode": "100644",
-        "sha256": "1d58ac42cade048c017d9d28847cf5f706ce671819825ca5153c1711528194be"
-      },
-      {
-        "path": "drawsheet-bootstrap-extras.mjs",
-        "mode": "100644",
-        "sha256": "f4c86fa35dc87aa20d396aae27bf6e53f92142922099e91c2e6af11a173ad40f"
-      },
-      {
-        "path": "drawsheet-bootstrap-forms.mjs",
-        "mode": "100644",
-        "sha256": "156b50ec697d0c19ffe2c91bfc4ce797920b43e59f37d4daa5ce1cfe2e0f3923"
-      },
-      {
-        "path": "drawsheet-bootstrap-input-layouts.mjs",
-        "mode": "100644",
-        "sha256": "24d53b3dd4614772aff4aff27a00f0148db8d4ad333855ac2878be12e00251f8"
-      },
-      {
-        "path": "drawsheet-bootstrap-layouts.mjs",
-        "mode": "100644",
-        "sha256": "e24e390bc099c74ad0d7a17c538424e647bd9a210b66612600ff8f496e6efcbc"
-      },
-      {
-        "path": "drawsheet-bootstrap-navigation.mjs",
-        "mode": "100644",
-        "sha256": "25f1d5a7f2639bba75ce44c903db3bfd2badaca8b45b37564ad894fee6cae2dc"
-      },
-      {
-        "path": "drawsheet-bootstrap-page-layouts.mjs",
-        "mode": "100644",
-        "sha256": "ab800f1466982568de5ecd2f5d477a2f5a1456d06a972c013c53134cd111a987"
-      },
-      {
-        "path": "drawsheet-bpmn-choreography.mjs",
-        "mode": "100644",
-        "sha256": "87a08e8c229617c673e29e87d6e0de822d070ae7014073b9cc76453a64586a62"
-      },
-      {
-        "path": "drawsheet-bpmn-connectors.mjs",
-        "mode": "100644",
-        "sha256": "4ac0d753f91c78a234aed857a6625d2d96550586cc8434f1176080fb4573cf60"
-      },
-      {
-        "path": "drawsheet-bpmn-containers.mjs",
-        "mode": "100644",
-        "sha256": "eb19d1baf5ae80190999065af4b86479ae9c940d7a106f494173f1af715409b9"
-      },
-      {
-        "path": "drawsheet-bpmn-core.mjs",
-        "mode": "100644",
-        "sha256": "a7d19442701b4d4a9e66a2bbd26769c330bc89652e7e952f88678264f4766952"
-      },
-      {
-        "path": "drawsheet-bpmn-pools.mjs",
-        "mode": "100644",
-        "sha256": "a0cd838f73e2c2f17d71057b2282b12639b9671f10a085745562cc28682fd18a"
-      },
-      {
-        "path": "drawsheet-bpmn-tasks.mjs",
-        "mode": "100644",
-        "sha256": "e7087b1791570411a1209c43fc6370f102e131024bad03b6a07c0c184e9535bc"
-      },
-      {
-        "path": "drawsheet-cisco-networking.mjs",
-        "mode": "100644",
-        "sha256": "329be55e3e71058393a850ed25d9e28c020fbba5014a4ab34e3e7928edb3b3f5"
-      },
-      {
-        "path": "drawsheet-cisco-safe.mjs",
-        "mode": "100644",
-        "sha256": "5bcde6492b6a3c9867f6bf204d2b9b30eda553e11537e04827f7966a9595e8a9"
-      },
-      {
-        "path": "drawsheet-citrix.mjs",
-        "mode": "100644",
-        "sha256": "e54b39c748068cf00ce26efdab572ef825026800ca52753379c81a6d06163fcd"
-      },
-      {
-        "path": "drawsheet-cloud-xml.mjs",
-        "mode": "100644",
-        "sha256": "a07e8b31d032c9ed7356d917682755795307bd546e2151aa7bad3ff45a31ce82"
-      },
-      {
-        "path": "drawsheet-containers.mjs",
-        "mode": "100644",
-        "sha256": "90126b97473d80dc006fcb88352e7b4cae43de3565e00057a222fa43e4271b0f"
-      },
-      {
-        "path": "drawsheet-cumulus.mjs",
-        "mode": "100644",
-        "sha256": "229bf179cf0720f5d2c783fa27ca9c36df7a13b5682fe42c9cd8a240e3fac7a1"
-      },
-      {
-        "path": "drawsheet-data-flow.mjs",
-        "mode": "100644",
-        "sha256": "b948c6466444c8c867a1413caf5510f28fc04d692c9ae27698e7ef598a4e471b"
-      },
-      {
-        "path": "drawsheet-drawing-strokes.mjs",
-        "mode": "100644",
-        "sha256": "87a2666b0d61aa855024b2c942c6aa62374a8d52ab9871efce2f394c6d5be3f6"
-      },
-      {
-        "path": "drawsheet-dynamics365.mjs",
-        "mode": "100644",
-        "sha256": "a8a609946e99c20d6998596d051398e92dc9a91f8ccde2e1fd4dd2d60a35d303"
-      },
-      {
-        "path": "drawsheet-elbows.mjs",
-        "mode": "100644",
-        "sha256": "fec96390f31d5a8f38c7bb291a8250e98ffe2ad6c40f8454cf84c3189dca11c2"
-      },
-      {
-        "path": "drawsheet-entity-connectors.mjs",
-        "mode": "100644",
-        "sha256": "d18ea36a7976f3262a365db6bd7af9bd89405b9e9eb35afa846f7b1631fe5302"
-      },
-      {
-        "path": "drawsheet-entity-shapes.mjs",
-        "mode": "100644",
-        "sha256": "1f69e2cef684e7cbb61cfc4bbd6813e51d01b85d13525fd922ae2fb1be1cc530"
-      },
-      {
-        "path": "drawsheet-entity-tables.mjs",
-        "mode": "100644",
-        "sha256": "0fe38cace17469b94a6c02dcc507aad5b5dd797e83398984ed0ed02950da7697"
-      },
-      {
-        "path": "drawsheet-general-shapes.mjs",
-        "mode": "100644",
-        "sha256": "3d04c8b55a952cf82036915cafbdd3d0bf3296be7286a90990d5cf0f8768fba2"
-      },
-      {
-        "path": "drawsheet-google-cloud-cards.mjs",
-        "mode": "100644",
-        "sha256": "563b6115591b042ca0f83d169b9e91cf56549dded4f1f3a17fcfade470aea452"
-      },
-      {
-        "path": "drawsheet-google-cloud-paths.mjs",
-        "mode": "100644",
-        "sha256": "b9ba91c33c2adacfb9adef0001f6bdb12941280f8f31e7cfa0ac8f83fbef5d9f"
-      },
-      {
-        "path": "drawsheet-google-cloud.mjs",
-        "mode": "100644",
-        "sha256": "b08a45edfad37f3cdfdad845ac6bb7fca049f78acf49a2f5d44922f20ec3fb5c"
-      },
-      {
-        "path": "drawsheet-ibm-boxes.mjs",
-        "mode": "100644",
-        "sha256": "24f41b6f97dfbeae9596b2f72f0e24d6240479bc6f71147964393f7da85b973a"
-      },
-      {
-        "path": "drawsheet-ibm-composites.mjs",
-        "mode": "100644",
-        "sha256": "0c206297707c90b85af32076bc97980aa0bfe1d2fd64ab1d8810b7a78419c478"
-      },
-      {
-        "path": "drawsheet-ibm-connectors.mjs",
-        "mode": "100644",
-        "sha256": "e5bc6fa22588263ec91169cbd34f1bd365f8ce67efcac614ecf5942bee19402c"
-      },
-      {
-        "path": "drawsheet-ibm-groups.mjs",
-        "mode": "100644",
-        "sha256": "7cbdd2927a10f9efa072af4f539a4a0186fab5dad9ce9aa56e11b527b341f23a"
-      },
-      {
-        "path": "drawsheet-ibm.mjs",
-        "mode": "100644",
-        "sha256": "c6e85b4c6be6195353d0771545b39b4c38d2f144bac44981bafea45ddb5ead86"
-      },
-      {
-        "path": "drawsheet-kubernetes.mjs",
-        "mode": "100644",
-        "sha256": "c7065170ee884b818019e738e2473114745bd27d369bf47fbb665dee05f0e264"
-      },
-      {
-        "path": "drawsheet-link-connector.mjs",
-        "mode": "100644",
-        "sha256": "f9f66460b947e8bbc4024cfde32c8c92d7109ff99ffc77b3840e464cc7ad1243"
-      },
-      {
-        "path": "drawsheet-microsoft-cae.mjs",
-        "mode": "100644",
-        "sha256": "c581e3da0bfa174c8156d61259b4d5b1559c1070ed4c41b56fa26294ba03b90b"
-      },
-      {
-        "path": "drawsheet-misc-images.mjs",
-        "mode": "100644",
-        "sha256": "79ea222d7279f017ee3dd1b6ae79b27bd3c147e67676cfc6b6551651ab68b8f2"
-      },
-      {
-        "path": "drawsheet-misc-tables.mjs",
-        "mode": "100644",
-        "sha256": "6937fbeb2dacc70510b18ee7bfce4945e02d5b51d9b62aeba5e8e10b551e2410"
-      },
-      {
-        "path": "drawsheet-mockup-android-action-bars.mjs",
-        "mode": "100644",
-        "sha256": "e5f2e19d0f8357c3cad8d40d1dad32acb01911c65bdc3ff9c94f54cdcb79f924"
-      },
-      {
-        "path": "drawsheet-mockup-android-controls.mjs",
-        "mode": "100644",
-        "sha256": "9969ddc23a1992ff2062d1d4853a93fe12baf253f67e3c3170f5a5093bc9c2d4"
-      },
-      {
-        "path": "drawsheet-mockup-android-details.mjs",
-        "mode": "100644",
-        "sha256": "9401a4c628924521c32f98de60a5815231cb520823dacc4128ee92253881de66"
-      },
-      {
-        "path": "drawsheet-mockup-android-devices.mjs",
-        "mode": "100644",
-        "sha256": "91435cdfbffe9de53e9d199391aa59f8236fc4c9db71bc47f75cabd82b2db380"
-      },
-      {
-        "path": "drawsheet-mockup-android-final-controls.mjs",
-        "mode": "100644",
-        "sha256": "8e830e4c9cbf9dd9ff8bf629663494ee7bf8764a335a64250af40cbdf8bad8b2"
-      },
-      {
-        "path": "drawsheet-mockup-android-menus.mjs",
-        "mode": "100644",
-        "sha256": "bccf09967c5e5716fb0855443c5725d6db78429d82a9b71e55fe8ad63bb0b491"
-      },
-      {
-        "path": "drawsheet-mockup-android-navigation.mjs",
-        "mode": "100644",
-        "sha256": "b56c29084fb65b79281062f99f8d58abd3ed0092d1804980fe1a12bc657f93c9"
-      },
-      {
-        "path": "drawsheet-mockup-android-progress.mjs",
-        "mode": "100644",
-        "sha256": "a5a53dd91c7d73f0c4dc7e794dc5e6564b2006084394ed09a1dc468915c31fd9"
-      },
-      {
-        "path": "drawsheet-mockup-android-selection.mjs",
-        "mode": "100644",
-        "sha256": "dd836f6ea504e9aa0b0b5ec7cc96f8685e6c0882979825c6a7169733a7f6575d"
-      },
-      {
-        "path": "drawsheet-mockup-android-spinners.mjs",
-        "mode": "100644",
-        "sha256": "275fb000a47034d23812145d9cf4236de307192ffb558bdccb72ff352a1a0328"
-      },
-      {
-        "path": "drawsheet-mockup-android-widgets.mjs",
-        "mode": "100644",
-        "sha256": "fedea29a8a689b5887fe1a7dc2e813c2fd21aafa0ab8e4f77aad68f85ad39347"
-      },
-      {
-        "path": "drawsheet-mockup-artwork.mjs",
-        "mode": "100644",
-        "sha256": "c17cc3da388d54f8329b57c3f563472e795b26cc18988eff8fd8073ee006319b"
-      },
-      {
-        "path": "drawsheet-mockup-buttons.mjs",
-        "mode": "100644",
-        "sha256": "55f8dbcc5ae24619bc53d94e08aa9263de4e1afc3bcfd829e4fb2a9ab8377022"
-      },
-      {
-        "path": "drawsheet-mockup-calendar.mjs",
-        "mode": "100644",
-        "sha256": "5c373b4581486a69ffcf885518e3ccb5b4e5202b6adeba6a9bb1e19cae5f1fb3"
-      },
-      {
-        "path": "drawsheet-mockup-callouts.mjs",
-        "mode": "100644",
-        "sha256": "08466d6d3704877ea65aedee1b6d54e2b98306e147eaad8840dfe0278ea97b21"
-      },
-      {
-        "path": "drawsheet-mockup-charts.mjs",
-        "mode": "100644",
-        "sha256": "f06c797ea8811b21ac4b6a567e7f61c6e6fc4b7879498719d077d804044cd1cb"
-      },
-      {
-        "path": "drawsheet-mockup-choice.mjs",
-        "mode": "100644",
-        "sha256": "0c5bc39c4f1788babdf7e851e5be572146dc9950b132f4b482b61004c04a4477"
-      },
-      {
-        "path": "drawsheet-mockup-dialogs.mjs",
-        "mode": "100644",
-        "sha256": "5091c9608b1663702db2ea68008eb64ca057f38688c7817db5283e4b66411586"
-      },
-      {
-        "path": "drawsheet-mockup-formatting.mjs",
-        "mode": "100644",
-        "sha256": "ef96cbbb6fa9ba209452fde3135db24ea76fe422a26f4f772c2355453c6bf8ab"
-      },
-      {
-        "path": "drawsheet-mockup-forms.mjs",
-        "mode": "100644",
-        "sha256": "22688c41bd5f4ceaa028ecd2e5adee29f43edd8fbf20b00b2f5f1579d413f9e8"
-      },
-      {
-        "path": "drawsheet-mockup-gantt.mjs",
-        "mode": "100644",
-        "sha256": "812ee1a9235c10679ad664603190f24f2661dd3dac31be26c975eb705844c445"
-      },
-      {
-        "path": "drawsheet-mockup-groups.mjs",
-        "mode": "100644",
-        "sha256": "1d98ca0c025d172c3f7979ea35c4097417bfd3df97e588bf4bcd4ec82eec5d22"
-      },
-      {
-        "path": "drawsheet-mockup-indicators.mjs",
-        "mode": "100644",
-        "sha256": "c5004e54ede0eb234926ff47542e6d30e6b5cf5e3a79f30f32adcf33ce70c3af"
-      },
-      {
-        "path": "drawsheet-mockup-inputs.mjs",
-        "mode": "100644",
-        "sha256": "7de3507fb94373055b5ee453bfd3d57d8eaccb68eb6621be3544195cd0ded8ac"
-      },
-      {
-        "path": "drawsheet-mockup-ios-basic-controls.mjs",
-        "mode": "100644",
-        "sha256": "b344703b8eae070bbcf34cfdccb4fbfadc7b8bafe114f3316cab825b8e87d557"
-      },
-      {
-        "path": "drawsheet-mockup-ios-device-frames.mjs",
-        "mode": "100644",
-        "sha256": "b4f91195f36ec45b66118196bb4e206a1b455dfb257095126c5b638593e26ece"
-      },
-      {
-        "path": "drawsheet-mockup-ios-messages.mjs",
-        "mode": "100644",
-        "sha256": "8fe90e838383efcfcee64fae26375e73b2a5d42e2ad8d2778b3ccf557facf7d2"
-      },
-      {
-        "path": "drawsheet-mockup-ios-search.mjs",
-        "mode": "100644",
-        "sha256": "ebfae24e47f8dbeafcce8c4042cc0ab445b1a3f5069bbba04fe0f1334c28096a"
-      },
-      {
-        "path": "drawsheet-mockup-ios-segmented.mjs",
-        "mode": "100644",
-        "sha256": "7036fa7e4894d655e2ee7e8f904691d88567cc175659e98a1c84dd881098c4e4"
-      },
-      {
-        "path": "drawsheet-mockup-ios-status.mjs",
-        "mode": "100644",
-        "sha256": "248168b92b8806ec290005b2b4b56d7b8a32aebea18fbc67192bc1d7497e58af"
-      },
-      {
-        "path": "drawsheet-mockup-ios-utilities.mjs",
-        "mode": "100644",
-        "sha256": "4eff7622e03409e8dee8e4dfbf38f1853772b5f211be65becb9e2c994731a0cb"
-      },
-      {
-        "path": "drawsheet-mockup-ios-widgets.mjs",
-        "mode": "100644",
-        "sha256": "99a6d97b9e67bb7bde1578b7def35e915489c655b923ccbd4e32217b7ae49b12"
-      },
-      {
-        "path": "drawsheet-mockup-ios7-icons.mjs",
-        "mode": "100644",
-        "sha256": "63a643a4e359adb3269d4b211e757dea2273eb65e79af3ee8b22efceb22b691a"
-      },
-      {
-        "path": "drawsheet-mockup-ios7-keyboards.mjs",
-        "mode": "100644",
-        "sha256": "85f74ab579f5fafad101e0978e84d09f48179b8f7a0f0c79454cb618f137bdb7"
-      },
-      {
-        "path": "drawsheet-mockup-map.mjs",
-        "mode": "100644",
-        "sha256": "d420506e24575ec4347f1a3732cbb41f66ecc93f0a666a3fa905ce28a50717e8"
-      },
-      {
-        "path": "drawsheet-mockup-markup.mjs",
-        "mode": "100644",
-        "sha256": "24e60ed71724cb6c4c469559e19ae4011b602dd5d29766eca372308cad2246a7"
-      },
-      {
-        "path": "drawsheet-mockup-mobile-backgrounds.mjs",
-        "mode": "100644",
-        "sha256": "1a90e2be819c29379891674e9348540e57c4974cffa91f3cfacfa13680649f86"
-      },
-      {
-        "path": "drawsheet-mockup-mobile-bars.mjs",
-        "mode": "100644",
-        "sha256": "ca5ee9d4fbd17868f4976baffaa47239c7e56cf06643865ef1b17e4f3fd0b914"
-      },
-      {
-        "path": "drawsheet-mockup-mobile-choice.mjs",
-        "mode": "100644",
-        "sha256": "24250e69dfc9e1af1d239df0ec36d17aeb489e9afe6f0913cf929521d6b8a4e6"
-      },
-      {
-        "path": "drawsheet-mockup-mobile-dialogs.mjs",
-        "mode": "100644",
-        "sha256": "b06fa56b0890852b308c4815eeee24ef2d0cc27e389d36a720cd4fe562b04c63"
-      },
-      {
-        "path": "drawsheet-mockup-mobile-fields.mjs",
-        "mode": "100644",
-        "sha256": "bf661c63461aebe58137179f44d58deee368244ec0a2ff190a3816f051319e27"
-      },
-      {
-        "path": "drawsheet-mockup-mobile-frames.mjs",
-        "mode": "100644",
-        "sha256": "87a2a5ea2f679212aa25bd4ba8766ea633ca380083d357aef319ab6d4d34c8c6"
-      },
-      {
-        "path": "drawsheet-mockup-mobile-icons.mjs",
-        "mode": "100644",
-        "sha256": "b3cacb60d741680e8b61e025497d440d7f7ddc379c13c47afab47ca695f6aa2a"
-      },
-      {
-        "path": "drawsheet-mockup-mobile-keyboards.mjs",
-        "mode": "100644",
-        "sha256": "9d4c879e3fb40de4cd795ae424169b25916457c12ebec754eb6080ac550b4a59"
-      },
-      {
-        "path": "drawsheet-mockup-mobile-lists.mjs",
-        "mode": "100644",
-        "sha256": "6330487c406c0ff97f662d29de07a5ad8f7527e82363ac5abf88282e18bafd0d"
-      },
-      {
-        "path": "drawsheet-mockup-mobile-locations.mjs",
-        "mode": "100644",
-        "sha256": "b5e558c11066ad01bae29a36d005bfb5f02413d6535670a6feba2e2dbb73d583"
-      },
-      {
-        "path": "drawsheet-mockup-mobile-media.mjs",
-        "mode": "100644",
-        "sha256": "abe8818c97a33a93259b1b7d8e7a88557cecfdef5f9aea4a356eae5bac31aaf4"
-      },
-      {
-        "path": "drawsheet-mockup-mobile-progress.mjs",
-        "mode": "100644",
-        "sha256": "35888515c052726e18b7b5ba7994fe22ae62e186e28416425d1620a962bd7a97"
-      },
-      {
-        "path": "drawsheet-mockup-mobile-screen.mjs",
-        "mode": "100644",
-        "sha256": "b3aeea79e94b903d1369f87629088d96da9313d9f681725552e18de4e544d7e2"
+ …4529 tokens truncated…003a17faa6ba86e99dd6a0d9996c5d3b43"
       },
       {
         "path": "drawsheet-mockup-mobile-toggle.mjs",
         "mode": "100644",
-        "sha256": "83a7d806a6455d58cf8967317cb004367317db822716893832a0474ccfcc6b6c"
+        "sha256": "a5cdf348b4264038a3dc35a70847fb9bf4166e1928f6f9a040c3411879df2ff7"
       },
       {
         "path": "drawsheet-mockup-navigation.mjs",
         "mode": "100644",
-        "sha256": "f430b193a7799b84bcd5e64c4f8de2c1be536d54bb3b2a6ea0cec287b43fd0b3"
+        "sha256": "b2ea497cf4967ce4a7068cc0643125d251a4627f580cb7608da4b21d268f8a95"
       },
       {
         "path": "drawsheet-mockup-pages.mjs",
         "mode": "100644",
-        "sha256": "2724099febdf90b3c3364f575159e66cfcdb20c686ae3034d6a0341c5b4bc62c"
+        "sha256": "260fe0a59ad26352e06ee7eabaa74cae4743c308016ca89f8a8cbfd980f61d87"
       },
       {
         "path": "drawsheet-mockup-pins.mjs",
         "mode": "100644",
-        "sha256": "ad18758801f40525d9264d0c4d79549f79e8f3a1ab67ce6ad5dd65524ae008bb"
+        "sha256": "6db073bdff797ff4bb8175a55dc2c4155f246477b3423801c980048c98c33b99"
       },
       {
         "path": "drawsheet-mockup-point-charts.mjs",
         "mode": "100644",
-        "sha256": "052b050645f8ff0d7274594556b5789954162c6305a5d36cb8dca514230a7d9b"
+        "sha256": "316961c3db3f2c85c2dd73efe9aae2eba6585519272c0350adfab626ba921835"
       },
       {
         "path": "drawsheet-mockup-progress.mjs",
         "mode": "100644",
-        "sha256": "eb1bafd95b7596313f84a9fd8cc4f105b6d673d4f460661ea2d9aef1d80a6899"
+        "sha256": "4dd464328d264cc3ed8753a30ff16b145cd7cd620b46edb5e17993876a173a27"
       },
       {
         "path": "drawsheet-mockup-rating.mjs",
         "mode": "100644",
-        "sha256": "317fb204f667dc1d557d332c745ebf485d8cede53468e791886c4eaa312d8d92"
+        "sha256": "c0270711185846d3e3b983b6c5768aee879fb83aa84eb2fc290e0a29111be5f4"
       },
       {
         "path": "drawsheet-mockup-rulers.mjs",
         "mode": "100644",
-        "sha256": "4a64e5402ce017db3909760738673eafeff5df3a13bad4ee44b5938ebe001dfc"
+        "sha256": "122dea4e4406ad12b0116a93ef9fc686bc55cadc60d1ed3575d22a943ae73bad"
       },
       {
         "path": "drawsheet-mockup-scrollbars.mjs",
         "mode": "100644",
-        "sha256": "a069989ea3623d702907ff3d1dc63d18d792f1078841adc2fc05ec6b17a74a7f"
+        "sha256": "3985366f608c41754f9994be0673904a807a3295cf6d049171946c08e2727abb"
       },
       {
         "path": "drawsheet-mockup-series.mjs",
         "mode": "100644",
-        "sha256": "198b568fa25ea67534458a18c821db85d10bfd69290b726af3dadfd4c743916d"
+        "sha256": "01c64fc7ec50465459cd36752c2ca0bbda6ee6b66243bbcebd3bc4e779f76f7b"
       },
       {
         "path": "drawsheet-mockup-steps.mjs",
         "mode": "100644",
-        "sha256": "ecdea076318038d3e3ae2020380ff80ff09f9e77ebb2c0bd74a2a6adcea26e3b"
+        "sha256": "810605f8d9ae5abff1d10e57f7e2787d5a1c5c13d66b884e9fe5796452e73f83"
       },
       {
         "path": "drawsheet-mockup-tables.mjs",
         "mode": "100644",
-        "sha256": "4649780527c2bd328a7fd7ff96a3bfdd3214e2859a3b271dd6543e954f177927"
+        "sha256": "37aba0b16ba4f516c6f38cfe47dd3c35b4969dc5d428aac814179e14ac8ec5e5"
       },
       {
         "path": "drawsheet-mockup-tabs.mjs",
         "mode": "100644",
-        "sha256": "57f33e46dc733a064c2792516e41750c8a1f48adc5f761f1dbf0b7b956f69644"
+        "sha256": "ee58b9df8b8dc8b44c46f70dc6b4f5eac84c0f49499cc1cd5bbdf461fbea1036"
       },
       {
         "path": "drawsheet-mockup-text.mjs",
         "mode": "100644",
-        "sha256": "25874d154892e852fb64cb7d5a0d51b29803cc06812f2aee5a63b7f6c11b8ddf"
+        "sha256": "12319ffa228ccb58bc2d6a49b2322f1a805c2a70d246c679e505f77954b60a43"
       },
       {
         "path": "drawsheet-mockup-video.mjs",
         "mode": "100644",
-        "sha256": "ef93b35d90d43c654559295f3e3acb7ae17cc4a9c742392c67078ba192c26edf"
+        "sha256": "feca4e026680dce7647dfb0b5303009f11215a0716973992d0dbaa21cda936ec"
       },
       {
         "path": "drawsheet-mockup-widgets.mjs",
         "mode": "100644",
-        "sha256": "c9bcf0f72b471a47b5c3df17f33d95bf1b15e3cfb30f008ece43736c3bd5777f"
+        "sha256": "dd48efec0a12e4c03c003a3ee8fa4636c46ea94bbce2fa67396ba76349f9a80e"
       },
       {
         "path": "drawsheet-network-topologies.mjs",
         "mode": "100644",
-        "sha256": "4d65921785442d353ec5c721286ae2813e4c450b623c0c4caad5bb92d799536c"
+        "sha256": "6a79f3349404e283af568749b75345800bdaef0908d6356b45a902f611ca448f"
       },
       {
         "path": "drawsheet-network.mjs",
         "mode": "100644",
-        "sha256": "a8920f5dc34437235d3cd638bb50aa86cf45061fb086a7a54013501a63d8a572"
+        "sha256": "8bcece74f4a4498cac20cc09f5324d1a2f1702d5a278b40355315e045b6e3a19"
       },
       {
         "path": "drawsheet-office.mjs",
         "mode": "100644",
-        "sha256": "825be30dbe4cb52525a73c2bf30c4d8ffbf8bc0220faa7a45f1cd6d86b46284c"
+        "sha256": "a7cbab8001920690f93eb3c4f9545be99d2cbfcbfe0f7cd0ed469c8e639dc43e"
       },
       {
         "path": "drawsheet-openstack.mjs",
         "mode": "100644",
-        "sha256": "dbd910c8fd9ed01d130437fdb1bc4666c6f6c1b05874c12df7c4e9c9323d8771"
+        "sha256": "7855230cf81e736bcdde7b7683f5d905739bc6c20b92d3c9c4173c6a22501434"
       },
       {
         "path": "drawsheet-process-bar.mjs",
         "mode": "100644",
-        "sha256": "e088b14372295172104a87fbc1c8f67225e4b65297a02b24dabaaa04a73e02aa"
+        "sha256": "00dcc9d1c90ecf1bbb9f477f81aec803b5c127267a1b71289eca639a44bec86a"
       },
       {
         "path": "drawsheet-racks.mjs",
         "mode": "100644",
-        "sha256": "65692b7bf495d5c4ff2e7fd2d0c97b058a67558457eb4ea119a7fd8800bd80d3"
+        "sha256": "24cbd0d8caee1690a18c4d560af85064688f97a6024441b629d388ff009bbb1f"
       },
       {
         "path": "drawsheet-salesforce-components.mjs",
         "mode": "100644",
-        "sha256": "7f3d2d9a3071211ea538141979249be6a3a2817ee160a8c34f78edb9e60dcb36"
+        "sha256": "84f88671e72039da1e63178701a17f6d8e8e49978c27876f6762098ae7c698a6"
       },
       {
         "path": "drawsheet-salesforce.mjs",
         "mode": "100644",
-        "sha256": "97bb1225fdc6cce0f434d2b522176881519d4445d259b37d9aacdf9ed1e9098c"
+        "sha256": "51916f2891a5ba5e6bcf4ae0038b6769e1e42f9c606b8c1be4a72a5e334eccf2"
       },
       {
         "path": "drawsheet-sap-areas.mjs",
         "mode": "100644",
-        "sha256": "ddde78354831abc5308e4d665de6084b161ae29ab4e56df301a89a4110a8fc07"
+        "sha256": "f52b4dd7963067676764a8c87a18c9db89f50f390c91dc5a19f658fe3a6c47ff"
       },
       {
         "path": "drawsheet-sap-brand-marks.mjs",
         "mode": "100644",
-        "sha256": "6ccb51e602afb22a65c811593e032d5933850cf2d958aadafa9e53a05df4db8e"
+        "sha256": "f6fcfecbcae7b80e2a18f082c79cc83fe3bc9d03cac52cc171604bbeac4e00c1"
       },
       {
         "path": "drawsheet-sap-clients.mjs",
         "mode": "100644",
-        "sha256": "4a1e9adc897f79117151aba4d6cf9c0305ab632d171bf3febcffb74e9e128cfd"
+        "sha256": "5d99155c9a07818d3be969ee273842e94dc04d0ce01cfb29a780ae7b2f383871"
       },
       {
         "path": "drawsheet-sap-connectors.mjs",
         "mode": "100644",
-        "sha256": "76a1d2628245d53838487ae04dd25b86751e3877dd707e4b1439bef8195b5ae1"
+        "sha256": "bdc3d52e3ace0a0affd896e230106ec56ac79b5bdcf04c4ae1f9a17ea1b20480"
       },
       {
         "path": "drawsheet-sap-essentials.mjs",
         "mode": "100644",
-        "sha256": "f4b7b71abcd477a70e89274d8ecb63cece6396364c4c5e4a317eff2d68d25268"
+        "sha256": "759303b7d603382a560aecc822dda069ecff12e29f3984275b3ad40ac4221138"
       },
       {
         "path": "drawsheet-sap-frames.mjs",
         "mode": "100644",
-        "sha256": "ed1b4296ee6d2f461d7428adb352ca7174e6117bbf8ac3ee65f8d0d938836abb"
+        "sha256": "3a27d727c2c072bd3616474fb7daded54ad83690efd40f1e6a0ead2a9e89572b"
       },
       {
         "path": "drawsheet-sap-generic.mjs",
         "mode": "100644",
-        "sha256": "4382b0da24e8f8abc1cc88b7fe0f914ea3eed27713092b3023c06920fc688974"
+        "sha256": "5e30011af4e7534f5b1a345daa0cd3170e132117aace23dff8dbdafd67ffe07d"
       },
       {
         "path": "drawsheet-sap-labels.mjs",
         "mode": "100644",
-        "sha256": "884b1c8a00f954df002f90d55f250caeb309c3ea0cafa38db818427665bb5ea8"
+        "sha256": "7fb7926b9e9118bd0870ad7f179891d1396aa3cf152c09582491f7bfc59f775c"
       },
       {
         "path": "drawsheet-sap-legends.mjs",
         "mode": "100644",
-        "sha256": "34051ff64d5932a7f5b1b66b6d15f85f884035fda381a31159d0cb19e6cf45cb"
+        "sha256": "6e131cea40b88b498d71d63cc27327c5b3cc2c3c7d591765c73c113c0de6f283"
       },
       {
         "path": "drawsheet-sap-protocol-badges.mjs",
         "mode": "100644",
-        "sha256": "457b1cd26d7e17962154054c95780a26a47c256c7f3963428341e7f2e0f88a8d"
+        "sha256": "5aa43b53ea906fe7b6271e622f4fce605c01d02900873e423ed69c539e9a2425"
       },
       {
         "path": "drawsheet-sap-protocol-layouts.mjs",
         "mode": "100644",
-        "sha256": "f8cbeb9007d5fe9099f6cae43143cc1ee456d340fae2b20ec956796997d1a47d"
+        "sha256": "4640a690d99e7ffe7d9ef735bbda9266578b14aa0d1590b90be2f683b6ed36ed"
       },
       {
         "path": "drawsheet-sap-services.mjs",
         "mode": "100644",
-        "sha256": "ba8b849eeca5332304f16515caf176c539ab5d3a9d61bcb1a4aec66666b130df"
+        "sha256": "9ac7899dc6e77bf73fc745024ca47b7f5903c9b4ad385dd914a5e3efdb36d14a"
       },
       {
         "path": "drawsheet-sap-solution-panels.mjs",
         "mode": "100644",
-        "sha256": "4e5782dc73850d7ad07f3d1b3f0bfac040b7186e4045db35810a4b214ab5434d"
+        "sha256": "a50e48a8a819e582f1f9b001ce9d1bf6bc7236d4eb56dacc8935e06a45e5765a"
       },
       {
         "path": "drawsheet-sap-text.mjs",
         "mode": "100644",
-        "sha256": "4aabaa510e808dd6d1daef23ba3c3b892a61eb0612f6eb3a5568672a46dbe3bc"
+        "sha256": "61bd6af3fc71de81718c40dd89dc2a7d656551cdd7fa5e1dbe533f24eb5ddfa2"
       },
       {
         "path": "drawsheet-sap-workzone-data.mjs",
         "mode": "100644",
-        "sha256": "e50c6528863cbfa74cfaba66a227c06e771b8cf1714d2f5325f8c1560a4ee02e"
+        "sha256": "0387b9f4c7f2acea053a2cf4ce5dad433ea0fe88d39e6699bd822a448b8eee11"
       },
       {
         "path": "drawsheet-sap-workzone.mjs",
         "mode": "100644",
-        "sha256": "0d99705460fa4da26b547984fa714ce49d7b95c18387abdf9cff3d943e940a69"
+        "sha256": "11069bcda2153c469cec13dae4468746fa7c8a0df3188e3199e74cd497d09a6a"
       },
       {
         "path": "drawsheet-security.mjs",
         "mode": "100644",
-        "sha256": "d011da55e02d2bd3a904fe99771d70a065d6b210a9f594b40a1d2997f9acb8db"
+        "sha256": "62d588dfd91de81959a37ccbe7e288544033dba8d11792698a7ea5920295e19d"
       },
       {
         "path": "drawsheet-sitemap.mjs",
         "mode": "100644",
-        "sha256": "ed2492da398481caccd08911f8b53ccbf4eba33492a1ba5d3a8d87f5475c43f3"
+        "sha256": "5f918560bea57b36db9f8fdd8ae9a1bf7b4e1a28d8a752f85641332729a38f33"
       },
       {
         "path": "drawsheet-sketches.mjs",
         "mode": "100644",
-        "sha256": "b3ff9d5ebc5266571b205e8bd50767be891fac46d03efa2ea57bf6577711968e"
+        "sha256": "f5d7d37b8588a806883f0371735e3201c34bedf334be07c9abb77db045d77294"
       },
       {
         "path": "drawsheet-stencils-LICENSE.txt",
         "mode": "100644",
-        "sha256": "b03086294449357fcd33513a833785f876dd8f45bc37850ec15e6f35d1d879c7"
+        "sha256": "fd6ea5886aba0c9b5775cc86be55138bee927d8a56d2384c5292d94960b4f39f"
       },
       {
         "path": "drawsheet-sysml.mjs",
         "mode": "100644",
-        "sha256": "aac66caf3d1b0552f654b562119563cfd29fc44ee36fd3cb85f3cdf05eb738b3"
+        "sha256": "db41439457b6b3e4eb909347765d68fe6978076c2e5100992680ed5cda8aecf3"
       },
       {
         "path": "drawsheet-tapered-arrow.mjs",
         "mode": "100644",
-        "sha256": "cdcf149ebcfd92704b2b5d090f5b43034eb0842273302276cf3ec52de151ec37"
+        "sha256": "15263e71a1d963701ad3f241ebecf5e3b0a97493ea5afb133d7a6f61a0577eb7"
       },
       {
         "path": "drawsheet-uml-behavior.mjs",
         "mode": "100644",
-        "sha256": "e1c7a39df0857cfc829ab3131458f1b9acecbb39192c37144bb77cdf70aa6e59"
+        "sha256": "961ec5a69124cbab8fae9b506e0f1563ed15d4e7c2fbe9c02cfe151afb6832e8"
       },
       {
         "path": "drawsheet-uml-connectors.mjs",
         "mode": "100644",
-        "sha256": "269da1455bc322645f90cf5ea6b50ed45641eddfffec3aa3737d91e1bdb70fd6"
+        "sha256": "77f9b709bcce017aa7d0fa9ec2a164925d1f664f92600496411869a93d2cca7f"
       },
       {
         "path": "drawsheet-uml-structure.mjs",
         "mode": "100644",
-        "sha256": "41a892ca0249c70e6d77702707936ada3e9583986d7dfc04cbb7857edde03862"
+        "sha256": "721fdc568ce230cdf77563c8a439381262fc6acbf5aae0cdad75a08ef5036406"
       },
       {
         "path": "drawsheet-veeam-connectors.mjs",
         "mode": "100644",
-        "sha256": "d8457b8ce4e3c0d0966a2317773d6bfcdd272fae7b63de5f08fafa0e7798e1fc"
+        "sha256": "2b3ddbe7c9e6383f3336b40e3cda0d740cd8f13c6199d94e28de390607416722"
       },
       {
         "path": "drawsheet-veeam.mjs",
         "mode": "100644",
-        "sha256": "a89626d97e1cb5c1680db1241a4ff59c6a8f44b1047bf63cd2f7efe2a6a3c83e"
+        "sha256": "963ccbeee7073161f118ecb3ca07aa0f8e5af86669f6ad4df8d5022c75ba8413"
       },
       {
         "path": "drawsheet-xml-import.mjs",
         "mode": "100644",
-        "sha256": "401a3128725858e1ecf7704b5556664c683903e436ce44444c07079b633dcab6"
+        "sha256": "db8603eac4a9c20da31b5208fbb8db267e7948632788d72619f8b7f10b2065bf"
       },
       {
         "path": "editor.css",
         "mode": "100644",
-        "sha256": "3476dacbb67271bad8c1844e1a132ee862c1a1fb8c0818918375ad80a4840dc1"
+        "sha256": "7a29749c66b09083a18147c693f29fb7bc1e5df26b42e382d5120eef44232089"
       },
       {
         "path": "editor.js",
         "mode": "100644",
-        "sha256": "79bccde6a0f85aec1c62edca489230f1806cb0d432a1c4e5938120b5cb3182ad"
+        "sha256": "a4b99c9e3b3df09d8b1709cdf7ddb3cb8cbfd347b1eeff41c22fca703527262f"
       },
       {
         "path": "electrocad-abb-s200.mjs",
         "mode": "100644",
-        "sha256": "d318dea159bd98bc7e5fcecc8464ee30d8fe90e3aaf43f5555c3068e9b855639"
+        "sha256": "128c68fdf7eb79e329c53664f2eaeabb7f2b3cb8a07014f87a6f5c01a2925f68"
       },
       {
         "path": "electrocad-connectors.mjs",
         "mode": "100644",
-        "sha256": "e1bbca5738e17ffb69f1e20467a187f44be58ead165df06de99868c45b114019"
+        "sha256": "7209924abefce8fd8b77206c7a4964bd15e933fdbdcac10518860946b07e2bf3"
       },
       {
         "path": "electrocad-festo.mjs",
         "mode": "100644",
-        "sha256": "c524ed5969a091895427c6b751499117e79c8608e94eb7b005feb63d52f61222"
+        "sha256": "0163034e23886a8da4a1d9693acce19f10ebb9f312209676fa146267929b5d34"
       },
       {
         "path": "electrocad-hydraulics.mjs",
         "mode": "100644",
-        "sha256": "48f9797f9370150c96356e7d22e55abb431d7c7ea492f7e165817b95fae24c9c"
+        "sha256": "b977f75b172df0a93dff0328616a4103d98d41c938b572deea850dbc5fc20cf3"
       },
       {
         "path": "electrocad-import-profiles.mjs",
         "mode": "100644",
-        "sha256": "6027cda43400304086d1c19426a1f178011f892cfaa48fd72bec2345847adcb9"
+        "sha256": "82e992ec15fa1061e0fdfeda21506132db7998814507520a73c753b856218e26"
       },
       {
         "path": "electrocad-induction-motor.mjs",
         "mode": "100644",
-        "sha256": "01ce4248c18cb329056386b68f555a0c517f67aad3545127837a2e99b4c33f72"
+        "sha256": "7b1f70e1b65e6120b5958092a707fb0018242db808f518824659db8604a88e34"
       },
       {
         "path": "electrocad-measurements.mjs",
         "mode": "100644",
-        "sha256": "12de216a6f016218d94e2ee1d61a77bb0353ca502adac83964baa6d05d9b21e4"
+        "sha256": "be099dd9dac6cfa800659d2ebf9e46f9e28c0a5d2c4fa5bd258f3a7dee9cdc1b"
       },
       {
         "path": "electrocad-motors.mjs",
         "mode": "100644",
-        "sha256": "a1320d4e899ac8e5a4e8444e40c7d50151a42939be33f7717577ab1152af160b"
+        "sha256": "7b0be4d6c4f2787586470a1b6255af18a6af81cb6052964d1eb9853b20da1aad"
       },
       {
         "path": "electrocad-panel.mjs",
         "mode": "100644",
-        "sha256": "7122dbda3eb4385a051bc7769d9fa137644cc626d718f83a32d508b6f1320e86"
+        "sha256": "7e964bfa405712a9bd16d6dd9c0f2a9cd60df82ecf2473798240d2b3b55f576d"
       },
       {
         "path": "electrocad-plc-program.mjs",
         "mode": "100644",
-        "sha256": "fcf739c69f3d72305a5238e5473f3af0c6408cdfaa80837b5ff0bbf83853fd79"
+        "sha256": "ce9cea6195108a270a47302cd8fa81553eff14f080c9a9e7989786698b7ca948"
       },
       {
         "path": "electrocad-plc.mjs",
         "mode": "100644",
-        "sha256": "73b2cc1462f8c7d30dda3fbd4074aabcc230b099646853f98cd464573cb97a8d"
+        "sha256": "4d9ec0c5b33cb3c2e96182b90d9437f5138e30841e2cef55377880c089f6a08d"
       },
       {
         "path": "electrocad-relay.mjs",
         "mode": "100644",
-        "sha256": "4752099fdb6be11141a4033e7391011dff736ca8c595a1ea519be1f3dcfd704b"
+        "sha256": "268a60d171ef2f4eda6fc97b28377ddb393ad709ea7da9dbd766ab15e8fccacf"
       },
       {
         "path": "electrocad-sensors.mjs",
         "mode": "100644",
-        "sha256": "84396571c96544a58047ea4266d32e3165fab0d5fd1daea2556cabca0bfe6aaa"
+        "sha256": "0f3fdbddabdac6292d8671312e00e5012957092cd0d1092f6c65bf678222ad53"
       },
       {
         "path": "electrocad-switchgear.mjs",
         "mode": "100644",
-        "sha256": "5a40e422f9e12270e8e99b739c82a77fdf50de0bf040b762e2e675fd6b7f5b5e"
+        "sha256": "764080a0ecb03d7360c07042354eb459f515433e693c542900cf4189b71c7b22"
       },
       {
         "path": "electrocad-thermal.mjs",
         "mode": "100644",
-        "sha256": "e46cbdece0a4f492b6930cc4c3a7a6dc5bb1d1bd9999caa19e6dbc34bcf78c6a"
+        "sha256": "dd64ba99427b14a7ab44348c6014901b0f3753f76cbc4c2211d6e04bcf52d728"
       },
       {
         "path": "electrocad-transformer.mjs",
         "mode": "100644",
-        "sha256": "74c8d0f71d149206872d72605646a094ce163945cc2519fbbbd0109b60155059"
+        "sha256": "e6356d194470ce87e84e2b0f2f52a5eceb56bb821e033b75bcc05612ca37ca11"
       },
       {
         "path": "eplan-engineering-symbols.mjs",
         "mode": "100644",
-        "sha256": "64ce75760888a8be285b071c4c7f4e7416978fe3b335f4bff08b2fc824805b82"
+        "sha256": "831651e09eb66ea385a1ab1618597bb281f4e73453e45182379cfdfb70a3f93a"
       },
       {
         "path": "eplan-isolator-pressure.mjs",
         "mode": "100644",
-        "sha256": "d12345fe027a50b40b6edf3b1246014351d7f3a083795d036c789b22e5e2f862"
+        "sha256": "adae94ac0507a24d5f401bead6401aa0789988f5098e234d3c9a6e70ca380170"
       },
       {
         "path": "eplan-mapped-components.mjs",
         "mode": "100644",
-        "sha256": "fe3830d93c3413547f359f33125969a7071e003d8d8a54cd744760ef52f8c374"
+        "sha256": "ca2bcbcfd9ec7093cefaedf39dad820753f096df035dd10fd129fe19df92a471"
       },
       {
         "path": "eplan-panel-accessories.mjs",
         "mode": "100644",
-        "sha256": "2969987bd6732759c8776315e3b5e0f71a750b19d3973f24449574af0e05a8bc"
+        "sha256": "c10e059be759264032c72b6ac23b52f5100ee48073a56e200a2e5e695bfd98a0"
       },
       {
         "path": "eplan-phoenix-electronic-breaker.mjs",
         "mode": "100644",
-        "sha256": "0d5215b2866fc82d5747992edf56cde40f3b7486c10fd3a177b008aeb4b6c529"
+        "sha256": "8243daebf490950a309967f59709530bcb3a9d94584f69d417ed96c4ade4af73"
       },
       {
         "path": "eplan-schneider-controls.mjs",
         "mode": "100644",
-        "sha256": "caeb0ac68c80c5b2d3952b392a5c49e0e326fcb81cafa7dd68a899e5ede3a737"
+        "sha256": "ffb74ec2226c98131201da690bc8c5a4bf6945bf3ec6c6e34c5e97882d77c35e"
       },
       {
         "path": "eplan-siemens-motor-switchgear.mjs",
         "mode": "100644",
-        "sha256": "a01bec9adeee0693b867b8b8c64d7e50d7f5b13e23c0e8c4f1838cea1b17427c"
+        "sha256": "14481e45019a3047c97cda06697a0f777831129ab813da8462d6d7032c6fadb4"
       },
       {
         "path": "eplan-siemens-switchgear.mjs",
         "mode": "100644",
-        "sha256": "2f86dce13e9fbe6425c33996e067391179c60a9dab4420959922a79c6d2a681e"
+        "sha256": "0f2c59bc9df517794e64781b8191ef59e610e0224b0ff07d1bb429a6404e5d5b"
       },
       {
         "path": "eplan-siprotec-7sj82.mjs",
         "mode": "100644",
-        "sha256": "b1c84a475e9bb5eeb1cbaca9bdf6f653b597d667d396ee17c34fafc8c3fca942"
+        "sha256": "b723b6b53ae490bd41ff1544d7a47a3d21a821f422a2860a3d21ab806e9c86e1"
       },
       {
         "path": "eplan-symbol-components.mjs",
         "mode": "100644",
-        "sha256": "ec53df83a9ccc78040cf5387038bdfc73e16caa9b68831dfe8723ec87019e2ea"
+        "sha256": "e1928f937f6a496dc327c71b1f23f5e4fee0febc13d5ad57c4e17e900b33bb93"
       },
       {
         "path": "eplan-wago-breakers.mjs",
         "mode": "100644",
-        "sha256": "96228974d2c6ac73c26528d3512aa373d214bab5f2cc164045279bfabe7fcb3c"
+        "sha256": "23df8439577b660bbcf93df270734de44140b4a0f7540d21bf9acf454f1a3de4"
       },
       {
         "path": "eplan-wago-cables.mjs",
         "mode": "100644",
-        "sha256": "1a95134985d97203e919aad1541f6964ccf18c5177b58d4c357933a8d1c5d5f2"
+        "sha256": "6eaef7eec18f45f7ce1db9a2f0d1a5c040a6e2e89ca9ad772d371fbe1658b007"
       },
       {
         "path": "eplan-wago-digital-io.mjs",
         "mode": "100644",
-        "sha256": "714b4a73ff5abcc691e8d8d6aa470e24ebed18c956809ba69b92c2c61563e101"
+        "sha256": "1774e96dd7fa3681fd744682f0244a18d8c249570df0856aaedb1373892a8f43"
       },
       {
         "path": "eplan-wago-mapped-terminals.mjs",
         "mode": "100644",
-        "sha256": "879e568387dc2c922bb362db6fc2ec94dd191648c1d5afedd21f9023e8b96505"
+        "sha256": "6625c11a474752da7882c1e4afe3f9583017f566928ddad6bd3275559eb53cda"
       },
       {
         "path": "eplan-wago-mcs-connectors.mjs",
         "mode": "100644",
-        "sha256": "627de830a0e6df87b97b7cd9d29060f9cf7311d4c230c470e99f2f1b874a008b"
+        "sha256": "3e21bf2993e8adb1fa776b51da06db83fb9b468209ad28476b41172d413f5b60"
       },
       {
         "path": "eplan-wago-pcb-stackable.mjs",
         "mode": "100644",
-        "sha256": "55167514074191f2408b81e55d77d47a54d79d2458ed6f16125ef0c64a25fbfe"
+        "sha256": "c251b587cb4b8258a91bde7f9e1e3ea12122b7fe564e660bba1c80f6c08306ff"
       },
       {
         "path": "eplan-wago-pcb-terminals.mjs",
         "mode": "100644",
-        "sha256": "38183175f59f15ee4674e24b2b77e44e7193784ea999eb3ff6c377768494212c"
+        "sha256": "f150a80562af5f423347759b163897423ed7e4d36ce42ad72ae24027358ba087"
       },
       {
         "path": "eplan-wago-pfc200.mjs",
         "mode": "100644",
-        "sha256": "8aca5314569fe6e3dfac5221fe8eef31c5c504e530d9939f074bb1227c6cc128"
+        "sha256": "c11940779871af12c017d9061aa73673c224f7443765dd1f99311751b43f0ea4"
       },
       {
         "path": "eplan-wago-relays.mjs",
         "mode": "100644",
-        "sha256": "53060acf76b86a5f7781a8bae239ae07d81a0d02dca71a2384f4020f38923bb0"
+        "sha256": "9ba5995449228336b989c0d93da6e74dff1dbd13473a2fadf6c92c17c40d7421"
       },
       {
         "path": "eplan-wago-supplies.mjs",
         "mode": "100644",
-        "sha256": "ed92efbc9003b05b9c835ac4ff6c6dca7da4ad604bf35d0146d6f168c072840e"
+        "sha256": "d88182f6cc65fcc684952222ceaaef65a4ed0a6269667e6be99c8f8d9cd2c095"
       },
       {
         "path": "eplan-wago-through-terminals.mjs",
         "mode": "100644",
-        "sha256": "e77c5799384930f05e3430ee798d64326da035a568ff45cc52661aae618b08ce"
+        "sha256": "6b92a7c1185de5b66329e1212549643fc2558a60ea3baa397ba8645183c9bebf"
       },
       {
         "path": "eplan-wago-winsta-connectors.mjs",
         "mode": "100644",
-        "sha256": "f98814a714edf73b9396665615ae840ca5de665760eae998cd1977101eda8f98"
+        "sha256": "af4cea4e61a5454e311657746d5347aaef6ea2bae607b70fc990ce84e3c6b26a"
       },
       {
         "path": "gliffy-import.mjs",
         "mode": "100644",
-        "sha256": "2d2a7b1c66fba42189e7177c1517ac6fa18876b29664c60fc13ddd15c0f23991"
+        "sha256": "9d8ca71afd6145a0a679855cb289f492f6124ebce01d076ee2a6a2d698c5d93f"
       },
       {
         "path": "hb-official.jpg",
@@ -2099,17 +1599,17 @@
       {
         "path": "hb-shell.css",
         "mode": "100644",
-        "sha256": "4025e73f9fe67d7e5ee73973d1228c99c1d187d0aa5416e84bd49ec0eff41a7f"
+        "sha256": "2a67a5451ec9319a71d7be04fc5db874f25535e3498903466c6f7f048e626602"
       },
       {
         "path": "hb-shell.js",
         "mode": "100644",
-        "sha256": "91e6a7ab093043aa857d8bf06cfa5637c87b88578d5cacd9267be3be1e1cc396"
+        "sha256": "92195aa6d146c39029a8263e7a7cfb7fcbafbffc8565c0467dfea75e5dc4974d"
       },
       {
         "path": "index.html",
         "mode": "100644",
-        "sha256": "c2de2b894357800737afe6cc32b8ce57462645c2a9c429343794ea3da1638173"
+        "sha256": "84ff3fce94dee788a9cb8c5e8e37acb8541c05207cc6f1252ddb3f03d352619e"
       },
       {
         "path": "landing-circuit.png",
@@ -2119,32 +1619,32 @@
       {
         "path": "landing-controls.mjs",
         "mode": "100644",
-        "sha256": "5b85d7633814707e1bbc7ae23b6c0ddaf3c4acef11d3f636e2c39eff601f902d"
+        "sha256": "55cc214c27f6a8846a93a3095e77d7df05823ee6431fef91138b9e1f980e7b85"
       },
       {
         "path": "landing.css",
         "mode": "100644",
-        "sha256": "a49ddb8e85b6e6d5ddc8c11f73ffc00a23bbf4d115d4ae84824bf94d2b11f36e"
+        "sha256": "8bf7b7ab74b86c659f337ef5e2b33e11fe3894b27852ff57464a98acbd268a45"
       },
       {
         "path": "landing.js",
         "mode": "100644",
-        "sha256": "f00e994285b78ad79487dedd94ebddba8f1baea5feeac7be1cd4b0a8264f3430"
+        "sha256": "c1539873d5f0c59c1363104d48a0a47599fa29a88a2c4df9f85d5970d0f7ba67"
       },
       {
         "path": "linked-simulation.mjs",
         "mode": "100644",
-        "sha256": "3caa5466984b5b48451997a4127bf35fef836c5c5c1391eb738cdd50fcb997a0"
+        "sha256": "6b1d80a51e5fe0d5de16a553c9ffcf94954365e14a4d78a74aa56d0913b48538"
       },
       {
         "path": "lucid-import.mjs",
         "mode": "100644",
-        "sha256": "5836e1948a28447047fb995aa51f1a965b0954f0e7571da9fc47828b79f57ea3"
+        "sha256": "0d4f15faaaa28d044c85fc3a4374249c59d14f34201446fa726a60804ebc17e4"
       },
       {
         "path": "manifest.webmanifest",
         "mode": "100644",
-        "sha256": "3debf0b85d934dbb4b36d2bb7c1a039ef7806db7465d68b6f078ae43c1573d10"
+        "sha256": "a9a48f8aa89719b1049b5ddf1de77c3ae9f0387fd7dd91536a5ee02e40225bac"
       },
       {
         "path": "media/multieditor-native-studio-poster.png",
@@ -2159,590 +1659,590 @@
       {
         "path": "media/multieditor-native-studio.vtt",
         "mode": "100644",
-        "sha256": "f3561f85f349404bcf22f8364cba64e019c96978719b5845955ad72ae9b64540"
+        "sha256": "ddc5cea16710dbee0cd967b16f325d1d5de805e6b4abd7520bad58d5c2d220bf"
       },
       {
         "path": "menus.mjs",
         "mode": "100644",
-        "sha256": "90c8edc31c02224b1c62542e685719356eb9fa693278b14f16fe53edb7b8adf7"
+        "sha256": "0b5546fcfb2e8dc5bb0351089adfac7eabf9a62b135ce7fb49a96955a899f2b3"
       },
       {
         "path": "named-project-save.mjs",
         "mode": "100644",
-        "sha256": "2966155356236de10d61603f25f40da6b6ab58b6f88fe471a2508685358b204d"
+        "sha256": "d3dfc0bddd6b086c55e9e1a7ab40ab49ab9aaca814044aaad7290ab3402d29ca"
       },
       {
         "path": "native-account-transport.mjs",
         "mode": "100644",
-        "sha256": "7ad015fa36cd7db3b472771722453f0930c886dc65514136c646ce07217c4fea"
+        "sha256": "36061e649a055cf0c5a3770d514425cb70f648041e77e471d2e8deccfb410743"
       },
       {
         "path": "native-account-view.css",
         "mode": "100644",
-        "sha256": "b9389abe0ce33fc6558c3502f3aacb33765ca61ee67b61edb83fab5f8703e734"
+        "sha256": "be748c88b14324236c05981758da77410916386cdd858fd519d64b7d2db6ad5a"
       },
       {
         "path": "native-account-view.mjs",
         "mode": "100644",
-        "sha256": "a1f09b9b3ef0a30063ec47be2d86895c63807e9ba011b34eb14f052ce6675710"
+        "sha256": "3b7901d676dce3aca14ed1605429cbeaf55fe02bb6cd77f0e012836417fb099c"
       },
       {
         "path": "native-landing.mjs",
         "mode": "100644",
-        "sha256": "7e1d343a851cf16cbc17a1e03749b07ece7dcd67764c3f88896a1786ddc6e686"
+        "sha256": "53feb429c91f6074ae57fbcd7ce501312e6ae1aa3bbcc1fa3e1711193918826e"
       },
       {
         "path": "native-lesson.mjs",
         "mode": "100644",
-        "sha256": "3b072626262fba43fdee0a74e27bfdeb64315131e8fd7b2298f2bcd759e537be"
+        "sha256": "17f7b4094879e06dddfe3563eeb7afcf2c1e5cc7f25f668d3bc6edcd52284f5b"
       },
       {
         "path": "native-owner-storage.mjs",
         "mode": "100644",
-        "sha256": "8804be8e93f44fe1048af8606164a747440e6c60d15c17f4cfbdc21633a0414f"
+        "sha256": "84aa01bb5677f2c41739c0d877b63506e2b754cf068ab5a910812eda200ddb8d"
       },
       {
         "path": "native-private-workspace-view.mjs",
         "mode": "100644",
-        "sha256": "4b357a9d0f677870cd4e7306df76f6739767e46f542ddab4bd2ea0d07e644de6"
+        "sha256": "a06ce222231b9537e0b0c125e364aafeabbd4b7f3cc0b9377b1ec008cfb43aa0"
       },
       {
         "path": "native-project-file.mjs",
         "mode": "100644",
-        "sha256": "6d34e5742a019bc6050ace29380801822581745cfffb6a69c02ed96479056ca2"
+        "sha256": "d1b8b282016fd0c034c8ef97d2169ae370e83783982e5154eb1a01de9e562256"
       },
       {
         "path": "native-workspace-bridge.mjs",
         "mode": "100644",
-        "sha256": "62bfbc91939f17d003e63374156926ba51e9cf3421a15ab660c4051e05532fd4"
+        "sha256": "22d25d2ad948edca58f6665022e3212efa165d063a20fbb6a839504c84b247e0"
       },
       {
         "path": "native-workspace-host.mjs",
         "mode": "100644",
-        "sha256": "89148636b22874da3b9bf095ed70f58f754a09b50496e06f259a1a5060346898"
+        "sha256": "f09b4413e63bb89651ff6445eb14b56f853ccefb81e1d93c170ebf2ae09dd398"
       },
       {
         "path": "online-account.mjs",
         "mode": "100644",
-        "sha256": "2f4b45dcab5d263c40406b30191a6b2304e2266c0e991667f56470f9cd599882"
+        "sha256": "11471e711e17eda9e90033b241199433fe2e4ac8d6db75558d487f66372c083a"
       },
       {
         "path": "powerlab-altivar-drives.mjs",
         "mode": "100644",
-        "sha256": "a3cea6d9200eb808781f909492c2519c55a42f7484064e4f4121019b5036cee4"
+        "sha256": "8380c3a5c7da14a40dc980d4147ff435dfc3ef6e05aaf2896ac4949eb4530cdb"
       },
       {
         "path": "powerlab-apc-ups.mjs",
         "mode": "100644",
-        "sha256": "a34508a6f38cc1ee5503b5e0b8d797b343ed9d92ad4402e3c1503db084761e23"
+        "sha256": "4191e5e2891a8ab36d8f3679b2b41bf42202baa3fdeb441d8cf231bbdb9046c3"
       },
       {
         "path": "powerlab-contactors.mjs",
         "mode": "100644",
-        "sha256": "a9432eba4c30cb73e3bbb5b506386469ed8ee82397fb1b473ca5c9fae750510a"
+        "sha256": "5e6597a24c70c436431d9674f2fdff7fd424f20b30fc8c3b732a3fdfcc9ee912"
       },
       {
         "path": "powerlab-dc-sources.mjs",
         "mode": "100644",
-        "sha256": "1c42e441701c3c4e0133162e33b9a13d447fe86f1edb37dce47a159454ced147"
+        "sha256": "6a9b8791ecf695d3230fb98f135857265f4beabfcff04d08094aeb06ce2b9422"
       },
       {
         "path": "powerlab-downlights.mjs",
         "mode": "100644",
-        "sha256": "10767413d7ca43aa500d7cfedf6b7f8488f17601c4c0bea8c74d780be9a8a3d8"
+        "sha256": "ab059fe854bd1194a7dd77e656cfe5d301ddeaeb6c7d2abefc22c103832fc860"
       },
       {
         "path": "powerlab-eaton-pv-fuses.mjs",
         "mode": "100644",
-        "sha256": "876a8815dc033beeb51f17e5d94e7fba7dc46315105e59e16b218899607368de"
+        "sha256": "b3dd35034ba49e5f546d7da64d9ec0ba59db04c7095edf05e54edfe8110f7cd6"
       },
       {
         "path": "powerlab-energy-meters.mjs",
         "mode": "100644",
-        "sha256": "bd6a144919abf10384c9869d60f3081403583424ffc6eb4dfa37d868fbcd88cb"
+        "sha256": "d58176ba7b8fb2a9b2874fed5aee9839cffd2c64188d7cc10e06d33363a044e3"
       },
       {
         "path": "powerlab-evlink.mjs",
         "mode": "100644",
-        "sha256": "a6b902773b24370600d1986adfad1c56dcc5bb3644d145a61c00a0449ac89ac8"
+        "sha256": "bec6ba3ed2da5e4132b460d85a23a1e09921e47797e045259f9aec9a637e4c89"
       },
       {
         "path": "powerlab-heaters.mjs",
         "mode": "100644",
-        "sha256": "d54d17417f33b3c936ab062b16605761147e7a5f16be18e7be7915a9e043deb2"
+        "sha256": "5e3729f3cefc12ab1717e19b41886bc58f5208f90b08a2eb6b9e7ad69d2ebd4c"
       },
       {
         "path": "powerlab-inverters.mjs",
         "mode": "100644",
-        "sha256": "35f6bfb25f10fc5456e9ba6cd627083dfb026e847c52aed2ac4d3cb11745762a"
+        "sha256": "6f514786dfd7630d5512a5557cbe063afa0e10d220c1b008275a018fc00043f1"
       },
       {
         "path": "powerlab-lapp-cables.mjs",
         "mode": "100644",
-        "sha256": "2c63d4ba3f8ec3933d89077ecec082ac8b4cd71f94117f131af7883e14b5f1e9"
+        "sha256": "5b755a3a33b38475fafef592bb6ad7c7cf1be2d04159b1d6c3260bfd34645bc2"
       },
       {
         "path": "powerlab-linergy.mjs",
         "mode": "100644",
-        "sha256": "c0d7838d07f197107963f9a87ab2e3846c1af62432e736e14af4f395ec310737"
+        "sha256": "5f4966b59783c8b0d696bc5541787fbc45ebb1175c17833f18ced59062f3943f"
       },
       {
         "path": "powerlab-miniature-breakers.mjs",
         "mode": "100644",
-        "sha256": "cde5a3f075a76f992a2462282d55e48f8171193a520dfdeb53fd82fc0c343e54"
+        "sha256": "c1b0a2d166763f38045b7422d22ff4f56576733bc6ee4ef88f41392aad0eb033"
       },
       {
         "path": "powerlab-motor-breakers.mjs",
         "mode": "100644",
-        "sha256": "ca96521cc300eb65339aaf77fbca00ea71dcad6fa8b4e45d7234a0cf0eba5cf5"
+        "sha256": "a514cd5398388fc85cf554cfe31125a1fa5b07bdcc19276d89bd368ab5684294"
       },
       {
         "path": "powerlab-ohms-law.mjs",
         "mode": "100644",
-        "sha256": "84027806a062d7c1d8cc53dbfb0837e71d9ecfd37d5d0c23d713040c8f1304b1"
+        "sha256": "6c163c20021e9beed8a0002b8ec0747924a6e67644c4990e149bf6966054b324"
       },
       {
         "path": "powerlab-pe-terminals.mjs",
         "mode": "100644",
-        "sha256": "d8824bea97e5886aab37f92a1b504beb03c466af03898561e8cefda83302d3b9"
+        "sha256": "339428cb1957b92d345ebb6e74c77cd49bb759a546a6dbb57e4672fd7eb8e679"
       },
       {
         "path": "powerlab-phase-relays.mjs",
         "mode": "100644",
-        "sha256": "061cd42d28b15ff793fcac20e7b213a8a68095ccb7477d5c693bf4668b15cd5b"
+        "sha256": "3aaeec0d547edd3126728c40f7e2ec59897e75351cfbe3c6ae2adeef80b65e5d"
       },
       {
         "path": "powerlab-residual-and-switches.mjs",
         "mode": "100644",
-        "sha256": "e89b3c864b9849f2cda3edcb4eecd25557eee3888d7f3d857a242891350c9ab4"
+        "sha256": "7a0412a991fec6f0dbca549c0aaaad52bad24ef059bde386c8ed56af0f625304"
       },
       {
         "path": "powerlab-spacial-enclosures.mjs",
         "mode": "100644",
-        "sha256": "c1320676edc022f0956d88235c8443ea2eb6a67f8b556e19474486968117b833"
+        "sha256": "0fad638476321aaaba37388af07676cc6356b8c4764917de5daef0a87b96c2d3"
       },
       {
         "path": "powerlab-stamford.mjs",
         "mode": "100644",
-        "sha256": "91a83727facc293f255c723189a80a28e415f0ac22bafb0ccad2eae4d4dbd119"
+        "sha256": "1babebb47dc817b65c7df22c3afba77d08a0224a2fed8534409f429007383552"
       },
       {
         "path": "powerlab-terminals.mjs",
         "mode": "100644",
-        "sha256": "bdeeb14890224adca46a61e318378b187e67108c7fa4b9545b0cd62cff10ebb9"
+        "sha256": "47f55ea1ec6deaa40866a72d6a8c91ad1a6aa26ab0e336895f21dc6f05a92a8f"
       },
       {
         "path": "powerlab-transformers.mjs",
         "mode": "100644",
-        "sha256": "4f672c067dfa91992faa678e71f91b752351493a8b385e53c09b1780185fea00"
+        "sha256": "528f94308affad6c60b7fd824b4553cbc0f47b69cc6c097ea8338e220da4d989"
       },
       {
         "path": "powerlab-weg-motors.mjs",
         "mode": "100644",
-        "sha256": "10c0296c9cc869d81fb9fb9ce9974a38dc56f9b107b6a89b1cf063577430da06"
+        "sha256": "1345c5a2adca61786bdad9a7765d69f9484f3109321fbc73e01cee909dd9e3c4"
       },
       {
         "path": "properties.css",
         "mode": "100644",
-        "sha256": "36f8e60f39d2e9af042fd4ffe07e83cd2291e7af20a050e932a3c1dec106c8d7"
+        "sha256": "06b4912e313c4f5aaf394316f668eeca0077aa4343cdce6fb1a1eae86c727be9"
       },
       {
         "path": "public-preference-bootstrap.mjs",
         "mode": "100644",
-        "sha256": "2801d37320579bf7564362365cfbd33eca72630cc0772d9935b417cfc5514633"
+        "sha256": "2afeb25bdacc9492dffb613f001d70b96a3c0d4a5ac322da75f187950aeb07f8"
       },
       {
         "path": "scripts/catalog-geometry.test.mjs",
         "mode": "100644",
-        "sha256": "3969893c8095a24da5a03d562373a0b602d2d610ed04b432b34aec796d6f5474"
+        "sha256": "261aa9726e8a9977a68d376558af3c1a201322dcd1ab5a0d283066792217f113"
       },
       {
         "path": "scripts/catalog-simulation.test.mjs",
         "mode": "100644",
-        "sha256": "cc4610f114f212d9e431c5832ebd3d73c9350f37e0639f450d2f0543059b8be7"
+        "sha256": "8f4cf9444717cf35a86f6caa2ac6afe1290d801f01035234ed98f4dfbf799a33"
       },
       {
         "path": "scripts/copilot-browser.cjs",
         "mode": "100644",
-        "sha256": "fe72e4545ae6c7de31bca8575c87ee61322580f7e5de50170e48c716d7f44405"
+        "sha256": "2ad84fc24baa418799938d7a9f93a1348b47bf036ef149e12f3f5e10a50bd9cb"
       },
       {
         "path": "scripts/multieditor-account-source-authorization.mjs",
         "mode": "100644",
-        "sha256": "c6a39b3dacb126d8c5e914d210638173fc422f9ed0bc763d6ae5bf4c13b4dbec"
+        "sha256": "b8358f4926cd0a388ffb7379d207b7bba0f3e62119fae9b93d4f21e2467d2907"
       },
       {
         "path": "scripts/multieditor-account-source-authorization.test.mjs",
         "mode": "100644",
-        "sha256": "c7047eb3946b7d86494380790ac36f82f08a18979ec6628b5395852cf359fc6f"
+        "sha256": "8a052a5af0810226249d2eb6515dcec4921ff876b3d6952aa39395ff148b3abd"
       },
       {
         "path": "scripts/multieditor-publication-source.mjs",
         "mode": "100644",
-        "sha256": "fb573eb75ca1b224641e6ad83bdac8f893a56266f74018a5ea7c99abe22fdab2"
+        "sha256": "92b1cf453bc4de5c1a43362bfd113b938c87a7cd4783d574d1d7ae9698da3efa"
       },
       {
         "path": "scripts/multieditor-publication-source.test.mjs",
         "mode": "100644",
-        "sha256": "fc56fedf7586c32e809d21c0a4cc223132b034d295e63a038fb47b4e61634f1c"
+        "sha256": "5a3d2332ae54d9dd28473ba36e7e8dfbf67fe3a8282e4631c62abe562b630b8c"
       },
       {
         "path": "scripts/multieditor-reviewed-release.mjs",
         "mode": "100644",
-        "sha256": "9eb8da497286343667fde9394ff270684f0def80a6dc38bce762412cbc0e8e33"
+        "sha256": "46f446f827d46a71c4f4640c7f2838fa72caaa71320f1ebe89984849a4e87fc3"
       },
       {
         "path": "scripts/multieditor-reviewed-release.test.mjs",
         "mode": "100644",
-        "sha256": "ab77ded43c2421f45555f71aa7d4e69c6dcf291fee5c3675e09bbf047fe356c9"
+        "sha256": "939cfa5df63c693c4a226c2132453a5d6510139063973cb4257d17ec9f9b546c"
       },
       {
         "path": "scripts/native-lesson.test.mjs",
         "mode": "100644",
-        "sha256": "519afcaad92ee24c9aba411cc2652c2c227481cb6df802a4945ab6e04a8d24b3"
+        "sha256": "4f04c605758b5e48997bfcea75d1240dc947af4324ba259bfb61bf7b757660a2"
       },
       {
         "path": "scripts/product-release-gate.mjs",
         "mode": "100644",
-        "sha256": "cdc1db40488bc2d720bf6909b2d9de4c7e9e9cd26bedd8be5949aa0296779181"
+        "sha256": "61f06d98bef7ddc13d3beeb505e68b930231db50a473b8659dbfee0612821f34"
       },
       {
         "path": "scripts/stage-pages.mjs",
         "mode": "100644",
-        "sha256": "d9e88d1bd8923c3b5f6696f78036c03cf35b2fb77fabf0e67b73b686f7e4973c"
+        "sha256": "2edb6a6a73d72aeaad5ab42203608f04df5ad09d15c648e45c781e186e803607"
       },
       {
         "path": "scripts/stage-pages.test.mjs",
         "mode": "100644",
-        "sha256": "e79833ecc16a0051279b6a4ff53a0c9e6f07b6141d3f864c600c042769e34b94"
+        "sha256": "97dcf5626001c346cb54810a3d5c87ae6309859f93e12047422cefc402e43d2c"
       },
       {
         "path": "simulation.mjs",
         "mode": "100644",
-        "sha256": "436d73303864476dd795fa519e882ee83187b0c57ae819de020c9441b0d9ec7a"
+        "sha256": "54033c7e3d39b8c4812d9196cfc4f6319ef3746a0477cebf9c343aa66c13c52e"
       },
       {
         "path": "simulator-coilcraft-ac.mjs",
         "mode": "100644",
-        "sha256": "8bee471bd61142cb6e0bfa9c804dba2b34bd0cfe24ab7a0d542fe8e5e06dea0d"
+        "sha256": "34cdb666aea64361fca0caf4c077295dd7612dfdbd7076f64188ed39e0e1faae"
       },
       {
         "path": "simulator-coilcraft-inductors.mjs",
         "mode": "100644",
-        "sha256": "6cec1ee46a5b6cc72c55fd650f11539cef907671f9380c7b5da35efd240ca9a5"
+        "sha256": "12ca31e5f3bb7422fe1edabcdf43b1c42bec5c45412e9dff14680848f16ae6db"
       },
       {
         "path": "simulator-coilcraft-transformers.mjs",
         "mode": "100644",
-        "sha256": "781349236abbfb04782d2dfd3b97ab0c3c0f90c6453bc6e87e6505e106a4ff3e"
+        "sha256": "eb692633a5e30bf15bdf07205a1277fdab695ed0b2f6e9f04aa6c7097beea47d"
       },
       {
         "path": "simulator-coilcraft.mjs",
         "mode": "100644",
-        "sha256": "bd93820fae327f159228988b9d957dfbf7e1362f26c2b71bb1aaf76f31e7e5c6"
+        "sha256": "730d5ff082024f369a7246c498a87be79c5e2d4208c365044ec4d9ae402f08ca"
       },
       {
         "path": "simulator-eeprom.mjs",
         "mode": "100644",
-        "sha256": "e901c3a6ab82d81821e5047671b3bb79374bdb08f5531a9f1bfaa2f94926cfc0"
+        "sha256": "0636f8e65542a2635518c63079b7d89aff6f3b97694a6a8bd1a64cac1b0adae5"
       },
       {
         "path": "simulator-kemet-c0g.mjs",
         "mode": "100644",
-        "sha256": "b1c004355ab1d7f409b8de6183f346ae92c01bb63a0ab1b10989d6d62fd0d309"
+        "sha256": "b4ca9f416991b1436d8ca635d735ece350f8170e039b06ca2498f6f38b0cccd2"
       },
       {
         "path": "simulator-kingbright-displays.mjs",
         "mode": "100644",
-        "sha256": "b3054602f3dbd23ab0a6a34f1f9b6d548f6a46080ce3f4bee4a6c815b37f0db7"
+        "sha256": "8188d14fb684c49906a08ecb030aca6c9da7258e44be97dff1633ab4f52c09a2"
       },
       {
         "path": "simulator-nexperia-bipolar.mjs",
         "mode": "100644",
-        "sha256": "1c27043ea89bc2b496a202fb04d171381451a3e965150caaf9530e8d10e6e371"
+        "sha256": "29ec62432f6333daef5bcda19138ffe430d76cace501b387b9d07e46ef93ece1"
       },
       {
         "path": "simulator-nexperia-bjt-additional.mjs",
         "mode": "100644",
-        "sha256": "8d6d2b57afa01000847b27054cab47437ae28f8da246cd098bf42f20ae835ce2"
+        "sha256": "d284aa6d4076aef4debf02f11224d4708c43430bb6fe182a59c687af56f49a4f"
       },
       {
         "path": "simulator-nexperia-diodes.mjs",
         "mode": "100644",
-        "sha256": "4333c9bce73c86ddce3d3bbe25bf5683898bc0b80a88832a471e7528b876549b"
+        "sha256": "931f9f3add5136e99eea383fe9ef78ee10963e96dc46008f9d4867ddc34bfe43"
       },
       {
         "path": "simulator-nexperia-mosfet.mjs",
         "mode": "100644",
-        "sha256": "dc757498e461f7adea71c537c06e299c37d03c98ccc6090faf6ee9f5e24377c8"
+        "sha256": "354557ca2e8708d4a1aa8a15e7ccb5edf2b0b61b5925db2cbe123e63bd37b719"
       },
       {
         "path": "simulator-omron-switches.mjs",
         "mode": "100644",
-        "sha256": "d938f5fd82d72e58b278581d00dbd340d65c72a0571e3bf97f280cfd613ad8ed"
+        "sha256": "431fa91d007522e1266a0cff074d838b655b72263f659013fd6d3f97be828e58"
       },
       {
         "path": "simulator-project-import.mjs",
         "mode": "100644",
-        "sha256": "27690ddeadea46dfd4c932a51e153494039388b2229f567af3c96ae7f4285410"
+        "sha256": "911e29d95a9d7e06945063076df03b90a818f91d10743f349b71d8dce3360045"
       },
       {
         "path": "simulator-rs485.mjs",
         "mode": "100644",
-        "sha256": "326e14df16beff8b26dbe4829b57f3d8e8dc66794744387401fafb62706be713"
+        "sha256": "2d746a48afd3cb26ff78f9e7eac3439ed0578192c12893063490c3dc9a9d346a"
       },
       {
         "path": "simulator-samtec-headers.mjs",
         "mode": "100644",
-        "sha256": "1680e9d3b4dc7ee7d656ce5a263af2071e859697f23e3e85cffa0e52d8244aa7"
+        "sha256": "fac47248e02734c711ada15d41af5e7bb924d1b8d8faee0d2024afd18e8db392"
       },
       {
         "path": "simulator-smbj.mjs",
         "mode": "100644",
-        "sha256": "dd8818df4c33ccd1472bf4d27458e58ccd81dcb16301c04bd9da07adb89b6563"
+        "sha256": "f9cfc98ded1e9ed8e920d9db55590a7ff1d28bcde12d5af01b2478ff929e0016"
       },
       {
         "path": "simulator-st-l78.mjs",
         "mode": "100644",
-        "sha256": "3fd9a4828cca066b190805af3a006207a48d79987e1afa408389a8da5a4a7fc4"
+        "sha256": "6b9be967a83df003192762cb8abb37966cad1ff0f88e85801902162c315ea4d9"
       },
       {
         "path": "simulator-st-lm317.mjs",
         "mode": "100644",
-        "sha256": "446f6329b16e0a6f1da2b17a41c7e065865a3b82900c5dd4f48520599eae4062"
+        "sha256": "a469f716c77536bb2e494abda1e973f5a178e49f687b01c54122d8beac5a7383"
       },
       {
         "path": "simulator-st-triac.mjs",
         "mode": "100644",
-        "sha256": "998c47dd158c085607c8935de20dc4f47127533b115377f32a64a50b2ac44808"
+        "sha256": "641022605ab1f74c9300574206af8099a8bede77a7a5c9cd3688ad197f369db1"
       },
       {
         "path": "simulator-ti-hc.mjs",
         "mode": "100644",
-        "sha256": "4c28fa30976068ff42c0e90e6063146aa75616a282d9670317d39b0505b778e0"
+        "sha256": "8309237f3795c29e7b6a1af8b8426ceb8eee0ea81d26c45753cd4a94fc001d95"
       },
       {
         "path": "simulator-vishay-crcw.mjs",
         "mode": "100644",
-        "sha256": "6700d1fc0ccd24087430d261bdfa6315910deacda01e24d0bb98ce9aea4ccc52"
+        "sha256": "5797a2b96aaa5465da9e02921f3dabe8c7b023a007a8752a9be58263a18b2336"
       },
       {
         "path": "sps-hmi-panels.mjs",
         "mode": "100644",
-        "sha256": "b9299b36a953aa8e1b4fda61da25f94d844460180a4e4d9d14ffd3a05a9d943a"
+        "sha256": "09fe1479933fe7eda443a04d5a68d336a3b8438ed739875cd13bce2310451fbc"
       },
       {
         "path": "sps-project-import.mjs",
         "mode": "100644",
-        "sha256": "459a097c814bd0e972569114d1aa46038b70c0645a9e8f971bfa205c395a0126"
+        "sha256": "3db1fa513ee2e1d5d8a856e674c0aebda1cc9e41fc37abfe15f177755b350115"
       },
       {
         "path": "sps-siemens-g2-modules.mjs",
         "mode": "100644",
-        "sha256": "d3a12afe293c69b060fe986797fe08520f136895a7ea346d61b33608df647c97"
+        "sha256": "6ee6342fd0c267344df08e2f3c0d3c43b96a5bcd804e0f3924a573f83ec0ac69"
       },
       {
         "path": "sps-siemens-g2.mjs",
         "mode": "100644",
-        "sha256": "7dcaa5adcb53d90d991548e8a156d35f7d2beed30f303c61e62c9a5e42d57809"
+        "sha256": "3a3492f371b84c4c3de00ad8f08b1f0c90914321ac5b56a880d794b4d5835149"
       },
       {
         "path": "sps-terminals.mjs",
         "mode": "100644",
-        "sha256": "cec624526642eb158bfcdb7d1c4c35ac26f24f1e76a7da4d5e6927ba13fe34ad"
+        "sha256": "a74642630df2270439ced33d67656d388e7b91fb316714efac31de6fb5940dc4"
       },
       {
         "path": "studio-menu-language.mjs",
         "mode": "100644",
-        "sha256": "266752e9f6f1fe70a14dd93cb6c6f87963d671fea01055650718bb717b7fab78"
+        "sha256": "2d7c2211db3f7cbffc589a46df5c69e56939c687851e09df9cc7dc50ca20a53d"
       },
       {
         "path": "studio-trial.mjs",
         "mode": "100644",
-        "sha256": "05857ab68b034cd9faf67664109775d72af243d059a5b65a01d0274b0a0fef3c"
+        "sha256": "5fc30fd61b4aa374566226827866cdc6b2f1911ae25bc9ab4434d20b8251d70f"
       },
       {
         "path": "supabase/ACCOUNT_CHECKPOINT.md",
         "mode": "100644",
-        "sha256": "310595ae313ad2132fb3412333837c330ea0938e209b8e280835730517b5fd0f"
+        "sha256": "98d2b83dafc8e6d643f13c48b495df83f6517820f05df7f878046082f6fac9bf"
       },
       {
         "path": "supabase/config.toml",
         "mode": "100644",
-        "sha256": "ffa6208568cc2025aef52157d7c158d44e05610750827ae3070f4fffa520ef34"
+        "sha256": "26d950470902f6f755131a24e5353da493a700ca87c61b79ea98a24e60ca9d21"
       },
       {
         "path": "supabase/functions/adigunmultieditor-accounts/account-core.mjs",
         "mode": "100644",
-        "sha256": "a183fb2d2cf250e28598253913043f504db75754c647e1f0d96c90d97eaa3348"
+        "sha256": "233f383617b08834271f85f466f91217d49d89b0dc3a1eedbe887404d84aec35"
       },
       {
         "path": "supabase/functions/adigunmultieditor-accounts/edge-transport.mjs",
         "mode": "100644",
-        "sha256": "80c39f7f4338cf7ed2bc9cc6c926a078574f4d5b528336f98e447039f81c630e"
+        "sha256": "4024eeca968f9b5a4bcd6cf2b14643f53b142046159aeb0c6911de15cab31b58"
       },
       {
         "path": "supabase/functions/adigunmultieditor-accounts/index.ts",
         "mode": "100644",
-        "sha256": "2b3cf90c93b8663374e38590e7ab4dfe4110241b0bf1a3ae5d6fd5cf97f75ecd"
+        "sha256": "adf391cbdfa7d4587cb0864ab9605b6b2dd3b84bcaaedfb5d7ea1b69a86f20c9"
       },
       {
         "path": "supabase/functions/adigunmultieditor-accounts/native-document.mjs",
         "mode": "100644",
-        "sha256": "d405e28dcda82b46e8812b34ef5240a5dd8f78156a387ab82aec73b0329f6452"
+        "sha256": "1c43c8b397f9c295d7cb86e1cf4cbf03b9a3336ac0093e1a1c844818632b0ebd"
       },
       {
         "path": "supabase/functions/adigunmultieditor-accounts/private-identity.mjs",
         "mode": "100644",
-        "sha256": "dd6ab4df5c60fd1f13905729d3e5eae14d8e71fe54c8fbc59acc09231a0de389"
+        "sha256": "61ed39deff82f3b45487bfe0f1e1050a980721a9b17198009f73c8afd4f391a9"
       },
       {
         "path": "supabase/functions/adigunmultieditor-accounts/private-workspace.mjs",
         "mode": "100644",
-        "sha256": "c41513441fb080a9d06b47b022970765c35d485529c91adfae564ee884facbef"
+        "sha256": "c8b3e2ef865da679692e4e914c0aed872643cd7e48c0f15d46fcbd5b3071799f"
       },
       {
         "path": "supabase/functions/adigunmultieditor-accounts/provider-adapter.mjs",
         "mode": "100644",
-        "sha256": "a247baf7be161d6cdb0c61ff151f1b3f74577f8dfdb2bf4d0d539ba892a6b0a4"
+        "sha256": "63eff07bd6bfcb2f0dac547426a2c95158715f915136d69b103ffda976c0a584"
       },
       {
         "path": "supabase/migrations/20261220132200_multieditor_session_lifecycle.sql",
         "mode": "100644",
-        "sha256": "91d31d3c7636f7a772b4bacb4981fb651b705272c0755c657ab23e5c642fd6db"
+        "sha256": "8c45fdef8ac50847ffab2f16eebcda3c3936c740bec78ecfc2abf7db45f849db"
       },
       {
         "path": "supabase/migrations/20261220155000_multieditor_private_workspace.sql",
         "mode": "100644",
-        "sha256": "da4cb147fbddda68b9e8c2b21ae214fb8b018c8a70f6268affdeacc276a98f19"
+        "sha256": "01786ad12b280ef23fd0f0ecd23617c9b717c8db00a3206e45460d2b3f27e93f"
       },
       {
         "path": "supabase/migrations/DRAFT_adigunmultieditor_product_accounts.sql",
         "mode": "100644",
-        "sha256": "6422bfc14e9c03912664311badb2e82342420630822cbdade57165549b6ae919"
+        "sha256": "45a615da71d8aba31f4cf048de0871b7fec82b26b808f0f11caeaa4126a731d3"
       },
       {
         "path": "supabase/tests/adigunmultieditor_account_isolation.sql",
         "mode": "100644",
-        "sha256": "e5e42d90cfec61abcde5e67abf0c32a306593a7bcb31a2ca63735a970dd037d5"
+        "sha256": "124190aa946a77e6009faa1ec064dfb2ccba1583197b51f57f724aa33fc489cd"
       },
       {
         "path": "supabase/tests/private-workspace-isolation.sql",
         "mode": "100644",
-        "sha256": "0cd0bfc3ee08966ec158a91f24b9462bfce4cab6e169fc5bde4da4a728287226"
+        "sha256": "c303c74e4bf5f9b1661fbd8e7f3a933fab16729dba1afd6ce408fa887e2039ae"
       },
       {
         "path": "supabase/tests/session-lifecycle.sql",
         "mode": "100644",
-        "sha256": "8d3889e1821e5b0aa6b0dd42d479bdcb4c3840d01a345b85df61c5cb9ead3803"
+        "sha256": "3264ceff0320769462ee94cae1b1efb39cc84c91836844a2fdea633d0e569e74"
       },
       {
         "path": "tests/fixtures/local-postgres-auth-shims.sql",
         "mode": "100644",
-        "sha256": "b759aea86ddc9fbf7c103e25c8f3daedfc4690fb5a658c1ab866ecf97f49938c"
+        "sha256": "e5fad05f6852a4257f3235820e6263652377017d13e44eddc4750e0c3a998116"
       },
       {
         "path": "tests/mailpit/README.md",
         "mode": "100644",
-        "sha256": "7b7a4a6a30886a2de90c972bbcb84c5fef8649b14bc1c730c82b5baa3163eca4"
+        "sha256": "78d7747e9bc2bfab296954bd2f520bc4923494f7ee1635d660cde7c3bc84489e"
       },
       {
         "path": "tests/mailpit/config.json",
         "mode": "100644",
-        "sha256": "76878cd62976dfdc2e3c0d5b3f742ec275c8037ee42aa3b9ad80a1883062c006"
+        "sha256": "b0265ae8859a7579adc1f62cb2e5b1b70a73ac88748ec95a6c8d7c6b81d3f04c"
       },
       {
         "path": "tests/mailpit/isolated-provider.mjs",
         "mode": "100644",
-        "sha256": "01c5222c19c567c9cad4fde301bdc706e7567ad7c75722b9fa60ce9c7a8d129b"
+        "sha256": "c424d828f3a73ce709ed0e46216ab3507e05255c411b69891a82395e3b1d5714"
       },
       {
         "path": "tests/mailpit/native-journey.cjs",
         "mode": "100644",
-        "sha256": "87535332b5128404c86a50acccc883fb44120e524448d1ad549d4ccc4f58e3fd"
+        "sha256": "64ff986fc9d410d30df56dfe26a8cfcbb6b8f02b7a2bce58e3c6acc64fed1a00"
       },
       {
         "path": "tests/mailpit/otp.html",
         "mode": "100644",
-        "sha256": "45df2f02107965b36e710971cff62f40398c091e38f6cf3c2f1385fbd4605ed1"
+        "sha256": "f9dca86799a5738dde5b16f35996abc27f809529cfdbd0f6c62b5e714474f069"
       },
       {
         "path": "tests/mailpit/transport.test.mjs",
         "mode": "100644",
-        "sha256": "8ad9bfbb7d6dd42b15e54508a5c5d6f29096e0fb347aa6c72bde33e10687b741"
+        "sha256": "53184ff52a7618a7b8fc1026d05a51c93b481914a20f95b820a09803247f37ad"
       },
       {
         "path": "tests/product-account-avatar-boundary.cjs",
         "mode": "100644",
-        "sha256": "46a16892eb51468a3df9d80be6e5e726e6a2b84c5f1d048ec8dcfaee5e5ed503"
+        "sha256": "0977bbc415e33ee34fa6507c419124fdc03797d5e81e06986cd22c2e17c7d83f"
       },
       {
         "path": "tests/product-account-client-browser.cjs",
         "mode": "100644",
-        "sha256": "e2922274cbd1d35a78800778909474c3ffcab26e2dbf1702e875be18cbb42150"
+        "sha256": "013a3bea64d7167f044f6cc2715447c9cf6c209d1a5594223cbe6bb41d92d4df"
       },
       {
         "path": "tests/product-account-deno-transport.test.ts",
         "mode": "100644",
-        "sha256": "6875a9fe150088d4f63d509195e624ce6fcd019443f325dd4754c9d5b30e7061"
+        "sha256": "ea391ae7488135de97ecd0e843ee11071becf19e2cdb46e39eec38a97122879c"
       },
       {
         "path": "tests/product-account-edge.test.mjs",
         "mode": "100644",
-        "sha256": "0b093bc0cae625f3a7138b1a1a08c786ce996ad0732aa9450d337c0bdc4e8870"
+        "sha256": "120e1feac6982442a7a213f541c75836685f0adbf2b60eec21851375985505f3"
       },
       {
         "path": "tests/product-account-hardening.test.mjs",
         "mode": "100644",
-        "sha256": "f51eb80762688545051658202b1a0c687d3602bd2c54fc1c7a5fcd647331c4bf"
+        "sha256": "eb04838afdf6fc53f50fa5f20a61d2bdf75b219067558c5dd051c58f9920b2ec"
       },
       {
         "path": "tests/product-account-native-file.test.mjs",
         "mode": "100644",
-        "sha256": "4badad4c56e1c5b02388b0965165da63d975b1afa1153dfb8417e8ed5a0fe0e8"
+        "sha256": "94a1c295580bbf204717dceae95e94c53a385f869211ce2931732d39cf23d840"
       },
       {
         "path": "tests/product-account-native-workspace.cjs",
         "mode": "100644",
-        "sha256": "37f24df953dc2742756faf2c5dccee5202815af4d5e9c70131acc0624a76b8c3"
+        "sha256": "9b8d38da54980c4538edc72b432dc28c290982a2e6426610d1ac1e3f5219a496"
       },
       {
         "path": "tests/product-account-owner-storage.test.mjs",
         "mode": "100644",
-        "sha256": "e1c4fd9259eb9dc8461248a6b676a2951e578519d3eb7f8ae72325e86fa9b426"
+        "sha256": "46f70b8a5fdc0aa6378c6d9fcdb0d08fadca94c485a94a970036efee21eac3ad"
       },
       {
         "path": "tests/product-account-private-workspace.test.mjs",
         "mode": "100644",
-        "sha256": "d8d1fc1f35f1d40fd26eb258311d0737e807ba31ede445d4da312726a2d2b16a"
+        "sha256": "804ca8b995541c276952538649a69a24306231ea7c34cd1dc407f4ecefba2da6"
       },
       {
         "path": "tests/product-account-provider.test.mjs",
         "mode": "100644",
-        "sha256": "615b86724062fbefe28f34630e2decbb8953118d1b7bda6cf9ab9f413c54366a"
+        "sha256": "ebd1848a002e2c693309c967a7598e82715138be42f73e3538afd83a2de426bb"
       },
       {
         "path": "tests/product-account-source-boundary.test.mjs",
         "mode": "100644",
-        "sha256": "401df22602b525986f4833552b3889faedb08efa36b203ea212de8ed51817ff7"
+        "sha256": "84fe7bc03250aa2d7c977bf8d9e651ae8b3c35d6e83b660eeba538b9f1d35354"
       },
       {
         "path": "visio-import.mjs",
         "mode": "100644",
-        "sha256": "6869940a2d0a8e0e591d1944df3788e6335671b314143789ed8adb9c0dfffd27"
+        "sha256": "25aa9662473491836bccb47b12a846cb99312e4deff3146b06db8199a59e9656"
       },
       {
         "path": "wire-translation.mjs",
         "mode": "100644",
-        "sha256": "acada682bc0334781fbbff97e8a7d77bbbd3df01da92d3c4c60b52cf0ca2bdb2"
+        "sha256": "e970fc9450407685850349c5ba572cac9f7274c1ce5b93486b96035ecaa2bf29"
       },
       {
         "path": "wiring-reference.mjs",
         "mode": "100644",
-        "sha256": "fd82e099df5e3eacbe666bb70d937659d14c31ab119e8ebf7de2cbfac797a1e3"
+        "sha256": "bc0c43f34f7ffc9c7140c69507fc8f93b347373b871b0fd3a0739563cc88c6db"
       }
     ],
-    "sha256": "f13968619ebbbd965cfa0db7b67603fa4b85e6d56896b8049494f5897f97fada"
+    "sha256": "a2f044a990c084cfc4179448f956ba9009132af01532f29e2aa0e70b68f3e3ca"
   },
   "canonicalGateSHA256": "ae4db5c180367a305ac630645a547d3e2a56f94a41af00754ba221fae1497bb7",
   "limits": {
@@ -2752,5 +2252,7 @@
     "realEmailLifecycleAccepted": false,
     "realTwoUserPrivacyAccepted": false,
     "allOriginalRequiredCIStillRequired": true
-  }
+  },
+  "reviewPurpose": "Public SEO metadata, Chrome PWA manifest/icons, static response headers, and publish allowlist only; all account and product gates remain pending."
 }
+
