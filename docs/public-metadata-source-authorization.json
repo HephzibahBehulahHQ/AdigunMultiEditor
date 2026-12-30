@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "kind": "adigunmultieditor-public-metadata-source-2026-12-30",
+  "product": "AdigunMultiEditor",
+  "repository": "HephzibahBehulahHQ/AdigunMultiEditor",
+  "authorization": "owner-requested-public-search-chrome-install-2026-12-30",
+  "scope": "public-homepage-search-and-chrome-pwa",
+  "ownerInstruction": "finish all",
+  "baseCommit": "3e2c9e4bd7a61b2754ed1413e1b323c6e8a8ccec",
+  "sourceHead": "a377cbe844a6bf853863705d9902afd638fba673",
+  "sourceFiles": [
+    "index.html",
+    "manifest.webmanifest",
+    "robots.txt",
+    "scripts/stage-pages.mjs",
+    "sitemap.xml"
+  ],
+  "sourceBlobs": {
+    "index.html": "93d204e48caeeddf74d1ba1c3d52e62d5e00b3a5",
+    "manifest.webmanifest": "9b952f06e889ffd17745c3a6b00ee5fa852616cd",
+    "robots.txt": "35b912d2116bcd125c86029f1afeaba0beb8bb3e",
+    "scripts/stage-pages.mjs": "309eec3a38440f46d54f5e31760748d9600c6b40",
+    "sitemap.xml": "65aa42eee7ea14df0f7d99d830602d50ef09a517"
+  },
+  "changedPaths": [
+    "docs/public-metadata-source-authorization.json",
+    "index.html",
+    "manifest.webmanifest",
+    "robots.txt",
+    "scripts/multieditor-public-metadata-source.mjs",
+    "scripts/multieditor-publication-source.mjs",
+    "scripts/multieditor-publication-source.test.mjs",
+    "scripts/stage-pages.mjs",
+    "sitemap.xml"
+  ],
+  "canonicalReleaseGatePassed": false,
+  "liveAccountTested": false,
+  "twoUserPrivacyTested": false,
+  "pendingCanonicalGates": [
+    "backend-ownership",
+    "cinematic-clean",
+    "educational-product-truth",
+    "four-languages-themes",
+    "free-services",
+    "functional-controls",
+    "interactive-owner-review",
+    "licensed-media",
+    "native-learning",
+    "native-studio-data",
+    "privacy-auth",
+    "responsive-accessibility-motion",
+    "standalone-files-build"
+  ],
+  "allOriginalRequiredCIStillRequired": true
+}
