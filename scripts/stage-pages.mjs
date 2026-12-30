@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const product = 'multieditor';
-const extensions = new Set(['.html','.css','.js','.mjs','.json','.png','.jpg','.jpeg','.svg','.webp','.gif','.ico','.woff','.woff2','.ttf','.webmanifest','.txt']);
+const extensions = new Set(['.html','.css','.js','.mjs','.json','.png','.jpg','.jpeg','.svg','.webp','.gif','.ico','.woff','.woff2','.ttf','.webmanifest','.txt','.xml']);
 const drawRoot = new Set(['index.html','overview.js','overview.css','image.png']);
 const multiImages = new Set(['app-icon-192.png','app-icon-512.png','landing-circuit.png','hb-official.jpg']);
 const special = new Set(['CNAME','.nojekyll','.well-known/hb-product.json','media/multieditor-native-studio.mp4','media/multieditor-native-studio-poster.png','media/multieditor-native-studio.vtt']);
